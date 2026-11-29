@@ -1,5 +1,5 @@
 /**
- * Guided setup wizard (jsdom) — 63 behavioural regression checks.
+ * Guided setup wizard (jsdom) — 66 behavioural regression checks.
  *
  * Loads the real admin/assets/js/pages/setup.js and exercises navigation,
  * review rendering, the exact onboarding payload, duplicate-submit protection,
@@ -65,7 +65,7 @@ function markup() {
         </label>
       </section>
       <section class="faz-wizard-step" data-step="2" hidden>
-        <select id="faz-setup-lang"><option value="en" data-policy-laws="gdpr ccpa popia both" selected>English</option><option value="it" data-policy-laws="gdpr ccpa popia both">Italian</option><option value="cy" data-policy-laws="">Welsh</option></select>
+        <select id="faz-setup-lang"><option value="en" data-policy-laws="gdpr ccpa popia kvkk both" selected>English</option><option value="it" data-policy-laws="gdpr ccpa popia both">Italian</option><option value="cy" data-policy-laws="">Welsh</option></select>
       </section>
       <section class="faz-wizard-step" data-step="3" hidden>
         <label class="faz-setup-toggle-row">
@@ -190,7 +190,7 @@ async function flush() {
   await Promise.resolve();
 }
 
-console.log('guided setup wizard (63 checks)');
+console.log('guided setup wizard (66 checks)');
 
 // Navigation, selection, and review rendering (14 checks).
 {
@@ -301,6 +301,31 @@ console.log('guided setup wizard (63 checks)');
 	document.getElementById('faz-setup-finish').click();
 	const payload = app.calls.post[0]?.payload || {};
 	check('ticked box requests the cookie page in the selected language', payload.create_cookie_page === true && payload.language === 'it');
+}
+
+// KVKK ships an English policy template (en.md), so selecting KVKK must keep
+// the cookie-page option usable and send law=kvkk with the English page
+// (3 checks).
+{
+	const app = boot();
+	const { document, window } = app;
+	const change = (el) => el.dispatchEvent(new window.Event('change', { bubbles: true }));
+	const kvkk = document.querySelector('input[name="faz-setup-law"][value="kvkk"]');
+	kvkk.checked = true;
+	change(kvkk);
+	clickNext(document, 7);
+	const box = document.getElementById('faz-setup-create-cookie-page');
+	check('KVKK keeps the English cookie-policy template available', !box.disabled
+		&& document.getElementById('faz-setup-policy-unavailable').hidden);
+	box.checked = true;
+	change(box);
+	check('ticking the KVKK box shows the English language note',
+		!document.getElementById('faz-setup-policy-language').hidden
+		&& document.getElementById('faz-setup-policy-language').textContent.includes('English'));
+	document.getElementById('faz-setup-finish').click();
+	const payload = app.calls.post[0]?.payload || {};
+	check('Finish sends law=kvkk with the English cookie page', payload.law === 'kvkk'
+		&& payload.create_cookie_page === true && payload.language === 'en');
 }
 
 // F001: a policy-page failure comes back as an advisory warning on a
@@ -554,4 +579,4 @@ console.log('guided setup wizard (63 checks)');
 }
 
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
-process.exit(failed === 0 && passed === 63 ? 0 : 1);
+process.exit(failed === 0 && passed === 66 ? 0 : 1);

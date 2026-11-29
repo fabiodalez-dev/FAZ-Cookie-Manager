@@ -40,14 +40,14 @@ Her üçüncü taraf, yerleştirdiği çerezler bakımından bağımsız veri so
 
 **Yurt içinde aktarım (Kanun m.8):** Topladığımız kişisel verileriniz; meşru menfaatlerimiz kapsamında hizmet tedarik ettiğimiz danışmanlar ve teknik hizmet sağlayıcılara (barındırma, CDN, güvenlik, e-posta altyapısı), ve kanunlarda açıkça öngörülmesi hâlinde kanunen yetkili kamu kurumları ile kanunen yetkili özel kuruluşlara, Kanun'un 5. maddesinde öngörülen şartlara tabi olarak ve 8. maddesinde belirtilen aktarım kurallarına uygun şekilde aktarılabilir.
 
-**Yurt dışına aktarım (Kanun m.9):** Çerezler aracılığıyla işlenen kişisel veriler, kural olarak yurt dışına aktarılmadan önce Kanun m.9 kapsamında bir aktarım mekanizmasına dayanır:
+**Yurt dışına aktarım (Kanun m.9):** Çerezler aracılığıyla işlenen kişisel veriler, yurt dışına ancak Kanun m.9 kapsamındaki şu mekanizmalardan birine dayanılarak aktarılır:
 
-- Kurul tarafından ilan edilen, yeterli korumaya sahip ülkelere aktarım (yeterlilik kararı, m.9(2));
-- Kurul'un ilan ettiği standart sözleşmenin (Standart Sözleşme) taraflarca imzalanması ve beş iş günü içinde Kurul'a bildirilmesi veya bağlayıcı şirket kurallarının / imzalanan taahhütnamenin Kurul tarafından onaylanması (m.9(4));
-- Kurul'un kamu yararı, sözleşmenin ifası veya benzeri arızi durumlarda öngördüğü istisnai aktarım şartları (m.9(3));
-- Yukarıdakilerin bulunmadığı hâllerde: sizin **açık rızanız** (m.9(1)).
+- Kurul tarafından yeterlilik kararı verilen ülkelere, ülke içindeki sektörlere veya uluslararası kuruluşlara aktarım (m.9(1); kararın usulü m.9(2)).
+- Yeterlilik kararı bulunmadığında, ilgili kişinin aktarımın yapılacağı ülkede de haklarını kullanma ve etkili kanun yollarına başvurma imkânı bulunması kaydıyla m.9(4)'teki uygun güvencelerden biri: Kurul'un ilan ettiği standart sözleşmenin imzalanması ve imzalanmasından itibaren beş iş günü içinde Kurul'a bildirilmesi (m.9(4)(c) ve m.9(5)); Kurul tarafından onaylanan bağlayıcı şirket kuralları (m.9(4)(b)); Kurul'un aktarıma izin verdiği yazılı taahhütname (m.9(4)(ç)).
+- Yeterlilik kararı ve m.9(4) kapsamındaki uygun güvencelerden biri sağlanamıyorsa, **yalnızca arızi aktarımlarda** m.9(6)'daki istisnalar (örneğin sözleşmenin ifası için zorunluluk — m.9(6)(b)-(c); üstün kamu yararı — m.9(6)(ç)).
+- Bunların hiçbiri uygulanamıyor ve aktarım arızi nitelikteyse: **muhtemel riskler hakkında bilgilendirildikten sonra** verdiğiniz açık rıza (m.9(6)(a)). Açık rızanızı dilediğiniz zaman geri alabilirsiniz; geri alma ileriye yöneliktir ve önceki işlemenin hukuka uygunluğunu etkilemez.
 
-Kullandığımız üçüncü taraf sağlayıcıların çoğunluğu AB veya ABD merkezlidir; bu aktarımlar, uygulamada, Kurul'un ilan ettiği standart sözleşmelere dayanır veya bunun mümkün olmadığı yerlerde açık rızanıza istinaden yapılır. Açık rızanızı dilediğiniz zaman geri alabilirsiniz; geri alma ileriye yöneliktir ve önceki işlemenin hukuka uygunluğunu etkilemez.
+Üçüncü taraf sağlayıcılarımızdan biri yurt dışında yerleşikse, kişisel verileriniz yalnızca yukarıdaki mekanizmalardan birine dayanılarak aktarılır. Alıcı ülke ve dayanılan güvence, bu metnin aktarım bölümünde ayrıca gösterilir.
 
 ## 6. Kişisel verilerin toplama yöntemi
 

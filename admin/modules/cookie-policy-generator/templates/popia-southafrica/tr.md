@@ -24,7 +24,7 @@ Bu Çerez Politikası, **{{COMPANY_NAME}}** ("biz", "bizim") olarak, 2013 tarihl
 
 **Zorunlu** çerezler için işleme, güvenli ve işlevsel bir web sitesini işletmeye yönelik meşru menfaatlerimizi izlemek için gerekli olduğundan (POPIA 11(1)(f) bölümü) ve çıkarlarınızı veya haklarınızı geçersiz kılmadığından haklıdır.
 
-**Çerez banner'ımızın arkasında yapılandırılan isteğe bağlı olmayan kategoriler** için işleme, POPIA 11(1)(a) bölümü uyarınca **onayınıza** — gönüllü, belirli ve bilgilendirilmiş bir irade beyanına — dayanır ve bu çerezler yerleştirilmeden önce toplanır. POPIA 11(1)(b)-(f) bölümleri başka yasal gerekçeli gerekçelere izin verir; bu politika yapılandırılan bu kategoriler için onayı kullanır ve gerçek işlememiz farklı bir gerekçeye dayanıyorsa uyarlanmalıdır.
+**Çerez banner'ımızın arkasında yapılandırılan isteğe bağlı kategoriler** için işleme, POPIA 11(1)(a) bölümü uyarınca **onayınıza** — gönüllü, belirli ve bilgilendirilmiş bir irade beyanına — dayanır ve bu çerezler yerleştirilmeden önce toplanır. POPIA 11(1)(b)-(f) bölümleri başka yasal gerekçeli gerekçelere izin verir; bu politika yapılandırılan bu kategoriler için onayı kullanır ve gerçek işlememiz farklı bir gerekçeye dayanıyorsa uyarlanmalıdır.
 
 Bu teknolojilerle toplanan kişisel bilgiler; çevrim içi tanımlayıcıları, cihaz ve tarayıcı bilgilerini, kullanım olaylarını, yaklaşık konumu ve çerez tablosunda ile ayrı Gizlilik Politikamızda açıklanan tercihleri içerebilir. İsteğe bağlı teknolojiler aracılığıyla bilgi sağlamak gönüllüdür; reddederseniz ilgili analitik, kişiselleştirme veya reklam işlevleri çalışmaz. Web sitesinin sunulması ve güvenliği için gereken işleme, bu teknik işlevler için gereklidir ve engellemek sitenin bazı bölümlerinin çalışmasını engelleyebilir.
 

@@ -505,14 +505,14 @@ Each third party is an independent data controller for the cookies it sets; plea
 
 **Domestic transfers (Article 8):** Your personal data may be transferred, subject to the conditions set out in Article 5 of the Law and in accordance with the transfer rules in Article 8, to consultants and technical service providers we engage within the scope of our legitimate interests (hosting, CDN, security, email infrastructure), and to public authorities or competent private bodies expressly provided for by law.
 
-**Transfers abroad (Article 9):** Before personal data obtained through cookies is transferred abroad, the transfer rests on a mechanism under Article 9 of the KVKK:
+**Transfers abroad (Article 9):** Personal data processed through cookies is transferred abroad only on the basis of one of the following mechanisms under Article 9:
 
-- transfer to countries that the Board has declared as providing adequate protection (adequacy decision, Article 9(2));
-- conclusion of the standard contract (Standard Contract) announced by the Board and notification to the Board within five business days, or approval by the Board of binding corporate rules / of an undertaking signed by the parties (Article 9(4));
-- exceptional transfer conditions provided by the Board in the public interest, for the performance of a contract, or in similar incidental cases (Article 9(3));
-- where none of the above is available: your **explicit consent** (Article 9(1)).
+- transfer to countries, sectors within a country, or international organisations for which the Board has issued an adequacy decision (Article 9(1); the decision procedure is in Article 9(2));
+- where there is no adequacy decision, one of the appropriate safeguards in Article 9(4), provided that the data subject can exercise their rights and has access to effective remedies in the destination country: the standard contract announced by the Board, signed and notified to the Board within five business days of signature (Article 9(4)(c) and 9(5)); binding corporate rules approved by the Board (Article 9(4)(b)); or a written undertaking authorised by the Board (Article 9(4)(ç));
+- where neither an adequacy decision nor one of the Article 9(4) safeguards is available, the exceptions in Article 9(6) apply **only to occasional transfers** (for example where the transfer is necessary for the performance of a contract — Article 9(6)(b)-(c); or superior public interest — Article 9(6)(ç));
+- where none of the above applies and the transfer is occasional: your **explicit consent**, given after you have been informed of the possible risks (Article 9(6)(a)). You may withdraw your explicit consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal.
 
-Most of the third-party providers we use are based in the EU or the US; in practice these transfers rest on the standard contracts announced by the Board or, where that is not possible, on your explicit consent. You may withdraw your explicit consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal.',
+Where one of our third-party providers is established outside Türkiye, your personal data is transferred only on the basis of one of the mechanisms above. The recipient country and the safeguard relied on are shown in the transfer section of this notice.',
 			'Cookie policy template: turkey-kvkk / section-5',
 			'faz-cookie-manager'
 		),

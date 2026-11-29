@@ -3,7 +3,7 @@
 namespace FazCookie\Admin\Modules\Languages\Includes {
 	class Controller {
 		public static function get_instance() { return new self(); }
-		public function get_languages() { return array( 'English' => 'en', 'Italian' => 'it', 'French' => 'fr', 'Welsh' => 'cy' ); }
+		public function get_languages() { return array( 'English' => 'en', 'Italian' => 'it', 'French' => 'fr', 'Welsh' => 'cy', 'Turkish' => 'tr' ); }
 	}
 }
 // Minimal banner store for the wizard's advisory banner-link step: the active

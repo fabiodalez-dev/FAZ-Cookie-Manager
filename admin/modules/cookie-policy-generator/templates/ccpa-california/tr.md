@@ -49,7 +49,7 @@ Bilerek toplamadıklarımız:
 
 {{THIRD_PARTY_SERVICES}}
 
-Katılımınız olmadıkça, bağlamlar arası davranışsal reklamcılık için Kişisel Bilgileri **satmayız veya paylaşmayız**. İstediğinizde çekilmek için web sitesinin alt bilgisindeki "Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum" bağlantısına tıklayın.
+Bağlamlar arası davranışsal reklamcılık amacıyla Kişisel Bilgilerinizi satabilir veya paylaşabiliriz. Bu satış veya paylaşım, siz **çıkmadığınız** sürece etkin kalır. Dilediğiniz zaman çıkmak için web sitesinin alt bilgisindeki "Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum" bağlantısına tıklayın; çıktığınızda, Kişisel Bilgileriniz bu amaçlarla satılmaz veya paylaşılmaz.
 
 ## Saklama
 

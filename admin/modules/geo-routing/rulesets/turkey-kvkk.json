@@ -50,15 +50,15 @@
   "cross_border_notes": {
     "cross_border_restrictions": "moderate",
     "mechanisms": [
-      "adequacy decision of the KVK Board (m.9(1))",
-      "Standard Contracts announced by the Board, notified to the Board within five business days of signature (m.9(1,b), 2024 amendment)",
-      "written undertaking authorised by the Board (m.9(1,c), 2024 amendment)",
-      "explicit and free consent of the data subject (m.9(2), 2024 amendment) — lawful only when no other mechanism exists and the processing is exceptional"
+      "adequacy decision of the KVK Board (m.9(1)); the decision procedure is in m.9(2)",
+      "Standard Contracts announced by the Board, signed and notified to the Board within five business days of signature (m.9(4)(c) and m.9(5), 2024 amendment)",
+      "binding corporate rules approved by the Board (m.9(4)(b)) or a written undertaking authorised by the Board (m.9(4)(ç), 2024 amendment)",
+      "explicit consent of the data subject, only for occasional transfers and after being informed of the possible risks (m.9(6)(a), 2024 amendment)"
     ]
   },
   "_meta": {
     "behavior_review_date": "2026-11-04",
     "next_review_due": "2027-11-04",
-    "notes": "Opt-in. Layered notice + separate explicit consent, equal-weight Accept/Reject, no cookie wall (Guide No. 69, Temmuz 2025; Board Decision 2026/347). m.9 2024 amendment moved cross-border to Standard Contracts + 5-business-day notification."
+    "notes": "Opt-in. Layered notice + separate explicit consent, equal-weight Accept/Reject, no cookie wall (Guide No. 69, Temmuz 2025; Board Decision 2026/347). m.9 2024 amendment: adequacy decision in m.9(1)-(2); appropriate safeguards (Standard Contracts m.9(4)(c) with five-business-day notification in m.9(5), BCRs m.9(4)(b), authorised undertaking m.9(4)(ç)); explicit consent is an occasional-transfer exception in m.9(6)(a)."
   }
 }

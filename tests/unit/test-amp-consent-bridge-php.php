@@ -647,6 +647,27 @@ namespace {
 		);
 	}
 
+	// The loop above builds the context it writes with, so a bug inside
+	// resolve_context() that folded "kvkk" into "gdpr" would still pass. Drive
+	// the real update/check path with the banner's own law and compare the
+	// fingerprint the bridge writes with the one the classic page hashes.
+	$GLOBALS['faz_test_cookie'] = '';
+	unset( $_COOKIE['fazcookie-consent'] );
+	$banner->law        = 'kvkk';
+	$banner->properties = null;
+	$kvkk_update        = $bridge->handle_update( new Faz_AMP_Test_Request(
+		$base + array( 'consentStateValue' => 'accepted', 'purposeConsents' => array( 'analytics' => 1 ) ),
+		'/faz/v1/amp-consent/update'
+	) );
+	amp_ok( ! is_wp_error( $kvkk_update ), 'an update under a KVKK banner is accepted' );
+	amp_ok(
+		false !== strpos( $GLOBALS['faz_test_cookie'] . ',', '__scope.fp:' . faz_scope_fingerprint( 'main-banner', 'kvkk' ) . ',' ),
+		'the bridge writes the classic fingerprint for the banner\'s KVKK law'
+	);
+	$kvkk_check = $bridge->handle_check( new Faz_AMP_Test_Request( $base + array( 'consentStateValue' => 'accepted' ) ) );
+	amp_same( $kvkk_check->get_data()['consentStateValue'], 'accepted', 'a KVKK cookie written by handle_update() is accepted by handle_check()' );
+	$banner->law = 'gdpr';
+
 	// ── One scope predicate, strict on AMP ──────────────────────────────────
 	// The classic blocker and this bridge now share faz_consent_cookie_scope_changed();
 	// the bridge keeps its strict reading: a record from another banner is no
