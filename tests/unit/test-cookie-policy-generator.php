@@ -534,6 +534,19 @@ sort( $faz_expect_j );
 sort( $faz_expect_l );
 assert_true( count( $faz_expect_j ) > 0 && count( $faz_expect_l ) > 0, 'generator declares jurisdictions and languages' );
 
+// A jurisdiction may bundle fewer scaffolds than LANGUAGES on purpose: KVKK
+// ships English and Turkish only, and every other locale resolves to its
+// native (Turkish) template. Assert that each such declaration is sane.
+foreach ( Generator::JURISDICTION_LANGUAGES as $faz_j => $faz_langs ) {
+	assert_true(
+		in_array( $faz_j, Generator::JURISDICTIONS, true )
+			&& array() === array_diff( $faz_langs, Generator::LANGUAGES )
+			&& in_array( 'en', $faz_langs, true )
+			&& in_array( Generator::NATIVE_LANG[ $faz_j ] ?? 'en', $faz_langs, true ),
+		"restricted bundle for {$faz_j} is a subset of LANGUAGES and includes English and its native language"
+	);
+}
+
 $faz_tokens = static function ( $text ) {
 	preg_match_all( '/\{\{[A-Z_]+\}\}/', (string) $text, $m );
 	sort( $m[0] );
@@ -565,7 +578,7 @@ foreach ( $faz_expect_j as $faz_j ) {
 	if ( ! is_string( $faz_en ) ) {
 		$faz_unread[] = $faz_j . '/en';
 	}
-	foreach ( $faz_expect_l as $faz_l ) {
+	foreach ( Generator::template_languages( $faz_j ) as $faz_l ) {
 		$faz_path = $faz_dir . '/' . $faz_l . '.md';
 		if ( ! file_exists( $faz_path ) ) {
 			$faz_missing[] = $faz_j . '/' . $faz_l;
@@ -594,7 +607,7 @@ foreach ( $faz_expect_j as $faz_j ) {
 	}
 }
 assert_eq( $faz_no_dir, array(), 'every declared jurisdiction has a template directory' );
-assert_eq( $faz_missing, array(), 'every declared language ships for every jurisdiction' );
+assert_eq( $faz_missing, array(), 'every declared language ships for every jurisdiction (per-jurisdiction bundles included)' );
 assert_eq( $faz_unread, array(), 'every shipped template is readable, as resolve_template_path() requires' );
 assert_eq( $faz_lost, array(), 'no localized template drops a placeholder the English source has' );
 assert_eq( $faz_drifted, array(), 'faithful translations keep the English section count and placeholder multiset' );

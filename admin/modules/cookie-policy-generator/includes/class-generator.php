@@ -53,6 +53,29 @@ class Generator {
 	const LANGUAGES = array( 'en', 'it', 'fr', 'de', 'es', 'pt-BR', 'bg', 'cs', 'nl', 'hr', 'tr' );
 
 	/**
+	 * Jurisdictions that deliberately bundle fewer scaffolds than LANGUAGES.
+	 *
+	 * turkey-kvkk ships English and Turkish only. For every other locale
+	 * resolve_template_path() falls back to the jurisdiction's native template
+	 * (tr), so no visitor is served another jurisdiction's document.
+	 *
+	 * @var array<string, string[]>
+	 */
+	const JURISDICTION_LANGUAGES = array(
+		'turkey-kvkk' => array( 'en', 'tr' ),
+	);
+
+	/**
+	 * The template languages a jurisdiction actually bundles.
+	 *
+	 * @param string $jurisdiction Jurisdiction id.
+	 * @return string[]
+	 */
+	public static function template_languages( $jurisdiction ) {
+		return self::JURISDICTION_LANGUAGES[ $jurisdiction ] ?? self::LANGUAGES;
+	}
+
+	/**
 	 * Canonicalise and validate a policy language code.
 	 *
 	 * LANGUAGES above intentionally remains the list of Markdown templates that

@@ -1138,8 +1138,10 @@ if ( ! $faz_update_mode ) {
 				false !== strpos( $plain, 'privacy@example.test' ),
 				"$jurisdiction/$language: the unencoded policy prints the privacy contact, so its absence below is meaningful"
 			);
-			if ( 'ccpa-california' !== $jurisdiction ) {
-				// The CCPA templates do not print a DPO; every other one does.
+			if ( ! in_array( $jurisdiction, array( 'ccpa-california', 'turkey-kvkk' ), true ) ) {
+				// The CCPA templates do not print a DPO, and the KVKK notice
+				// prints only the controller's contact (KVKK has no DPO
+				// institution); every other jurisdiction does.
 				assert_true(
 					false !== strpos( $plain, 'dpo@example.test' ),
 					"$jurisdiction/$language: the unencoded policy prints the DPO address, so its absence below is meaningful"

@@ -47,7 +47,7 @@ Each third party is an independent data controller for the cookies it sets; plea
 - where neither an adequacy decision nor one of the Article 9(4) safeguards is available, the exceptions in Article 9(6) apply **only to occasional transfers** (for example where the transfer is necessary for the performance of a contract — Article 9(6)(b)-(c); or superior public interest — Article 9(6)(ç));
 - where none of the above applies and the transfer is occasional: your **explicit consent**, given after you have been informed of the possible risks (Article 9(6)(a)). You may withdraw your explicit consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal.
 
-Where one of our third-party providers is established outside Türkiye, your personal data is transferred only on the basis of one of the mechanisms above. The recipient country and the safeguard relied on are shown in the transfer section of this notice.
+Where one of our third-party providers is established outside Türkiye, your personal data is transferred only on the basis of one of the mechanisms above. The recipient country and the safeguard relied on are shown in the transfer section of this notice, and only for the cookies whose transfer details have been declared.
 
 ## 6. Method of collection
 

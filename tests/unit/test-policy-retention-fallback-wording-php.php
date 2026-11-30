@@ -24,6 +24,7 @@ $markers = array(
 	'hr'    => 'objavljenog zamjenskog roka',
 	'bg'    => 'декларирания резервен срок',
 	'pt-BR' => 'período residual declarado',
+	'tr'    => 'azami yedek süre',
 );
 $checks = 0;
 $failed = 0;

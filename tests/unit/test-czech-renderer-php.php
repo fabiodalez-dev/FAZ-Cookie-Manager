@@ -285,12 +285,15 @@ assert_eq(
 // ---------- resolve_template_path('...', 'cs') across jurisdictions ----------
 
 foreach ( Generator::JURISDICTIONS as $j ) {
+	// A jurisdiction that does not bundle Czech falls back to its native
+	// template by design (turkey-kvkk → tr.md); the rest must not fall back.
+	$expect = in_array( 'cs', Generator::template_languages( $j ), true ) ? 'cs' : ( Generator::NATIVE_LANG[ $j ] ?? 'en' );
 	$p = Generator::resolve_template_path( $j, 'cs' );
 	assert_true( is_string( $p ) && '' !== $p, "resolve_template_path($j, cs) resolves to a path" );
 	$norm = is_string( $p ) ? str_replace( '\\', '/', $p ) : '';
 	assert_true(
-		false !== strpos( $norm, "/$j/cs.md" ),
-		"resolve_template_path($j, cs) lands on the dedicated cs.md template (no fallback)"
+		false !== strpos( $norm, "/$j/$expect.md" ),
+		"resolve_template_path($j, cs) lands on the dedicated $expect.md template (no fallback)"
 	);
 	assert_true( is_file( (string) $p ), "resolve_template_path($j, cs) target file exists on disk" );
 }

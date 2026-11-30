@@ -1087,35 +1087,6 @@ class Renderer {
 				|| ! \FazCookie\Frontend\Frontend::is_declaration_suppressed( $name );
 		} ) );
 
-		// Canonical public order of the policy table: strictly necessary
-		// first, marketing near the end, uncategorized last. No installer ever
-		// writes a meaningful `category priority` value (every row defaults to
-		// 0), so raw ASC ordering produced whatever order the scanner happened
-		// to insert in. Rank by the known slugs instead; unknown/custom slugs
-		// sit between marketing and uncategorized.
-		$fazc_rank = static function ( $slug ) {
-			static $fazc_map = array(
-				'necessary'   => 10,
-				'functional'  => 20,
-				'analytics'   => 30,
-				'performance' => 40,
-				'marketing'   => 50,
-			);
-			$slug = is_string( $slug ) ? strtolower( trim( $slug ) ) : '';
-			if ( isset( $fazc_map[ $slug ] ) ) {
-				return $fazc_map[ $slug ];
-			}
-			return 'uncategorized' === $slug ? 90 : 75;
-		};
-		usort( $rows, static function ( $a, $b ) use ( $fazc_rank ) {
-			$ra = $fazc_rank( $a['category_slug'] ?? '' );
-			$rb = $fazc_rank( $b['category_slug'] ?? '' );
-			if ( $ra === $rb ) {
-				return strcasecmp( (string) ( $a['cookie_name'] ?? '' ), (string) ( $b['cookie_name'] ?? '' ) );
-			}
-			return $ra <=> $rb;
-		} );
-
 		self::$public_cookie_rows_cache = $rows;
 		return self::$public_cookie_rows_cache;
 	}

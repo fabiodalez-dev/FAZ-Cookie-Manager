@@ -47,7 +47,7 @@ Her üçüncü taraf, yerleştirdiği çerezler bakımından bağımsız veri so
 - Yeterlilik kararı ve m.9(4) kapsamındaki uygun güvencelerden biri sağlanamıyorsa, **yalnızca arızi aktarımlarda** m.9(6)'daki istisnalar (örneğin sözleşmenin ifası için zorunluluk — m.9(6)(b)-(c); üstün kamu yararı — m.9(6)(ç)).
 - Bunların hiçbiri uygulanamıyor ve aktarım arızi nitelikteyse: **muhtemel riskler hakkında bilgilendirildikten sonra** verdiğiniz açık rıza (m.9(6)(a)). Açık rızanızı dilediğiniz zaman geri alabilirsiniz; geri alma ileriye yöneliktir ve önceki işlemenin hukuka uygunluğunu etkilemez.
 
-Üçüncü taraf sağlayıcılarımızdan biri yurt dışında yerleşikse, kişisel verileriniz yalnızca yukarıdaki mekanizmalardan birine dayanılarak aktarılır. Alıcı ülke ve dayanılan güvence, bu metnin aktarım bölümünde ayrıca gösterilir.
+Üçüncü taraf sağlayıcılarımızdan biri yurt dışında yerleşikse, kişisel verileriniz yalnızca yukarıdaki mekanizmalardan birine dayanılarak aktarılır. Alıcı ülke ve dayanılan güvence, bu metnin aktarım bölümünde yalnızca aktarım bilgileri beyan edilmiş çerezler için ayrıca gösterilir.
 
 ## 6. Kişisel verilerin toplama yöntemi
 

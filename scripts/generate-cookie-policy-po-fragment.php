@@ -11,10 +11,11 @@
  * retained:
  *   msgcat --use-first /tmp/policy-cs.po languages/faz-cookie-manager-cs_CZ.po
  *
- * A jurisdiction is omitted, with an explicit STDERR warning, when its
- * translated template no longer has the same section/placeholder structure
- * as the canonical English template. Other safe jurisdictions are still
- * emitted so one legacy template cannot make the whole locale resync unusable.
+ * A jurisdiction is omitted, with an explicit STDERR warning, when it does not
+ * bundle the requested language or when its translated template no longer has
+ * the same section/placeholder structure as the canonical English template.
+ * Other safe jurisdictions are still emitted so one legacy template cannot make
+ * the whole locale resync unusable.
  *
  * @package FazCookie\Build
  */
@@ -85,9 +86,16 @@ $skipped = array();
 foreach ( $jurisdictions as $jurisdiction ) {
 	$source_path      = $templates . '/' . $jurisdiction . '/en.md';
 	$translation_path = $templates . '/' . $jurisdiction . '/' . $lang . '.md';
-	if ( ! is_readable( $source_path ) || ! is_readable( $translation_path ) ) {
-		fwrite( STDERR, "Missing source or translation for {$jurisdiction}/{$lang}.\n" );
+	if ( ! is_readable( $source_path ) ) {
+		fwrite( STDERR, "Missing English source for {$jurisdiction}.\n" );
 		exit( 1 );
+	}
+	if ( ! is_readable( $translation_path ) ) {
+		// A jurisdiction may bundle fewer languages than LANGUAGES: turkey-kvkk
+		// ships English and Turkish only. There is nothing to contribute for
+		// this locale, which is not an error.
+		$skipped[] = "{$jurisdiction}/{$lang}: no bundled {$lang} template";
+		continue;
 	}
 	$source_sections = faz_policy_po_sections( (string) file_get_contents( $source_path ) );
 	$local_sections  = faz_policy_po_sections( (string) file_get_contents( $translation_path ) );
