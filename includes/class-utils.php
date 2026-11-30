@@ -111,6 +111,33 @@ if ( ! function_exists( 'faz_normalize_page_url' ) ) {
 		return $normalized;
 	}
 }
+if ( ! function_exists( 'faz_request_url_on_home' ) ) {
+	/**
+	 * Absolute URL of a request URI, on the site's own origin.
+	 *
+	 * REQUEST_URI is the path from the web root, so it already carries whatever
+	 * path home_url() has: the folder of a subdirectory install, and the
+	 * language prefix TranslatePress, WPML and Polylang add to home_url() on a
+	 * translated request. home_url( $request_uri ) appended it a second time —
+	 * /ca/classes/ became /ca/ca/classes (issue #415). Only the scheme, host and
+	 * port come from home_url(), never from the Host header; the path and
+	 * query are the request's own.
+	 *
+	 * @since 1.40.1
+	 * @param string $request_uri Request URI (path and optional query).
+	 * @return string
+	 */
+	function faz_request_url_on_home( $request_uri ) {
+		$request_uri = '/' . ltrim( (string) $request_uri, '/' );
+		$home        = faz_parse_url( home_url( '/' ) );
+		if ( ! is_array( $home ) || empty( $home['scheme'] ) || empty( $home['host'] ) ) {
+			return home_url( $request_uri );
+		}
+		return $home['scheme'] . '://' . $home['host']
+			. ( empty( $home['port'] ) ? '' : ':' . (int) $home['port'] )
+			. $request_uri;
+	}
+}
 if ( ! function_exists( 'faz_read_json_file' ) ) {
 	/**
 	 * Processes a json file from the specified path
