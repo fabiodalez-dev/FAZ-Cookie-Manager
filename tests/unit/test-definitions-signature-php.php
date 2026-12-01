@@ -26,13 +26,13 @@ $http_body = '';
 $sig_body  = null; // null = sign $http_body with the pinned test key.
 $sig_code  = 200;
 $calls     = array();
-$fail_definitions_write = false;
+$fail_writes = array(); // option keys whose update_option() fails.
 function get_option( $key, $default = false ) { global $options; return array_key_exists( $key, $options ) ? $options[ $key ] : $default; }
 // Mirrors WordPress: false both when the value is already identical and when
-// the write fails, which $fail_definitions_write simulates for the dataset.
+// the write fails, which $fail_writes simulates per option key.
 function update_option( $key, $value, $autoload = null ) {
-	global $options, $fail_definitions_write;
-	if ( $fail_definitions_write && \FazCookie\Includes\Cookie_Definitions::OPTION_KEY === $key ) {
+	global $options, $fail_writes;
+	if ( in_array( $key, $fail_writes, true ) ) {
 		return false;
 	}
 	if ( array_key_exists( $key, $options ) && $options[ $key ] === $value ) {
@@ -163,10 +163,10 @@ $options = array(
 	Definitions::OPTION_KEY => $legacy,
 	Definitions::META_KEY   => array( 'updated_at' => '2099-01-01 00:00:00', 'updated_at_gmt' => '2099-01-01 00:00:00', 'source' => Definitions::SOURCE_URL ),
 );
-$http_body              = json_encode( $good );
-$fail_definitions_write = true;
-$res                    = sig_defs()->update_definitions();
-$fail_definitions_write = false;
+$http_body   = json_encode( $good );
+$fail_writes = array( Definitions::OPTION_KEY );
+$res         = sig_defs()->update_definitions();
+$fail_writes = array();
 sig_check( false === $res['success'], 'a verified dataset that could not be saved is reported as a failure' );
 sig_check( ! isset( $options[ Definitions::META_KEY ]['verified'] ), 'and the unverified copy left in the database is not marked verified' );
 sig_check( false === sig_defs()->lookup( '_poisoned' ), 'so that copy stays unused' );
@@ -174,6 +174,60 @@ sig_check( false === sig_defs()->lookup( '_poisoned' ), 'so that copy stays unus
 $options = array( Definitions::OPTION_KEY => $good );
 $res     = sig_defs()->update_definitions();
 sig_check( true === $res['success'] && SIG_SCHEME === ( $options[ Definitions::META_KEY ]['verified'] ?? null ), 'a refresh that downloads the dataset already stored still succeeds' );
+
+// The metadata is what marks the stored copy as verified: if the dataset is
+// written but the metadata is not, a legacy copy's metadata stays in place and
+// the new dataset is not used, so the refresh must not report success.
+$fresh   = array( 'Fresh' => array( array( 'cookie' => '_faz_fresh_only', 'category' => 'Analytics' ) ) );
+$options = array(
+	Definitions::OPTION_KEY => $legacy,
+	Definitions::META_KEY   => array( 'updated_at' => '2099-01-01 00:00:00', 'updated_at_gmt' => '2099-01-01 00:00:00', 'source' => Definitions::SOURCE_URL ),
+);
+$legacy_meta = $options[ Definitions::META_KEY ];
+$http_body   = json_encode( $fresh );
+$fail_writes = array( Definitions::META_KEY );
+$res         = sig_defs()->update_definitions();
+$fail_writes = array();
+sig_check( false === $res['success'], 'a dataset whose metadata could not be saved is reported as a failure' );
+sig_check( $legacy_meta === $options[ Definitions::META_KEY ], 'and the legacy metadata is left as it was' );
+sig_check( false === sig_defs()->lookup( '_faz_fresh_only' ), 'so the copy it describes is not used' );
+
+echo "\n== Without Ed25519 support ==\n";
+
+// The suite's PHP has ext-sodium compiled in, so the verifier is pointed at a
+// function that does not exist; a fixture sodium_compat defines it.
+// Guarded so the suite fails on behaviour, not a fatal, against older code.
+if ( ! property_exists( Definitions::class, 'verify_function' ) ) {
+	sig_check( false, 'the verifier can be pointed at a missing sodium (property absent)' );
+} else {
+	$verify_fn = new ReflectionProperty( Definitions::class, 'verify_function' );
+	$verify_fn->setAccessible( true );
+	$verify_fn->setValue( null, 'faz_test_ocd_compat_verify_detached' );
+
+	$options     = array( Definitions::OPTION_KEY => $kept, Definitions::META_KEY => array( 'verified' => SIG_SCHEME, 'source' => Definitions::SOURCE_URL ) );
+	$before      = $options;
+	$http_body   = json_encode( $good );
+	$calls       = array();
+	$res         = sig_defs()->update_definitions();
+	sig_check( false === $res['success'] && false !== strpos( $res['message'], 'sodium' ), 'with neither ext-sodium nor sodium_compat the refresh is refused and says why' );
+	sig_check( $before === $options, 'and the stored dataset and metadata are unchanged' );
+	$sig_fetched = false;
+	foreach ( $calls as $call ) {
+		$sig_fetched = $sig_fetched || faz_test_ocd_is_signature_url( $call[0] );
+	}
+	sig_check( ! $sig_fetched, 'and the signature is not even requested' );
+
+	define( 'WPINC', 'fixtures/ocd-sodium-compat' );
+	$res = sig_defs()->update_definitions();
+	sig_check( function_exists( 'faz_test_ocd_compat_verify_detached' ), 'WordPress\'s bundled sodium_compat is loaded when ext-sodium is missing' );
+	sig_check( true === $res['success'] && isset( $options[ Definitions::OPTION_KEY ]['Google Analytics'] ), 'and a signed body is then verified and stored' );
+	$options[ Definitions::OPTION_KEY ] = $kept;
+	$sig_body = faz_test_ocd_sign( $http_body . ' ' );
+	$res      = sig_defs()->update_definitions();
+	$sig_body = null;
+	sig_check( false === $res['success'] && $kept === $options[ Definitions::OPTION_KEY ], 'and a stale signature is still refused through it' );
+	$verify_fn->setValue( null, 'sodium_crypto_sign_verify_detached' );
+}
 
 echo "\n== Necessary-category escalation guard ==\n";
 

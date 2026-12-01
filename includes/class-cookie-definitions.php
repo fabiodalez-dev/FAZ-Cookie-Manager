@@ -83,6 +83,18 @@ class Cookie_Definitions {
 	);
 
 	/**
+	 * Name of the Ed25519 detached-signature verifier.
+	 *
+	 * Always the sodium function in production. It is a property only so the
+	 * unit suite, whose PHP has ext-sodium compiled in, can name a function
+	 * that does not exist and exercise the sodium_compat fallback and the
+	 * refusal without Ed25519 support.
+	 *
+	 * @var string
+	 */
+	private static $verify_function = 'sodium_crypto_sign_verify_detached';
+
+	/**
 	 * Bundled snapshot shipped with the plugin for first-run lookups.
 	 */
 	const BUNDLED_DATA_FILE = 'includes/data/open-cookie-database.json';
@@ -262,24 +274,6 @@ class Cookie_Definitions {
 				'message' => __( 'Could not save the downloaded definitions. The existing definitions stay in use.', 'faz-cookie-manager' ),
 			);
 		}
-		update_option(
-			self::META_KEY,
-			array(
-				// Local time for display — every admin screen shows local — and
-				// the SAME instant in UTC for comparison. Storing only the local
-				// string forced the reader to guess the offset that was in force
-				// when it was written, which is unknowable across a DST change
-				// and is the ambiguity that made the comparison fragile. This is
-				// WordPress's own post_date / post_date_gmt convention.
-				'updated_at'     => current_time( 'mysql' ),
-				'updated_at_gmt' => current_time( 'mysql', true ),
-				'count'          => $total_cookies,
-				'source'         => self::SOURCE_URL,
-				'verified'       => self::VERIFIED_SCHEME,
-				'demoted'        => $demoted,
-			),
-			false // autoload=false, matches OPTION_KEY and keeps meta out of the autoload bucket
-		);
 
 		// Clear in-memory cache.
 		$this->lookup    = null;
@@ -288,12 +282,38 @@ class Cookie_Definitions {
 		// persists resolved name->category answers (misses included, stored as
 		// '') in faz_server_cookie_definition_map_v2 for an hour so the 2.5 MB
 		// dataset is not re-materialized on every render. That memo is derived
-		// from the option just overwritten, so leaving it in place would let a
+		// from the option just written, so leaving it in place would let a
 		// freshly downloaded database sit behind stale verdicts — including
 		// negative ones for names it can now classify — until the TTL expired.
 		// The catalogue-tier sibling faz_server_cookie_category_map is busted on
 		// every write to ITS source; this is the same rule applied to this one.
 		delete_transient( 'faz_server_cookie_definition_map_v2' );
+
+		$meta = array(
+			// Local time for display — every admin screen shows local — and
+			// the SAME instant in UTC for comparison. Storing only the local
+			// string forced the reader to guess the offset that was in force
+			// when it was written, which is unknowable across a DST change
+			// and is the ambiguity that made the comparison fragile. This is
+			// WordPress's own post_date / post_date_gmt convention.
+			'updated_at'     => current_time( 'mysql' ),
+			'updated_at_gmt' => current_time( 'mysql', true ),
+			'count'          => $total_cookies,
+			'source'         => self::SOURCE_URL,
+			'verified'       => self::VERIFIED_SCHEME,
+			'demoted'        => $demoted,
+		);
+		// The same rule for the metadata: it is what marks the dataset as
+		// verified, so a write that failed leaves the new copy unused (a legacy
+		// META_KEY without 'verified' keeps it on the bundle) and the admin
+		// must not be told the refresh succeeded.
+		if ( ! update_option( self::META_KEY, $meta, false ) && get_option( self::META_KEY ) !== $meta ) { // autoload=false, matches OPTION_KEY
+			return array(
+				'success' => false,
+				'count'   => 0,
+				'message' => __( 'Could not save the downloaded definitions. The existing definitions stay in use.', 'faz-cookie-manager' ),
+			);
+		}
 
 		return array(
 			'success' => true,
@@ -318,14 +338,15 @@ class Cookie_Definitions {
 	 *                     the reason the refresh is refused.
 	 */
 	private function verify_signature( $body ) {
-		if ( ! function_exists( 'sodium_crypto_sign_verify_detached' ) && defined( 'ABSPATH' ) && defined( 'WPINC' ) ) {
+		$verify = self::$verify_function;
+		if ( ! function_exists( $verify ) && defined( 'ABSPATH' ) && defined( 'WPINC' ) ) {
 			// WordPress 5.2+ bundles sodium_compat for hosts without ext-sodium.
 			$compat = ABSPATH . WPINC . '/sodium_compat/autoload.php';
 			if ( is_readable( $compat ) ) {
 				require_once $compat;
 			}
 		}
-		if ( ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
+		if ( ! function_exists( $verify ) ) {
 			return __( 'Cannot verify the download: this server has no Ed25519 support (PHP sodium). The existing definitions stay in use.', 'faz-cookie-manager' );
 		}
 
@@ -352,7 +373,7 @@ class Cookie_Definitions {
 				continue;
 			}
 			try {
-				if ( \sodium_crypto_sign_verify_detached( $signature, $body, $key ) ) {
+				if ( $verify( $signature, $body, $key ) ) {
 					return true;
 				}
 			} catch ( \Throwable $e ) {
