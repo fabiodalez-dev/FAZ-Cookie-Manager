@@ -131,7 +131,10 @@ if ( ! function_exists( 'faz_request_url_on_home' ) ) {
 		$request_uri = '/' . ltrim( (string) $request_uri, '/' );
 		$home        = faz_parse_url( home_url( '/' ) );
 		if ( ! is_array( $home ) || empty( $home['scheme'] ) || empty( $home['host'] ) ) {
-			return home_url( $request_uri );
+			// No origin to put in front of it: keep the request path as it is,
+			// root-relative. home_url( $request_uri ) here would bring back the
+			// doubled folder whenever home_url() has a path.
+			return $request_uri;
 		}
 		return $home['scheme'] . '://' . $home['host']
 			. ( empty( $home['port'] ) ? '' : ':' . (int) $home['port'] )
