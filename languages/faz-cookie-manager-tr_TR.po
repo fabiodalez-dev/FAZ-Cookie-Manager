@@ -2341,6 +2341,7 @@ msgstr "WooCommerce, Sourcebuster ile her ziyaretçinin nereden geldiğini kayde
 msgid "This update moved %d Sourcebuster cookie from Analytics to Marketing. It had been classified by a scan, not by anyone here."
 msgid_plural "This update moved %d Sourcebuster cookies from Analytics to Marketing. They had been classified by a scan, not by anyone here."
 msgstr[0] "Bu güncelleme %d Sourcebuster çerezini Analitik'ten Pazarlama'ya taşıdı. Sizin adınıza değil, bir tarama tarafından sınıflandırılmışlardı."
+msgstr[1] "Bu güncelleme %d Sourcebuster çerezini Analitik'ten Pazarlama'ya taşıdı. Sizin adınıza değil, bir tarama tarafından sınıflandırılmışlardı."
 
 #. translators: %d: number of cookies left in the category an administrator chose.
 #: admin/class-admin.php:2761
@@ -2348,6 +2349,7 @@ msgstr[0] "Bu güncelleme %d Sourcebuster çerezini Analitik'ten Pazarlama'ya ta
 msgid "%d Sourcebuster cookie was saved or imported in another category, so it was left as it is. WooCommerce asks for marketing consent for Sourcebuster, and FAZ removes a cookie whose category the visitor has not accepted: check that its category in the cookie list is the one you intend."
 msgid_plural "%d Sourcebuster cookies were saved or imported in another category, so they were left as they are. WooCommerce asks for marketing consent for Sourcebuster, and FAZ removes a cookie whose category the visitor has not accepted: check that their category in the cookie list is the one you intend."
 msgstr[0] "%d Sourcebuster çerezi başka kategorinin içine kaydedilmiş veya içe aktarılmıştı; olduğu gibi bırakıldı. WooCommerce Sourcebuster için pazarlama onayı ister ve FAZ, ziyaretçinin kabul etmediği kategorideki bir çerezi kaldırır: çerez listesinde kategorisinin niyet ettiğiniz kategori olduğunu kontrol edin."
+msgstr[1] "%d Sourcebuster çerezi başka kategorinin içine kaydedilmiş veya içe aktarılmıştı; olduğu gibi bırakıldı. WooCommerce Sourcebuster için pazarlama onayı ister ve FAZ, ziyaretçinin kabul etmediği kategorideki bir çerezi kaldırır: çerez listesinde kategorisinin niyet ettiğiniz kategori olduğunu kontrol edin."
 
 #: admin/class-admin.php:2774
 msgid "Open the cookie list"
@@ -6707,6 +6709,7 @@ msgstr "Kontrol edilmedi. Yüzen bileşen vazgeçme yolunu sağladığı için k
 msgid "Verified on %1$s page, %2$s ago. The revisit widget is no longer forced on."
 msgid_plural "Verified on %1$s pages, %2$s ago. The revisit widget is no longer forced on."
 msgstr[0] "%1$s sayfada doğrulandı, %2$s önce. Yeniden ziyaret bileşeni artık zorla açık değil."
+msgstr[1] "%1$s sayfada doğrulandı, %2$s önce. Yeniden ziyaret bileşeni artık zorla açık değil."
 
 #: admin/views/settings.php:144
 msgid "The last check passed, but it is too old to rely on — a template edit could have removed the link since. The revisit widget is forced on again until you check once more."
@@ -7920,6 +7923,7 @@ msgstr "FAZ Cookie Manager'ın %1$s kopyası kurulu: %2$s. Bir tane tutun: yaln�
 msgid "%s generated file is empty on disk; the next page view rewrites it, then purge any CDN or server cache of wp-content/uploads/faz-cookie-manager/assets/."
 msgid_plural "%s generated files are empty on disk; the next page views rewrite them, then purge any CDN or server cache of wp-content/uploads/faz-cookie-manager/assets/."
 msgstr[0] "Oluşturulan dosya diskte boş: %s — bir sonraki sayfa görüntüleme yeniden yazar, ardından wp-content/uploads/faz-cookie-manager/assets/ dizininin CDN veya sunucu önbelleğini temizleyin."
+msgstr[1] "Oluşturulan dosya diskte boş: %s — bir sonraki sayfa görüntüleme yeniden yazar, ardından wp-content/uploads/faz-cookie-manager/assets/ dizininin CDN veya sunucu önbelleğini temizleyin."
 
 #. translators: %s: HTTP status code.
 #: admin/views/system-status.php:221
@@ -8051,6 +8055,7 @@ msgstr "Onay Kayıtları Reddedildi"
 msgid "%1$s in the last %2$s days — a consent decision that was not recorded."
 msgid_plural "%1$s in the last %2$s days — consent decisions that were not recorded."
 msgstr[0] "Son %2$s günde %1$s — kaydedilemeyen onay kararları."
+msgstr[1] "Son %2$s günde %1$s — kaydedilemeyen onay kararları."
 
 #. translators: %s: human-readable time difference, e.g. "3 hours".
 #: admin/views/system-status.php:340
@@ -9490,6 +9495,7 @@ msgstr "Onay geçmişi silinemedi. Lütfen bu talebi yeniden deneyin."
 msgid "Erased the personal data in %d FAZ Cookie Manager privacy request. A dated record of the request itself — the right invoked and the date, with no name, address or message — is kept to demonstrate compliance (GDPR Art. 5(2) accountability, Art. 17(3)(b)-(e)), the same position WordPress takes by keeping its own privacy-request records."
 msgid_plural "Erased the personal data in %d FAZ Cookie Manager privacy requests. A dated record of each request itself — the right invoked and the date, with no name, address or message — is kept to demonstrate compliance (GDPR Art. 5(2) accountability, Art. 17(3)(b)-(e)), the same position WordPress takes by keeping its own privacy-request records."
 msgstr[0] "%d FAZ Cookie Manager gizlilik talebindeki kişisel veriler silindi. Talebin kendisinin tarihli kaydı — kullanılan hak ve tarih, ad, adres veya ileti olmadan — uyumu göstermek üzere tutulur (GDPR Md. 5(2) hesap verebilirlik, Md. 17(3)(b)-(e)); WordPress'in kendi gizlilik-talebi kayıtlarını tuttuğu konumla aynıdır."
+msgstr[1] "%d FAZ Cookie Manager gizlilik talebindeki kişisel veriler silindi. Talebin kendisinin tarihli kaydı — kullanılan hak ve tarih, ad, adres veya ileti olmadan — uyumu göstermek üzere tutulur (GDPR Md. 5(2) hesap verebilirlik, Md. 17(3)(b)-(e)); WordPress'in kendi gizlilik-talebi kayıtlarını tuttuğu konumla aynıdır."
 
 #. translators: %d: number of erased privacy requests that had not been answered yet.
 #: includes/class-utils.php:2142
@@ -9497,6 +9503,7 @@ msgstr[0] "%d FAZ Cookie Manager gizlilik talebindeki kişisel veriler silindi. 
 msgid "%d of those requests had not been answered yet: an erasure matches the email address rather than a single request, so every stored request from this address was erased — including rights that were still awaiting a reply."
 msgid_plural "%d of those requests had not been answered yet: an erasure matches the email address rather than a single request, so every stored request from this address was erased — including rights that were still awaiting a reply."
 msgstr[0] "Bunlardan %d tanesi henüz cevaplanmamıştı: bir silme, e-posta adresiyle eşleşir; tek bir taleple değil; bu yüzden bu adresten saklanan her talep, hâlâ yanıt bekleyen haklar dâhil, silindi."
+msgstr[1] "Bunlardan %d tanesi henüz cevaplanmamıştı: bir silme, e-posta adresiyle eşleşir; tek bir taleple değil; bu yüzden bu adresten saklanan her talep, hâlâ yanıt bekleyen haklar dâhil, silindi."
 
 #. translators: %d: number of privacy-request records deleted.
 #: includes/class-utils.php:2154
@@ -9504,6 +9511,7 @@ msgstr[0] "Bunlardan %d tanesi henüz cevaplanmamıştı: bir silme, e-posta adr
 msgid "Deleted %d FAZ Cookie Manager privacy request."
 msgid_plural "Deleted %d FAZ Cookie Manager privacy requests."
 msgstr[0] "%d FAZ Cookie Manager gizlilik talebi silindi."
+msgstr[1] "%d FAZ Cookie Manager gizlilik talebi silindi."
 
 #. translators: %d: number of meta entries that had script fields stripped during import.
 #: includes/class-wp-cli-commands.php:415
@@ -9511,6 +9519,7 @@ msgstr[0] "%d FAZ Cookie Manager gizlilik talebi silindi."
 msgid "Script meta field(s) (opt_in_script/opt_out_script) were stripped from %d imported entry because the current user lacks the unfiltered_html capability. Re-run as a super-admin to preserve script fields."
 msgid_plural "Script meta field(s) (opt_in_script/opt_out_script) were stripped from %d imported entries because the current user lacks the unfiltered_html capability. Re-run as a super-admin to preserve script fields."
 msgstr[0] "Betik meta alanları (opt_in_script/opt_out_script), unfiltered_html yetkisi olmayan kullanıcı nedeniyle %d içe aktarılan kayıttan ayıklandı. Betik alanlarını korumak için super-admin olarak yeniden çalıştırın."
+msgstr[1] "Betik meta alanları (opt_in_script/opt_out_script), unfiltered_html yetkisi olmayan kullanıcı nedeniyle %d içe aktarılan kayıttan ayıklandı. Betik alanlarını korumak için super-admin olarak yeniden çalıştırın."
 
 #: includes/blocks/editor.js:29
 msgid "Columns"
