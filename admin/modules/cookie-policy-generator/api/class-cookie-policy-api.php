@@ -308,7 +308,10 @@ class Cookie_Policy_Api {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a bundled template from disk.
 		$scaffold = (string) file_get_contents( $path );
-		$scaffold = Template_Translations::apply( $jurisdiction, $template_lang, $scaffold );
+		// Keep $lang (the requested locale) for gettext and section overrides so
+		// languages without a bundled .md file still receive installed .mo
+		// translations and match the anchors used by the renderer.
+		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $scaffold );
 
 		$settings = array_replace_recursive( $this->default_settings(), (array) get_option( self::OPTION, array() ) );
 

@@ -552,7 +552,7 @@ To exercise these rights, you may send an application containing the information
 		_x(
 			'## 9. How to manage your cookie preferences
 
-- On your first visit you can open the cookie management panel from the banner; the "Accept All" and "Reject All" options are equally visible.
+- On your first visit you can open the cookie management panel from the banner. If the banner uses the KVKK preset, the "Accept All" and "Reject All" options are equally visible.
 - You can reopen the panel at any time via the cookie icon at the bottom of each page or the "Cookie preferences" link.
 - You cannot refuse strictly necessary cookies, but you can block or delete cookies in your browser settings (for example, in Chrome: Settings → Privacy and security → Cookies and other site data). Blocking cookies may affect the operation of some features of the site.
 - You can withdraw your consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal.',

@@ -298,26 +298,22 @@ class Renderer {
 		// The empty-result branch below still handles a legitimate empty
 		// template file.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a plugin-shipped Markdown template, not user content.
-		$scaffold = (string) file_get_contents( $template_path );
-		if ( '' === $scaffold ) {
+		$raw_scaffold = (string) file_get_contents( $template_path );
+		if ( '' === $raw_scaffold ) {
 			return self::no_template_notice( $jurisdiction, $lang );
 		}
-		// Use the language of the template that was actually picked so the
-		// body, date line, cookie table, disclaimer and <article lang> stay
-		// consistent when a requested locale falls back (e.g. it -> en).
-		$requested_lang = $lang;
-		$resolved_lang  = basename( $template_path, '.md' );
-		if ( '' !== $resolved_lang ) {
+		// Apply gettext and admin overrides using the requested language first so
+		// languages without a bundled .md file still receive installed .mo
+		// translations and matching override anchors. If neither gettext nor
+		// overrides changed the fallback template, switch $lang to the resolved
+		// template's language so the date line, cookie table, disclaimer and
+		// <article lang> match the text visitors actually read.
+		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $raw_scaffold, $doc );
+		$scaffold = Section_Overrides::apply( $jurisdiction, $lang, $scaffold, $settings );
+		$resolved_lang = basename( $template_path, '.md' );
+		if ( '' !== $resolved_lang && $resolved_lang !== $lang && $scaffold === $raw_scaffold ) {
 			$lang = $resolved_lang;
 		}
-		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $scaffold, $doc );
-
-		// Administrator-authored sections win over both the bundled template and
-		// any translation: an explicit editorial decision is the most specific
-		// source there is. Applied here — after gettext, before substitution —
-		// so custom text still gets placeholders resolved and passes through the
-		// same escaping as shipped text, with no second sanitisation path.
-		$scaffold = Section_Overrides::apply( $jurisdiction, $requested_lang, $scaffold, $settings );
 
 		// FR-03 step 5: build data.
 		$data = $doc->build_data( $settings, $jurisdiction, $lang );
@@ -608,7 +604,6 @@ class Renderer {
 			'COMPANY_ADDRESS'        => esc_html( self::scalar_string( $company['address'] ?? '' ) ),
 			'COMPANY_EMAIL'          => esc_html( self::scalar_string( $company['email'] ?? '' ) ),
 			'COMPANY_REGISTRY'       => esc_html( self::scalar_string( $company['registry'] ?? '' ) ),
-			'COMPANY_REPRESENTATIVE' => esc_html( self::scalar_string( $company['representative'] ?? '' ) ),
 			'DPO_EMAIL'              => esc_html( self::scalar_string( $dpo['email'] ?? '' ) ),
 			'DPO_NAME'               => esc_html( self::scalar_string( $dpo['name'] ?? '' ) ),
 			'COOKIE_CATEGORIES'      => self::build_cookie_list_html( $lang, $jurisdiction ),
@@ -621,6 +616,11 @@ class Renderer {
 			'LANGUAGE_NAME'          => esc_html( self::language_display_name( $lang, $lang ) ),
 			'OFFICIAL_RESOURCES_URL' => esc_url( self::official_resources_url( $jurisdiction ) ),
 		);
+
+		$representative = self::scalar_string( $company['representative'] ?? '' );
+		if ( 'turkey-kvkk' === $jurisdiction || '' !== $representative ) {
+			$data['COMPANY_REPRESENTATIVE'] = esc_html( $representative );
+		}
 
 		// FR-07 accountability: fold a compact fingerprint of the flagged
 		// third-country-transfer data into the substitution data so the policy

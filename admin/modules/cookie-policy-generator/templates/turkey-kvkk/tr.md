@@ -75,7 +75,7 @@ Bu haklarınızı kullanmak için; kimliğinizi tespit edici gerekli bilgileri v
 
 ## 9. Çerez tercihlerini nasıl yönetebilirsiniz
 
-- Sitemizi ilk ziyaretinizde gösterilen banner üzerinden çerez yönetim panelini açabilirsiniz; "Tümünü Kabul Et" ve "Tümünü Reddet" seçenekleri eşit görünürlüktedir.
+- Sitemizi ilk ziyaretinizde gösterilen banner üzerinden çerez yönetim panelini açabilirsiniz. Banner'da KVKK ön ayarı kullanılıyorsa "Tümünü Kabul Et" ve "Tümünü Reddet" seçenekleri eşit görünürlüktedir.
 - Dilerseniz her sayfanın altındaki çerez simgesinden veya "Çerez tercihleri" bağlantısından paneli istediğinizde yeniden açabilirsiniz.
 - Zorunlu çerezleri reddedemezsiniz; ancak tarayıcı ayarlarınızı değiştirerek çerezleri engelleyebilir veya silebilirsiniz. (Örneğin Chrome'da: Ayarlar → Gizlilik ve güvenlik → Çerezler ve diğer site verileri.) Çerezleri engellemek, sitenin bazı özelliklerinin çalışmasını etkileyebilir.
 - Onayınızı her zaman geri alabilirsiniz; geri alma ileriye dönük etkilidir, önceki işlemenin hukuka uygunluğunu etkilemez.
