@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.12.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-21T09:44:56+00:00\n"
+"POT-Creation-Date: 2026-12-01T11:57:33+00:00\n"
 "PO-Revision-Date: 2026-04-20 00:00+0200\n"
 "Last-Translator: \n"
 "Language-Team: Croatian\n"
@@ -3568,9 +3568,9 @@ msgstr "Popis kolačića u ovoj kategoriji."
 msgid "You do not have permission to use this endpoint."
 msgstr "Nemate dopuštenje za korištenje ove krajnje točke."
 
-#: admin/modules/cookies/api/class-cookie-scraper.php:135
-msgid "Failed to update cookie definitions. Check server logs for details."
-msgstr "Ažuriranje definicija kolačića nije uspjelo. Provjerite poslužiteljske zapise za detalje."
+#: admin/modules/cookies/api/class-cookie-scraper.php:138
+msgid "Failed to update cookie definitions."
+msgstr "Ažuriranje definicija kolačića nije uspjelo."
 
 #: admin/modules/cookies/api/class-cookies-api.php:389
 msgid "A service id is required."
@@ -6785,8 +6785,8 @@ msgid "Update cookie definitions weekly"
 msgstr ""
 
 #: admin/views/settings.php:473
-msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. A failed download keeps the existing definitions."
-msgstr ""
+msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. Each download must carry a valid signature, and a failed or unsigned download keeps the existing definitions."
+msgstr "Neobavezno: jednom tjedno preuzima Open Cookie Database s raw.githubusercontent.com. Isključeno prema zadanim postavkama. Bez ove opcije priložena baza ažurira se s verzijama dodatka. Svako preuzimanje mora imati valjan potpis; neuspjelo ili nepotpisano preuzimanje zadržava postojeće definicije."
 
 #: admin/views/settings.php:476
 msgid "Scan Frequency"
@@ -8252,24 +8252,47 @@ msgid "FAZ Cookie Manager — Consent Logs & Privacy Requests"
 msgstr "FAZ Cookie Manager — zapisi privola i zahtjevi za privatnost"
 
 #. translators: %d: HTTP status code returned by GitHub.
-#: includes/class-cookie-definitions.php:170
+#: includes/class-cookie-definitions.php:212
 #, php-format
 msgid "HTTP %d from GitHub"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:182
+#: includes/class-cookie-definitions.php:222
+#: includes/class-cookie-definitions.php:243
 msgid "Invalid JSON or empty dataset"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:188
+#: includes/class-cookie-definitions.php:249
 msgid "No valid cookie definitions in response"
 msgstr ""
 
+#. translators: 1: number of cookie definitions downloaded, 2: number of them moved out of the Necessary category.
+#: includes/class-cookie-definitions.php:295
+#, php-format
+msgid "Downloaded %1$d cookie definitions (%2$d marked necessary by the download but not by the bundled database were left uncategorized)"
+msgstr "Preuzeto %1$d definicija kolačića (%2$d koje preuzimanje označava nužnima, a priložena baza ne, ostavljeno je bez kategorije)"
+
 #. translators: %d: number of cookie definitions downloaded.
-#: includes/class-cookie-definitions.php:228
+#: includes/class-cookie-definitions.php:300
 #, php-format
 msgid "Downloaded %d cookie definitions"
 msgstr ""
+
+#: includes/class-cookie-definitions.php:320
+msgid "Cannot verify the download: this server has no Ed25519 support (PHP sodium). The bundled definitions stay in use."
+msgstr "Preuzimanje nije moguće provjeriti: ovaj poslužitelj ne podržava Ed25519 (PHP sodium). Priložene definicije ostaju u upotrebi."
+
+#: includes/class-cookie-definitions.php:332
+msgid "The definitions signature could not be downloaded. The existing definitions stay in use."
+msgstr "Potpis definicija nije moguće preuzeti. Postojeće definicije ostaju u upotrebi."
+
+#: includes/class-cookie-definitions.php:337
+msgid "The definitions signature is malformed. The existing definitions stay in use."
+msgstr "Potpis definicija je neispravan. Postojeće definicije ostaju u upotrebi."
+
+#: includes/class-cookie-definitions.php:354
+msgid "The downloaded definitions do not match their signature. The existing definitions stay in use."
+msgstr "Preuzete definicije ne odgovaraju svom potpisu. Postojeće definicije ostaju u upotrebi."
 
 #: includes/class-cookie-policy-shortcode.php:71
 msgid "What Are Cookies"
@@ -9279,6 +9302,9 @@ msgstr "Gumb"
 #: includes/blocks/editor.js:105
 msgid "Link"
 msgstr "Poveznica"
+
+#~ msgid "Failed to update cookie definitions. Check server logs for details."
+#~ msgstr "Ažuriranje definicija kolačića nije uspjelo. Provjerite poslužiteljske zapise za detalje."
 
 #~ msgid "PharData extension is required to extract the database."
 #~ msgstr "Za raspakiravanje baze podataka potrebna je ekstenzija PharData."

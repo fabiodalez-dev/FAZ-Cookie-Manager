@@ -26,10 +26,10 @@ $http_body    = '';
 $http_calls   = array();
 function get_option( $key, $default = false ) { global $options; return array_key_exists( $key, $options ) ? $options[ $key ] : $default; }
 function update_option( $key, $value, $autoload = null ) { global $options; $options[ $key ] = $value; return true; }
-function wp_remote_get( $url, $args = array() ) { global $http_calls; $http_calls[] = array( $url, $args ); return array(); }
+function wp_remote_get( $url, $args = array() ) { global $http_calls; $http_calls[] = array( $url, $args ); return array( 'url' => $url ); }
 function is_wp_error( $r ) { return false; }
 function wp_remote_retrieve_response_code( $r ) { return 200; }
-function wp_remote_retrieve_body( $r ) { global $http_body; return $http_body; }
+function wp_remote_retrieve_body( $r ) { global $http_body; return faz_test_ocd_is_signature_url( $r['url'] ) ? faz_test_ocd_sign( $http_body ) : $http_body; }
 function current_time( $format, $gmt = false ) { return '2026-11-16 12:00:00'; }
 function delete_transient( $key ) { return true; }
 function __( $text, $domain = 'default' ) { return $text; }
@@ -39,6 +39,8 @@ function sanitize_text_field( $v ) { return trim( (string) $v ); }
 $root = dirname( __DIR__, 2 );
 require_once $root . '/includes/class-cookie-definitions.php';
 require_once $root . '/includes/class-gvl.php';
+require_once __DIR__ . '/helpers/ocd-test-signing.php';
+faz_test_ocd_pin_key();
 use FazCookie\Includes\Cookie_Definitions as Definitions;
 use FazCookie\Includes\Gvl;
 

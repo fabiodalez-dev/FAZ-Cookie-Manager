@@ -13,16 +13,19 @@ function update_option( $key, $value, $autoload = null ) { global $options; $opt
 function wp_next_scheduled( $hook ) { global $events; return $events[$hook] ?? false; }
 function wp_schedule_event( $when, $frequency, $hook ) { global $events; $events[$hook] = $when; return true; }
 function wp_clear_scheduled_hook( $hook ) { global $events; unset( $events[$hook] ); }
-function wp_remote_get( $url, $args ) { global $requests; ++$requests; return array(); }
+function wp_remote_get( $url, $args ) { global $requests; ++$requests; return array( 'url' => $url ); }
 function is_wp_error( $response ) { return false; }
-function wp_remote_retrieve_response_code( $response ) { global $http_code; return $http_code; }
-function wp_remote_retrieve_body( $response ) { global $body; return $body; }
+function wp_remote_retrieve_response_code( $response ) { global $http_code; return faz_test_ocd_is_signature_url( $response['url'] ) ? 200 : $http_code; }
+// The signature file is served signed with the test key pinned below (#291).
+function wp_remote_retrieve_body( $response ) { global $body; return faz_test_ocd_is_signature_url( $response['url'] ) ? faz_test_ocd_sign( $body ) : $body; }
 function current_time( $format, $gmt = false ) { return '2026-09-16 12:00:00'; }
 function delete_transient( $key ) { return true; }
 // Refresh-path messages are wrapped in __() so they are translatable at the
 // source (F024); this harness has no i18n runtime, so echo the string back.
 function __( $text, $domain = 'default' ) { return $text; }
 require_once dirname( __DIR__, 2 ) . '/includes/class-cookie-definitions.php';
+require_once __DIR__ . '/helpers/ocd-test-signing.php';
+faz_test_ocd_pin_key();
 use FazCookie\Includes\Cookie_Definitions as Definitions;
 $failed = 0;
 $passed = 0;
@@ -97,7 +100,7 @@ check_refresh(
 
 // Previously stored malformed rows are ignored safely rather than crashing a lookup.
 $options[Definitions::OPTION_KEY] = array( 'mixed' => array( array( 'cookie' => '_good', 'category' => 'Analytics' ), array( 'cookie' => array( '_bad' ) ), array( 'cookie' => '_bad_category', 'category' => array() ) ) );
-$options[Definitions::META_KEY] = array( 'updated_at' => '2099-01-01 00:00:00', 'updated_at_gmt' => '2099-01-01 00:00:00' );
+$options[Definitions::META_KEY] = array( 'updated_at' => '2099-01-01 00:00:00', 'updated_at_gmt' => '2099-01-01 00:00:00', 'verified' => Definitions::VERIFIED_SCHEME );
 $instance = Definitions::get_instance();
 foreach ( array( 'lookup', 'wildcards' ) as $field ) {
 	$property = new ReflectionProperty( Definitions::class, $field );

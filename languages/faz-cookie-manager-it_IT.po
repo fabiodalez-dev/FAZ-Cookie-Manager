@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.26.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-21T09:44:56+00:00\n"
+"POT-Creation-Date: 2026-12-01T11:57:33+00:00\n"
 "PO-Revision-Date: 2026-07-31 20:48+0200\n"
 "Last-Translator: Fabio D'Alessandro\n"
 "Language-Team: Italian\n"
@@ -3565,9 +3565,9 @@ msgstr "Elenco dei cookie in questa categoria."
 msgid "You do not have permission to use this endpoint."
 msgstr "Non si dispone dell'autorizzazione per utilizzare questo endpoint."
 
-#: admin/modules/cookies/api/class-cookie-scraper.php:135
-msgid "Failed to update cookie definitions. Check server logs for details."
-msgstr "Aggiornamento delle definizioni cookie non riuscito. Controllare i log del server per i dettagli."
+#: admin/modules/cookies/api/class-cookie-scraper.php:138
+msgid "Failed to update cookie definitions."
+msgstr "Aggiornamento delle definizioni cookie non riuscito."
 
 #: admin/modules/cookies/api/class-cookies-api.php:389
 msgid "A service id is required."
@@ -6771,8 +6771,8 @@ msgid "Update cookie definitions weekly"
 msgstr "Aggiorna le definizioni dei cookie ogni settimana"
 
 #: admin/views/settings.php:473
-msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. A failed download keeps the existing definitions."
-msgstr "Facoltativo: scarica Open Cookie Database da raw.githubusercontent.com una volta alla settimana. Disattivato per default. Senza questa opzione, il database incluso viene aggiornato con le nuove versioni del plugin. Se il download fallisce, le definizioni esistenti vengono conservate."
+msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. Each download must carry a valid signature, and a failed or unsigned download keeps the existing definitions."
+msgstr "Facoltativo: scarica Open Cookie Database da raw.githubusercontent.com una volta alla settimana. Disattivato per default. Senza questa opzione, il database incluso viene aggiornato con le nuove versioni del plugin. Ogni download deve avere una firma valida; se il download fallisce o non è firmato, le definizioni esistenti vengono conservate."
 
 #: admin/views/settings.php:476
 msgid "Scan Frequency"
@@ -8236,24 +8236,47 @@ msgid "FAZ Cookie Manager — Consent Logs & Privacy Requests"
 msgstr "FAZ Cookie Manager — Registri consensi e richieste privacy"
 
 #. translators: %d: HTTP status code returned by GitHub.
-#: includes/class-cookie-definitions.php:170
+#: includes/class-cookie-definitions.php:212
 #, php-format
 msgid "HTTP %d from GitHub"
 msgstr "HTTP %d da GitHub"
 
-#: includes/class-cookie-definitions.php:182
+#: includes/class-cookie-definitions.php:222
+#: includes/class-cookie-definitions.php:243
 msgid "Invalid JSON or empty dataset"
 msgstr "JSON non valido o insieme di dati vuoto"
 
-#: includes/class-cookie-definitions.php:188
+#: includes/class-cookie-definitions.php:249
 msgid "No valid cookie definitions in response"
 msgstr "Nessuna definizione di cookie valida nella risposta"
 
+#. translators: 1: number of cookie definitions downloaded, 2: number of them moved out of the Necessary category.
+#: includes/class-cookie-definitions.php:295
+#, php-format
+msgid "Downloaded %1$d cookie definitions (%2$d marked necessary by the download but not by the bundled database were left uncategorized)"
+msgstr "Scaricate %1$d definizioni cookie (%2$d indicate come necessarie dal download ma non dal database incluso sono state lasciate senza categoria)"
+
 #. translators: %d: number of cookie definitions downloaded.
-#: includes/class-cookie-definitions.php:228
+#: includes/class-cookie-definitions.php:300
 #, php-format
 msgid "Downloaded %d cookie definitions"
 msgstr "Scaricate %d definizioni di cookie"
+
+#: includes/class-cookie-definitions.php:320
+msgid "Cannot verify the download: this server has no Ed25519 support (PHP sodium). The bundled definitions stay in use."
+msgstr "Impossibile verificare il download: questo server non supporta Ed25519 (PHP sodium). Restano in uso le definizioni incluse."
+
+#: includes/class-cookie-definitions.php:332
+msgid "The definitions signature could not be downloaded. The existing definitions stay in use."
+msgstr "Impossibile scaricare la firma delle definizioni. Restano in uso le definizioni esistenti."
+
+#: includes/class-cookie-definitions.php:337
+msgid "The definitions signature is malformed. The existing definitions stay in use."
+msgstr "La firma delle definizioni non è valida. Restano in uso le definizioni esistenti."
+
+#: includes/class-cookie-definitions.php:354
+msgid "The downloaded definitions do not match their signature. The existing definitions stay in use."
+msgstr "Le definizioni scaricate non corrispondono alla loro firma. Restano in uso le definizioni esistenti."
 
 #: includes/class-cookie-policy-shortcode.php:71
 msgid "What Are Cookies"
@@ -9285,6 +9308,12 @@ msgstr "Pulsante"
 #: includes/blocks/editor.js:105
 msgid "Link"
 msgstr "Collegamento"
+
+#~ msgid "Failed to update cookie definitions. Check server logs for details."
+#~ msgstr "Aggiornamento delle definizioni cookie non riuscito. Controllare i log del server per i dettagli."
+
+#~ msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. A failed download keeps the existing definitions."
+#~ msgstr "Facoltativo: scarica Open Cookie Database da raw.githubusercontent.com una volta alla settimana. Disattivato per default. Senza questa opzione, il database incluso viene aggiornato con le nuove versioni del plugin. Se il download fallisce, le definizioni esistenti vengono conservate."
 
 #~ msgid "PharData extension is required to extract the database."
 #~ msgstr "L'estensione PharData è necessaria per estrarre il database."

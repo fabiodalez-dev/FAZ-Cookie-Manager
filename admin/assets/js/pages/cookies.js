@@ -2176,10 +2176,16 @@
 				FAZ.notify(result.message || fazI18n('cookies.definitionsFailed', 'Update failed.'), 'error');
 				if (el) el.textContent = fazI18n('cookies.definitionsFailed', 'Update failed.') + ': ' + (result.message || 'unknown error');
 			}
-		}).catch(function () {
+		}).catch(function (err) {
 			FAZ.btnLoading(btn, false);
-			FAZ.notify(fazI18n('cookies.definitionsFailed', 'Update failed.'), 'error');
-			if (el) el.textContent = fazI18n('cookies.definitionsNetworkFailed', 'Update failed. Check your network connection.');
+			// A refusal from the server (bad signature, HTTP error from GitHub)
+			// arrives here as a WP_Error with its reason; only a request that
+			// never got an answer is a network problem.
+			var reason = err && err.code && err.message ? err.message : '';
+			FAZ.notify(reason || fazI18n('cookies.definitionsFailed', 'Update failed.'), 'error');
+			if (el) el.textContent = reason
+				? fazI18n('cookies.definitionsFailed', 'Update failed.') + ': ' + reason
+				: fazI18n('cookies.definitionsNetworkFailed', 'Update failed. Check your network connection.');
 		});
 	}
 
