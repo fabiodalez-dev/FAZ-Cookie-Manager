@@ -7,6 +7,7 @@ This Cookie Notice has been prepared by **{{COMPANY_NAME}}** ("we", "us", the "d
 ## 1. Identity of the data controller
 
 - **Data controller:** {{COMPANY_NAME}}
+- **Data controller representative:** {{COMPANY_REPRESENTATIVE}}
 - **Address:** {{COMPANY_ADDRESS}}
 - **Email / application address:** {{COMPANY_EMAIL}}
 - **Registry / Tax ID:** {{COMPANY_REGISTRY}}
@@ -16,8 +17,8 @@ This Cookie Notice has been prepared by **{{COMPANY_NAME}}** ("we", "us", the "d
 Personal data obtained through the cookies and similar technologies (pixel tags, gifs, localStorage) on our website — identity, contact, customer transaction, marketing, transaction security and online identifier data — are processed, depending on the cookie type, for the purposes and under the legal grounds set out in Article 5 of the Law:
 
 - **Strictly necessary cookies** — cookies required for displaying the site and for the proper functioning of the online services offered (e.g. session management, security, and remembering your consent choices). Legal ground: Article 5(2)(c) — processing is necessary for the establishment or performance of a contract, provided it is directly related to the contract and the personal data of the parties is processed — and Article 5(2)(f) — legitimate interest of the data controller. Your consent is not sought for these cookies and they cannot be refused; disabling them breaks the basic functions of the site.
-- **Functional cookies** — used to save your choices (language, region, appearance) and to personalise the site for you. Legal ground: Article 5(2)(f) (legitimate interest) and Article 5(2)(c) where you have explicitly requested the information society service concerned; your explicit consent (Article 5(1)) where you have not requested it, and for third-party functional cookies.
-- **Analytics / measurement cookies** — used to measure visitor numbers and site traffic for general, statistical purposes that do not significantly affect your privacy. Legal ground: Article 5(2)(f) for first-party statistical measurement; your explicit consent (Article 5(1)) for third-party analytics cookies and where you have not explicitly requested the service.
+- **Functional cookies** — used to save your choices (language, region, appearance) and to personalise the site for you. Legal ground: your explicit consent (Article 5(1)). These cookies are not set without your consent.
+- **Analytics / measurement cookies** — used to measure visitor numbers and site traffic for general, statistical purposes. Legal ground: your explicit consent (Article 5(1)). These cookies are not set without your consent.
 - **Marketing / advertising / targeting cookies** — used to present you with personalised product and service promotions based on your viewing history and visitor profile, and to measure the effectiveness of advertising campaigns; includes profiling and behavioural advertising. Legal ground: your explicit consent only (Article 5(1)). These cookies are never set without your consent.
 
 ## 3. Cookies used
@@ -70,11 +71,11 @@ As a data subject, you have the following rights under Article 11 of the Law:
 - to object to the emergence of a result against you that is based exclusively on automated processing carried out through automatic systems;
 - to claim compensation for damages arising from the unlawful processing of your personal data.
 
-To exercise these rights, you may send an application containing the information required to identify you and clearly stating the right you invoke, by e-mail to **{{COMPANY_EMAIL}}** or by post to **{{COMPANY_ADDRESS}}**, fill in our form, or send it via registered electronic mail (KEP) or with a secure electronic signature. Your applications will be concluded as soon as possible and within thirty (30) days at the latest; if the transaction requires an additional cost, a fee may be charged according to the tariff set by the Personal Data Protection Board. In case your request is rejected, the response is found insufficient, or is not answered in time, you retain the right to lodge a complaint with the Board (the Personal Data Protection Authority) and to seek judicial review of Board decisions ({{OFFICIAL_RESOURCES_URL}}).
+To exercise these rights, you may send an application containing the information required to identify you and clearly stating the right you invoke, by e-mail to **{{COMPANY_EMAIL}}** or by post to **{{COMPANY_ADDRESS}}**. Your applications will be concluded free of charge, as soon as possible and within thirty (30) days at the latest; if the transaction requires an additional cost, a fee may be charged according to the tariff set by the Personal Data Protection Board. In case your request is rejected, the response is found insufficient, or is not answered in time, you retain the right to lodge a complaint with the Board (the Personal Data Protection Authority) and to seek judicial review of Board decisions ({{OFFICIAL_RESOURCES_URL}}).
 
 ## 9. How to manage your cookie preferences
 
-- On your first visit you can open the cookie management panel by tapping **Manage Preferences** on the banner; the "Accept All" and "Reject All" options are equally visible.
+- On your first visit you can open the cookie management panel from the banner; the "Accept All" and "Reject All" options are equally visible.
 - You can reopen the panel at any time via the cookie icon at the bottom of each page or the "Cookie preferences" link.
 - You cannot refuse strictly necessary cookies, but you can block or delete cookies in your browser settings (for example, in Chrome: Settings → Privacy and security → Cookies and other site data). Blocking cookies may affect the operation of some features of the site.
 - You can withdraw your consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal.

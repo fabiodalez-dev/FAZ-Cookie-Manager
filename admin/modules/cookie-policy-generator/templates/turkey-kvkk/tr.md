@@ -7,6 +7,7 @@ Bu Çerez Aydınlatma Metni, 6698 sayılı Kişisel Verilerin Korunması Kanunu'
 ## 1. Veri sorumlusunun kimliği
 
 - **Veri sorumlusu:** {{COMPANY_NAME}}
+- **Veri sorumlusu temsilcisi:** {{COMPANY_REPRESENTATIVE}}
 - **Adres:** {{COMPANY_ADDRESS}}
 - **E-posta / başvuru adresi:** {{COMPANY_EMAIL}}
 - **Sicil / Vergi No:** {{COMPANY_REGISTRY}}
@@ -16,8 +17,8 @@ Bu Çerez Aydınlatma Metni, 6698 sayılı Kişisel Verilerin Korunması Kanunu'
 İnternet sitemizdeki çerezler ve benzer teknolojiler (piksel etiketleri, gif'ler, localStorage) yoluyla; kimlik, iletişim, müşteri işlem, pazarlama, işlem güvenliği ve çevrim içi tanımlayıcı verileriniz, çerez türüne göre aşağıdaki amaçlar ve Kanun'un 5. maddesinde öngörülen işleme şartları kapsamında işlenir:
 
 - **Zorunlu çerezler** — Sitenin görüntülenmesi ve sunulan çevrim içi servislerin düzgün çalışması için zorunlu olan çerezlerdir (örneğin oturum yönetimi, güvenlik ve onay tercihlerinizin hatırlanması). Hukuki sebep: Kanun m.5(2)(c) — sözleşmenin kurulması veya ifasıyla doğrudan doğruya ilgili olması kaydıyla, sözleşmenin taraflarına ait kişisel verilerin işlenmesinin gerekli olması — ve m.5(2)(f) — veri sorumlusunun meşru menfaatleri. Bu çerezler için rızanız aranmaz ve reddedilemez; reddedilmeleri hâlinde sitenin temel işlevleri çalışmaz.
-- **İşlevsel çerezler** — Yaptığınız tercihleri (dil, bölge, görünüm) kaydetmek ve siteyi sizin için özelleştirmek amacıyla kullanılır. Hukuki sebep: ilgili bilgi toplumu hizmetini açıkça talep ettiğiniz hâllerde m.5(2)(f) (veri sorumlusunun meşru menfaatleri) ve m.5(2)(c); talep etmediğiniz hâllerde ve üçüncü taraf işlevsel çerezlerinde açık rızanız (m.5(1)).
-- **Analitik / ölçüm çerezleri** — Ziyaretçi sayısı ve site trafiğini genel ve istatistiksel bilgi elde etme gibi mahremiyetinize önemli ölçüde etki etmeyecek amaçlarla ölçmek için kullanılır. Hukuki sebep: birinci taraf istatistiksel ölçüm araçlarında m.5(2)(f); üçüncü taraf analitik çerezlerinde ve hizmeti açıkça talep etmediğiniz hâllerde açık rızanız (m.5(1)).
+- **İşlevsel çerezler** — Yaptığınız tercihleri (dil, bölge, görünüm) kaydetmek ve siteyi sizin için özelleştirmek amacıyla kullanılır. Hukuki sebep: açık rızanız (m.5(1)). Bu çerezler, onayınız olmadan yerleştirilmez.
+- **Analitik / ölçüm çerezleri** — Ziyaretçi sayısı ve site trafiğini genel ve istatistiksel amaçlarla ölçmek için kullanılır. Hukuki sebep: açık rızanız (m.5(1)). Bu çerezler, onayınız olmadan yerleştirilmez.
 - **Pazarlama / reklam / hedefleme çerezleri** — Görüntüleme geçmişinize ve ziyaretçi profilinize göre size kişiselleştirilmiş ürün ve hizmet tanıtımı yapmak ve reklam kampanyalarının etkisini ölçmek için kullanılır; profilleme ve davranışsal reklamcılık uygulamalarını içerir. Hukuki sebep: yalnızca açık rızanız (m.5(1)). Bu çerezler, onayınız olmadan yerleştirilmez.
 
 ## 3. Kullanılan çerezler
@@ -70,11 +71,11 @@ Kanun'un 11. maddesi uyarınca, ilgili kişi olarak şu haklara sahipsiniz:
 - Münhasıran otomatik sistemler vasıtasıyla analiz edilmesi suretiyle aleyhinize bir sonucun ortaya çıkmasına itiraz etme;
 - Kişisel verilerin kanuna aykırı olarak işlenmesi sebebiyle zarara uğramanız hâlinde zararın giderilmesini talep etme.
 
-Bu haklarınızı kullanmak için; kimliğinizi tespit edici gerekli bilgileri ve talep ettiğiniz hakkı açıkça içeren dilekçenizi **{{COMPANY_EMAIL}}** adresine veya **{{COMPANY_ADDRESS}}** adresine (posta / elden) iletebilir, sayfamızın “İletişim” sekmesinden iletişim formumuza başvurabilirsiniz ya da kayıtlı elektronik posta (KEP) / güvenli elektronik imza ile gönderebilirsiniz. Başvurularınız ücretsiz olarak sonuçlandırılır; en geç otuz (30) gün içinde yanıtlanır; işlem ayrıca bir maliyet gerektirirse, Kişisel Verileri Koruma Kurulu tarafından belirlenen tarifeye göre ücret talep edilebilir. Talebinizin reddedilmesi, verilen yanıtın yetersiz bulunması veya süresinde yanıtlanmaması hâlinde; Kişisel Verileri Koruma Kurulu'na şikâyette bulunma ve Kurul kararlarına karşı yargı yoluna başvurma hakkınız saklıdır ({{OFFICIAL_RESOURCES_URL}}).
+Bu haklarınızı kullanmak için; kimliğinizi tespit edici gerekli bilgileri ve talep ettiğiniz hakkı açıkça içeren başvurunuzu **{{COMPANY_EMAIL}}** e-posta adresine veya **{{COMPANY_ADDRESS}}** adresine (posta yoluyla) iletebilirsiniz. Başvurularınız ücretsiz olarak, en kısa sürede ve en geç otuz (30) gün içinde sonuçlandırılır; işlem ayrıca bir maliyet gerektirmesi hâlinde Kişisel Verileri Koruma Kurulu tarafından belirlenen tarifeye göre ücret talep edilebilir. Talebinizin reddedilmesi, verilen yanıtın yetersiz bulunması veya süresinde yanıtlanmaması hâlinde; Kişisel Verileri Koruma Kurulu'na şikâyette bulunma ve Kurul kararlarına karşı yargı yoluna başvurma hakkınız saklıdır ({{OFFICIAL_RESOURCES_URL}}).
 
 ## 9. Çerez tercihlerini nasıl yönetebilirsiniz
 
-- Sitemizi ilk ziyaretinizde gösterilen banner üzerinden **Tercihleri Yönet** seçeneğine dokunarak çerez yönetim panelini açabilirsiniz; "Tümünü Kabul Et" ve "Tümünü Reddet" seçenekleri eşit görünürlüktedir.
+- Sitemizi ilk ziyaretinizde gösterilen banner üzerinden çerez yönetim panelini açabilirsiniz; "Tümünü Kabul Et" ve "Tümünü Reddet" seçenekleri eşit görünürlüktedir.
 - Dilerseniz her sayfanın altındaki çerez simgesinden veya "Çerez tercihleri" bağlantısından paneli istediğinizde yeniden açabilirsiniz.
 - Zorunlu çerezleri reddedemezsiniz; ancak tarayıcı ayarlarınızı değiştirerek çerezleri engelleyebilir veya silebilirsiniz. (Örneğin Chrome'da: Ayarlar → Gizlilik ve güvenlik → Çerezler ve diğer site verileri.) Çerezleri engellemek, sitenin bazı özelliklerinin çalışmasını etkileyebilir.
 - Onayınızı her zaman geri alabilirsiniz; geri alma ileriye dönük etkilidir, önceki işlemenin hukuka uygunluğunu etkilemez.

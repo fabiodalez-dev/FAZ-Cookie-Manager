@@ -56,8 +56,8 @@ class Generator {
 	 * Jurisdictions that deliberately bundle fewer scaffolds than LANGUAGES.
 	 *
 	 * turkey-kvkk ships English and Turkish only. For every other locale
-	 * resolve_template_path() falls back to the jurisdiction's native template
-	 * (tr), so no visitor is served another jurisdiction's document.
+	 * resolve_template_path() falls back to English ('en'), so a non-Turkish
+	 * site never receives a Turkish-only fallback.
 	 *
 	 * @var array<string, string[]>
 	 */
@@ -158,8 +158,8 @@ class Generator {
 	 *   - lgpd-brazil       → pt-BR
 	 *   - popia-southafrica → en (one of South Africa's official languages
 	 *                         and the language of the Act + Regulator guidance)
-	 *   - turkey-kvkk       → tr (the language of Law 6698 and of the
-	 *                         Kurum's cookie guidance)
+	 *   - turkey-kvkk       → en (universal fallback for non-Turkish sites;
+	 *                         dedicated tr.md ships for Turkish locales)
 	 *
 	 * @var array<string,string>
 	 */
@@ -168,7 +168,7 @@ class Generator {
 		'ccpa-california'   => 'en',
 		'lgpd-brazil'       => 'pt-BR',
 		'popia-southafrica' => 'en',
-		'turkey-kvkk'       => 'tr',
+		'turkey-kvkk'       => 'en',
 	);
 
 	/**

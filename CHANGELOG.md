@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 

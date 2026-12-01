@@ -14,7 +14,7 @@ Bu Çerez Politikası, **{{COMPANY_NAME}}** ("biz") olarak çerezleri ve benzer 
 
 ## Hukuki dayanaklar (LGPD Md. 7)
 
-**Zorunlu** çerezler için: meşru menfaat (Md. 7, IX) ve sözleşmeye/tek nik gereğe dayalı yükümlülük (Md. 7, V).
+**Zorunlu** çerezler için: meşru menfaat (Md. 7, IX) ve sözleşmeye/teknik gereğe dayalı yükümlülük (Md. 7, V).
 
 **Diğer tüm** kategoriler için: veri sahibinin **açık rızası** (Md. 7, I); isteğe bağlı hiçbir çerez yerleştirilmeden önce çerez banner'ı aracılığıyla toplanır.
 

@@ -257,8 +257,9 @@ assert_true( Generator::is_valid_policy_language( 'sk' ), 'Slovak passes policy-
 assert_false( Generator::is_valid_policy_language( '../../../wp-config' ), 'Path traversal is not a valid policy language' );
 assert_eq( Generator::NATIVE_LANG['lgpd-brazil'], 'pt-BR', 'LGPD native lang is pt-BR' );
 assert_eq( Generator::NATIVE_LANG['gdpr-strict'], 'en', 'GDPR native lang is en' );
+assert_eq( Generator::NATIVE_LANG['ccpa-california'], 'en', 'CCPA native lang is en' );
 assert_eq( Generator::NATIVE_LANG['popia-southafrica'], 'en', 'POPIA native lang is en' );
-assert_eq( Generator::NATIVE_LANG['turkey-kvkk'], 'tr', 'KVKK native lang is tr (the language of Law 6698 and the Kurum guidance)' );
+assert_eq( Generator::NATIVE_LANG['turkey-kvkk'], 'en', 'KVKK native fallback lang is en for non-Turkish locales' );
 // The Türkiye jurisdiction contributes two shipped scaffolds: the native
 // Turkish aydınlatma metni reviewed against the Kurum's 2025 cookie guide
 // and Board Decision 2026/347, plus the English fallback other jurisdictions

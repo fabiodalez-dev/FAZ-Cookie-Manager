@@ -1,4 +1,4 @@
-﻿# FAZ Cookie Manager
+# FAZ Cookie Manager
 
 **The only cookie consent plugin you need. 100% free, no required cloud account, no subscriptions.**
 

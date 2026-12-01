@@ -286,7 +286,7 @@ assert_eq(
 
 foreach ( Generator::JURISDICTIONS as $j ) {
 	// A jurisdiction that does not bundle Czech falls back to its native
-	// template by design (turkey-kvkk → tr.md); the rest must not fall back.
+	// template by design (turkey-kvkk → en.md); the rest must not fall back.
 	$expect = in_array( 'cs', Generator::template_languages( $j ), true ) ? 'cs' : ( Generator::NATIVE_LANG[ $j ] ?? 'en' );
 	$p = Generator::resolve_template_path( $j, 'cs' );
 	assert_true( is_string( $p ) && '' !== $p, "resolve_template_path($j, cs) resolves to a path" );

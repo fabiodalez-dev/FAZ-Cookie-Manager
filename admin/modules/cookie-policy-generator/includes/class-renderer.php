@@ -302,6 +302,14 @@ class Renderer {
 		if ( '' === $scaffold ) {
 			return self::no_template_notice( $jurisdiction, $lang );
 		}
+		// Use the language of the template that was actually picked so the
+		// body, date line, cookie table, disclaimer and <article lang> stay
+		// consistent when a requested locale falls back (e.g. it -> en).
+		$requested_lang = $lang;
+		$resolved_lang  = basename( $template_path, '.md' );
+		if ( '' !== $resolved_lang ) {
+			$lang = $resolved_lang;
+		}
 		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $scaffold, $doc );
 
 		// Administrator-authored sections win over both the bundled template and
@@ -309,7 +317,7 @@ class Renderer {
 		// source there is. Applied here — after gettext, before substitution —
 		// so custom text still gets placeholders resolved and passes through the
 		// same escaping as shipped text, with no second sanitisation path.
-		$scaffold = Section_Overrides::apply( $jurisdiction, $lang, $scaffold, $settings );
+		$scaffold = Section_Overrides::apply( $jurisdiction, $requested_lang, $scaffold, $settings );
 
 		// FR-03 step 5: build data.
 		$data = $doc->build_data( $settings, $jurisdiction, $lang );
@@ -512,10 +520,11 @@ class Renderer {
 		return array(
 			'jurisdiction'         => 'gdpr-strict',
 			'company'              => array(
-				'name'     => '',
-				'address'  => '',
-				'email'    => '',
-				'registry' => '',
+				'name'           => '',
+				'address'        => '',
+				'email'          => '',
+				'registry'       => '',
+				'representative' => '',
 			),
 			'dpo'                  => array(
 				'name'    => '',
@@ -599,6 +608,7 @@ class Renderer {
 			'COMPANY_ADDRESS'        => esc_html( self::scalar_string( $company['address'] ?? '' ) ),
 			'COMPANY_EMAIL'          => esc_html( self::scalar_string( $company['email'] ?? '' ) ),
 			'COMPANY_REGISTRY'       => esc_html( self::scalar_string( $company['registry'] ?? '' ) ),
+			'COMPANY_REPRESENTATIVE' => esc_html( self::scalar_string( $company['representative'] ?? '' ) ),
 			'DPO_EMAIL'              => esc_html( self::scalar_string( $dpo['email'] ?? '' ) ),
 			'DPO_NAME'               => esc_html( self::scalar_string( $dpo['name'] ?? '' ) ),
 			'COOKIE_CATEGORIES'      => self::build_cookie_list_html( $lang, $jurisdiction ),

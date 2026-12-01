@@ -304,9 +304,11 @@ class Cookie_Policy_Api {
 			);
 		}
 
+		$template_lang = basename( $path, '.md' );
+
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a bundled template from disk.
 		$scaffold = (string) file_get_contents( $path );
-		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $scaffold );
+		$scaffold = Template_Translations::apply( $jurisdiction, $template_lang, $scaffold );
 
 		$settings = array_replace_recursive( $this->default_settings(), (array) get_option( self::OPTION, array() ) );
 
@@ -314,7 +316,7 @@ class Cookie_Policy_Api {
 			array(
 				'jurisdiction'  => $jurisdiction,
 				'lang'          => $lang,
-				'template_lang' => basename( $path, '.md' ),
+				'template_lang' => $template_lang,
 				'sections'      => Section_Overrides::describe( $jurisdiction, $lang, $scaffold, $settings ),
 				'warnings'      => Section_Overrides::placeholder_warnings( $jurisdiction, $lang, $scaffold, $settings ),
 			),
@@ -454,10 +456,11 @@ class Cookie_Policy_Api {
 			'jurisdiction'         => 'gdpr-strict',
 			'default_lang'         => '',
 			'company'              => array(
-				'name'     => '',
-				'address'  => '',
-				'email'    => '',
-				'registry' => '',
+				'name'           => '',
+				'address'        => '',
+				'email'          => '',
+				'registry'       => '',
+				'representative' => '',
 			),
 			'dpo'                  => array(
 				'name'    => '',
@@ -508,7 +511,8 @@ class Cookie_Policy_Api {
 		$out['company']['name']     = $this->trim_clip( $company['name'] ?? '', 200 );
 		$out['company']['address']  = $this->trim_clip( $company['address'] ?? '', 500 );
 		$out['company']['email']    = sanitize_email( is_scalar( $company['email'] ?? null ) ? (string) $company['email'] : '' );
-		$out['company']['registry'] = $this->trim_clip( $company['registry'] ?? '', 100 );
+		$out['company']['registry']       = $this->trim_clip( $company['registry'] ?? '', 100 );
+		$out['company']['representative'] = $this->trim_clip( $company['representative'] ?? '', 250 );
 
 		$dpo = is_array( $in['dpo'] ?? null ) ? $in['dpo'] : array();
 		$out['dpo']['name']    = $this->trim_clip( $dpo['name'] ?? '', 200 );

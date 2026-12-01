@@ -135,6 +135,11 @@ $faz_cp_bundled_language_names = array(
 					<label for="cp-company-registry"><?php esc_html_e( 'Registry / VAT / CNPJ (optional)', 'faz-cookie-manager' ); ?></label>
 					<input type="text" id="cp-company-registry" name="company.registry" class="faz-input">
 				</div>
+				<div class="faz-form-group">
+					<label for="cp-company-representative"><?php esc_html_e( 'Data controller representative (optional)', 'faz-cookie-manager' ); ?></label>
+					<input type="text" id="cp-company-representative" name="company.representative" class="faz-input">
+					<div class="faz-help"><?php esc_html_e( 'Under KVKK (Türkiye), if applicable — particularly for controllers established outside Türkiye — enter the representative\'s name and contact details.', 'faz-cookie-manager' ); ?></div>
+				</div>
 			</div>
 		</div>
 

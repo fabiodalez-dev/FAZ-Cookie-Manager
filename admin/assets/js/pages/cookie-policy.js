@@ -256,7 +256,7 @@
 
 		// Scalar fields.
 		[
-			'company.name', 'company.address', 'company.email', 'company.registry',
+			'company.name', 'company.address', 'company.email', 'company.registry', 'company.representative',
 			'dpo.name', 'dpo.email',
 			'jurisdiction', 'retention_months', 'privacy_policy_url', 'default_lang',
 			'disclaimer.text'
