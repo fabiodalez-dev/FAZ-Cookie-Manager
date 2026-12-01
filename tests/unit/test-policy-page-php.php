@@ -199,6 +199,12 @@ namespace {
 	$popia = Policy_Page::apply_to_setup( array( 'success' => true, 'warning' => '' ), 'en', 'popia' );
 	check( 'draft' === ( $popia['cookie_page']['status'] ?? '' ), 'controller gate (POPIA): name and email alone still park the page as a draft' );
 	check( false !== stripos( (string) $popia['warning'], 'Information Officer' ) && false !== stripos( (string) $popia['warning'], 'address' ) && false !== stripos( (string) $popia['warning'], 'privacy policy' ), 'controller gate (POPIA): the warning names the address, the Information Officer and the privacy policy URL it still needs' );
+	// The wizard sends law=kvkk with the English page: the page must render the
+	// turkey-kvkk English template, not a GDPR one.
+	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
+	check( Policy_Page::has_template( 'en', 'kvkk' ), 'KVKK has an English cookie-policy template' );
+	$kvkk_en = Policy_Page::ensure( 'en', 'kvkk' );
+	check( 'en' === $kvkk_en['language'] && false !== strpos( get_post( $kvkk_en['id'] )->post_content, 'lang="en" jurisdiction="turkey-kvkk"' ), 'law=kvkk in English creates a page with jurisdiction turkey-kvkk' );
 	// KVKK (Law 6698, m.10) likewise parks on a longer floor than the two-field
 	// one: the aydınlatma needs the controller's postal address as well, and the
 	// warning must say so rather than re-ask for the name and email already set.
