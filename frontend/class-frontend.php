@@ -1167,7 +1167,10 @@ class Frontend {
 				// faz_normalize_page_url() keeps the routing parameters that tell
 				// pages apart and drops campaign and session ones — the same
 				// spelling the consent log and the embed inventory use.
-				$pv_url = home_url( add_query_arg( array(), false ) );
+				// The request URI already holds the path home_url() has (a
+				// language folder, a subdirectory install), so only the origin
+				// comes from home_url() — issue #415.
+				$pv_url = faz_request_url_on_home( add_query_arg( array(), false ) );
 				if ( function_exists( 'faz_normalize_page_url' ) ) {
 					$pv_url = faz_normalize_page_url( $pv_url );
 				}
