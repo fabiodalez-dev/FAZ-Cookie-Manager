@@ -251,8 +251,17 @@ class Cookie_Definitions {
 
 		$demoted = $this->demote_unvouched_necessary( $data );
 
-		// Store raw definitions.
-		update_option( self::OPTION_KEY, $data, false ); // autoload=false (large)
+		// Store raw definitions. update_option() answers false both when the
+		// value is already identical and when the write failed; only the second
+		// may stop here, because the metadata below would otherwise vouch for
+		// whatever copy is still in the database, possibly an unverified one.
+		if ( ! update_option( self::OPTION_KEY, $data, false ) && get_option( self::OPTION_KEY ) !== $data ) { // autoload=false (large)
+			return array(
+				'success' => false,
+				'count'   => 0,
+				'message' => __( 'Could not save the downloaded definitions. The existing definitions stay in use.', 'faz-cookie-manager' ),
+			);
+		}
 		update_option(
 			self::META_KEY,
 			array(
@@ -277,14 +286,14 @@ class Cookie_Definitions {
 		$this->wildcards = null;
 		// …and the cross-request memo of this tier's verdicts. The frontend
 		// persists resolved name->category answers (misses included, stored as
-		// '') in faz_server_cookie_definition_map for an hour so the 2.5 MB
+		// '') in faz_server_cookie_definition_map_v2 for an hour so the 2.5 MB
 		// dataset is not re-materialized on every render. That memo is derived
 		// from the option just overwritten, so leaving it in place would let a
 		// freshly downloaded database sit behind stale verdicts — including
 		// negative ones for names it can now classify — until the TTL expired.
 		// The catalogue-tier sibling faz_server_cookie_category_map is busted on
 		// every write to ITS source; this is the same rule applied to this one.
-		delete_transient( 'faz_server_cookie_definition_map' );
+		delete_transient( 'faz_server_cookie_definition_map_v2' );
 
 		return array(
 			'success' => true,
@@ -317,7 +326,7 @@ class Cookie_Definitions {
 			}
 		}
 		if ( ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
-			return __( 'Cannot verify the download: this server has no Ed25519 support (PHP sodium). The bundled definitions stay in use.', 'faz-cookie-manager' );
+			return __( 'Cannot verify the download: this server has no Ed25519 support (PHP sodium). The existing definitions stay in use.', 'faz-cookie-manager' );
 		}
 
 		$response = wp_remote_get(

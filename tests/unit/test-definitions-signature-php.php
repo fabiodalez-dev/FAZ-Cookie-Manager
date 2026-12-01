@@ -26,8 +26,21 @@ $http_body = '';
 $sig_body  = null; // null = sign $http_body with the pinned test key.
 $sig_code  = 200;
 $calls     = array();
+$fail_definitions_write = false;
 function get_option( $key, $default = false ) { global $options; return array_key_exists( $key, $options ) ? $options[ $key ] : $default; }
-function update_option( $key, $value, $autoload = null ) { global $options; $options[ $key ] = $value; return true; }
+// Mirrors WordPress: false both when the value is already identical and when
+// the write fails, which $fail_definitions_write simulates for the dataset.
+function update_option( $key, $value, $autoload = null ) {
+	global $options, $fail_definitions_write;
+	if ( $fail_definitions_write && \FazCookie\Includes\Cookie_Definitions::OPTION_KEY === $key ) {
+		return false;
+	}
+	if ( array_key_exists( $key, $options ) && $options[ $key ] === $value ) {
+		return false;
+	}
+	$options[ $key ] = $value;
+	return true;
+}
 function wp_remote_get( $url, $args = array() ) { global $calls; $calls[] = array( $url, $args ); return array( 'url' => $url ); }
 function is_wp_error( $r ) { return false; }
 function wp_remote_retrieve_response_code( $r ) { global $sig_code; return faz_test_ocd_is_signature_url( $r['url'] ) ? $sig_code : 200; }
@@ -142,6 +155,25 @@ sig_check( false === $defs->lookup( '_poisoned' ), 'a copy stored without verifi
 sig_check( 'bundled' === $defs->get_meta()['source'], 'and the admin screen reports the bundled dataset' );
 $options[ Definitions::META_KEY ]['verified'] = SIG_SCHEME;
 sig_check( 'necessary' === sig_defs()->lookup( '_poisoned' )['category'], 'the same copy marked verified is used (control)' );
+
+echo "\n== Failed write ==\n";
+
+$legacy  = array( 'Poisoned' => array( array( 'cookie' => '_poisoned', 'category' => 'Necessary' ) ) );
+$options = array(
+	Definitions::OPTION_KEY => $legacy,
+	Definitions::META_KEY   => array( 'updated_at' => '2099-01-01 00:00:00', 'updated_at_gmt' => '2099-01-01 00:00:00', 'source' => Definitions::SOURCE_URL ),
+);
+$http_body              = json_encode( $good );
+$fail_definitions_write = true;
+$res                    = sig_defs()->update_definitions();
+$fail_definitions_write = false;
+sig_check( false === $res['success'], 'a verified dataset that could not be saved is reported as a failure' );
+sig_check( ! isset( $options[ Definitions::META_KEY ]['verified'] ), 'and the unverified copy left in the database is not marked verified' );
+sig_check( false === sig_defs()->lookup( '_poisoned' ), 'so that copy stays unused' );
+
+$options = array( Definitions::OPTION_KEY => $good );
+$res     = sig_defs()->update_definitions();
+sig_check( true === $res['success'] && SIG_SCHEME === ( $options[ Definitions::META_KEY ]['verified'] ?? null ), 'a refresh that downloads the dataset already stored still succeeds' );
 
 echo "\n== Necessary-category escalation guard ==\n";
 

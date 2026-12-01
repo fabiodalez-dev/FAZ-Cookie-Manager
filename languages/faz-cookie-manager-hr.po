@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.12.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-12-01T11:57:33+00:00\n"
+"POT-Creation-Date: 2026-12-01T14:09:24+00:00\n"
 "PO-Revision-Date: 2026-04-20 00:00+0200\n"
 "Last-Translator: \n"
 "Language-Team: Croatian\n"
@@ -8247,7 +8247,7 @@ msgstr "Jednom tjedno (FAZ)"
 msgid "Once Monthly (FAZ)"
 msgstr "Jednom mjesečno (FAZ)"
 
-#: includes/class-cli.php:455 includes/class-cli.php:464
+#: includes/class-cli.php:458 includes/class-cli.php:467
 msgid "FAZ Cookie Manager — Consent Logs & Privacy Requests"
 msgstr "FAZ Cookie Manager — zapisi privola i zahtjevi za privatnost"
 
@@ -8266,31 +8266,35 @@ msgstr ""
 msgid "No valid cookie definitions in response"
 msgstr ""
 
+#: includes/class-cookie-definitions.php:262
+msgid "Could not save the downloaded definitions. The existing definitions stay in use."
+msgstr "Preuzete definicije nije moguće spremiti. Postojeće definicije ostaju u upotrebi."
+
 #. translators: 1: number of cookie definitions downloaded, 2: number of them moved out of the Necessary category.
-#: includes/class-cookie-definitions.php:295
+#: includes/class-cookie-definitions.php:304
 #, php-format
 msgid "Downloaded %1$d cookie definitions (%2$d marked necessary by the download but not by the bundled database were left uncategorized)"
 msgstr "Preuzeto %1$d definicija kolačića (%2$d koje preuzimanje označava nužnima, a priložena baza ne, ostavljeno je bez kategorije)"
 
 #. translators: %d: number of cookie definitions downloaded.
-#: includes/class-cookie-definitions.php:300
+#: includes/class-cookie-definitions.php:309
 #, php-format
 msgid "Downloaded %d cookie definitions"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:320
-msgid "Cannot verify the download: this server has no Ed25519 support (PHP sodium). The bundled definitions stay in use."
-msgstr "Preuzimanje nije moguće provjeriti: ovaj poslužitelj ne podržava Ed25519 (PHP sodium). Priložene definicije ostaju u upotrebi."
+#: includes/class-cookie-definitions.php:329
+msgid "Cannot verify the download: this server has no Ed25519 support (PHP sodium). The existing definitions stay in use."
+msgstr "Preuzimanje nije moguće provjeriti: ovaj poslužitelj ne podržava Ed25519 (PHP sodium). Postojeće definicije ostaju u upotrebi."
 
-#: includes/class-cookie-definitions.php:332
+#: includes/class-cookie-definitions.php:341
 msgid "The definitions signature could not be downloaded. The existing definitions stay in use."
 msgstr "Potpis definicija nije moguće preuzeti. Postojeće definicije ostaju u upotrebi."
 
-#: includes/class-cookie-definitions.php:337
+#: includes/class-cookie-definitions.php:346
 msgid "The definitions signature is malformed. The existing definitions stay in use."
 msgstr "Potpis definicija je neispravan. Postojeće definicije ostaju u upotrebi."
 
-#: includes/class-cookie-definitions.php:354
+#: includes/class-cookie-definitions.php:363
 msgid "The downloaded definitions do not match their signature. The existing definitions stay in use."
 msgstr "Preuzete definicije ne odgovaraju svom potpisu. Postojeće definicije ostaju u upotrebi."
 

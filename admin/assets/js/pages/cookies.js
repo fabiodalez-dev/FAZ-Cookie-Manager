@@ -2141,10 +2141,17 @@
 	}
 
 	// ── Cookie Definitions ──────────────────────────────────
+	// Bumped by every status read and every update, so a status GET that
+	// answers after a later update cannot overwrite the update's result,
+	// e.g. the reason a refresh was refused.
+	var definitionsStatusSeq = 0;
+
 	function loadDefinitionsStatus() {
 		var el = document.getElementById('faz-defs-status');
 		if (!el) return;
+		var seq = ++definitionsStatusSeq;
 		FAZ.get('cookies/definitions').then(function (meta) {
+			if (seq !== definitionsStatusSeq) return;
 			if (!meta || !meta.has_definitions) {
 				el.textContent = fazI18n('cookies.noDefinitions', 'No definitions downloaded yet. Click "Update Definitions" to download.');
 				return;
@@ -2157,6 +2164,7 @@
 			}
 			el.textContent = count + ' cookie definitions loaded' + (updated ? ' - last updated: ' + updated : '');
 		}).catch(function () {
+			if (seq !== definitionsStatusSeq) return;
 			el.textContent = fazI18n('cookies.definitionsLoadFailed', 'Could not load definitions status.');
 		});
 	}
@@ -2165,6 +2173,7 @@
 		var btn = document.getElementById('faz-update-defs-btn');
 		var el = document.getElementById('faz-defs-status');
 		FAZ.btnLoading(btn, true);
+		definitionsStatusSeq++;
 		if (el) el.textContent = fazI18n('cookies.downloadingDefinitions', 'Downloading definitions from GitHub...');
 
 		FAZ.post('cookies/definitions/update').then(function (result) {
@@ -2180,8 +2189,9 @@
 			FAZ.btnLoading(btn, false);
 			// A refusal from the server (bad signature, HTTP error from GitHub)
 			// arrives here as a WP_Error with its reason; only a request that
-			// never got an answer is a network problem.
-			var reason = err && err.code && err.message ? err.message : '';
+			// never got an answer is a network problem, and wp.apiFetch
+			// reports that one as code 'fetch_error'.
+			var reason = err && err.code && 'fetch_error' !== err.code && err.message ? err.message : '';
 			FAZ.notify(reason || fazI18n('cookies.definitionsFailed', 'Update failed.'), 'error');
 			if (el) el.textContent = reason
 				? fazI18n('cookies.definitionsFailed', 'Update failed.') + ': ' + reason
