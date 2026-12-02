@@ -16,7 +16,18 @@ Cette politique décrit comment **{{COMPANY_NAME}}** collecte, utilise et partag
 - **Géolocalisation approximative** — pays/région via IP
 - **Inférences** — pour analytique
 
-Nous **ne** collectons **pas** les Sensitive PI sans opt-in explicite, ni les données des mineurs de 16 ans sans opt-in affirmatif.
+Nous **ne** collectons **pas** sciemment de Sensitive PI sans opt-in explicite.
+
+Nous **ne** vendons **ni ne** partageons sciemment les Informations Personnelles de consommateurs de moins de 16 ans sans opt-in affirmatif : celui du consommateur lui-même entre 13 et 15 ans, celui d'un parent ou tuteur en dessous de 13 ans (Cal. Civ. Code § 1798.120(c)).
+
+## Finalités de la collecte
+
+- Exploiter et sécuriser le site (finalité commerciale nécessaire, § 1798.140(e))
+- Auditer les interactions avec le site
+- Utiliser les Informations Personnelles de manière transitoire et de courte durée
+- Maintenir et améliorer la qualité et la sécurité de notre service
+- {{CCPA_ANALYTICS_PURPOSE}}
+- {{CCPA_ADVERTISING_PURPOSE}}
 
 ## Cookies utilisés
 
@@ -24,9 +35,11 @@ Nous **ne** collectons **pas** les Sensitive PI sans opt-in explicite, ni les do
 
 ## Tiers
 
+Nous divulguons des Informations Personnelles aux destinataires suivants, en qualité de prestataires de services ou de sous-traitants (CCPA § 1798.140(j) et (ag)) ou, lorsqu'une divulgation constitue une vente ou un partage, en qualité de tiers :
+
 {{THIRD_PARTY_SERVICES}}
 
-**Nous ne vendons ni ne partageons** d'Informations Personnelles pour la publicité comportementale cross-context sans opt-in. Pour vous désinscrire, cliquez sur « Do Not Sell or Share » dans le pied de page.
+{{CCPA_SALE_SHARING_STATEMENT}}
 
 ## Conservation
 
@@ -34,11 +47,13 @@ Les informations personnelles que nous collectons directement au moyen de cookie
 
 ## Droits CCPA/CPRA
 
-Right to Know, Delete, Correct, Opt-Out, Limit, Non-Discrimination, Portabilité. Email **{{COMPANY_EMAIL}}** — réponse sous 45 jours.
+Right to Know, Delete, Correct, Opt-Out, Limit, Non-Discrimination, Portabilité. Pour l'accès, la suppression, la rectification et la portabilité : email à **{{COMPANY_EMAIL}}** — réponse sous 45 jours.
+
+Pour vous opposer à la vente ou au partage (opt-out), utilisez le bandeau cookies, que vous pouvez rouvrir à tout moment depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur. Aucune vérification d'identité n'est requise pour cela (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 
-Nous respectons le signal GPC comme opt-out valide.
+Nous respectons le signal Global Privacy Control (GPC) comme une demande valide d'opposition à la vente et au partage, comme l'exigent Cal. Civ. Code § 1798.135 et 11 CCR § 7025.
 
 ## Autorité
 

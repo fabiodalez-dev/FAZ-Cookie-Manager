@@ -20,9 +20,9 @@ Wij verzamelen de volgende categorieën Personal Information zoals gedefinieerd 
 - **Geolocatiegegevens** — bij benadering afgeleid uit het IP-adres (uitsluitend land/regio; geen precieze GPS-locatie)
 - **Gevolgtrekkingen** — voorkeuren en kenmerken afgeleid uit uw interacties, gebruikt voor site-analyse
 
-Wij verzamelen **niet** bewust:
-- Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) zonder uw uitdrukkelijke opt-in
-- Personal Information van consumenten jonger dan 16 zonder bevestigende opt-in (voor kinderen onder de 13 is toestemming van een ouder vereist)
+Wij verzamelen **niet** bewust Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) zonder uw uitdrukkelijke opt-in.
+
+Wij verkopen of delen **niet** bewust de Personal Information van consumenten jonger dan 16 zonder bevestigende opt-in: die van de consument zelf tussen 13 en 15 jaar, die van een ouder of voogd onder de 13 (Cal. Civ. Code § 1798.120(c)).
 
 ## Bronnen van Personal Information
 
@@ -36,8 +36,8 @@ Wij verzamelen **niet** bewust:
 - Interacties met de website controleren
 - Kortstondig, tijdelijk gebruik van Personal Information
 - De kwaliteit en veiligheid van onze dienst behouden en verbeteren
-- Analyses uitvoeren met uw toestemming
-- Advertenties personaliseren **uitsluitend met uw opt-in-toestemming**
+- {{CCPA_ANALYTICS_PURPOSE}}
+- {{CCPA_ADVERTISING_PURPOSE}}
 
 ## Gebruikte cookies
 
@@ -45,11 +45,11 @@ Wij verzamelen **niet** bewust:
 
 ## Ontvangers die derde partij zijn
 
-Zolang u zich niet hebt afgemeld, delen wij Personal Information met de volgende dienstverleners en opdrachtnemers (CCPA § 1798.140(j) en (ag)):
+Wij verstrekken Personal Information aan de volgende ontvangers, als dienstverleners of opdrachtnemers (CCPA § 1798.140(j) en (ag)) of, waar een verstrekking een verkoop of delen is, als derden:
 
 {{THIRD_PARTY_SERVICES}}
 
-Wij **verkopen of delen geen Personal Information** voor cross-context gedragsadvertenties tenzij u zich daarvoor hebt aangemeld. Om u op elk moment af te melden, klikt u op de link "Do Not Sell or Share My Personal Information" in de voettekst van de website.
+{{CCPA_SALE_SHARING_STATEMENT}}
 
 ## Bewaartermijn
 
@@ -69,13 +69,13 @@ Als inwoner van Californië hebt u het recht op:
 
 Stuur voor de rechten op inzage, verwijdering, correctie of overdraagbaarheid een e-mail naar **{{COMPANY_EMAIL}}**. Dat zijn verifieerbare consumentenverzoeken, dus wij verifiëren uw identiteit voordat wij handelen (CCPA § 1798.130(a)(2)) en reageren binnen **45 dagen** (met kennisgeving verlengbaar tot 90 dagen, § 1798.130(a)(2)(B)).
 
-Gebruik voor het afmelden van de verkoop of het delen van uw Personal Information de links "Do Not Sell or Share" en "Voorkeuren beheren" in de voettekst van de website. Stuur voor het beperken van ons gebruik van Sensitive Personal Information een e-mail naar **{{COMPANY_EMAIL}}**. Een afmelding en een beperkingsverzoek zijn **geen** verifieerbare consumentenverzoeken (CPPA Reg. § 7060(b)): wij voeren beide uit zonder u te vragen uw identiteit te verifiëren of een account aan te maken.
+Om u af te melden voor de verkoop of het delen van uw Personal Information gebruikt u de cookiemelding, die u op elk moment opnieuw kunt openen via het pictogram voor cookie-instellingen, of schakelt u Global Privacy Control in uw browser in. Stuur voor het beperken van ons gebruik van Sensitive Personal Information een e-mail naar **{{COMPANY_EMAIL}}**. Een afmelding en een beperkingsverzoek zijn **geen** verifieerbare consumentenverzoeken (CPPA Reg. § 7060(b)): wij voeren beide uit zonder u te vragen uw identiteit te verifiëren of een account aan te maken.
 
 U kunt ook een gemachtigde aanwijzen om namens u een verzoek in te dienen (Cal. Civ. Code § 1798.135(c)).
 
 ## Global Privacy Control (GPC)
 
-Wij honoreren het [Global Privacy Control](https://globalprivacycontrol.org/)-signaal als een geldige afmelding voor verkoop of delen, conform de handhavingsrichtsnoeren van de California Attorney General.
+Wij honoreren het [Global Privacy Control](https://globalprivacycontrol.org/)-signaal als een geldig verzoek tot afmelding voor verkoop of delen, zoals vereist door Cal. Civ. Code § 1798.135 en 11 CCR § 7025.
 
 ## Toezichthoudende autoriteit
 
