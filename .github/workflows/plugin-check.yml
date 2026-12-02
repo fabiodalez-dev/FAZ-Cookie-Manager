@@ -93,5 +93,10 @@ jobs:
           # Plugin Check can print ERROR findings and still exit 0. Write a
           # machine-readable result through a separate bind mount, then
           # independently reject errors, empty output or malformed results.
-          wp-env run cli sh -c 'wp plugin check faz-cookie-manager --categories=plugin_repo --format=strict-json --fields=file,line,column,type,code,message > /var/www/html/faz-plugin-check-results/results.json'
+          # The PHPCS pass of Plugin Check holds frontend/class-frontend.php's
+          # token stream in memory, and the container's default 256M limit
+          # ran out on 2026-12-02 ("Allowed memory size of 268435456 bytes
+          # exhausted"), aborting the check before it wrote any result. The
+          # limit is raised for this one command only.
+          wp-env run cli sh -c 'php -d memory_limit=1024M "$(command -v wp)" plugin check faz-cookie-manager --categories=plugin_repo --format=strict-json --fields=file,line,column,type,code,message > /var/www/html/faz-plugin-check-results/results.json'
           python3 scripts/check-plugin-check.py /tmp/faz-plugin-check-results/results.json
