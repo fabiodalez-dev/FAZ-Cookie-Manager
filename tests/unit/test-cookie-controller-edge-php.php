@@ -175,6 +175,14 @@ if ( ! function_exists( 'wp_json_encode' ) ) {
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( $name, $default = false ) { return $default; }
 }
+// The site's own host, which Cookie::is_too_broad_url_pattern() refuses as a
+// pattern (every first-party script matches it).
+if ( ! function_exists( 'home_url' ) ) {
+	function home_url( $path = '' ) { return 'https://www.mysite.example' . $path; }
+}
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+}
 if ( ! function_exists( 'wp_kses_post' ) ) {
 	function wp_kses_post( $v ) {
 		return (string) $v;
@@ -683,12 +691,12 @@ assert_eq( array_keys( $map['services'] ), array( 'booking_sess' ), 'declared ma
 // would block almost every script on the site under the row's category, and
 // under per-service consent behind its toggle. Such a row works by name only.
 use FazCookie\Admin\Modules\Cookies\Includes\Cookie as Edge_Cookie;
-foreach ( array( '/', 'js', ' .js ', 'a.b', '*/*', 'www', 'a(', '$(', '(', '.t(', '_a', '$', '__', 'ttq' ) as $wide ) {
+foreach ( array( '/', 'js', ' .js ', 'a.b', '*/*', 'www', 'a(', '$(', '(', '.t(', '_a', '$', '__', 'ttq', 'https', 'https://', 'http://www.', 'wp-content', '/wp-content/plugins/', 'wp-includes/js', 'jquery', 'jquery.min.js', 'assets/js/app.js', 'mysite.example', 'www.mysite.example', 'https://www.mysite.example/' ) as $wide ) {
 	assert_true( Edge_Cookie::is_too_broad_url_pattern( $wide ), 'too broad: "' . $wide . '" names no script' );
 }
 // A named call is a code signature for inline scripts: `fbq(` or Adobe's
 // `s.t(` held the snippet back on 1.40.0 and must keep doing so.
-foreach ( array( '', 'gtag', 'widget.booking.example', 'cdn.example/app.js', 'hotjar', 'fbq(', 'ga(', 's.t(', 'ttq (', '_paq', '_gaq', '_kmq', '_cio', '$fb' ) as $fine ) {
+foreach ( array( '', 'gtag', 'widget.booking.example', 'cdn.example/app.js', 'hotjar', 'fbq(', 'ga(', 's.t(', 'ttq (', '_paq', '_gaq', '_kmq', '_cio', '$fb', 't.co', 'x.com', 'wp-content/plugins/booking-widget', 'cdn.example/app.js', 'mysite.example/wp-content/plugins/chat-loader', 'jquery.tracker-pro.js' ) as $fine ) {
 	assert_false( Edge_Cookie::is_too_broad_url_pattern( $fine ), 'not too broad: "' . $fine . '"' );
 }
 $wide_row              = declared_row( 215, 'wide_sess', 4 );

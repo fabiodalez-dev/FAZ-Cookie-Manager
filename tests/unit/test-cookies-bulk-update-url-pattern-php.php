@@ -89,7 +89,12 @@ namespace {
 		echo "  [FAIL] could not find Cookie::is_too_broad_url_pattern() in class-cookie.php\n";
 		exit( 1 );
 	}
-	eval( 'namespace FazCookie\\Admin\\Modules\\Cookies\\Includes; class Cookie extends Cookie_Stub_Base {' . $method[0] . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- test fixture.
+	// ...and the generic-part check it delegates to.
+	if ( ! preg_match( '/\tprivate static function is_generic_url_pattern\( \$pattern \) \{.*?\n\t\}\n/s', $cookie_src, $generic ) ) {
+		echo "  [FAIL] could not find Cookie::is_generic_url_pattern() in class-cookie.php\n";
+		exit( 1 );
+	}
+	eval( 'namespace FazCookie\\Admin\\Modules\\Cookies\\Includes; class Cookie extends Cookie_Stub_Base {' . $method[0] . $generic[0] . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- test fixture.
 
 	class WP_Error {
 		public $code;
@@ -182,7 +187,7 @@ namespace {
 	// "js%20%20" is stored as "js" once sanitize_text_field() drops the octets.
 	bu_ok( is_wp_error( Cookies_API::validate_url_pattern_field( 'js%20%20' ) ), 'the single-item validator judges "js%20%20" as it is stored, "js"' );
 	bu_ok( true === Cookies_API::validate_url_pattern_field( 'cdn.example%2Fapp.js' ), 'a distinctive pattern with an escape still passes' );
-	foreach ( array( '/', 'js', ' / ', 'js%20%20' ) as $wide ) {
+	foreach ( array( '/', 'js', ' / ', 'js%20%20', 'wp-content' ) as $wide ) {
 		$r = bu_run( $api, array(
 			array( 'id' => 1, 'category' => 'analytics' ),
 			array( 'id' => 2, 'url_pattern' => 'widget.booking.example' ),

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.9.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-27T17:12:14+00:00\n"
+"POT-Creation-Date: 2026-12-02T10:08:04+00:00\n"
 "PO-Revision-Date: 2026-04-10\n"
 "Last-Translator: Fabio D'Alessandro\n"
 "Language-Team: German\n"
@@ -49,7 +49,7 @@ msgid "Cookie Banner"
 msgstr "Cookie-Banner"
 
 #: admin/class-admin.php:317 admin/views/base.php:21
-#: frontend/class-frontend.php:4311
+#: frontend/class-frontend.php:4320
 #: frontend/modules/banner-rest/class-banner-rest.php:612
 msgid "Cookies"
 msgstr "Cookies"
@@ -188,7 +188,7 @@ msgid "e.g. widget.provider.example/loader.js"
 msgstr ""
 
 #: admin/class-admin.php:634
-msgid "Part of the URL of the script (or iframe) that sets this cookie, at least four letters or digits, such as the provider's domain, or the call that starts an inline script, such as fbq(. Unless the cookie is in Necessary, anything matching it is blocked until the cookie's category is accepted and, with per-service consent on, for as long as the visitor keeps this cookie's own toggle off. Leave it empty and that toggle only deletes the cookie and holds back the opt-in script below: the script that sets the cookie keeps loading unless your own code checks window.getFazConsent().services first."
+msgid "Part of the URL of the script (or iframe) that sets this cookie, such as the provider's domain: at least four letters or digits, and not only parts every URL shares, such as https, wp-content or jquery. The call that starts an inline script, such as fbq(, works too. Unless the cookie is in Necessary, anything matching it is blocked until the cookie's category is accepted and, with per-service consent on, for as long as the visitor keeps this cookie's own toggle off. Leave it empty and that toggle only deletes the cookie and holds back the opt-in script below: the script that sets the cookie keeps loading unless your own code checks window.getFazConsent().services first."
 msgstr ""
 
 #: admin/class-admin.php:635
@@ -2217,7 +2217,7 @@ msgid "Its GDPR setting is set to Yes, so it serves local copies of images and n
 msgstr "Seine GDPR-Einstellung steht auf „Ja“, daher liefert es lokale Kopien der Bilder aus und kontaktiert Instagram nie. Es gibt somit nichts mehr zu blockieren, sodass Ihre Cookie-Einstellungen auf diesen Feed nicht zutreffen — und auch wenn ein Besucher akzeptiert, wird die Verbindung nicht wiederhergestellt, da die Einschränkung von Instagram Feed nicht von der Einwilligung abhängt."
 
 #: admin/class-admin.php:2146
-#: admin/modules/cookies/api/class-cookies-api.php:1195
+#: admin/modules/cookies/api/class-cookies-api.php:1211
 msgid "Open Instagram Feed settings"
 msgstr "Instagram-Feed-Einstellungen öffnen"
 
@@ -3717,36 +3717,36 @@ msgstr "JavaScript, das ausgeführt wird, wenn die Kategorie dieses Cookies abge
 msgid "No cookies provided."
 msgstr "Keine Cookies angegeben."
 
-#: admin/modules/cookies/api/class-cookies-api.php:743
+#: admin/modules/cookies/api/class-cookies-api.php:759
 msgid "No cookie IDs provided."
 msgstr "Keine Cookie-IDs angegeben."
 
-#: admin/modules/cookies/api/class-cookies-api.php:838
+#: admin/modules/cookies/api/class-cookies-api.php:854
 msgid "The undo snapshot could not be saved, so nothing was deleted. The cookies were left in place."
 msgstr "Der Wiederherstellungs-Snapshot konnte nicht gespeichert werden, daher wurde nichts gelöscht. Die Cookies wurden unverändert belassen."
 
-#: admin/modules/cookies/api/class-cookies-api.php:971
+#: admin/modules/cookies/api/class-cookies-api.php:987
 msgid "There is no recently deleted batch to restore."
 msgstr "Es gibt keinen kürzlich gelöschten Stapel, der wiederhergestellt werden kann."
 
-#: admin/modules/cookies/api/class-cookies-api.php:993
+#: admin/modules/cookies/api/class-cookies-api.php:1009
 msgid "This batch contains opt-in/opt-out blocker scripts, which your account is not allowed to save. Restoring it would put the cookies back without their blocking behaviour, so the batch has been left in the recycle bin for an administrator to restore."
 msgstr "Dieser Stapel enthält Opt-in/Opt-out-Blockierskripte, die Ihr Konto nicht speichern darf. Eine Wiederherstellung würde die Cookies ohne ihr Blockierverhalten zurücksetzen. Der Stapel wurde daher im Papierkorb belassen, damit ein Administrator ihn wiederherstellen kann."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1187
+#: admin/modules/cookies/api/class-cookies-api.php:1203
 msgid "Not applied"
 msgstr "Nicht angewendet"
 
-#: admin/modules/cookies/api/class-cookies-api.php:1193
+#: admin/modules/cookies/api/class-cookies-api.php:1209
 msgid "Instagram Feed is set to serve local copies and contact nobody, so there is nothing left for this rule to block. Change its GDPR setting to Automatic or No to put this rule back in effect."
 msgstr "Instagram Feed ist so eingestellt, dass lokale Kopien bereitgestellt und niemand kontaktiert wird, sodass diese Regel nichts mehr zu blockieren hat. Ändern Sie die GDPR-Einstellung auf „Automatisch“ oder „Nein“, um diese Regel wieder in Kraft zu setzen."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1295
+#: admin/modules/cookies/api/class-cookies-api.php:1311
 msgid "You do not have permission to modify script fields."
 msgstr "Du hast keine Berechtigung, Skriptfelder zu bearbeiten."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1318
-msgid "The script URL pattern is too short: it would match almost every script on the site. Use a distinctive part of the script's URL, such as the provider's domain, or leave it empty."
+#: admin/modules/cookies/api/class-cookies-api.php:1338
+msgid "The script URL pattern is too broad: it would match almost every script on the site. Use a distinctive part of the script's URL, such as the provider's domain, or leave it empty."
 msgstr ""
 
 #: admin/modules/gcm/api/class-api.php:138
@@ -4466,7 +4466,7 @@ msgstr "Sprache:"
 msgid "Notice Title"
 msgstr "Hinweistitel"
 
-#: admin/views/banner.php:391 frontend/class-frontend.php:4306
+#: admin/views/banner.php:391 frontend/class-frontend.php:4315
 #: frontend/modules/banner-rest/class-banner-rest.php:606
 msgid "We value your privacy"
 msgstr "Wir schätzen Ihre Privatsphäre"
@@ -4993,7 +4993,7 @@ msgstr "Opt-out-Text (Do Not Sell)"
 msgid "Text for the \"Opt-out Preferences\" modal a visitor sees after clicking the \"Do Not Sell or Share My Personal Information\" link. Shown only on CCPA / US State Laws (and Both) banners. Follows the language selected above."
 msgstr "Text für das Modal «Opt-out-Einstellungen», das ein Besucher nach dem Klick auf den Link «Do Not Sell or Share My Personal Information» sieht. Wird nur bei CCPA-/US-State-Laws-Bannern (und Beide) angezeigt. Folgt der oben ausgewählten Sprache."
 
-#: admin/views/banner.php:1069 frontend/class-frontend.php:4308
+#: admin/views/banner.php:1069 frontend/class-frontend.php:4317
 #: frontend/modules/banner-rest/class-banner-rest.php:609
 msgid "Opt-out Preferences"
 msgstr "Opt-out-Einstellungen"
@@ -5357,7 +5357,7 @@ msgstr ""
 msgid "Date"
 msgstr "Datum"
 
-#: admin/views/consent-logs.php:87 frontend/class-frontend.php:4305
+#: admin/views/consent-logs.php:87 frontend/class-frontend.php:4314
 #: frontend/modules/banner-rest/class-banner-rest.php:607
 #: includes/class-dsar-admin.php:139 includes/class-utils.php:1859
 #: includes/class-utils.php:1901
@@ -8123,86 +8123,86 @@ msgstr "{name} aktiviert, {name} deaktivieren"
 msgid "{name} disabled, enable {name}"
 msgstr "{name} deaktiviert, {name} aktivieren"
 
-#: frontend/class-frontend.php:4307
+#: frontend/class-frontend.php:4316
 #: frontend/modules/banner-rest/class-banner-rest.php:608
 msgid "Your cookie preferences have been saved."
 msgstr "Ihre Cookie-Einstellungen wurden gespeichert."
 
-#: frontend/class-frontend.php:4309
+#: frontend/class-frontend.php:4318
 #: frontend/modules/banner-rest/class-banner-rest.php:610
 msgid "Customise Consent Preferences"
 msgstr "Einwilligungseinstellungen anpassen"
 
-#: frontend/class-frontend.php:4310
+#: frontend/class-frontend.php:4319
 #: frontend/modules/banner-rest/class-banner-rest.php:611
 msgid "Service consent"
 msgstr "Dienst-Zustimmung"
 
-#: frontend/class-frontend.php:4312
+#: frontend/class-frontend.php:4321
 #: frontend/modules/banner-rest/class-banner-rest.php:613
 msgid "Cookie consent"
 msgstr "Cookie-Einwilligung"
 
-#: frontend/class-frontend.php:4313
+#: frontend/class-frontend.php:4322
 #: frontend/modules/banner-rest/class-banner-rest.php:614
 msgid "Vendor consent"
 msgstr "Anbieter-Einwilligung"
 
-#: frontend/class-frontend.php:4314
+#: frontend/class-frontend.php:4323
 #: frontend/modules/banner-rest/class-banner-rest.php:615
 msgid "These cookies are set by the embedded service on its own domain and are controlled by allowing or blocking the embed above — they cannot be removed individually."
 msgstr "Diese Cookies werden vom eingebetteten Dienst auf dessen eigener Domain gesetzt und über das Zulassen oder Blockieren der Einbettung oben gesteuert — einzeln können sie nicht entfernt werden."
 
 #. translators: %d is the minimum digital age of consent.
-#: frontend/class-frontend.php:4318
+#: frontend/class-frontend.php:4327
 #: frontend/modules/banner-rest/class-banner-rest.php:620
 #, php-format
 msgid "I confirm I am at least %d years old"
 msgstr "Ich bestätige, dass ich mindestens %d Jahre alt bin"
 
-#: frontend/class-frontend.php:4319
+#: frontend/class-frontend.php:4328
 #: frontend/modules/banner-rest/class-banner-rest.php:621
 msgid "Please confirm you meet the minimum age to accept optional cookies."
 msgstr "Bitte bestätigen Sie, dass Sie das Mindestalter erreichen, um optionale Cookies zu akzeptieren."
 
 #. translators: %d is a number of seconds.
-#: frontend/class-frontend.php:4326
+#: frontend/class-frontend.php:4335
 #: frontend/modules/banner-rest/class-banner-rest.php:623
 #, php-format
 msgid "Banner closes automatically in %d s..."
 msgstr "Banner schließt sich automatisch in %d s ..."
 
-#: frontend/class-frontend.php:4329
+#: frontend/class-frontend.php:4338
 #: frontend/modules/banner-rest/class-banner-rest.php:626
 msgid "Consent"
 msgstr "Einwilligung"
 
-#: frontend/class-frontend.php:4330
+#: frontend/class-frontend.php:4339
 #: frontend/modules/banner-rest/class-banner-rest.php:627
 msgid "Cookie retention"
 msgstr "Cookie-Speicherdauer"
 
-#: frontend/class-frontend.php:4331
+#: frontend/class-frontend.php:4340
 #: frontend/modules/banner-rest/class-banner-rest.php:628
 msgid "Features"
 msgstr "Funktionen"
 
-#: frontend/class-frontend.php:4332
+#: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:629
 msgid "Legitimate Interest"
 msgstr "Berechtigtes Interesse"
 
-#: frontend/class-frontend.php:4333
+#: frontend/class-frontend.php:4342
 #: frontend/modules/banner-rest/class-banner-rest.php:630
 msgid "Some vendors process your data on the basis of legitimate interest rather than consent. You have the right to object: switch a purpose off to object to that processing."
 msgstr "Einige Anbieter verarbeiten Ihre Daten auf der Grundlage eines berechtigten Interesses statt einer Einwilligung. Sie haben ein Widerspruchsrecht: Deaktivieren Sie einen Zweck, um der betreffenden Verarbeitung zu widersprechen."
 
-#: frontend/class-frontend.php:4334
+#: frontend/class-frontend.php:4343
 #: frontend/modules/banner-rest/class-banner-rest.php:631
 msgid "IAB Vendor Consent"
 msgstr "IAB-Anbieter-Einwilligung"
 
-#: frontend/class-frontend.php:4335
+#: frontend/class-frontend.php:4344
 #: frontend/modules/banner-rest/class-banner-rest.php:632
 msgid "Allow processing based on legitimate interest"
 msgstr "Verarbeitung auf Grundlage des berechtigten Interesses zulassen"

@@ -347,11 +347,71 @@ class Cookie extends Store {
 		}
 		$alnum = preg_match_all( '/[a-z0-9]/i', $pattern );
 		if ( $alnum >= 4 ) {
-			return false;
+			return self::is_generic_url_pattern( $pattern );
+		}
+		// A host as short as `t.co` names one provider: a label, a dot and a
+		// top-level domain of two letters or more, three letters or digits
+		// in all (`a.b` and `.js` stay refused).
+		if ( $alnum >= 3 && preg_match( '/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i', $pattern ) ) {
+			return self::is_generic_url_pattern( $pattern );
 		}
 		$is_named_call    = 1 === preg_match( '/^[A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*\s*\(/', $pattern );
 		$is_queue_global  = 1 === preg_match( '/^[_$][A-Za-z0-9_$]*$/', $pattern );
 		return ! ( ( $is_named_call || $is_queue_global ) && $alnum >= 2 );
+	}
+
+	/**
+	 * Whether a pattern only spells parts that nearly every script URL shares.
+	 *
+	 * Four letters are not enough on their own: `https`, `wp-content`,
+	 * `wp-includes/js` or `jquery.min.js` count enough of them, yet every
+	 * script of a WordPress site matches one, and in a non-necessary category
+	 * the row would hold back the whole site. The pattern is split on `/`,
+	 * `.`, `:` and `?`; when every part is a generic one (a scheme, `www`,
+	 * WordPress's own folders, generic asset folders and file names) or the
+	 * site's own host, it names no script in particular.
+	 *
+	 * @param string $pattern Pattern, trimmed.
+	 * @return boolean
+	 */
+	private static function is_generic_url_pattern( $pattern ) {
+		$pattern = strtolower( $pattern );
+		$own     = array();
+		foreach ( array( 'home_url', 'site_url' ) as $address ) {
+			if ( function_exists( $address ) && function_exists( 'wp_parse_url' ) ) {
+				$host = wp_parse_url( (string) call_user_func( $address ), PHP_URL_HOST );
+				if ( is_string( $host ) && '' !== $host ) {
+					$host        = strtolower( $host );
+					$own[ $host ] = true;
+					$own[ preg_replace( '/^www\./', '', $host ) ] = true;
+				}
+			}
+		}
+		$bare = preg_replace( '#^(?:[a-z]+:)?//#', '', trim( $pattern, " \t/" ) );
+		$bare = rtrim( preg_replace( '/^www\./', '', $bare ), '/' );
+		if ( '' !== $bare && isset( $own[ $bare ] ) ) {
+			return true;
+		}
+		$generic = array_flip(
+			array(
+				'http', 'https', 'www', 'com', 'net', 'org',
+				'wp', 'wp-content', 'wp-includes', 'wp-admin', 'wp-json', 'plugins', 'themes', 'uploads', 'mu-plugins',
+				'js', 'css', 'min', 'map', 'json', 'php', 'html', 'ver',
+				'jquery', 'jquery-migrate', 'script', 'scripts', 'assets', 'asset', 'static', 'dist', 'build', 'lib', 'libs',
+				'vendor', 'vendors', 'cdn', 'src', 'public', 'files', 'file', 'main', 'app', 'index', 'bundle', 'frontend',
+				'admin-ajax', 'ajax', 'api', 'v1', 'v2', 'v3',
+			)
+		);
+		$parts = preg_split( '#[/.:?=&*\s]+#', $pattern, -1, PREG_SPLIT_NO_EMPTY );
+		if ( ! $parts ) {
+			return true;
+		}
+		foreach ( $parts as $part ) {
+			if ( ! isset( $generic[ $part ] ) && ! isset( $own[ $part ] ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
