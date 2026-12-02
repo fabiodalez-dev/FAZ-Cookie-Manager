@@ -258,6 +258,30 @@ namespace {
 	$out = g_print( g_frontend( array( 'per_service_consent' => true ), true ) );
 	g_ok( 3 === g_guards( $out ) && 0 === preg_match( '/<script[^>]*\ssrc=/', $out ), 'guarded exactly like Cache Compatibility Mode' );
 
+	echo "\nprint_google_tag() — declared services naming a tag reach its guard\n";
+	$fe = g_frontend( array( 'cache_compatibility' => true, 'per_service_consent' => true ) );
+	$rp = new ReflectionProperty( Frontend::class, 'enforceable_cache' );
+	$rp->setAccessible( true );
+	$rp->setValue(
+		$fe,
+		array(
+			array( 'id' => 'gtag_row', 'declared' => true, 'category' => 'analytics', 'patterns' => array( 'googletagmanager.com/gtag/js' ) ),
+			array( 'id' => 'boot_row', 'declared' => true, 'category' => 'analytics', 'patterns' => array( 'gtag(' ) ),
+			array( 'id' => 'other_row', 'declared' => true, 'category' => 'marketing', 'patterns' => array( 'widget.booking.example' ) ),
+			array( 'id' => 'google-analytics', 'category' => 'analytics', 'patterns' => array( 'googletagmanager.com' ) ),
+		)
+	);
+	$out    = g_print( $fe );
+	preg_match_all( '/data-faz-google-tag-guard="([a-z-]+)"[^>]*>(.*?)<\/script>/s', $out, $gm, PREG_SET_ORDER );
+	$owners = array();
+	foreach ( $gm as $g ) {
+		$owners[ $g[1] ] = preg_match( '/,(\[[^\]]*\])\);$/', $g[2], $om ) ? $om[1] : '?';
+	}
+	g_ok( isset( $owners['google-analytics'] ) && '["gtag_row","boot_row"]' === $owners['google-analytics'], 'the GA4 guard checks the row naming its loader URL and the row naming its bootstrap' );
+	g_ok( isset( $owners['google-ads'] ) && '["gtag_row","boot_row"]' === $owners['google-ads'], 'the Ads guard too: same loader URL, same bootstrap call' );
+	g_ok( isset( $owners['google-tag-manager'] ) && '[]' === $owners['google-tag-manager'], 'the container snippet names neither row' );
+	g_ok( false === strpos( $out, 'other_row' ) && false === strpos( $out, '"google-analytics"]' ), 'an unrelated row and catalogue services are not passed' );
+
 	echo "\nprint_google_tag() — every other state keeps its markup\n";
 	$out = g_print( g_frontend( array( 'cache_compatibility' => true ) ) );
 	g_ok( 0 === g_guards( $out ) && 2 === preg_match_all( '/<script async src=/', $out ), 'cache compatibility without per-service consent: live tags, no guard (there is no svc.* to honour)' );

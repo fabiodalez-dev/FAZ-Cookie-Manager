@@ -3683,6 +3683,15 @@ class Frontend {
 				// is the plugin's gate, not the tag, and the output buffer
 				// must not re-type it on a provider or custom-rule match.
 				'guard_id'       => ( is_string( $this->plugin_name ) && '' !== $this->plugin_name ? $this->plugin_name : 'faz-cookie-manager' ) . '-google-tag',
+				// A hand-declared service naming a tag's loader URL, or its
+				// bootstrap by a code signature, is checked by the guard as
+				// well: the output buffer honours its refusal where it can
+				// read the cookie (declared_owner_refuses()), and the guard is
+				// the only check that runs before the tag here. Site-wide data
+				// too: which rows name the tag, not what the visitor chose.
+				'guard_owners'   => function ( $src, $body ) {
+					return $this->declared_owner_ids( '' !== $src ? 'src="' . esc_attr( $src ) . '"' : '', $body, false );
+				},
 			)
 		);
 		echo $markup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Google_Tag::render() builds the markup from IDs validated against fixed patterns, escapes every attribute and encodes every JS value with wp_json_encode; $hints is a literal and the guard cookie name and id are checked against a fixed charset.
@@ -10714,19 +10723,45 @@ class Frontend {
 		if ( empty( $consent ) || ! in_array( 'no', $consent, true ) ) {
 			return false;
 		}
+		foreach ( $this->declared_owner_ids( $attrs, $content, $read_body_urls ) as $service_id ) {
+			if ( isset( $consent[ $service_id ] ) && 'no' === $consent[ $service_id ] ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Ids of the hand-declared services (#360) whose patterns name a tag.
+	 *
+	 * The matching half of declared_owner_refuses(), without reading the
+	 * visitor's choices: print_google_tag() needs the owners of its own tags
+	 * where the server cannot read the consent cookie (Cache Compatibility
+	 * Mode, the jurisdiction shell), so that Google_Tag::guard_script() can
+	 * check their svc.<id>:no in the browser. Same rules as there: the URL
+	 * with the boundary rule, code fragments as signatures in the body, and
+	 * a URL-less body searched for URL fragments only when $read_body_urls.
+	 *
+	 * @param string $attrs          Script tag attributes.
+	 * @param string $content        Inline script body.
+	 * @param bool   $read_body_urls Search a URL-less body for URL fragments.
+	 * @return string[]
+	 */
+	private function declared_owner_ids( $attrs, $content, $read_body_urls = true ) {
 		// Declared rows come from the cookie module. A process that booted
 		// Frontend without it (a CLI utility, a standalone harness) has none
-		// to read: answer "no declared refusal" instead of fataling, the same
+		// to read: answer "no declared owner" instead of fataling, the same
 		// degradation get_declared_cookie_services() applies.
 		if ( null === $this->enforceable_cache && ! class_exists( '\\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Category_Controller' ) ) {
-			return false;
+			return array();
 		}
 		$ctx     = $this->get_provider_match_context( $attrs, $content );
 		$url_lc  = strtolower( (string) $ctx['url'] );
 		$body    = (string) $ctx['content'];
 		$body_lc = null;
+		$ids     = array();
 		foreach ( $this->get_enforceable_services() as $service ) {
-			if ( empty( $service['declared'] ) || empty( $service['id'] ) || ! isset( $consent[ $service['id'] ] ) || 'no' !== $consent[ $service['id'] ] ) {
+			if ( empty( $service['declared'] ) || empty( $service['id'] ) ) {
 				continue;
 			}
 			foreach ( (array) $service['patterns'] as $pattern ) {
@@ -10734,26 +10769,24 @@ class Frontend {
 				if ( '' === $pattern ) {
 					continue;
 				}
+				$named = false;
 				if ( '' !== $url_lc && $this->provider_pattern_matches_lc( $url_lc, strtolower( $pattern ) ) ) {
-					return true;
-				}
-				if ( ! self::is_url_fragment_pattern( $pattern ) ) {
-					if ( self::code_signature_in( $body, $pattern ) ) {
-						return true;
-					}
-					continue;
-				}
-				if ( $read_body_urls && '' === $url_lc && '' !== $body ) {
+					$named = true;
+				} elseif ( ! self::is_url_fragment_pattern( $pattern ) ) {
+					$named = self::code_signature_in( $body, $pattern );
+				} elseif ( $read_body_urls && '' === $url_lc && '' !== $body ) {
 					if ( null === $body_lc ) {
 						$body_lc = strtolower( $body );
 					}
-					if ( $this->provider_pattern_matches_lc( $body_lc, strtolower( $pattern ) ) ) {
-						return true;
-					}
+					$named = $this->provider_pattern_matches_lc( $body_lc, strtolower( $pattern ) );
+				}
+				if ( $named ) {
+					$ids[] = (string) $service['id'];
+					break;
 				}
 			}
 		}
-		return false;
+		return array_values( array_unique( $ids ) );
 	}
 
 	/**

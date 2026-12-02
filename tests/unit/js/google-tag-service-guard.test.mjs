@@ -54,6 +54,19 @@ function esc_url( $v ) { return str_replace( '&', '&amp;', (string) $v ); }
 require $argv[1] . '/includes/class-known-providers.php';
 require $argv[1] . '/includes/class-google-tag.php';
 $args = json_decode( $argv[2], true );
+// "owners" (fragment => service id) stands in for Frontend::declared_owner_ids():
+// a declared row names a tag when its fragment is in the loader URL or body.
+if ( isset( $args['owners'] ) ) {
+  $map = $args['owners'];
+  $args['guard_owners'] = function ( $src, $body ) use ( $map ) {
+    $ids = array();
+    foreach ( $map as $fragment => $id ) {
+      if ( false !== strpos( $src . ' ' . $body, $fragment ) ) { $ids[] = $id; }
+    }
+    return $ids;
+  };
+  unset( $args['owners'] );
+}
 echo FazCookie\\Includes\\Google_Tag::render( array( 'G-ABCD1234', 'AW-123456789', 'GTM-ABC123' ), $args );
 `;
 function render(args) {
@@ -189,6 +202,39 @@ console.log('\nwhat does not count as a denial');
   eq('another site\'s cookie (unbound name) is not this site\'s choice', p.state('google-tag-manager'), 'live');
   eq('nor is a cookie whose name merely ends with it', p.state('google-analytics'), 'live');
   p.w.close();
+}
+
+console.log('\na declared service naming the tag → its svc.<id>:no parks it too');
+{
+  const owned = render({ ...LIVE, guard_cookie: COOKIE, guard_id: 'faz-cookie-manager-google-tag', owners: { 'googletagmanager.com/gtag/js': 'gtag_row', 'gtm.js?id=': 'gtm_row' } });
+  const markup = [...owned.matchAll(/<script[^>]*data-faz-google-tag-guard="([a-z-]+)"[^>]*>([\s\S]*?)<\/script>/g)]
+    .map((m) => ({ provider: m[1], body: m[2] }));
+  {
+    const p = page({ [COOKIE]: consent(['consent:yes', 'analytics:yes', 'marketing:yes', 'svc.google-analytics:yes', 'svc.gtag_row:no']) }, { markup });
+    eq('Analytics accepted, declared gtag.js row refused: GA4 parked', p.state('google-analytics'), 'parked');
+    eq('the Ads loader is the same gtag.js URL: parked too', p.state('google-ads'), 'parked');
+    eq('no gtag bootstrap ran', p.configured(), '');
+    eq('the container is named by another row: still live', p.state('google-tag-manager'), 'live');
+    p.w.close();
+  }
+  {
+    const p = page({ [COOKIE]: consent(['consent:yes', 'analytics:yes', 'svc.gtm_row:no']) }, { markup });
+    eq('a refused row naming the container snippet parks the container', p.state('google-tag-manager'), 'parked');
+    eq('gtm.js was never requested', p.containerRequested(), false);
+    eq('GA4 unaffected by the container row', p.state('google-analytics'), 'live');
+    p.w.close();
+  }
+  {
+    const p = page({ [COOKIE]: consent(['consent:yes', 'svc.gtag_row:yes', 'svc.gtag_row_2:no', 'xsvc.gtm_row:no']) }, { markup });
+    eq('an explicit yes of the row keeps GA4 live', p.state('google-analytics'), 'live');
+    eq('a longer id or a look-alike key is not the row', p.state('google-tag-manager'), 'live');
+    p.w.close();
+  }
+  {
+    const p = page({ [COOKIE]: consent(['consent:yes', 'svc.gtag_row:no']) });
+    eq('without owners passed, the guard checks the provider only (as before)', p.state('google-analytics'), 'live');
+    p.w.close();
+  }
 }
 
 console.log('\nfail closed');
