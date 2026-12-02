@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.7.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-12-02T13:32:10+00:00\n"
+"POT-Creation-Date: 2026-12-02T13:54:06+00:00\n"
 "PO-Revision-Date: 2026-08-01 13:45+0200\n"
 "Last-Translator: \n"
 "Language-Team: Czech\n"
@@ -2153,7 +2153,7 @@ msgstr "filtrů."
 
 #: admin/class-admin.php:2033 admin/class-admin.php:2185
 #: admin/class-admin.php:2667 admin/class-admin.php:2707
-#: admin/class-admin.php:2777 includes/class-necessary-review.php:345
+#: admin/class-admin.php:2777 includes/class-necessary-review.php:373
 msgid "Dismiss this notice"
 msgstr "Zavřít toto upozornění"
 
@@ -2166,7 +2166,7 @@ msgid "Its GDPR setting is set to Yes, so it serves local copies of images and n
 msgstr "Jeho nastavení GDPR je na hodnotě Ano, takže poskytuje lokální kopie obrázků a Instagram nikdy nekontaktuje. Není tedy co blokovat, a proto se vaše nastavení cookies na tento kanál nevztahuje — a ani souhlas návštěvníka spojení neobnoví, protože omezení Instagram Feed nezávisí na souhlasu."
 
 #: admin/class-admin.php:2133
-#: admin/modules/cookies/api/class-cookies-api.php:1207
+#: admin/modules/cookies/api/class-cookies-api.php:1216
 msgid "Open Instagram Feed settings"
 msgstr "Otevřít nastavení Instagram Feed"
 
@@ -3671,35 +3671,35 @@ msgstr "JavaScript spuštěný při přijetí kategorie tohoto souboru cookie."
 msgid "JavaScript executed when this cookie's category is rejected or revoked."
 msgstr "JavaScript spuštěný při odmítnutí nebo odvolání kategorie tohoto souboru cookie."
 
-#: admin/modules/cookies/api/class-cookies-api.php:680
+#: admin/modules/cookies/api/class-cookies-api.php:685
 msgid "No cookies provided."
 msgstr "Nebyly zadány žádné cookies."
 
-#: admin/modules/cookies/api/class-cookies-api.php:755
+#: admin/modules/cookies/api/class-cookies-api.php:764
 msgid "No cookie IDs provided."
 msgstr "Nebyla zadána žádná ID cookies."
 
-#: admin/modules/cookies/api/class-cookies-api.php:850
+#: admin/modules/cookies/api/class-cookies-api.php:859
 msgid "The undo snapshot could not be saved, so nothing was deleted. The cookies were left in place."
 msgstr "Snímek pro zpětné vrácení se nepodařilo uložit, a proto nebylo nic smazáno. Cookies zůstaly beze změny."
 
-#: admin/modules/cookies/api/class-cookies-api.php:983
+#: admin/modules/cookies/api/class-cookies-api.php:992
 msgid "There is no recently deleted batch to restore."
 msgstr "Není k dispozici žádná nedávno smazaná dávka k obnovení."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1005
+#: admin/modules/cookies/api/class-cookies-api.php:1014
 msgid "This batch contains opt-in/opt-out blocker scripts, which your account is not allowed to save. Restoring it would put the cookies back without their blocking behaviour, so the batch has been left in the recycle bin for an administrator to restore."
 msgstr "Tato dávka obsahuje blokovací skripty opt-in/opt-out, které váš účet nemá oprávnění ukládat. Obnovení by vrátilo cookies zpět bez jejich blokovacího chování, proto byla dávka ponechána v koši, aby ji mohl obnovit administrátor."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1199
+#: admin/modules/cookies/api/class-cookies-api.php:1208
 msgid "Not applied"
 msgstr "Neuplatněno"
 
-#: admin/modules/cookies/api/class-cookies-api.php:1205
+#: admin/modules/cookies/api/class-cookies-api.php:1214
 msgid "Instagram Feed is set to serve local copies and contact nobody, so there is nothing left for this rule to block. Change its GDPR setting to Automatic or No to put this rule back in effect."
 msgstr "Instagram Feed je nastaven na poskytování lokálních kopií a nikoho nekontaktuje, takže pro toto pravidlo není co blokovat. Chcete-li toto pravidlo znovu uvést v platnost, změňte jeho nastavení GDPR na Automaticky nebo Ne."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1307
+#: admin/modules/cookies/api/class-cookies-api.php:1316
 msgid "You do not have permission to modify script fields."
 msgstr "Nemáte oprávnění upravovat pole skriptů."
 
@@ -9028,12 +9028,12 @@ msgstr "Nepodařilo se zkopírovat databázový soubor."
 msgid "No .mmdb file found in the archive."
 msgstr "V archivu nebyl nalezen žádný soubor .mmdb."
 
-#: includes/class-necessary-review.php:319
+#: includes/class-necessary-review.php:347
 msgid "FAZ Cookie Manager — check the cookies classified as necessary"
 msgstr "FAZ Cookie Manager — zkontrolujte cookies zařazené jako nezbytné"
 
 #. translators: %d: number of cookie catalogue entries.
-#: includes/class-necessary-review.php:323
+#: includes/class-necessary-review.php:351
 #, php-format
 msgid "%d entry in your cookie list is classified as Necessary without confirmation from the cookie database shipped with the plugin."
 msgid_plural "%d entries in your cookie list are classified as Necessary without confirmation from the cookie database shipped with the plugin."
@@ -9041,12 +9041,12 @@ msgstr[0] "%d položka ve vašem seznamu cookies je zařazena do kategorie Nezby
 msgstr[1] "%d položky ve vašem seznamu cookies jsou zařazeny do kategorie Nezbytné bez potvrzení z databáze cookies dodávané s pluginem."
 msgstr[2] "%d položek ve vašem seznamu cookies je zařazeno do kategorie Nezbytné bez potvrzení z databáze cookies dodávané s pluginem."
 
-#: includes/class-necessary-review.php:332
+#: includes/class-necessary-review.php:360
 msgid "Earlier versions could take a category from a downloaded copy of the Open Cookie Database that had not been verified. Necessary cookies are never blocked before consent, so please check that each of these really belongs there, and move the ones that do not. Nothing has been changed for you: these may well be correct, for example a payment or cart cookie you classified yourself. An entry leaves this list when you save or delete it."
 msgstr "Dřívější verze mohly převzít kategorii ze stažené kopie databáze Open Cookie Database, která nebyla ověřena. Nezbytné cookies se před udělením souhlasu nikdy neblokují, zkontrolujte proto, zda tam každá z těchto položek opravdu patří, a ty, které tam nepatří, přesuňte. Nic nebylo změněno: položky mohou být v pořádku, například platební nebo košíková cookie, kterou jste zařadili sami. Položka ze seznamu zmizí, jakmile ji uložíte nebo smažete."
 
 #. translators: %d: number of further cookie catalogue entries not listed by name.
-#: includes/class-necessary-review.php:339
+#: includes/class-necessary-review.php:367
 #, php-format
 msgid "… and %d more."
 msgstr "… a dalších %d."

@@ -28,8 +28,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Necessary_Review {
 
 	/**
-	 * Entries still waiting for a look: items (id + name), the number left out
-	 * by MAX_STORED, and the highest id examined so far.
+	 * Entries still waiting for a look: `items` (id + name), `more` (the
+	 * number MAX_STORED left out), `cursor` (the id of the last stored item,
+	 * where the next read starts) and `ceiling` (the highest id the catalogue
+	 * had when it was examined, past which nothing is ever read).
 	 */
 	const OPTION = 'faz_necessary_review';
 
@@ -69,7 +71,7 @@ class Necessary_Review {
 		if ( get_option( self::DONE_OPTION ) ) {
 			return true;
 		}
-		$state = self::compute( 0 );
+		$state = self::compute( 0, 0 );
 		if ( null === $state ) {
 			return false;
 		}
@@ -109,32 +111,49 @@ class Necessary_Review {
 	 * Reads only. The first MAX_STORED unconfirmed rows are returned with
 	 * their names; the ones after them are counted.
 	 *
+	 * The first read (no ceiling) records the highest id it saw. A later read
+	 * for the rows MAX_STORED left out passes that ceiling back, so a row
+	 * created after the upgrade is never listed: the notice is about what
+	 * earlier versions may have written, not about the catalogue in general.
+	 *
 	 * @param int $after_id Only rows with a higher cookie_id are examined.
+	 * @param int $ceiling  Highest cookie_id to examine; 0 on the first read.
 	 * @return array|null State array, or null when the catalogue could not be read.
 	 */
-	public static function compute( $after_id = 0 ) {
+	public static function compute( $after_id = 0, $ceiling = 0 ) {
 		global $wpdb;
 		$cookies   = $wpdb->prefix . 'faz_cookies';
 		$necessary = self::necessary_category_id();
 		if ( null === $necessary ) {
 			return null;
 		}
-		$state = array(
-			'items'  => array(),
-			'more'   => 0,
-			'cursor' => absint( $after_id ),
+		$ceiling = absint( $ceiling );
+		$bounded = $ceiling > 0;
+		$state   = array(
+			'items'   => array(),
+			'more'    => 0,
+			'cursor'  => absint( $after_id ),
+			'ceiling' => $ceiling,
 		);
 		if ( 0 === $necessary ) {
 			return $state;
 		}
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- $cookies is $wpdb->prefix + literal (escaped via esc_sql); both values bound via prepare(); read made once per upgrade.
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT cookie_id, name FROM `' . esc_sql( $cookies ) . '` WHERE category = %d AND cookie_id > %d ORDER BY cookie_id ASC', $necessary, absint( $after_id ) ), ARRAY_A );
+		if ( $bounded ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- $cookies is $wpdb->prefix + literal (escaped via esc_sql); every value bound via prepare(); read only while the notice is pending.
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT cookie_id, name FROM `' . esc_sql( $cookies ) . '` WHERE category = %d AND cookie_id > %d AND cookie_id <= %d ORDER BY cookie_id ASC', $necessary, absint( $after_id ), $ceiling ), ARRAY_A );
+		} else {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- $cookies is $wpdb->prefix + literal (escaped via esc_sql); both values bound via prepare(); read made once per upgrade.
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT cookie_id, name FROM `' . esc_sql( $cookies ) . '` WHERE category = %d AND cookie_id > %d ORDER BY cookie_id ASC', $necessary, absint( $after_id ) ), ARRAY_A );
+		}
 		if ( ! is_array( $rows ) || '' !== (string) $wpdb->last_error ) {
 			return null;
 		}
 		foreach ( $rows as $row ) {
 			$id   = isset( $row['cookie_id'] ) ? absint( $row['cookie_id'] ) : 0;
 			$name = isset( $row['name'] ) ? (string) $row['name'] : '';
+			if ( ! $bounded && $id > $state['ceiling'] ) {
+				$state['ceiling'] = $id;
+			}
 			if ( 0 === $id || self::is_confirmed( $name ) ) {
 				continue;
 			}
@@ -159,15 +178,17 @@ class Necessary_Review {
 	public static function pending() {
 		$stored = get_option( self::OPTION, false );
 		$state  = array(
-			'items'  => array(),
-			'more'   => 0,
-			'cursor' => 0,
+			'items'   => array(),
+			'more'    => 0,
+			'cursor'  => 0,
+			'ceiling' => 0,
 		);
 		if ( ! is_array( $stored ) ) {
 			return $state;
 		}
-		$state['more']   = isset( $stored['more'] ) ? absint( $stored['more'] ) : 0;
-		$state['cursor'] = isset( $stored['cursor'] ) ? absint( $stored['cursor'] ) : 0;
+		$state['more']    = isset( $stored['more'] ) ? absint( $stored['more'] ) : 0;
+		$state['cursor']  = isset( $stored['cursor'] ) ? absint( $stored['cursor'] ) : 0;
+		$state['ceiling'] = isset( $stored['ceiling'] ) ? absint( $stored['ceiling'] ) : 0;
 		if ( isset( $stored['items'] ) && is_array( $stored['items'] ) ) {
 			foreach ( array_slice( $stored['items'], 0, self::MAX_STORED ) as $item ) {
 				$id = is_array( $item ) && isset( $item['id'] ) ? absint( $item['id'] ) : 0;
@@ -221,7 +242,14 @@ class Necessary_Review {
 			$state['items'] = $kept;
 		}
 		if ( empty( $state['items'] ) && $state['more'] > 0 ) {
-			$next = self::compute( $state['cursor'] );
+			// Without a ceiling there is no telling which rows predate the
+			// upgrade, and listing newer ones would misdescribe them.
+			$next = $state['ceiling'] > 0 ? self::compute( $state['cursor'], $state['ceiling'] ) : array(
+				'items'   => array(),
+				'more'    => 0,
+				'cursor'  => $state['cursor'],
+				'ceiling' => 0,
+			);
 			if ( null === $next ) {
 				return $before;
 			}

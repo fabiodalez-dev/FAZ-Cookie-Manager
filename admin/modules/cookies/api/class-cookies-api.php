@@ -655,11 +655,16 @@ class Cookies_API extends API_Controller {
 	 * @return \WP_Error|\WP_REST_Response
 	 */
 	public function update_item( $request ) {
-		$response = parent::update_item( $request );
-		if ( ! is_wp_error( $response ) ) {
-			\FazCookie\Includes\Necessary_Review::mark_reviewed( array( isset( $request['id'] ) ? absint( $request['id'] ) : 0 ) );
+		$object = $this->may_be_create( $request, false );
+		if ( is_wp_error( $object ) ) {
+			return $object;
 		}
-		return $response;
+		// Only a row that was written counts as looked at.
+		if ( $object instanceof Cookie && ! $object->update_failed() ) {
+			\FazCookie\Includes\Necessary_Review::mark_reviewed( array( $object->get_id() ) );
+		}
+		$data = $this->prepare_item_for_response( $object, $request );
+		return rest_ensure_response( $data );
 	}
 
 	/**
@@ -717,6 +722,8 @@ class Cookies_API extends API_Controller {
 				if ( 'opt_in_script' === $key || 'opt_out_script' === $key ) {
 					$sanitised = self::sanitize_script_field( $value, $request, $key );
 					if ( is_wp_error( $sanitised ) ) {
+						// The items before this one are already saved.
+						\FazCookie\Includes\Necessary_Review::mark_reviewed( $reviewed );
 						return $sanitised;
 					}
 					$value = $sanitised;
@@ -729,7 +736,9 @@ class Cookies_API extends API_Controller {
 			}
 
 			$cookie->save();
-			$reviewed[] = $id;
+			if ( ! $cookie->update_failed() ) {
+				$reviewed[] = $id;
+			}
 			$response   = $this->prepare_item_for_response( $cookie, $request );
 			$updated[]  = $this->prepare_response_for_collection( $response );
 		}

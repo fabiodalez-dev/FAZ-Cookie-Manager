@@ -21,11 +21,17 @@ define( 'ABSPATH', __DIR__ . '/' );
 define( 'FAZ_PLUGIN_BASEPATH', dirname( __DIR__, 2 ) . '/' );
 define( 'ARRAY_A', 'ARRAY_A' );
 
-$options = array();
-$nr_can  = true;
+$options     = array();
+$nr_can      = true;
+$fail_writes = array(); // option keys whose update_option() fails.
 function get_option( $key, $default = false ) { global $options; return array_key_exists( $key, $options ) ? $options[ $key ] : $default; }
+// Mirrors WordPress: false both when the value is already identical and when
+// the write fails, which $fail_writes simulates per option key.
 function update_option( $key, $value, $autoload = null ) {
-	global $options;
+	global $options, $fail_writes;
+	if ( in_array( $key, $fail_writes, true ) ) {
+		return false;
+	}
 	if ( array_key_exists( $key, $options ) && $options[ $key ] === $value ) {
 		return false;
 	}
@@ -105,11 +111,12 @@ class NR_Wpdb {
 		}
 		$category = (int) $m[1];
 		$after    = preg_match( '/cookie_id > (\d+)/', $query, $a ) ? (int) $a[1] : 0;
+		$upto     = preg_match( '/cookie_id <= (\d+)/', $query, $u ) ? (int) $u[1] : PHP_INT_MAX;
 		$in       = preg_match( '/cookie_id IN \(([\d,]+)\)/', $query, $l ) ? array_map( 'intval', explode( ',', $l[1] ) ) : null;
 		$rows     = array();
 		ksort( $this->cookies );
 		foreach ( $this->cookies as $id => $row ) {
-			if ( $row['category'] !== $category || $id <= $after ) {
+			if ( $row['category'] !== $category || $id <= $after || $id > $upto ) {
 				continue;
 			}
 			if ( null !== $in && ! in_array( $id, $in, true ) ) {
@@ -189,7 +196,8 @@ function nr_writes() {
 	return array_values( array_filter( $wpdb->queries, function ( $q ) { return ! preg_match( '/^\s*(SELECT|SHOW)\b/i', $q ); } ) );
 }
 function nr_reset( array $cookies ) {
-	global $wpdb, $options, $nr_can;
+	global $wpdb, $options, $nr_can, $fail_writes;
+	$fail_writes      = array();
 	$options          = array();
 	$nr_can           = true;
 	$_GET             = array();
@@ -275,6 +283,19 @@ nr_check( function () { global $options; return false === nr_call( 'migrate' ) &
 nr_reset( $catalogue );
 $wpdb->tables = array( 'wp_faz_cookie_categories' );
 nr_check( function () { global $options; return false === nr_call( 'migrate' ) && empty( $options[ NR_DONE ] ); }, 'a missing table is retried' );
+
+echo "\n== Option writes that fail ==\n";
+nr_reset( $catalogue );
+$fail_writes = array( NR_OPTION );
+nr_check( function () { global $options; return false === nr_call( 'migrate' ) && empty( $options[ NR_DONE ] ) && ! array_key_exists( NR_OPTION, $options ); }, 'a list that could not be stored leaves the step incomplete' );
+$fail_writes = array();
+nr_check( function () { global $options; return true === nr_call( 'migrate' ) && array( 7, 8, 9, 12 ) === nr_ids() && ! empty( $options[ NR_DONE ] ); }, 'the next attempt stores the list and completes' );
+nr_reset( $catalogue );
+$fail_writes = array( NR_DONE );
+nr_check( function () { global $options; return false === nr_call( 'migrate' ) && empty( $options[ NR_DONE ] ) && array( 7, 8, 9, 12 ) === nr_ids(); }, 'a completion flag that could not be written leaves the step incomplete, with the list kept' );
+$fail_writes = array();
+nr_check( function () { global $options; return true === nr_call( 'migrate' ) && array( 7, 8, 9, 12 ) === nr_ids() && ! empty( $options[ NR_DONE ] ); }, 'the next attempt completes without losing the list' );
+nr_check( function () use ( $before ) { global $wpdb; return $before === $wpdb->cookies && array() === nr_writes(); }, 'the retries write nothing to the catalogue' );
 
 echo "\n== Notice ==\n";
 nr_reset( $catalogue );
@@ -417,6 +438,10 @@ nr_check(
 	},
 	'the stored list is capped, and the rest is counted'
 );
+nr_check( function () { global $options; return 260 === $options[ NR_OPTION ]['ceiling']; }, 'the highest id the catalogue had at that moment is recorded' );
+// Filed as necessary after the upgrade: not something an earlier version wrote.
+$wpdb->cookies[261] = array( 'name' => 'added_after_upgrade', 'category' => 1 );
+$many[261]          = $wpdb->cookies[261];
 $_GET = array( 'page' => 'faz-cookie-manager-cookies' );
 nr_check(
 	function () {
@@ -434,6 +459,15 @@ nr_check(
 		return range( 201, 260 ) === nr_ids() && 0 === $options[ NR_OPTION ]['more'] && false !== strpos( $out, '60 entries' );
 	},
 	'the rows the cap left out are read in once the stored ones are dealt with'
+);
+nr_check( function () { return ! in_array( 261, nr_ids(), true ) && false === strpos( nr_notice(), 'added_after_upgrade' ); }, 'a row filed as necessary after the upgrade stays off the list when they are' );
+nr_check(
+	function () {
+		global $options;
+		$options[ NR_OPTION ] = array( 'items' => array(), 'more' => 5, 'cursor' => 200 );
+		return '' === nr_notice() && ! array_key_exists( NR_OPTION, $options );
+	},
+	'a stored list with no ceiling reads nothing further in'
 );
 nr_check( function () use ( $many ) { global $wpdb; return $many === $wpdb->cookies && array() === nr_writes(); }, 'none of it writes to the catalogue' );
 
@@ -458,7 +492,7 @@ nr_check(
 nr_check(
 	function () use ( $root ) {
 		$api = (string) file_get_contents( $root . '/admin/modules/cookies/api/class-cookies-api.php' );
-		return 2 === substr_count( $api, 'Necessary_Review::mark_reviewed(' );
+		return 3 === substr_count( $api, 'Necessary_Review::mark_reviewed(' );
 	},
 	'saving a cookie, singly or in bulk, reports it as reviewed'
 );

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-02T13:32:10+00:00\n"
+"POT-Creation-Date: 2026-12-02T13:54:06+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: faz-cookie-manager\n"
@@ -2214,7 +2214,7 @@ msgstr ""
 #: admin/class-admin.php:2667
 #: admin/class-admin.php:2707
 #: admin/class-admin.php:2777
-#: includes/class-necessary-review.php:345
+#: includes/class-necessary-review.php:373
 msgid "Dismiss this notice"
 msgstr ""
 
@@ -2227,7 +2227,7 @@ msgid "Its GDPR setting is set to Yes, so it serves local copies of images and n
 msgstr ""
 
 #: admin/class-admin.php:2133
-#: admin/modules/cookies/api/class-cookies-api.php:1207
+#: admin/modules/cookies/api/class-cookies-api.php:1216
 msgid "Open Instagram Feed settings"
 msgstr ""
 
@@ -3486,35 +3486,35 @@ msgstr ""
 msgid "JavaScript executed when this cookie's category is rejected or revoked."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:680
+#: admin/modules/cookies/api/class-cookies-api.php:685
 msgid "No cookies provided."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:755
+#: admin/modules/cookies/api/class-cookies-api.php:764
 msgid "No cookie IDs provided."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:850
+#: admin/modules/cookies/api/class-cookies-api.php:859
 msgid "The undo snapshot could not be saved, so nothing was deleted. The cookies were left in place."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:983
+#: admin/modules/cookies/api/class-cookies-api.php:992
 msgid "There is no recently deleted batch to restore."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:1005
+#: admin/modules/cookies/api/class-cookies-api.php:1014
 msgid "This batch contains opt-in/opt-out blocker scripts, which your account is not allowed to save. Restoring it would put the cookies back without their blocking behaviour, so the batch has been left in the recycle bin for an administrator to restore."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:1199
+#: admin/modules/cookies/api/class-cookies-api.php:1208
 msgid "Not applied"
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:1205
+#: admin/modules/cookies/api/class-cookies-api.php:1214
 msgid "Instagram Feed is set to serve local copies and contact nobody, so there is nothing left for this rule to block. Change its GDPR setting to Automatic or No to put this rule back in effect."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:1307
+#: admin/modules/cookies/api/class-cookies-api.php:1316
 msgid "You do not have permission to modify script fields."
 msgstr ""
 
@@ -8919,24 +8919,24 @@ msgstr ""
 msgid "No .mmdb file found in the archive."
 msgstr ""
 
-#: includes/class-necessary-review.php:319
+#: includes/class-necessary-review.php:347
 msgid "FAZ Cookie Manager — check the cookies classified as necessary"
 msgstr ""
 
 #. translators: %d: number of cookie catalogue entries.
-#: includes/class-necessary-review.php:323
+#: includes/class-necessary-review.php:351
 #, php-format
 msgid "%d entry in your cookie list is classified as Necessary without confirmation from the cookie database shipped with the plugin."
 msgid_plural "%d entries in your cookie list are classified as Necessary without confirmation from the cookie database shipped with the plugin."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-necessary-review.php:332
+#: includes/class-necessary-review.php:360
 msgid "Earlier versions could take a category from a downloaded copy of the Open Cookie Database that had not been verified. Necessary cookies are never blocked before consent, so please check that each of these really belongs there, and move the ones that do not. Nothing has been changed for you: these may well be correct, for example a payment or cart cookie you classified yourself. An entry leaves this list when you save or delete it."
 msgstr ""
 
 #. translators: %d: number of further cookie catalogue entries not listed by name.
-#: includes/class-necessary-review.php:339
+#: includes/class-necessary-review.php:367
 #, php-format
 msgid "… and %d more."
 msgstr ""

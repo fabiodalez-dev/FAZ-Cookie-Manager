@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.9.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-12-02T13:32:10+00:00\n"
+"POT-Creation-Date: 2026-12-02T13:54:06+00:00\n"
 "PO-Revision-Date: 2026-04-10\n"
 "Last-Translator: Fabio D'Alessandro\n"
 "Language-Team: German\n"
@@ -2152,7 +2152,7 @@ msgstr "Filter."
 
 #: admin/class-admin.php:2033 admin/class-admin.php:2185
 #: admin/class-admin.php:2667 admin/class-admin.php:2707
-#: admin/class-admin.php:2777 includes/class-necessary-review.php:345
+#: admin/class-admin.php:2777 includes/class-necessary-review.php:373
 msgid "Dismiss this notice"
 msgstr "Diesen Hinweis ausblenden"
 
@@ -2165,7 +2165,7 @@ msgid "Its GDPR setting is set to Yes, so it serves local copies of images and n
 msgstr "Seine GDPR-Einstellung steht auf „Ja“, daher liefert es lokale Kopien der Bilder aus und kontaktiert Instagram nie. Es gibt somit nichts mehr zu blockieren, sodass Ihre Cookie-Einstellungen auf diesen Feed nicht zutreffen — und auch wenn ein Besucher akzeptiert, wird die Verbindung nicht wiederhergestellt, da die Einschränkung von Instagram Feed nicht von der Einwilligung abhängt."
 
 #: admin/class-admin.php:2133
-#: admin/modules/cookies/api/class-cookies-api.php:1207
+#: admin/modules/cookies/api/class-cookies-api.php:1216
 msgid "Open Instagram Feed settings"
 msgstr "Instagram-Feed-Einstellungen öffnen"
 
@@ -3661,35 +3661,35 @@ msgstr "JavaScript, das ausgeführt wird, wenn die Kategorie dieses Cookies akze
 msgid "JavaScript executed when this cookie's category is rejected or revoked."
 msgstr "JavaScript, das ausgeführt wird, wenn die Kategorie dieses Cookies abgelehnt oder widerrufen wird."
 
-#: admin/modules/cookies/api/class-cookies-api.php:680
+#: admin/modules/cookies/api/class-cookies-api.php:685
 msgid "No cookies provided."
 msgstr "Keine Cookies angegeben."
 
-#: admin/modules/cookies/api/class-cookies-api.php:755
+#: admin/modules/cookies/api/class-cookies-api.php:764
 msgid "No cookie IDs provided."
 msgstr "Keine Cookie-IDs angegeben."
 
-#: admin/modules/cookies/api/class-cookies-api.php:850
+#: admin/modules/cookies/api/class-cookies-api.php:859
 msgid "The undo snapshot could not be saved, so nothing was deleted. The cookies were left in place."
 msgstr "Der Wiederherstellungs-Snapshot konnte nicht gespeichert werden, daher wurde nichts gelöscht. Die Cookies wurden unverändert belassen."
 
-#: admin/modules/cookies/api/class-cookies-api.php:983
+#: admin/modules/cookies/api/class-cookies-api.php:992
 msgid "There is no recently deleted batch to restore."
 msgstr "Es gibt keinen kürzlich gelöschten Stapel, der wiederhergestellt werden kann."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1005
+#: admin/modules/cookies/api/class-cookies-api.php:1014
 msgid "This batch contains opt-in/opt-out blocker scripts, which your account is not allowed to save. Restoring it would put the cookies back without their blocking behaviour, so the batch has been left in the recycle bin for an administrator to restore."
 msgstr "Dieser Stapel enthält Opt-in/Opt-out-Blockierskripte, die Ihr Konto nicht speichern darf. Eine Wiederherstellung würde die Cookies ohne ihr Blockierverhalten zurücksetzen. Der Stapel wurde daher im Papierkorb belassen, damit ein Administrator ihn wiederherstellen kann."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1199
+#: admin/modules/cookies/api/class-cookies-api.php:1208
 msgid "Not applied"
 msgstr "Nicht angewendet"
 
-#: admin/modules/cookies/api/class-cookies-api.php:1205
+#: admin/modules/cookies/api/class-cookies-api.php:1214
 msgid "Instagram Feed is set to serve local copies and contact nobody, so there is nothing left for this rule to block. Change its GDPR setting to Automatic or No to put this rule back in effect."
 msgstr "Instagram Feed ist so eingestellt, dass lokale Kopien bereitgestellt und niemand kontaktiert wird, sodass diese Regel nichts mehr zu blockieren hat. Ändern Sie die GDPR-Einstellung auf „Automatisch“ oder „Nein“, um diese Regel wieder in Kraft zu setzen."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1307
+#: admin/modules/cookies/api/class-cookies-api.php:1316
 msgid "You do not have permission to modify script fields."
 msgstr "Du hast keine Berechtigung, Skriptfelder zu bearbeiten."
 
@@ -9015,24 +9015,24 @@ msgstr "Datenbankdatei konnte nicht kopiert werden."
 msgid "No .mmdb file found in the archive."
 msgstr "Keine .mmdb-Datei im Archiv gefunden."
 
-#: includes/class-necessary-review.php:319
+#: includes/class-necessary-review.php:347
 msgid "FAZ Cookie Manager — check the cookies classified as necessary"
 msgstr "FAZ Cookie Manager — die als notwendig eingestuften Cookies prüfen"
 
 #. translators: %d: number of cookie catalogue entries.
-#: includes/class-necessary-review.php:323
+#: includes/class-necessary-review.php:351
 #, php-format
 msgid "%d entry in your cookie list is classified as Necessary without confirmation from the cookie database shipped with the plugin."
 msgid_plural "%d entries in your cookie list are classified as Necessary without confirmation from the cookie database shipped with the plugin."
 msgstr[0] "%d Eintrag in Ihrer Cookie-Liste ist als Notwendig eingestuft, ohne dass die mit dem Plugin ausgelieferte Cookie-Datenbank das bestätigt."
 msgstr[1] "%d Einträge in Ihrer Cookie-Liste sind als Notwendig eingestuft, ohne dass die mit dem Plugin ausgelieferte Cookie-Datenbank das bestätigt."
 
-#: includes/class-necessary-review.php:332
+#: includes/class-necessary-review.php:360
 msgid "Earlier versions could take a category from a downloaded copy of the Open Cookie Database that had not been verified. Necessary cookies are never blocked before consent, so please check that each of these really belongs there, and move the ones that do not. Nothing has been changed for you: these may well be correct, for example a payment or cart cookie you classified yourself. An entry leaves this list when you save or delete it."
 msgstr "Frühere Versionen konnten eine Kategorie aus einer heruntergeladenen Kopie der Open Cookie Database übernehmen, die nicht verifiziert war. Notwendige Cookies werden vor der Einwilligung nie blockiert. Bitte prüfen Sie daher, ob jeder dieser Einträge wirklich dorthin gehört, und verschieben Sie die, die nicht dorthin gehören. Es wurde nichts geändert: Die Einträge können durchaus richtig sein, zum Beispiel ein Zahlungs- oder Warenkorb-Cookie, das Sie selbst eingestuft haben. Ein Eintrag verschwindet aus dieser Liste, sobald Sie ihn speichern oder löschen."
 
 #. translators: %d: number of further cookie catalogue entries not listed by name.
-#: includes/class-necessary-review.php:339
+#: includes/class-necessary-review.php:367
 #, php-format
 msgid "… and %d more."
 msgstr "… und %d weitere."
