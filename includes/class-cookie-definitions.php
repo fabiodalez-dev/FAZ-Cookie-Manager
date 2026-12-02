@@ -304,14 +304,20 @@ class Cookie_Definitions {
 			'demoted'        => $demoted,
 		);
 		// The same rule for the metadata: it is what marks the dataset as
-		// verified, so a write that failed leaves the new copy unused (a legacy
-		// META_KEY without 'verified' keeps it on the bundle) and the admin
-		// must not be told the refresh succeeded.
+		// verified and what the admin screen reads the date and count from, so
+		// a write that failed must not be reported as a success. The dataset
+		// itself is already replaced at this point, so the message cannot say
+		// the existing definitions stayed in use. What happens to the new copy
+		// depends on the metadata left behind: under a legacy META_KEY without
+		// 'verified' it stays unused and the bundle answers; under metadata an
+		// earlier refresh marked verified it is live, described by the old
+		// date and count. Both are safe (the copy is verified) and both are
+		// cured by running the update again, which is what the message says.
 		if ( ! update_option( self::META_KEY, $meta, false ) && get_option( self::META_KEY ) !== $meta ) { // autoload=false, matches OPTION_KEY
 			return array(
 				'success' => false,
 				'count'   => 0,
-				'message' => __( 'Could not save the downloaded definitions. The existing definitions stay in use.', 'faz-cookie-manager' ),
+				'message' => __( 'The downloaded definitions were saved, but their date and count could not be recorded. Run the update again.', 'faz-cookie-manager' ),
 			);
 		}
 

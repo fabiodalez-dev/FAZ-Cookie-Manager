@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.9.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-12-01T14:09:24+00:00\n"
+"POT-Creation-Date: 2026-12-02T11:07:32+00:00\n"
 "PO-Revision-Date: 2026-04-10\n"
 "Last-Translator: Fabio D'Alessandro\n"
 "Language-Team: German\n"
@@ -8246,49 +8246,53 @@ msgid "FAZ Cookie Manager — Consent Logs & Privacy Requests"
 msgstr "FAZ Cookie Manager — Einwilligungsprotokolle und Datenschutzanfragen"
 
 #. translators: %d: HTTP status code returned by GitHub.
-#: includes/class-cookie-definitions.php:212
+#: includes/class-cookie-definitions.php:224
 #, php-format
 msgid "HTTP %d from GitHub"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:222
-#: includes/class-cookie-definitions.php:243
+#: includes/class-cookie-definitions.php:234
+#: includes/class-cookie-definitions.php:255
 msgid "Invalid JSON or empty dataset"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:249
+#: includes/class-cookie-definitions.php:261
 msgid "No valid cookie definitions in response"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:262
+#: includes/class-cookie-definitions.php:274
 msgid "Could not save the downloaded definitions. The existing definitions stay in use."
 msgstr "Die heruntergeladenen Definitionen konnten nicht gespeichert werden. Die vorhandenen Definitionen bleiben in Gebrauch."
 
+#: includes/class-cookie-definitions.php:320
+msgid "The downloaded definitions were saved, but their date and count could not be recorded. Run the update again."
+msgstr "Die heruntergeladenen Definitionen wurden gespeichert, aber ihr Datum und ihre Anzahl konnten nicht festgehalten werden. Führen Sie die Aktualisierung erneut aus."
+
 #. translators: 1: number of cookie definitions downloaded, 2: number of them moved out of the Necessary category.
-#: includes/class-cookie-definitions.php:304
+#: includes/class-cookie-definitions.php:330
 #, php-format
 msgid "Downloaded %1$d cookie definitions (%2$d marked necessary by the download but not by the bundled database were left uncategorized)"
 msgstr "%1$d Cookie-Definitionen heruntergeladen (%2$d, die der Download als notwendig einstuft, die mitgelieferte Datenbank aber nicht, bleiben unkategorisiert)"
 
 #. translators: %d: number of cookie definitions downloaded.
-#: includes/class-cookie-definitions.php:309
+#: includes/class-cookie-definitions.php:335
 #, php-format
 msgid "Downloaded %d cookie definitions"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:329
+#: includes/class-cookie-definitions.php:356
 msgid "Cannot verify the download: this server has no Ed25519 support (PHP sodium). The existing definitions stay in use."
 msgstr "Der Download kann nicht überprüft werden: Dieser Server unterstützt Ed25519 (PHP sodium) nicht. Die vorhandenen Definitionen bleiben in Gebrauch."
 
-#: includes/class-cookie-definitions.php:341
+#: includes/class-cookie-definitions.php:368
 msgid "The definitions signature could not be downloaded. The existing definitions stay in use."
 msgstr "Die Signatur der Definitionen konnte nicht heruntergeladen werden. Die vorhandenen Definitionen bleiben in Gebrauch."
 
-#: includes/class-cookie-definitions.php:346
+#: includes/class-cookie-definitions.php:373
 msgid "The definitions signature is malformed. The existing definitions stay in use."
 msgstr "Die Signatur der Definitionen ist fehlerhaft. Die vorhandenen Definitionen bleiben in Gebrauch."
 
-#: includes/class-cookie-definitions.php:363
+#: includes/class-cookie-definitions.php:390
 msgid "The downloaded definitions do not match their signature. The existing definitions stay in use."
 msgstr "Die heruntergeladenen Definitionen stimmen nicht mit ihrer Signatur überein. Die vorhandenen Definitionen bleiben in Gebrauch."
 

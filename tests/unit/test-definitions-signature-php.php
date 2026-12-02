@@ -191,6 +191,27 @@ $fail_writes = array();
 sig_check( false === $res['success'], 'a dataset whose metadata could not be saved is reported as a failure' );
 sig_check( $legacy_meta === $options[ Definitions::META_KEY ], 'and the legacy metadata is left as it was' );
 sig_check( false === sig_defs()->lookup( '_faz_fresh_only' ), 'so the copy it describes is not used' );
+sig_check( false === strpos( $res['message'], 'existing definitions stay in use' ), 'and the message does not claim the dataset was left untouched: it was replaced' );
+
+// The other side of the same failure, and the common one: every refresh after
+// the first verified one finds metadata that is already marked verified. The
+// dataset is overwritten before the metadata is, so the new copy goes live
+// under the old date and count. It is a verified copy, so that is safe, but
+// telling the administrator the existing definitions stayed in use would be
+// the opposite of what happened.
+$options = array(
+	Definitions::OPTION_KEY => $good,
+	Definitions::META_KEY   => array( 'updated_at' => '2099-01-01 00:00:00', 'updated_at_gmt' => '2099-01-01 00:00:00', 'count' => 999, 'source' => Definitions::SOURCE_URL, 'verified' => SIG_SCHEME ),
+);
+$verified_meta = $options[ Definitions::META_KEY ];
+$http_body     = json_encode( $fresh );
+$fail_writes   = array( Definitions::META_KEY );
+$res           = sig_defs()->update_definitions();
+$fail_writes   = array();
+sig_check( false === $res['success'], 'a refresh over a verified copy whose metadata could not be saved is reported as a failure too' );
+sig_check( $verified_meta === $options[ Definitions::META_KEY ] && false !== sig_defs()->lookup( '_faz_fresh_only' ), 'the new dataset is the one in use, under the previous metadata' );
+sig_check( false === strpos( $res['message'], 'existing definitions stay in use' ), 'so the message does not say the existing definitions stayed in use' );
+sig_check( false !== strpos( $res['message'], 'were saved' ), 'it says the definitions were saved and their details were not' );
 
 echo "\n== Without Ed25519 support ==\n";
 
