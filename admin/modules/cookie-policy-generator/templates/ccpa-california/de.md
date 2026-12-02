@@ -16,7 +16,18 @@ Diese Notice und Cookie-Richtlinie erklärt, wie **{{COMPANY_NAME}}** persönlic
 - **Ungefähre Geolokalisierung** — Land/Region über IP
 - **Schlussfolgerungen** — für Analytik
 
-Wir erheben **keine** Sensitive Personal Information ohne ausdrückliches Opt-in, und keine Daten von Minderjährigen unter 16 ohne bestätigendes Opt-in.
+Wir erheben wissentlich **keine** Sensitive Personal Information ohne ausdrückliches Opt-in.
+
+Wir verkaufen oder teilen wissentlich **keine** Personal Information von Verbrauchern unter 16 Jahren ohne bestätigendes Opt-in: zwischen 13 und 15 Jahren das des Verbrauchers selbst, unter 13 Jahren das eines Elternteils oder Vormunds (Cal. Civ. Code § 1798.120(c)).
+
+## Zwecke der Erhebung
+
+- Website betreiben und absichern (notwendiger Geschäftszweck, § 1798.140(e))
+- Interaktionen mit der Website prüfen
+- Personal Information kurzfristig und vorübergehend nutzen
+- Qualität und Sicherheit unseres Dienstes aufrechterhalten und verbessern
+- {{CCPA_ANALYTICS_PURPOSE}}
+- {{CCPA_ADVERTISING_PURPOSE}}
 
 ## Verwendete Cookies
 
@@ -24,9 +35,11 @@ Wir erheben **keine** Sensitive Personal Information ohne ausdrückliches Opt-in
 
 ## Drittempfänger
 
+Wir legen Personal Information gegenüber den folgenden Empfängern offen, als Dienstleister oder Auftragnehmer (CCPA § 1798.140(j) und (ag)) oder, soweit eine Offenlegung ein Verkauf oder ein Teilen ist, als Dritte:
+
 {{THIRD_PARTY_SERVICES}}
 
-**Wir verkaufen oder teilen** keine Personal Information für kontextübergreifende Verhaltenswerbung ohne Opt-in. Zum Opt-out klicken Sie auf "Do Not Sell or Share" im Footer.
+{{CCPA_SALE_SHARING_STATEMENT}}
 
 ## Aufbewahrung
 
@@ -34,11 +47,13 @@ Von uns unmittelbar über Cookies erhobene personenbezogene Informationen werden
 
 ## CCPA/CPRA Rechte
 
-Right to Know, Delete, Correct, Opt-Out, Limit, Non-Discrimination, Portabilität. E-Mail **{{COMPANY_EMAIL}}** — Antwort innerhalb von 45 Tagen.
+Right to Know, Delete, Correct, Opt-Out, Limit, Non-Discrimination, Portabilität. Für Auskunft, Löschung, Berichtigung und Portabilität: E-Mail an **{{COMPANY_EMAIL}}** — Antwort innerhalb von 45 Tagen.
+
+Für das Opt-out von Verkauf oder Teilen verwenden Sie das Bedienelement „Verkaufen oder teilen Sie meine persönlichen Daten nicht“ im Cookie-Hinweis, den Sie jederzeit über das Symbol für die Cookie-Einstellungen erneut öffnen können, oder aktivieren Sie Global Privacy Control in Ihrem Browser. Eine Identitätsprüfung ist dafür nicht erforderlich (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 
-Wir respektieren das GPC-Signal als gültiges Opt-out.
+Wir respektieren das Signal Global Privacy Control (GPC) als gültigen Opt-out-Antrag für Verkauf und Teilen, wie es Cal. Civ. Code § 1798.135 und 11 CCR § 7025 verlangen.
 
 ## Behörde
 

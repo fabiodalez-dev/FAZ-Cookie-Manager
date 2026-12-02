@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: faz-cookie-manager\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-21T09:44:56+00:00\n"
+"POT-Creation-Date: 2026-12-02T14:38:14+00:00\n"
 "PO-Revision-Date: 2026-03-23\n"
 "Last-Translator: Pascal (contributed by user pascalminator)\n"
 "Language-Team: French\n"
@@ -140,13 +140,13 @@ msgid "Cookie Name"
 msgstr "Nom du cookie"
 
 #: admin/class-admin.php:624
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:735
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:973
 #: admin/views/cookies.php:176 includes/class-cookie-table-shortcode.php:302
 msgid "Domain"
 msgstr "Domaine"
 
 #: admin/class-admin.php:625
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:736
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:974
 #: admin/views/cookies.php:177
 #: frontend/modules/shortcodes/class-shortcodes.php:285
 #: includes/class-cookie-table-shortcode.php:303
@@ -158,7 +158,7 @@ msgid "e.g. 1 year"
 msgstr "ex. 1 an"
 
 #: admin/class-admin.php:627
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:737
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:975
 #: admin/views/banner.php:1024 admin/views/banner.php:1072
 #: admin/views/cookies.php:66 admin/views/cookies.php:178
 #: admin/views/cookies.php:295
@@ -2649,110 +2649,140 @@ msgstr "Aucun modèle de politique n’est disponible pour cette juridiction et 
 msgid "Complete all fields required for the selected jurisdiction before saving or previewing the Cookie Policy."
 msgstr "Complétez tous les champs requis pour la juridiction sélectionnée avant d’enregistrer ou de prévisualiser la politique relative aux cookies."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:734
+#. translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner blocks analytics until the visitor consents. Markdown: keep it on one line.
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:878
+msgid "Conduct analytics with your consent"
+msgstr "Réaliser des analyses avec votre consentement"
+
+#. translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner blocks advertising until the visitor consents. Markdown: keep the ** markers around the emphasised words.
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:880
+msgid "Personalize advertising **only with your opt-in consent**"
+msgstr "Personnaliser la publicité **uniquement avec votre consentement explicite (opt-in)**"
+
+#. translators: California (CCPA/CPRA) cookie policy, statement on the sale or sharing of personal information. Used when the banner blocks everything until the visitor consents, so the site sells or shares nothing by default. "Sell" and "share" are the CCPA's defined terms. Markdown: keep the ** markers around the emphasised words.
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:882
+msgid "We **do not sell or share Personal Information** for cross-context behavioral advertising unless you have opted in through the cookie notice. You can withdraw that choice at any time from the cookie settings icon, which reopens the cookie notice, or by enabling Global Privacy Control in your browser."
+msgstr "Nous **ne vendons ni ne partageons d'informations personnelles** à des fins de publicité comportementale intercontextuelle, sauf si vous y avez consenti (opt-in) via le bandeau cookies. Vous pouvez retirer ce choix à tout moment depuis l'icône des paramètres des cookies, qui rouvre le bandeau, ou en activant le Global Privacy Control dans votre navigateur."
+
+#. translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner is an opt-out notice, so analytics cookies run before any choice. Markdown: keep it on one line.
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:887
+msgid "Conduct analytics (analytics cookies are active by default)"
+msgstr "Réaliser des analyses (les cookies analytiques sont actifs par défaut)"
+
+#. translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner is an opt-out notice, so advertising cookies run until the visitor opts out. Markdown: keep the ** markers around the emphasised words.
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:889
+msgid "Personalize advertising (advertising cookies are active by default, **until you opt out**)"
+msgstr "Personnaliser la publicité (les cookies publicitaires sont actifs par défaut, **jusqu'à ce que vous vous y opposiez (opt-out)**)"
+
+#. translators: California (CCPA/CPRA) cookie policy, statement on the sale or sharing of personal information. Used when the banner is an opt-out notice: analytics and advertising run by default and stop only on an opt-out. "Sale" and "sharing" are the CCPA's defined terms. The quoted "Do Not Sell or Share My Personal Information" is the label of the banner button: use the label your translation of the banner shows.
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:891
+msgid "We use analytics and advertising cookies by default. Some of the resulting disclosures to the recipients listed above may be a \"sale\" or \"sharing\" of Personal Information for cross-context behavioral advertising under the CCPA. They remain active until you opt out. To opt out at any time, use the \"Do Not Sell or Share My Personal Information\" control in the cookie notice, reopen it from the cookie settings icon, or enable Global Privacy Control in your browser."
+msgstr "Nous utilisons par défaut des cookies analytiques et publicitaires. Certaines des divulgations qui en résultent, au profit des destinataires énumérés ci-dessus, peuvent constituer une « vente » ou un « partage » d'informations personnelles à des fins de publicité comportementale intercontextuelle au sens du CCPA. Elles restent actives jusqu'à ce que vous vous y opposiez (opt-out). Pour le faire à tout moment, utilisez la commande « Ne pas vendre ou partager mes informations personnelles » dans le bandeau cookies, rouvrez celui-ci depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur."
+
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:972
 #: admin/views/system-status.php:496
 #: frontend/modules/shortcodes/class-shortcodes.php:283
 #: includes/class-cookie-table-shortcode.php:301
 msgid "Cookie"
 msgstr "Cookie"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:738
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:976
 msgid "cookies"
 msgstr "cookies"
 
 #. translators: %s: recipient country name.
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:740
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:978
 #, php-format
 msgid "Transfers personal data to: %s"
 msgstr "Transfère des données personnelles vers : %s"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:742
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:980
 #: frontend/modules/shortcodes/class-shortcodes.php:1184
 #: includes/class-cookie-table-shortcode.php:270
 msgid "Read the provider's privacy policy"
 msgstr ""
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1178
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1416
 msgid "International data transfers"
 msgstr "Transferts internationaux de données"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1180
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1418
 msgid "Recipient country:"
 msgstr "Pays destinataire :"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1182
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1420
 #: frontend/modules/shortcodes/class-shortcodes.php:1151
 #: includes/class-cookie-table-shortcode.php:246
 msgid "Safeguard:"
 msgstr "Garantie :"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1226
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1464
 msgid "Some cookies listed above may transfer your personal data to a country outside the EU/EEA that does not have an EU adequacy decision. Under Articles 44 to 49 of the GDPR, such transfers require a valid transfer mechanism (for example an adequacy decision, Standard Contractual Clauses, or your explicit and informed consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Certains cookies listés ci-dessus peuvent transférer vos données personnelles vers un pays situé hors de l'UE/EEE qui ne dispose pas d'une décision d'adéquation de l'UE. En vertu des articles 44 à 49 du RGPD, ces transferts nécessitent un mécanisme de transfert valide (par exemple une décision d'adéquation, des clauses contractuelles types, ou votre consentement explicite et informé). Le pays destinataire et la garantie décrite par l'exploitant de ce site sont indiqués ci-dessous afin que vous puissiez faire un choix éclairé."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1228
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1466
 msgid "Some cookies listed above may transfer your personal data outside Brazil. Under Articles 33 to 36 of the LGPD, such transfers require a valid transfer mechanism (for example a destination country recognised by the ANPD as providing an adequate level of protection, standard contractual clauses approved by the ANPD, or your specific and highlighted consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Certains cookies listés ci-dessus peuvent transférer vos données personnelles hors du Brésil. En vertu des articles 33 à 36 de la LGPD, ces transferts nécessitent un mécanisme de transfert valide (par exemple un pays de destination reconnu par l’ANPD comme offrant un niveau de protection adéquat, des clauses contractuelles types approuvées par l’ANPD, ou votre consentement spécifique et mis en évidence). Le pays destinataire et la garantie décrite par l’exploitant de ce site sont indiqués ci-dessous afin que vous puissiez faire un choix éclairé."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1230
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1468
 msgid "Some cookies listed above may transfer your personal information outside South Africa. Under section 72 of POPIA, such transfers require a valid ground (for example a recipient bound by a law, binding corporate rules or a binding agreement that provides a substantially similar level of protection, or your consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Certains cookies listés ci-dessus peuvent transférer vos informations personnelles hors d’Afrique du Sud. En vertu de l’article 72 du POPIA, ces transferts nécessitent un motif valide (par exemple un destinataire soumis à une loi, à des règles d’entreprise contraignantes ou à un accord contraignant offrant un niveau de protection substantiellement similaire, ou votre consentement). Le pays destinataire et la garantie décrite par l’exploitant de ce site sont indiqués ci-dessous afin que vous puissiez faire un choix éclairé."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1232
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1470
 msgid "Some cookies listed above may transfer your personal information to a country other than the one you are browsing from. The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Certains cookies listés ci-dessus peuvent transférer vos informations personnelles vers un pays autre que celui depuis lequel vous naviguez. Le pays destinataire et la garantie décrite par l’exploitant de ce site sont indiqués ci-dessous afin que vous puissiez faire un choix éclairé."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1253
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1491
 msgid "Transfers personal data outside the EU/EEA"
 msgstr "Transfère des données personnelles hors de l’UE/EEE"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1254
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1492
 msgid "transfers personal data outside the EU/EEA"
 msgstr "transfère des données personnelles hors de l’UE/EEE"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1257
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1495
 msgid "Transfers personal data outside Brazil"
 msgstr "Transfère des données personnelles hors du Brésil"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1258
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1496
 msgid "transfers personal data outside Brazil"
 msgstr "transfère des données personnelles hors du Brésil"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1261
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1499
 msgid "Transfers personal information outside South Africa"
 msgstr "Transfère des informations personnelles hors d’Afrique du Sud"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1262
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1500
 msgid "transfers personal information outside South Africa"
 msgstr "transfère des informations personnelles hors d’Afrique du Sud"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1265
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1503
 msgid "Transfers personal data to another country"
 msgstr "Transfère des données personnelles vers un autre pays"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1266
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1504
 msgid "transfers personal data to another country"
 msgstr "transfère des données personnelles vers un autre pays"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1771
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:2009
 msgid "None declared."
 msgstr "Aucun déclaré."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1786
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:2024
 msgid "No cookies declared."
 msgstr "Aucun cookie déclaré."
 
 #. translators: 1: jurisdiction, 2: lang
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1896
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:2134
 #, php-format
 msgid "FAZ Cookie Policy: no template scaffold found for jurisdiction \"%1$s\" and language \"%2$s\". Configure the generator under FAZ Cookie Manager → Cookie Policy."
 msgstr "FAZ Cookie Policy : aucun modèle trouvé pour la juridiction \"%1$s\" et la langue \"%2$s\". Configurez le générateur dans FAZ Cookie Manager → Cookie Policy."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1920
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:2158
 msgid "FAZ Cookie Policy: visitors see this policy, but the company name or contact email it requires is missing. Fill them in in the Cookie Policy settings."
 msgstr "FAZ Cookie Policy : les visiteurs voient cette politique, mais le nom de l’entreprise ou l’e-mail de contact requis est manquant. Renseignez-les dans les réglages de la politique de cookies."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1921
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:2159
 msgid "FAZ Cookie Policy: complete the fields required for the selected jurisdiction before publishing this policy."
 msgstr "FAZ Cookie Policy : complétez les champs requis pour la juridiction sélectionnée avant de publier cette politique."
 
@@ -2974,9 +3004,9 @@ msgid ""
 "- **Geolocation data** — approximate location derived from IP (country/region only; not precise GPS)\n"
 "- **Inferences** — preferences and characteristics inferred from your interactions, used for site analytics\n"
 "\n"
-"We do **not** knowingly collect:\n"
-"- Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) without your explicit opt-in\n"
-"- Personal Information of consumers under 16 without affirmative opt-in (children under 13 require parental consent)"
+"We do **not** knowingly collect Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) without your explicit opt-in.\n"
+"\n"
+"We do **not** knowingly sell or share the Personal Information of consumers under 16 without affirmative opt-in: the consumer's own between 13 and 15, a parent's or guardian's under 13 (Cal. Civ. Code § 1798.120(c))."
 msgstr ""
 "## Catégories d'informations personnelles collectées\n"
 "\n"
@@ -2987,9 +3017,9 @@ msgstr ""
 "- **Données de géolocalisation** — localisation approximative dérivée de l'adresse IP (pays/région uniquement ; pas de GPS précis)\n"
 "- **Inférences** — préférences et caractéristiques déduites de vos interactions, utilisées à des fins d'analyse du site\n"
 "\n"
-"Nous ne collectons **pas** sciemment :\n"
-"- d'informations personnelles sensibles (Cal. Civ. Code § 1798.140(ae)) sans votre consentement explicite (opt-in)\n"
-"- d'informations personnelles de consommateurs de moins de 16 ans sans opt-in affirmatif (les enfants de moins de 13 ans nécessitent le consentement parental)"
+"Nous ne collectons **pas** sciemment d'informations personnelles sensibles (Cal. Civ. Code § 1798.140(ae)) sans votre consentement explicite (opt-in).\n"
+"\n"
+"Nous ne vendons **ni** ne partageons sciemment les informations personnelles de consommateurs de moins de 16 ans sans opt-in affirmatif : celui du consommateur lui-même entre 13 et 15 ans, celui d'un parent ou tuteur en dessous de 13 ans (Cal. Civ. Code § 1798.120(c))."
 
 #: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:152
 msgctxt "Cookie policy template: ccpa-california / section-3"
@@ -3015,8 +3045,8 @@ msgid ""
 "- Audit interactions with the website\n"
 "- Short-term, transient use of Personal Information\n"
 "- Maintain and improve quality and safety of our service\n"
-"- Conduct analytics with your consent\n"
-"- Personalize advertising **only with your opt-in consent**"
+"- {{CCPA_ANALYTICS_PURPOSE}}\n"
+"- {{CCPA_ADVERTISING_PURPOSE}}"
 msgstr ""
 "## Finalités de la collecte des informations personnelles\n"
 "\n"
@@ -3024,8 +3054,8 @@ msgstr ""
 "- Auditer les interactions avec le site\n"
 "- Usage transitoire et de courte durée des informations personnelles\n"
 "- Maintenir et améliorer la qualité et la sécurité de notre service\n"
-"- Réaliser des analyses avec votre consentement\n"
-"- Personnaliser la publicité **uniquement avec votre consentement explicite (opt-in)**"
+"- {{CCPA_ANALYTICS_PURPOSE}}\n"
+"- {{CCPA_ADVERTISING_PURPOSE}}"
 
 #: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:173
 msgctxt "Cookie policy template: ccpa-california / section-5"
@@ -3043,19 +3073,19 @@ msgctxt "Cookie policy template: ccpa-california / section-6"
 msgid ""
 "## Third-party recipients\n"
 "\n"
-"Where you have not opted out, we share Personal Information with the following service providers and contractors (CCPA § 1798.140(j) & (ag)):\n"
+"We disclose Personal Information to the following recipients, as service providers or contractors (CCPA § 1798.140(j) & (ag)) or, where a disclosure is a sale or sharing, as third parties:\n"
 "\n"
 "{{THIRD_PARTY_SERVICES}}\n"
 "\n"
-"We **do not sell or share Personal Information** for cross-context behavioral advertising unless you have opted in. To opt out at any time, click the \"Do Not Sell or Share My Personal Information\" link in the website footer."
+"{{CCPA_SALE_SHARING_STATEMENT}}"
 msgstr ""
 "## Destinataires tiers\n"
 "\n"
-"Sauf si vous vous êtes désinscrit (opt-out), nous partageons des informations personnelles avec les prestataires de services et sous-traitants suivants (CCPA § 1798.140(j) et (ag)) :\n"
+"Nous divulguons des informations personnelles aux destinataires suivants, en qualité de prestataires de services ou de sous-traitants (CCPA § 1798.140(j) et (ag)) ou, lorsqu'une divulgation constitue une vente ou un partage, en qualité de tiers :\n"
 "\n"
 "{{THIRD_PARTY_SERVICES}}\n"
 "\n"
-"Nous **ne vendons ni ne partageons d'informations personnelles** à des fins de publicité comportementale intercontextuelle, sauf si vous y avez consenti (opt-in). Pour vous désinscrire à tout moment, cliquez sur le lien \"Ne pas vendre ou partager mes informations personnelles\" dans le pied de page du site."
+"{{CCPA_SALE_SHARING_STATEMENT}}"
 
 #: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:191
 msgctxt "Cookie policy template: ccpa-california / section-7"
@@ -3085,7 +3115,7 @@ msgid ""
 "\n"
 "To exercise the rights to know, delete, correct or port, email **{{COMPANY_EMAIL}}**. Those are verifiable consumer requests, so we will verify your identity before acting (CCPA § 1798.130(a)(2)), and we will respond within **45 days** (extendable to 90 with notice, § 1798.130(a)(2)(B)).\n"
 "\n"
-"To opt out of the sale or sharing of your Personal Information, use the \"Do Not Sell or Share\" and \"Manage Preferences\" links in the website footer. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.\n"
+"To opt out of the sale or sharing of your Personal Information, use the \"Do Not Sell or Share My Personal Information\" control in the cookie notice, which you can reopen at any time from the cookie settings icon, or enable Global Privacy Control in your browser. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.\n"
 "\n"
 "You may also designate an authorized agent to submit a request on your behalf (Cal. Civ. Code § 1798.135(c))."
 msgstr ""
@@ -3103,7 +3133,7 @@ msgstr ""
 "\n"
 "Pour exercer les droits de savoir, de suppression, de rectification ou de portabilité, écrivez à **{{COMPANY_EMAIL}}**. Il s'agit de demandes vérifiables de consommateur : nous vérifierons donc votre identité avant d'agir (CCPA § 1798.130(a)(2)) et nous répondrons sous **45 jours** (prorogeables à 90 jours moyennant notification, § 1798.130(a)(2)(B)).\n"
 "\n"
-"Pour vous opposer à la vente ou au partage de vos informations personnelles, utilisez les liens « Do Not Sell or Share » et « Gérer les préférences » dans le pied de page du site. Pour limiter notre utilisation des informations personnelles sensibles, écrivez à **{{COMPANY_EMAIL}}**. Ni une opposition ni une demande de limitation ne constituent une demande vérifiable de consommateur (CPPA Reg. § 7060(b)) : nous donnerons suite aux deux sans vous demander de vérifier votre identité ni de créer un compte.\n"
+"Pour vous opposer à la vente ou au partage de vos informations personnelles, utilisez la commande « Ne pas vendre ou partager mes informations personnelles » dans le bandeau cookies, que vous pouvez rouvrir à tout moment depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur. Pour limiter notre utilisation des informations personnelles sensibles, écrivez à **{{COMPANY_EMAIL}}**. Ni une opposition ni une demande de limitation ne constituent une demande vérifiable de consommateur (CPPA Reg. § 7060(b)) : nous donnerons suite aux deux sans vous demander de vérifier votre identité ni de créer un compte.\n"
 "\n"
 "Vous pouvez également désigner un agent autorisé pour soumettre une demande en votre nom (Cal. Civ. Code § 1798.135(c))."
 
@@ -3112,11 +3142,11 @@ msgctxt "Cookie policy template: ccpa-california / section-9"
 msgid ""
 "## Global Privacy Control (GPC)\n"
 "\n"
-"We honor the [Global Privacy Control](https://globalprivacycontrol.org/) signal as a valid opt-out of sale/sharing per California AG enforcement guidance."
+"We honor the [Global Privacy Control](https://globalprivacycontrol.org/) signal as a valid request to opt out of sale/sharing, as required by Cal. Civ. Code § 1798.135 and 11 CCR § 7025."
 msgstr ""
 "## Global Privacy Control (GPC)\n"
 "\n"
-"Nous respectons le signal [Global Privacy Control](https://globalprivacycontrol.org/) comme un refus (opt-out) valide de la vente/du partage, conformément aux directives d'application du procureur général de Californie."
+"Nous respectons le signal [Global Privacy Control](https://globalprivacycontrol.org/) comme une demande valide d'opposition (opt-out) à la vente/au partage, comme l'exigent Cal. Civ. Code § 1798.135 et 11 CCR § 7025."
 
 #: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:226
 msgctxt "Cookie policy template: ccpa-california / section-10"
@@ -9269,6 +9299,120 @@ msgstr "Bouton"
 #: includes/blocks/editor.js:105
 msgid "Link"
 msgstr "Lien"
+
+#~ msgctxt "Cookie policy template: ccpa-california / section-2"
+#~ msgid ""
+#~ "## Categories of Personal Information collected\n"
+#~ "\n"
+#~ "We collect the following categories of Personal Information as defined under CCPA § 1798.140(v):\n"
+#~ "\n"
+#~ "- **Identifiers** — IP address (hashed), device identifiers, online identifiers (cookies, beacons)\n"
+#~ "- **Internet or other electronic network activity information** — browsing history, search history, interactions with our website\n"
+#~ "- **Geolocation data** — approximate location derived from IP (country/region only; not precise GPS)\n"
+#~ "- **Inferences** — preferences and characteristics inferred from your interactions, used for site analytics\n"
+#~ "\n"
+#~ "We do **not** knowingly collect:\n"
+#~ "- Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) without your explicit opt-in\n"
+#~ "- Personal Information of consumers under 16 without affirmative opt-in (children under 13 require parental consent)"
+#~ msgstr ""
+#~ "## Catégories d'informations personnelles collectées\n"
+#~ "\n"
+#~ "Nous collectons les catégories d'informations personnelles suivantes telles que définies par le CCPA § 1798.140(v) :\n"
+#~ "\n"
+#~ "- **Identifiants** — adresse IP (hachée), identifiants d'appareil, identifiants en ligne (cookies, balises)\n"
+#~ "- **Informations sur l'activité sur Internet ou un autre réseau électronique** — historique de navigation, historique de recherche, interactions avec notre site\n"
+#~ "- **Données de géolocalisation** — localisation approximative dérivée de l'adresse IP (pays/région uniquement ; pas de GPS précis)\n"
+#~ "- **Inférences** — préférences et caractéristiques déduites de vos interactions, utilisées à des fins d'analyse du site\n"
+#~ "\n"
+#~ "Nous ne collectons **pas** sciemment :\n"
+#~ "- d'informations personnelles sensibles (Cal. Civ. Code § 1798.140(ae)) sans votre consentement explicite (opt-in)\n"
+#~ "- d'informations personnelles de consommateurs de moins de 16 ans sans opt-in affirmatif (les enfants de moins de 13 ans nécessitent le consentement parental)"
+
+#~ msgctxt "Cookie policy template: ccpa-california / section-4"
+#~ msgid ""
+#~ "## Purposes for collecting Personal Information\n"
+#~ "\n"
+#~ "- Operate and secure the website (necessary business purpose, § 1798.140(e))\n"
+#~ "- Audit interactions with the website\n"
+#~ "- Short-term, transient use of Personal Information\n"
+#~ "- Maintain and improve quality and safety of our service\n"
+#~ "- Conduct analytics with your consent\n"
+#~ "- Personalize advertising **only with your opt-in consent**"
+#~ msgstr ""
+#~ "## Finalités de la collecte des informations personnelles\n"
+#~ "\n"
+#~ "- Exploiter et sécuriser le site (finalité commerciale nécessaire, § 1798.140(e))\n"
+#~ "- Auditer les interactions avec le site\n"
+#~ "- Usage transitoire et de courte durée des informations personnelles\n"
+#~ "- Maintenir et améliorer la qualité et la sécurité de notre service\n"
+#~ "- Réaliser des analyses avec votre consentement\n"
+#~ "- Personnaliser la publicité **uniquement avec votre consentement explicite (opt-in)**"
+
+#~ msgctxt "Cookie policy template: ccpa-california / section-6"
+#~ msgid ""
+#~ "## Third-party recipients\n"
+#~ "\n"
+#~ "Where you have not opted out, we share Personal Information with the following service providers and contractors (CCPA § 1798.140(j) & (ag)):\n"
+#~ "\n"
+#~ "{{THIRD_PARTY_SERVICES}}\n"
+#~ "\n"
+#~ "We **do not sell or share Personal Information** for cross-context behavioral advertising unless you have opted in. To opt out at any time, click the \"Do Not Sell or Share My Personal Information\" link in the website footer."
+#~ msgstr ""
+#~ "## Destinataires tiers\n"
+#~ "\n"
+#~ "Sauf si vous vous êtes désinscrit (opt-out), nous partageons des informations personnelles avec les prestataires de services et sous-traitants suivants (CCPA § 1798.140(j) et (ag)) :\n"
+#~ "\n"
+#~ "{{THIRD_PARTY_SERVICES}}\n"
+#~ "\n"
+#~ "Nous **ne vendons ni ne partageons d'informations personnelles** à des fins de publicité comportementale intercontextuelle, sauf si vous y avez consenti (opt-in). Pour vous désinscrire à tout moment, cliquez sur le lien \"Ne pas vendre ou partager mes informations personnelles\" dans le pied de page du site."
+
+#~ msgctxt "Cookie policy template: ccpa-california / section-8"
+#~ msgid ""
+#~ "## Your CCPA/CPRA rights\n"
+#~ "\n"
+#~ "As a California resident, you have the right to:\n"
+#~ "\n"
+#~ "- **Right to Know** (§ 1798.100, .110, .115) — request what Personal Information we collect, use, disclose, or sell\n"
+#~ "- **Right to Delete** (§ 1798.105) — request deletion of your Personal Information\n"
+#~ "- **Right to Correct** (§ 1798.106) — request correction of inaccurate Personal Information\n"
+#~ "- **Right to Opt Out of Sale or Sharing** (§ 1798.120) — direct us not to sell or share your Personal Information\n"
+#~ "- **Right to Limit Use of Sensitive Personal Information** (§ 1798.121) — limit our use of Sensitive Personal Information to disclosed purposes\n"
+#~ "- **Right to Non-Discrimination** (§ 1798.125) — we will not discriminate against you for exercising any of these rights\n"
+#~ "- **Right to Data Portability** (§ 1798.130(a)(2)) — receive Personal Information in a readily usable format\n"
+#~ "\n"
+#~ "To exercise the rights to know, delete, correct or port, email **{{COMPANY_EMAIL}}**. Those are verifiable consumer requests, so we will verify your identity before acting (CCPA § 1798.130(a)(2)), and we will respond within **45 days** (extendable to 90 with notice, § 1798.130(a)(2)(B)).\n"
+#~ "\n"
+#~ "To opt out of the sale or sharing of your Personal Information, use the \"Do Not Sell or Share\" and \"Manage Preferences\" links in the website footer. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.\n"
+#~ "\n"
+#~ "You may also designate an authorized agent to submit a request on your behalf (Cal. Civ. Code § 1798.135(c))."
+#~ msgstr ""
+#~ "## Vos droits au titre du CCPA/CPRA\n"
+#~ "\n"
+#~ "En tant que résident de Californie, vous avez le droit :\n"
+#~ "\n"
+#~ "- **Droit de savoir** (§ 1798.100, .110, .115) — de demander quelles informations personnelles nous collectons, utilisons, divulguons ou vendons\n"
+#~ "- **Droit à la suppression** (§ 1798.105) — de demander la suppression de vos informations personnelles\n"
+#~ "- **Droit de rectification** (§ 1798.106) — de demander la correction d'informations personnelles inexactes\n"
+#~ "- **Droit de s'opposer à la vente ou au partage** (§ 1798.120) — de nous demander de ne pas vendre ni partager vos informations personnelles\n"
+#~ "- **Droit de limiter l'utilisation des informations personnelles sensibles** (§ 1798.121) — de limiter notre utilisation des informations personnelles sensibles aux finalités divulguées\n"
+#~ "- **Droit à la non-discrimination** (§ 1798.125) — nous n'exercerons aucune discrimination à votre encontre pour avoir exercé l'un de ces droits\n"
+#~ "- **Droit à la portabilité des données** (§ 1798.130(a)(2)) — de recevoir vos informations personnelles dans un format aisément utilisable\n"
+#~ "\n"
+#~ "Pour exercer les droits de savoir, de suppression, de rectification ou de portabilité, écrivez à **{{COMPANY_EMAIL}}**. Il s'agit de demandes vérifiables de consommateur : nous vérifierons donc votre identité avant d'agir (CCPA § 1798.130(a)(2)) et nous répondrons sous **45 jours** (prorogeables à 90 jours moyennant notification, § 1798.130(a)(2)(B)).\n"
+#~ "\n"
+#~ "Pour vous opposer à la vente ou au partage de vos informations personnelles, utilisez les liens « Do Not Sell or Share » et « Gérer les préférences » dans le pied de page du site. Pour limiter notre utilisation des informations personnelles sensibles, écrivez à **{{COMPANY_EMAIL}}**. Ni une opposition ni une demande de limitation ne constituent une demande vérifiable de consommateur (CPPA Reg. § 7060(b)) : nous donnerons suite aux deux sans vous demander de vérifier votre identité ni de créer un compte.\n"
+#~ "\n"
+#~ "Vous pouvez également désigner un agent autorisé pour soumettre une demande en votre nom (Cal. Civ. Code § 1798.135(c))."
+
+#~ msgctxt "Cookie policy template: ccpa-california / section-9"
+#~ msgid ""
+#~ "## Global Privacy Control (GPC)\n"
+#~ "\n"
+#~ "We honor the [Global Privacy Control](https://globalprivacycontrol.org/) signal as a valid opt-out of sale/sharing per California AG enforcement guidance."
+#~ msgstr ""
+#~ "## Global Privacy Control (GPC)\n"
+#~ "\n"
+#~ "Nous respectons le signal [Global Privacy Control](https://globalprivacycontrol.org/) comme un refus (opt-out) valide de la vente/du partage, conformément aux directives d'application du procureur général de Californie."
 
 #~ msgid "PharData extension is required to extract the database."
 #~ msgstr "L'extension PharData est requise pour extraire la base de données."

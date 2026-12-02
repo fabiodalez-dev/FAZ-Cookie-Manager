@@ -20,9 +20,9 @@ Prikupljamo sljedeće kategorije Personal Information kako su definirane u CCPA 
 - **Podaci o geolokaciji** — približna lokacija izvedena iz IP adrese (samo država/regija; ne precizni GPS)
 - **Zaključci** — sklonosti i obilježja izvedeni iz vaših interakcija, koji se upotrebljavaju za analitiku stranice
 
-**Ne** prikupljamo svjesno:
-- Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) bez vaše izričite privole
-- Personal Information potrošača mlađih od 16 godina bez potvrdne privole (za djecu mlađu od 13 godina potrebna je privola roditelja)
+**Ne** prikupljamo svjesno Sensitive Personal Information (Cal. Civ. Code § 1798.140(ae)) bez vaše izričite privole.
+
+**Ne** prodajemo niti dijelimo svjesno Personal Information potrošača mlađih od 16 godina bez potvrdne privole: samog potrošača u dobi od 13 do 15 godina, a roditelja ili skrbnika za djecu mlađu od 13 godina (Cal. Civ. Code § 1798.120(c)).
 
 ## Izvori Personal Information
 
@@ -36,8 +36,8 @@ Prikupljamo sljedeće kategorije Personal Information kako su definirane u CCPA 
 - Revizija interakcija s web stranicom
 - Kratkotrajna, prolazna upotreba Personal Information
 - Održavanje i poboljšanje kvalitete i sigurnosti naše usluge
-- Provođenje analitike uz vašu privolu
-- Personalizacija oglašavanja **isključivo uz vašu izričitu privolu**
+- {{CCPA_ANALYTICS_PURPOSE}}
+- {{CCPA_ADVERTISING_PURPOSE}}
 
 ## Upotrijebljeni kolačići
 
@@ -45,11 +45,11 @@ Prikupljamo sljedeće kategorije Personal Information kako su definirane u CCPA 
 
 ## Treće strane koje primaju podatke
 
-Ako se niste izuzeli, Personal Information dijelimo sa sljedećim pružateljima usluga i izvođačima (CCPA § 1798.140(j) i (ag)):
+Personal Information otkrivamo sljedećim primateljima, kao pružateljima usluga ili izvođačima (CCPA § 1798.140(j) i (ag)) ili, kada je otkrivanje prodaja ili dijeljenje, kao trećim stranama:
 
 {{THIRD_PARTY_SERVICES}}
 
-**Ne prodajemo niti dijelimo Personal Information** za bihevioralno oglašavanje među kontekstima osim ako ste to izričito odobrili. Za izuzimanje u bilo kojem trenutku kliknite poveznicu "Do Not Sell or Share My Personal Information" u podnožju web stranice.
+{{CCPA_SALE_SHARING_STATEMENT}}
 
 ## Čuvanje podataka
 
@@ -69,13 +69,13 @@ Kao stanovnik Kalifornije imate pravo na:
 
 Za prava na uvid, brisanje, ispravak ili prenosivost pišite na **{{COMPANY_EMAIL}}**. To su provjerljivi zahtjevi potrošača, pa ćemo prije postupanja provjeriti vaš identitet (CCPA § 1798.130(a)(2)) i odgovoriti u roku od **45 dana** (uz obavijest produživo na 90 dana, § 1798.130(a)(2)(B)).
 
-Za izuzimanje od prodaje ili dijeljenja vaših Personal Information upotrijebite poveznice "Do Not Sell or Share" i "Upravljanje postavkama" u podnožju web stranice. Za ograničavanje naše upotrebe Sensitive Personal Information pišite na **{{COMPANY_EMAIL}}**. Ni izuzimanje ni zahtjev za ograničenje nisu provjerljivi zahtjevi potrošača (CPPA Reg. § 7060(b)): po oboma ćemo postupiti bez traženja provjere identiteta ili otvaranja računa.
+Za izuzimanje od prodaje ili dijeljenja vaših Personal Information upotrijebite kontrolu "Ne prodavaj niti dijeli moje osobne podatke" u obavijesti o kolačićima, koju u bilo kojem trenutku možete ponovno otvoriti putem ikone postavki kolačića, ili u svojem pregledniku uključite Global Privacy Control. Za ograničavanje naše upotrebe Sensitive Personal Information pišite na **{{COMPANY_EMAIL}}**. Ni izuzimanje ni zahtjev za ograničenje nisu provjerljivi zahtjevi potrošača (CPPA Reg. § 7060(b)): po oboma ćemo postupiti bez traženja provjere identiteta ili otvaranja računa.
 
 Možete i ovlastiti zastupnika da podnese zahtjev u vaše ime (Cal. Civ. Code § 1798.135(c)).
 
 ## Global Privacy Control (GPC)
 
-Poštujemo signal [Global Privacy Control](https://globalprivacycontrol.org/) kao valjano izuzimanje od prodaje i dijeljenja, u skladu sa smjernicama za provedbu glavnog državnog odvjetnika Kalifornije.
+Poštujemo signal [Global Privacy Control](https://globalprivacycontrol.org/) kao valjan zahtjev za izuzimanje od prodaje i dijeljenja, kako zahtijevaju Cal. Civ. Code § 1798.135 i 11 CCR § 7025.
 
 ## Nadzorno tijelo
 

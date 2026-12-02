@@ -16,7 +16,18 @@ Esta Notice e Política de Cookies descreve como **{{COMPANY_NAME}}** coleta, us
 - **Geolocalização aproximada** — país/região via IP
 - **Inferências** — para análises
 
-NÃO coletamos Informações Pessoais Sensíveis sem opt-in explícito, nem dados de menores de 16 anos sem opt-in afirmativo.
+NÃO coletamos conscientemente Informações Pessoais Sensíveis sem opt-in explícito.
+
+NÃO vendemos nem compartilhamos conscientemente Informações Pessoais de consumidores menores de 16 anos sem opt-in afirmativo: o do próprio consumidor entre 13 e 15 anos, o de um dos pais ou do responsável legal abaixo de 13 anos (Cal. Civ. Code § 1798.120(c)).
+
+## Finalidades da coleta
+
+- Operar e proteger o site (finalidade comercial necessária, § 1798.140(e))
+- Auditar as interações com o site
+- Usar as Informações Pessoais de forma transitória e por curto prazo
+- Manter e melhorar a qualidade e a segurança do nosso serviço
+- {{CCPA_ANALYTICS_PURPOSE}}
+- {{CCPA_ADVERTISING_PURPOSE}}
 
 ## Cookies utilizados
 
@@ -24,9 +35,11 @@ NÃO coletamos Informações Pessoais Sensíveis sem opt-in explícito, nem dado
 
 ## Destinatários
 
+Divulgamos Informações Pessoais aos seguintes destinatários, na qualidade de prestadores de serviços ou contratados (CCPA § 1798.140(j) e (ag)) ou, quando a divulgação constitui uma venda ou um compartilhamento, na qualidade de terceiros:
+
 {{THIRD_PARTY_SERVICES}}
 
-**Não vendemos nem compartilhamos** Informações Pessoais para publicidade comportamental entre contextos sem opt-in. Para opt-out, clique em "Do Not Sell or Share" no rodapé.
+{{CCPA_SALE_SHARING_STATEMENT}}
 
 ## Retenção
 
@@ -34,11 +47,13 @@ As informações pessoais coletadas diretamente por nós por meio de cookies sã
 
 ## Direitos CCPA/CPRA
 
-Direito de saber, eliminar, corrigir, optar pela exclusão da venda/compartilhamento, limitar o uso de Informações Pessoais Sensíveis, não discriminação, portabilidade. E-mail **{{COMPANY_EMAIL}}** — resposta em 45 dias.
+Direito de saber, eliminar, corrigir, optar pela exclusão da venda/compartilhamento, limitar o uso de Informações Pessoais Sensíveis, não discriminação, portabilidade. Para saber, eliminar, corrigir ou receber seus dados: e-mail para **{{COMPANY_EMAIL}}** — resposta em 45 dias.
+
+Para optar pela exclusão da venda ou do compartilhamento, use o controle "Não venda ou compartilhe minhas informações pessoais" no aviso de cookies, que você pode reabrir a qualquer momento pelo ícone de configurações de cookies, ou ative o Global Privacy Control no seu navegador. Isso não exige verificação de identidade (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 
-Honramos o sinal GPC como opt-out válido.
+Honramos o sinal Global Privacy Control (GPC) como um pedido válido de exclusão da venda e do compartilhamento, conforme exigem o Cal. Civ. Code § 1798.135 e o 11 CCR § 7025.
 
 ## Autoridade
 
