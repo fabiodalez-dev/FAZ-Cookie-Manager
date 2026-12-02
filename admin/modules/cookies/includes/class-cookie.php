@@ -346,6 +346,13 @@ class Cookie extends Store {
 			return false;
 		}
 		$alnum = preg_match_all( '/[a-z0-9]/i', $pattern );
+		// A file name is judged without its extension and a `.min` before
+		// it: `n.js`, `in.js` or `ab.min.js` is one or two letters followed
+		// by an extension every script URL has, so it is a fragment of
+		// countless names (`*.min.js`, `main.js`), not a file of its own.
+		if ( preg_match( '/^(.*?)(?:\.min)?\.(?:js|mjs|cjs|css|map|json|php|html?)$/i', $pattern, $file ) && preg_match_all( '/[a-z0-9]/i', $file[1] ) < 3 ) {
+			return true;
+		}
 		if ( $alnum >= 4 ) {
 			return self::is_generic_url_pattern( $pattern );
 		}
@@ -387,10 +394,18 @@ class Cookie extends Store {
 				}
 			}
 		}
+		// The site's own host names every first-party script, alone or
+		// followed only by generic parts (`mysite.example/wp-content/`). It is
+		// taken off the front, with any scheme and `www.`, and what follows is
+		// judged like any other pattern; a distinctive path after it
+		// (`mysite.example/wp-content/plugins/chat-loader`) still passes.
 		$bare = preg_replace( '#^(?:[a-z]+:)?//#', '', trim( $pattern, " \t/" ) );
-		$bare = rtrim( preg_replace( '/^www\./', '', $bare ), '/' );
-		if ( '' !== $bare && isset( $own[ $bare ] ) ) {
-			return true;
+		$bare = preg_replace( '/^www\./', '', $bare );
+		foreach ( array_keys( $own ) as $host ) {
+			if ( $bare === $host || 0 === strpos( $bare, $host . '/' ) || 0 === strpos( $bare, $host . ':' ) || 0 === strpos( $bare, $host . '?' ) ) {
+				$pattern = (string) substr( $bare, strlen( $host ) );
+				break;
+			}
 		}
 		$generic = array_flip(
 			array(
