@@ -203,7 +203,10 @@ class Renderer {
 
 	/** Invalidate declarations after an administrator changes their visibility. */
 	public static function clear_cookie_declaration_cache() {
-		$languages = array_unique( array_merge( faz_selected_languages(), array( faz_current_language() ) ) );
+		// A policy with no translation for the site language is rendered in the
+		// jurisdiction's native language, and its cookie table is cached under
+		// that language — which need not be one the site has selected.
+		$languages = array_unique( array_merge( faz_selected_languages(), array( faz_current_language() ), array_values( Generator::NATIVE_LANG ) ) );
 		self::delete_cookie_list_cache( $languages );
 		foreach ( $languages as $language ) {
 			wp_cache_delete( 'faz_cookie_policy_transfers_' . $language, 'faz_cookie_policy' );

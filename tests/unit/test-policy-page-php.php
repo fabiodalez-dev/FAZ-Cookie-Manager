@@ -214,6 +214,14 @@ namespace {
 	$kvkk = Policy_Page::apply_to_setup( array( 'success' => true, 'warning' => '' ), 'tr', 'kvkk' );
 	check( 'draft' === ( $kvkk['cookie_page']['status'] ?? '' ), 'controller gate (KVKK): name and email alone still park the page as a draft' );
 	check( false !== stripos( (string) $kvkk['warning'], 'postal address' ) && false !== stripos( (string) $kvkk['warning'], '6698' ), 'controller gate (KVKK): the warning names the postal address and the law it comes from' );
+	// The other side of the gate: with the address as well, the KVKK page is
+	// published and the banner is pointed at it. Without this case a gate that
+	// parked every KVKK page would pass the two checks above.
+	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
+	$GLOBALS['policy_data'] = array( 'company' => array( 'name' => 'ACME', 'address' => 'Istiklal Cd. 1, Istanbul', 'email' => 'privacy@acme.test' ) );
+	$GLOBALS['banner_store'] = array( 'tr' => array( 'notice' => array( 'elements' => array( 'privacyLink' => '' ) ) ) );
+	$kvkk_complete = Policy_Page::apply_to_setup( array( 'success' => true, 'warning' => '' ), 'tr', 'kvkk' );
+	check( 'publish' === ( $kvkk_complete['cookie_page']['status'] ?? '' ) && 'publish' === get_post( $kvkk_complete['cookie_page']['id'] )->post_status && $banner_link( 'tr' ) === $kvkk_complete['cookie_page']['url'] && '' === $kvkk_complete['warning'], 'controller gate (KVKK): with name, postal address and email the page is published and linked, with no warning' );
 	$GLOBALS['policy_data'] = array();
 	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
 	$GLOBALS['banner_store'] = array( 'it' => array( 'notice' => array( 'elements' => array( 'privacyLink' => '' ) ) ) );
