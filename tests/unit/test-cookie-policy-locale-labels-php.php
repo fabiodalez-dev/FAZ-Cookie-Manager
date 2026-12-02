@@ -59,6 +59,7 @@ $GLOBALS['faz_catalogue']    = array(
 		'cookies'                       => 'cookie',
 		'None declared.'                => 'Nessuno dichiarato.',
 		'Transfers personal data to: %s' => 'Trasferisce dati personali verso: %s',
+		'Local storage'                 => 'Archiviazione locale',
 	),
 );
 
@@ -344,6 +345,30 @@ assert_eq( $cookie_list->invoke( null, 'en', 'gdpr-strict' ), '<p>No cookies dec
 $reset();
 assert_eq( $cookie_list->invoke( null, 'pt-BR', 'lgpd-brazil' ), '<p>Nenhum cookie declarado.</p>', 'pt-BR empty-inventory sentence' );
 $GLOBALS['faz_unavailable_locales'] = array();
+$wpdb->cookies_rows = $faz_rows_saved;
+$reset();
+
+// 7. A Web Storage key the scan declared is labelled in the policy language;
+//    a cookie row stays byte-identical (no label, no empty <small>).
+$faz_rows_saved       = $wpdb->cookies_rows;
+$wpdb->cookies_rows[] = array(
+	'cookie_name'          => '_hjSessionUser_1',
+	'cookie_domain'        => 'example.com',
+	'cookie_duration'      => wp_json_encode( array( 'en' => 'persistent' ) ),
+	'cookie_description'   => wp_json_encode( array( 'en' => 'Hotjar user id' ) ),
+	'cookie_meta'          => wp_json_encode( array( 'storage' => 'local', 'trigger' => 'load' ) ),
+	'category_name'        => wp_json_encode( array( 'en' => 'Analytics', 'it' => 'Statistiche' ) ),
+	'category_description' => '',
+	'category_slug'        => 'analytics',
+);
+$reset();
+$GLOBALS['faz_locale'] = 'en_US';
+$faz_html = $cookie_list->invoke( null, 'en', 'gdpr-strict' );
+assert_contains( $faz_html, '<code>_hjSessionUser_1</code> <small class="faz-cookie-policy-storage">Local storage</small>', 'a localStorage key is labelled "Local storage" in the policy table' );
+assert_contains( $faz_html, '<code>_ga</code></td>', 'a cookie row carries no storage label' );
+$reset();
+$faz_html_it = $cookie_list->invoke( null, 'it', 'gdpr-strict' );
+assert_true( 1 === preg_match( '#_hjSessionUser_1</code> <small class="faz-cookie-policy-storage">([^<]+)</small>#', $faz_html_it, $faz_m ) && 'Local storage' !== $faz_m[1], 'the storage label follows the policy language (got ' . ( $faz_m[1] ?? 'nothing' ) . ')' );
 $wpdb->cookies_rows = $faz_rows_saved;
 $reset();
 

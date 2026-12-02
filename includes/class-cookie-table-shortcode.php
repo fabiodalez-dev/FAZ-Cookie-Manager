@@ -465,6 +465,13 @@ class Cookie_Table_Shortcode {
 							switch ( $col ) {
 								case 'name':
 									echo esc_html( isset( $cookie->name ) ? $cookie->name : '' );
+									// A Web Storage key the scan found, not a cookie.
+									$faz_storage = $cookie_obj->get_storage();
+									if ( 'local' === $faz_storage ) {
+										echo ' <small class="faz-cookie-table-storage">' . esc_html__( 'Local storage', 'faz-cookie-manager' ) . '</small>';
+									} elseif ( 'session' === $faz_storage ) {
+										echo ' <small class="faz-cookie-table-storage">' . esc_html__( 'Session storage', 'faz-cookie-manager' ) . '</small>';
+									}
 									break;
 								case 'domain':
 									echo esc_html( isset( $cookie->domain ) ? $cookie->domain : '' );

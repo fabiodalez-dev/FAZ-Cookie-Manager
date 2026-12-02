@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.12.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-21T09:44:56+00:00\n"
+"POT-Creation-Date: 2026-12-02T11:07:45+00:00\n"
 "PO-Revision-Date: 2026-04-20 00:00+0200\n"
 "Last-Translator: \n"
 "Language-Team: Croatian\n"
@@ -83,7 +83,7 @@ msgstr "Geo-usmjeravanje"
 msgid "Cookie Policy"
 msgstr "Pravila o kolačićima"
 
-#: admin/class-admin.php:352 admin/class-admin.php:3001 admin/views/base.php:25
+#: admin/class-admin.php:352 admin/class-admin.php:3033 admin/views/base.php:25
 #: admin/views/dashboard.php:255 admin/views/system-status.php:454
 #: includes/blocks/editor.js:27 includes/blocks/editor.js:60
 #: includes/blocks/editor.js:93
@@ -102,12 +102,12 @@ msgstr "Status sustava"
 msgid "Setup"
 msgstr "Postavljanje"
 
-#: admin/class-admin.php:601 admin/class-admin.php:2974
+#: admin/class-admin.php:601 admin/class-admin.php:3006
 #: admin/views/consent-logs.php:27 admin/views/consent-logs.php:52
 msgid "Accepted"
 msgstr "Prihvaćeno"
 
-#: admin/class-admin.php:602 admin/class-admin.php:2978
+#: admin/class-admin.php:602 admin/class-admin.php:3010
 #: admin/views/consent-logs.php:34 admin/views/consent-logs.php:53
 msgid "Rejected"
 msgstr "Odbijeno"
@@ -116,19 +116,19 @@ msgstr "Odbijeno"
 msgid "total responses"
 msgstr "ukupno odgovora"
 
-#: admin/class-admin.php:605 admin/class-admin.php:849
+#: admin/class-admin.php:605 admin/class-admin.php:881
 msgid "Settings saved successfully."
 msgstr "Postavke su uspješno spremljene."
 
-#: admin/class-admin.php:606 admin/class-admin.php:850
+#: admin/class-admin.php:606 admin/class-admin.php:882
 msgid "Failed to save settings."
 msgstr "Spremanje postavki nije uspjelo."
 
-#: admin/class-admin.php:607 admin/class-admin.php:848
+#: admin/class-admin.php:607 admin/class-admin.php:880
 msgid "Failed to load settings."
 msgstr "Učitavanje postavki nije uspjelo."
 
-#: admin/class-admin.php:610 admin/class-admin.php:1116
+#: admin/class-admin.php:610 admin/class-admin.php:1148
 msgid "Saving…"
 msgstr "Spremanje…"
 
@@ -142,13 +142,13 @@ msgstr "Naziv kolačića"
 
 #: admin/class-admin.php:624
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:735
-#: admin/views/cookies.php:176 includes/class-cookie-table-shortcode.php:302
+#: admin/views/cookies.php:190 includes/class-cookie-table-shortcode.php:302
 msgid "Domain"
 msgstr "Domena"
 
 #: admin/class-admin.php:625
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:736
-#: admin/views/cookies.php:177
+#: admin/views/cookies.php:191
 #: frontend/modules/shortcodes/class-shortcodes.php:285
 #: includes/class-cookie-table-shortcode.php:303
 msgid "Duration"
@@ -161,8 +161,8 @@ msgstr "npr. 1 godina"
 #: admin/class-admin.php:627
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:737
 #: admin/views/banner.php:1024 admin/views/banner.php:1072
-#: admin/views/cookies.php:66 admin/views/cookies.php:178
-#: admin/views/cookies.php:295
+#: admin/views/cookies.php:66 admin/views/cookies.php:192
+#: admin/views/cookies.php:309
 #: frontend/modules/shortcodes/class-shortcodes.php:287
 #: includes/class-cookie-table-shortcode.php:304
 msgid "Description"
@@ -257,2085 +257,2199 @@ msgstr "Svi kolačići od %s već postoje"
 msgid "No cookies found."
 msgstr "Nema pronađenih kolačića."
 
-#: admin/class-admin.php:653
+#: admin/class-admin.php:654
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:747
+#: frontend/modules/shortcodes/class-shortcodes.php:1008
+#: includes/class-cookie-table-shortcode.php:471
+msgid "Local storage"
+msgstr "Lokalna pohrana"
+
+#: admin/class-admin.php:655
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:748
+#: frontend/modules/shortcodes/class-shortcodes.php:1009
+#: includes/class-cookie-table-shortcode.php:473
+msgid "Session storage"
+msgstr "Pohrana sesije"
+
+#: admin/class-admin.php:656
+msgid "After interaction"
+msgstr "Nakon interakcije"
+
+#: admin/class-admin.php:657
+msgid "The scan saw this only after it simulated a visitor moving the pointer, pressing a key or scrolling."
+msgstr "Skeniranje je ovo zabilježilo tek nakon što je simuliralo posjetitelja koji pomiče pokazivač, pritišće tipku ili pomiče stranicu."
+
+#. translators: %s: date the entry was last saved from the edit dialog.
+#: admin/class-admin.php:659
+#, php-format
+msgid "Reviewed %s"
+msgstr "Pregledano %s"
+
+#: admin/class-admin.php:660
+msgid "Never reviewed"
+msgstr "Nikad pregledano"
+
+#: admin/class-admin.php:661
+msgid "Every entry in this view has been reviewed."
+msgstr "Svi unosi u ovom prikazu su pregledani."
+
+#: admin/class-admin.php:663
+msgid "Before consent"
+msgstr "Prije privole"
+
+#: admin/class-admin.php:664
+msgid "Check what loads before consent"
+msgstr "Provjeri što se učitava prije privole"
+
+#: admin/class-admin.php:665
+msgid "Checking…"
+msgstr "Provjera u tijeku…"
+
+#: admin/class-admin.php:666
+msgid "The check could not be completed."
+msgstr "Provjeru nije bilo moguće dovršiti."
+
+#: admin/class-admin.php:667
+msgid "Fetches your pages the way a first visit arrives — no cookies, blocking on — and lists cookies set and third-party code left running before the visitor chooses."
+msgstr "Dohvaća vaše stranice onako kako stiže prvi posjet — bez kolačića, s uključenim blokiranjem — i navodi postavljene kolačiće i kôd trećih strana koji se izvršava prije nego što posjetitelj odabere."
+
+#. translators: %d: number of pages checked.
+#: admin/class-admin.php:669
+#, php-format
+msgid "On %d page(s), nothing that needs consent was set or left running before the visitor chose."
+msgstr "Na %d stranici/stranica ništa što zahtijeva privolu nije postavljeno niti ostavljeno da radi prije nego što je posjetitelj odabrao."
+
+#. translators: %d: number of pages checked.
+#: admin/class-admin.php:671
+#, php-format
+msgid "On %d page(s), these were set or left running before the visitor chose:"
+msgstr "Na %d stranici/stranica ovo je postavljeno ili ostavljeno da radi prije nego što je posjetitelj odabrao:"
+
+#. translators: 1: cookie name, 2: cookie category name.
+#: admin/class-admin.php:673
+#, php-format
+msgid "Cookie %1$s (%2$s)"
+msgstr "Kolačić %1$s (%2$s)"
+
+#: admin/class-admin.php:674
+msgid "not classified"
+msgstr "nerazvrstano"
+
+#: admin/class-admin.php:675
+msgid "Script"
+msgstr "Skripta"
+
+#: admin/class-admin.php:676
+msgid "Embedded frame"
+msgstr "Ugrađeni okvir"
+
+#: admin/class-admin.php:677
+msgid "Tracking pixel"
+msgstr "Piksel za praćenje"
+
+#: admin/class-admin.php:678
+msgid "Inline tracker code"
+msgstr "Ugrađeni kôd za praćenje"
+
+#. translators: %d: number of third-party resources that are not known trackers.
+#: admin/class-admin.php:680
+#, php-format
+msgid "%d other third-party resource(s) load before consent; not a known tracker, but they still reach another server."
+msgstr "%d drugi resurs(i) trećih strana učitava se prije privole; nisu poznati alati za praćenje, ali i dalje dosežu drugi poslužitelj."
+
+#: admin/class-admin.php:681
+msgid "Server-side, markup and headers only: it cannot see what JavaScript stores after the page loads, what loads after an interaction, or what a geo rule changes for visitors in another country."
+msgstr "Na strani poslužitelja, samo oznake i zaglavlja: ne vidi što JavaScript pohrani nakon učitavanja stranice, što se učita nakon interakcije ni što geografsko pravilo mijenja za posjetitelje iz druge zemlje."
+
+#. translators: %d: number of pages that could not be fetched.
+#: admin/class-admin.php:683
+#, php-format
+msgid "%d page(s) could not be fetched."
+msgstr "%d stranicu/stranica nije bilo moguće dohvatiti."
+
+#: admin/class-admin.php:684
+msgid "Only the first 50 entries of each list are shown."
+msgstr "Prikazano je samo prvih 50 unosa svakog popisa."
+
+#: admin/class-admin.php:685
 msgid "Edit"
 msgstr "Uredi"
 
-#: admin/class-admin.php:654 admin/class-admin.php:1068
+#: admin/class-admin.php:686 admin/class-admin.php:1100
 msgid "Delete"
 msgstr "Izbriši"
 
-#: admin/class-admin.php:655
+#: admin/class-admin.php:687
 msgid "Delete stale"
 msgstr "Izbriši zastarjele"
 
-#: admin/class-admin.php:656 admin/views/cookies.php:260
+#: admin/class-admin.php:688 admin/views/cookies.php:274
 #: admin/views/system-status.php:497
 #: includes/class-cookie-table-shortcode.php:305
 msgid "Category"
 msgstr "Kategorija"
 
-#: admin/class-admin.php:657
+#: admin/class-admin.php:689
 msgid "Cancel"
 msgstr "Odustani"
 
-#: admin/class-admin.php:658
+#: admin/class-admin.php:690
 msgid "Cookie updated."
 msgstr "Kolačić ažuriran."
 
-#: admin/class-admin.php:659
+#: admin/class-admin.php:691
 msgid "Cookie added."
 msgstr "Kolačić dodan."
 
-#: admin/class-admin.php:660
+#: admin/class-admin.php:692
 msgid "Failed to save cookie."
 msgstr "Spremanje kolačića nije uspjelo."
 
 #. translators: %s: cookie name
-#: admin/class-admin.php:662
+#: admin/class-admin.php:694
 #, php-format
 msgid "Delete cookie \"%s\"?"
 msgstr "Izbrisati kolačić \"%s\"?"
 
-#: admin/class-admin.php:663
+#: admin/class-admin.php:695
 msgid "Cookie deleted."
 msgstr "Kolačić obrisan."
 
-#: admin/class-admin.php:664
+#: admin/class-admin.php:696
 msgid "Failed to delete cookie."
 msgstr "Brisanje kolačića nije uspjelo."
 
-#: admin/class-admin.php:665
+#: admin/class-admin.php:697
 msgid "Stale cookie deleted."
 msgstr "Zastarjeli kolačić izbrisan."
 
-#: admin/class-admin.php:666
+#: admin/class-admin.php:698
 msgid "Failed to delete stale cookie."
 msgstr "Brisanje zastarjelog kolačića nije uspjelo."
 
-#: admin/class-admin.php:668
+#: admin/class-admin.php:700
 msgid "Select a service…"
 msgstr "Odaberite uslugu…"
 
-#: admin/class-admin.php:669
+#: admin/class-admin.php:701
 msgid "Could not load services"
 msgstr "Nije moguće učitati usluge"
 
 #. translators: 1: service label, 2: number of cookies registered.
-#: admin/class-admin.php:671
+#: admin/class-admin.php:703
 #, php-format
 msgid "%1$s: %2$d cookie(s) registered"
 msgstr "%1$s: registrirano je %2$d kolačića"
 
-#: admin/class-admin.php:672
+#: admin/class-admin.php:704
 msgid "Could not register service."
 msgstr "Nije moguće registrirati uslugu."
 
-#: admin/class-admin.php:673
+#: admin/class-admin.php:705
 msgid "Remove these cookie-policy entries? Cookies that load only after an interaction, during a flow, or as httpOnly cookies may still be present even if the scan did not observe them."
 msgstr "Ukloniti ove unose iz pravila o kolačićima? Kolačići koji se učitavaju samo nakon interakcije, tijekom određenog procesa ili kao httpOnly kolačići mogu i dalje postojati čak i ako ih skeniranje nije uočilo."
 
-#: admin/class-admin.php:674
+#: admin/class-admin.php:706
 msgid "No stale cookies to delete."
 msgstr "Nema zastarjelih kolačića za brisanje."
 
 #. translators: %d: number of entries the server kept because they have not yet been missing from enough consecutive complete scans.
-#: admin/class-admin.php:676
+#: admin/class-admin.php:708
 #, php-format
 msgid "%d entry(ies) were kept: they have not yet been missing from enough complete scans."
 msgstr "Zadržano je %d unosa: još nisu izostajali iz dovoljnog broja potpunih skeniranja."
 
-#: admin/class-admin.php:678
+#: admin/class-admin.php:710
 msgid "Undo delete"
 msgstr "Poništi brisanje"
 
 #. translators: %d: number of cookies in the most recent deleted batch that can still be restored.
-#: admin/class-admin.php:680
+#: admin/class-admin.php:712
 #, php-format
 msgid "%d recently deleted cookie(s) can still be restored."
 msgstr "%d nedavno izbrisanih kolačića i dalje se može vratiti."
 
 #. translators: 1: number of cookies in the most recent deleted batch, 2: human-readable age of that batch, such as "3 hours" or "8 months".
-#: admin/class-admin.php:682
+#: admin/class-admin.php:714
 #, php-format
 msgid "%1$d deleted cookie(s) can still be restored (deleted %2$s ago)."
 msgstr "%1$d izbrisanih kolačića i dalje se može vratiti (izbrisano prije %2$s)."
 
 #. translators: %d: number of cookies put back by the restore.
-#: admin/class-admin.php:684
+#: admin/class-admin.php:716
 #, php-format
 msgid "%d cookie(s) restored."
 msgstr "%d kolačića vraćeno."
 
-#: admin/class-admin.php:685
+#: admin/class-admin.php:717
 msgid "Could not restore the deleted cookies."
 msgstr "Nije moguće vratiti izbrisane kolačiće."
 
-#: admin/class-admin.php:686
+#: admin/class-admin.php:718
 msgid "There is nothing left to restore."
 msgstr "Nema više ničega za vraćanje."
 
-#: admin/class-admin.php:687
+#: admin/class-admin.php:719
 msgid "Nothing was deleted: the undo snapshot could not be saved, so the cookies were left in place."
 msgstr "Ništa nije izbrisano: snimku za poništavanje nije bilo moguće spremiti, pa su kolačići ostavljeni netaknuti."
 
 #. translators: %d: number of cookies that were present in the browser before the scan started and were not imported.
-#: admin/class-admin.php:692
+#: admin/class-admin.php:724
 #, php-format
 msgid "%d cookie(s) were already in your browser when the scan started, so they could not be attributed to any page and were not imported."
 msgstr "%d kolačića već je bilo u vašem pregledniku kada je skeniranje započelo, pa ih nije bilo moguće pripisati nijednoj stranici te nisu uvezeni."
 
-#: admin/class-admin.php:693
+#: admin/class-admin.php:725
 msgid "Show the names"
 msgstr "Prikaži nazive"
 
-#: admin/class-admin.php:694
+#: admin/class-admin.php:726
 msgid "If you recognise one as a cookie your site really sets, declare it in the list below — the scan already recorded its domain and lifetime."
 msgstr "Ako neki od njih prepoznate kao kolačić koji vaša stranica doista postavlja, prijavite ga na popisu u nastavku — skeniranje je već zabilježilo njegovu domenu i trajanje."
 
 #. translators: %s: id of the scan the visitor check belongs to (a 32-char hex token, not a number).
-#: admin/class-admin.php:698
+#: admin/class-admin.php:730
 #, php-format
 msgid "Server-side visitor check (headers only) — scan #%s:"
 msgstr "Provjera posjetitelja na strani poslužitelja (samo zaglavlja) — skeniranje #%s:"
 
 #. translators: 1: number of cookies, 2: comma-separated cookie names.
-#: admin/class-admin.php:700
+#: admin/class-admin.php:732
 #, php-format
 msgid "%1$d cookie(s) were set for the anonymous check but never seen by the logged-in browser scan, and were added to the declaration: %2$s"
 msgstr "%1$d kolačića postavljeno je za anonimnu provjeru, ali ih skeniranje putem prijavljenog preglednika nije nikada uočilo, pa su dodani u deklaraciju: %2$s"
 
 #. translators: 1: number of cookies, 2: comma-separated cookie names.
-#: admin/class-admin.php:702
+#: admin/class-admin.php:734
 #, php-format
 msgid "%1$d cookie(s) the scan could not attribute were confirmed by the anonymous check — the site sets them for visitors, so they are declared: %2$s"
 msgstr "%1$d kolačića koje skeniranje nije moglo pripisati potvrđeno je anonimnom provjerom — stranica ih postavlja posjetiteljima, pa su deklarirani: %2$s"
 
 #. translators: 1: number of cookies, 2: comma-separated cookie names.
-#: admin/class-admin.php:704
+#: admin/class-admin.php:736
 #, php-format
 msgid "%1$d cookie(s) were seen only in your browser and not confirmed for visitors; they stay reported, not declared: %2$s"
 msgstr "%1$d kolačića uočeno je samo u vašem pregledniku i nije potvrđeno za posjetitelje; ostaju prijavljeni, ali nisu deklarirani: %2$s"
 
-#: admin/class-admin.php:705
+#: admin/class-admin.php:737
 msgid "The anonymous check found no cookie differences against the browser scan."
 msgstr "Anonimna provjera nije pronašla razlike u kolačićima u odnosu na skeniranje preglednikom."
 
-#: admin/class-admin.php:706
+#: admin/class-admin.php:738
 msgid "This check re-fetches the scanned pages without a login and compares Set-Cookie headers only. It cannot see cookies that JavaScript sets for anonymous visitors, nor cookies set only after an interaction (for example an add-to-cart request), so a clean result does not mean the visitor view is fully verified."
 msgstr "Ova provjera ponovno dohvaća skenirane stranice bez prijave i uspoređuje isključivo Set-Cookie zaglavlja. Ne može vidjeti kolačiće koje JavaScript postavlja anonimnim posjetiteljima, niti kolačiće koji se postavljaju tek nakon interakcije (na primjer zahtjeva za dodavanje u košaricu), pa čist rezultat ne znači da je prikaz za posjetitelje u potpunosti provjeren."
 
 #. translators: %d: number of cookies the scan could not attribute to a page.
-#: admin/class-admin.php:712
+#: admin/class-admin.php:744
 #, php-format
 msgid "%d cookie(s) were seen in your browser during the last scan but could not be attributed to a scanned page:"
 msgstr "Tijekom posljednjeg skeniranja u vašem je pregledniku zabilježeno %d kolačića koje nije bilo moguće pripisati nijednoj skeniranoj stranici:"
 
-#: admin/class-admin.php:713
+#: admin/class-admin.php:745
 msgid "A scan runs from your logged-in session, so it cannot tell whether visitors receive these too — that depends on how your site is configured. Declare the ones you know reach visitors; leave the rest."
 msgstr "Skeniranje se izvodi iz vaše prijavljene sesije pa ne može utvrditi primaju li i posjetitelji te kolačiće — to ovisi o konfiguraciji vaše stranice. Prijavite one za koje znate da dopiru do posjetitelja, a ostale ostavite."
 
-#: admin/class-admin.php:714
+#: admin/class-admin.php:746
 msgid "Declare this cookie"
 msgstr "Prijavi ovaj kolačić"
 
-#: admin/class-admin.php:715
+#: admin/class-admin.php:747
 msgid "This name is normally hidden from the banner and the cookie policy. Declaring it will also make it visible there. It is never deleted either way."
 msgstr "Taj je naziv uobičajeno skriven u banneru i u pravilima o kolačićima. Prijavom će postati vidljiv i ondje. Ni u kojem slučaju neće biti izbrisan."
 
 #. translators: %s: cookie name.
-#: admin/class-admin.php:717
+#: admin/class-admin.php:749
 #, php-format
 msgid "%s is now declared."
 msgstr "%s je sada prijavljen."
 
-#: admin/class-admin.php:718
+#: admin/class-admin.php:750
 msgid "Could not declare that cookie."
 msgstr "Nije bilo moguće prijaviti taj kolačić."
 
-#: admin/class-admin.php:720
+#: admin/class-admin.php:752
 msgid "Stop scan"
 msgstr "Zaustavi skeniranje"
 
-#: admin/class-admin.php:721
+#: admin/class-admin.php:753
 msgid "Stopping…"
 msgstr "Zaustavljanje…"
 
-#: admin/class-admin.php:722
+#: admin/class-admin.php:754
 msgid "(stopped by you before every page was visited)"
 msgstr "(zaustavili ste prije nego što su posjećene sve stranice)"
 
-#: admin/class-admin.php:723
+#: admin/class-admin.php:755
 msgid "Failed to delete stale cookies."
 msgstr "Brisanje zastarjelih kolačića nije uspjelo."
 
-#: admin/class-admin.php:724
+#: admin/class-admin.php:756
 msgid "Failed to load cookies for stale cleanup."
 msgstr "Učitavanje kolačića za čišćenje zastarjelih podataka nije uspjelo."
 
-#: admin/class-admin.php:725
+#: admin/class-admin.php:757
 msgid "Scanning..."
 msgstr "Skeniranje..."
 
-#: admin/class-admin.php:726 admin/views/cookies.php:98
+#: admin/class-admin.php:758 admin/views/cookies.php:98
 msgid "Scan Site"
 msgstr "Skeniraj stranicu"
 
-#: admin/class-admin.php:727
+#: admin/class-admin.php:759
 msgid "Scan failed."
 msgstr "Skeniranje nije uspjelo."
 
 #. translators: %1$d: number of cookies found by the scan, %2$d: number of pages scanned
-#: admin/class-admin.php:729
+#: admin/class-admin.php:761
 #, php-format
 msgid "Scan complete — %1$d cookies found on %2$d pages"
 msgstr "Skeniranje dovršeno — pronađeno %1$d kolačića na %2$d stranica"
 
 #. translators: %s: machine-readable reason the scan stopped before visiting every page, e.g. "no-new-findings"
-#: admin/class-admin.php:731
+#: admin/class-admin.php:763
 #, php-format
 msgid "(early stop: %s)"
 msgstr "(prijevremeni prekid: %s)"
 
 #. translators: %d: number of catalogued cookies the latest scan did not observe
-#: admin/class-admin.php:733
+#: admin/class-admin.php:765
 #, php-format
 msgid "%d stale cookie(s) highlighted"
 msgstr "Istaknuto %d zastarjelih kolačića"
 
 #. translators: appended to the scan summary when the scan was capped, incremental, early-stopped or degraded, and therefore could not prove that a catalogued cookie is gone.
-#: admin/class-admin.php:735
+#: admin/class-admin.php:767
 msgid "Scan coverage was incomplete, so no cookie was marked as stale."
 msgstr "Pokrivenost skeniranja bila je nepotpuna, pa nijedan kolačić nije označen kao zastarjeli."
 
-#: admin/class-admin.php:738
+#: admin/class-admin.php:770
 msgid "The browser scan was saved. Server-header enrichment is still running in the background, so a few more cookies may appear shortly."
 msgstr "Skeniranje putem preglednika je spremljeno. Obogaćivanje putem zaglavlja poslužitelja i dalje se izvodi u pozadini, pa se uskoro mogu pojaviti dodatni kolačići."
 
-#: admin/class-admin.php:739
+#: admin/class-admin.php:771
 msgid "No pages found to scan."
 msgstr "Nisu pronađene stranice za skeniranje."
 
-#: admin/class-admin.php:740
+#: admin/class-admin.php:772
 msgid "Failed to discover pages."
 msgstr "Otkrivanje stranica nije uspjelo."
 
-#: admin/class-admin.php:741
+#: admin/class-admin.php:773
 msgid "Scan finished but failed to save results."
 msgstr "Skeniranje je završeno, ali spremanje rezultata nije uspjelo."
 
 #. translators: %1$d: number of cookies an earlier attempt already imported, %2$d: number of pages scanned
-#: admin/class-admin.php:746
+#: admin/class-admin.php:778
 #, php-format
 msgid "Already saved — %1$d cookies on %2$d pages were imported by an earlier attempt. Nothing was saved twice."
 msgstr "Već spremljeno — %1$d kolačića na %2$d stranica uvezeno je prethodnim pokušajem. Ništa nije spremljeno dvaput."
 
-#: admin/class-admin.php:747
+#: admin/class-admin.php:779
 msgid "Not saved"
 msgstr "Nije spremljeno"
 
-#: admin/class-admin.php:748
+#: admin/class-admin.php:780
 msgid "The scan finished but the results could not be saved. Nothing is lost — they are held on the server for a few minutes. Retrying saves them; it does not scan the site again."
 msgstr "Skeniranje je završeno, ali rezultate nije bilo moguće spremiti. Ništa nije izgubljeno — zadržani su na poslužitelju nekoliko minuta. Ponovni pokušaj ih sprema; ne skenira stranicu ponovno."
 
-#: admin/class-admin.php:749
+#: admin/class-admin.php:781
 msgid "The scan finished but the results could not be saved. The capture session is held on the server for a few minutes, so retrying reuses it instead of failing — but this browser has to walk the pages again."
 msgstr "Skeniranje je završeno, ali rezultate nije bilo moguće spremiti. Sesija snimanja zadržana je na poslužitelju nekoliko minuta, pa je ponovni pokušaj ponovno koristi umjesto da ne uspije — no ovaj preglednik mora ponovno proći kroz stranice."
 
-#: admin/class-admin.php:750
+#: admin/class-admin.php:782
 msgid "Retry import"
 msgstr "Ponovi uvoz"
 
-#: admin/class-admin.php:751
+#: admin/class-admin.php:783
 msgid "Retry import (re-scans the site)"
 msgstr "Ponovi uvoz (ponovno skenira stranicu)"
 
-#: admin/class-admin.php:752
+#: admin/class-admin.php:784
 msgid "Discard"
 msgstr "Odbaci"
 
 #. translators: %s: clock time the scan session was opened, e.g. "14:32"
-#: admin/class-admin.php:756
+#: admin/class-admin.php:788
 #, php-format
 msgid "A cookie scan session for your account is already open on the server (started at %s). A new scan cannot start until it ends."
 msgstr "Sesija skeniranja kolačića za vaš račun već je otvorena na poslužitelju (započela u %s). Novo skeniranje ne može započeti dok se ona ne završi."
 
 #. translators: %1$d: number of cookie observations captured so far, %2$s: clock time of the most recent one
-#: admin/class-admin.php:758
+#: admin/class-admin.php:790
 #, php-format
 msgid "It is capturing right now — %1$d observation(s) so far, the last at %2$s. If one of your other tabs is running a scan, let it finish. Ending the session discards everything it has captured."
 msgstr "Trenutno snima — dosad %1$d opažanja, posljednje u %2$s. Ako neka od vaših drugih kartica izvodi skeniranje, pričekajte da završi. Prekid sesije odbacuje sve što je snimljeno."
 
 #. translators: %s: clock time the scan session last showed any activity
-#: admin/class-admin.php:760
+#: admin/class-admin.php:792
 #, php-format
 msgid "Nothing has reached the server since %s. If none of your tabs is running a scan, the tab that was driving this one is gone. The session will expire on its own in a few minutes, or you can end it now — ending it discards everything it captured."
 msgstr "Ništa nije stiglo do poslužitelja od %s. Ako nijedna od vaših kartica ne izvodi skeniranje, kartica koja je pokretala ovu sesiju više ne postoji. Sesija će sama isteći za nekoliko minuta, ili je možete odmah prekinuti — prekid odbacuje sve što je snimljeno."
 
-#: admin/class-admin.php:761
+#: admin/class-admin.php:793
 msgid "End this scan and discard its capture"
 msgstr "Prekini ovo skeniranje i odbaci snimljene podatke"
 
-#: admin/class-admin.php:762
+#: admin/class-admin.php:794
 msgid "Scan session ended — its capture was discarded. You can start a new scan."
 msgstr "Sesija skeniranja je prekinuta — snimljeni podaci su odbačeni. Možete započeti novo skeniranje."
 
-#: admin/class-admin.php:763
+#: admin/class-admin.php:795
 msgid "The browser scan could not inspect any page. Make sure the public site is reachable through the WordPress admin origin and that framing is not blocked."
 msgstr "Skeniranje putem preglednika nije moglo pregledati nijednu stranicu. Provjerite je li javna stranica dostupna putem izvora WordPress administracije i da uokvirivanje (framing) nije blokirano."
 
-#: admin/class-admin.php:764
+#: admin/class-admin.php:796
 msgid "Discovering pages..."
 msgstr "Otkrivanje stranica..."
 
-#: admin/class-admin.php:765
+#: admin/class-admin.php:797
 msgid "Enriching with server scan..."
 msgstr "Obogaćivanje putem skeniranja poslužitelja..."
 
-#: admin/class-admin.php:766
+#: admin/class-admin.php:798
 msgid "Saving results..."
 msgstr "Spremanje rezultata..."
 
-#: admin/class-admin.php:767
+#: admin/class-admin.php:799
 msgid "No cookies to process."
 msgstr "Nema kolačića za obradu."
 
-#: admin/class-admin.php:768
+#: admin/class-admin.php:800
 msgid "No uncategorized cookies to process."
 msgstr "Nema nekategoriziranih kolačića za obradu."
 
-#: admin/class-admin.php:769
+#: admin/class-admin.php:801
 msgid "No cookies could be auto-categorized."
 msgstr "Nijedan kolačić nije mogao biti automatski kategoriziran."
 
-#: admin/class-admin.php:770
+#: admin/class-admin.php:802
 msgid "Auto-categorize failed."
 msgstr "Automatska kategorizacija nije uspjela."
 
-#: admin/class-admin.php:771
+#: admin/class-admin.php:803
 msgid "No definitions downloaded yet. Click \"Update Definitions\" to download."
 msgstr "Još nisu preuzete definicije. Kliknite „Ažuriraj definicije“ za preuzimanje."
 
-#: admin/class-admin.php:772
+#: admin/class-admin.php:804
 msgid "Could not load definitions status."
 msgstr "Nije moguće učitati status definicija."
 
-#: admin/class-admin.php:773
+#: admin/class-admin.php:805
 msgid "Downloading definitions from GitHub..."
 msgstr "Preuzimanje definicija s GitHuba..."
 
-#: admin/class-admin.php:774
+#: admin/class-admin.php:806
 msgid "Definitions updated."
 msgstr "Definicije ažurirane."
 
-#: admin/class-admin.php:775
+#: admin/class-admin.php:807
 msgid "Update failed."
 msgstr "Ažuriranje nije uspjelo."
 
-#: admin/class-admin.php:776
+#: admin/class-admin.php:808
 msgid "Update failed. Check your network connection."
 msgstr "Ažuriranje nije uspjelo. Provjerite mrežnu vezu."
 
-#: admin/class-admin.php:777
+#: admin/class-admin.php:809
 msgid "— Select —"
 msgstr "— Odaberi —"
 
-#: admin/class-admin.php:778 admin/views/banner.php:358
+#: admin/class-admin.php:810 admin/views/banner.php:358
 #: admin/views/banner.php:883
 msgid "Remove"
 msgstr "Ukloni"
 
-#: admin/class-admin.php:779
+#: admin/class-admin.php:811
 msgid "rule(s) incomplete — fill in both pattern and category."
 msgstr "pravilo/a nepotpuno/a — ispunite i uzorak i kategoriju."
 
-#: admin/class-admin.php:780
+#: admin/class-admin.php:812
 msgid "Custom rules saved."
 msgstr "Prilagođena pravila spremljena."
 
-#: admin/class-admin.php:781
+#: admin/class-admin.php:813
 msgid "Failed to save custom rules."
 msgstr "Spremanje prilagođenih pravila nije uspjelo."
 
-#: admin/class-admin.php:782
+#: admin/class-admin.php:814
 msgid "No templates available."
 msgstr "Nema dostupnih predložaka."
 
-#: admin/class-admin.php:783
+#: admin/class-admin.php:815
 msgid "No patterns or cookies in template."
 msgstr "Nema uzoraka ni kolačića u predlošku."
 
-#: admin/class-admin.php:784
+#: admin/class-admin.php:816
 msgid "not found — cookies not added."
 msgstr "nije pronađeno — kolačići nisu dodani."
 
-#: admin/class-admin.php:785
+#: admin/class-admin.php:817
 msgid "Failed to create cookies from template."
 msgstr "Stvaranje kolačića iz predloška nije uspjelo."
 
-#: admin/class-admin.php:786
+#: admin/class-admin.php:818
 msgid "Failed to load templates."
 msgstr "Učitavanje predložaka nije uspjelo."
 
-#: admin/class-admin.php:787
+#: admin/class-admin.php:819
 msgid "Shortcode copied!"
 msgstr "Shortcode kopiran!"
 
-#: admin/class-admin.php:788
+#: admin/class-admin.php:820
 msgid "No scan logs available."
 msgstr "Nema dostupnih zapisnika skeniranja."
 
-#: admin/class-admin.php:789
+#: admin/class-admin.php:821
 msgid "Failed to download debug log."
 msgstr "Preuzimanje debug zapisnika nije uspjelo."
 
-#: admin/class-admin.php:790
+#: admin/class-admin.php:822
 msgid "Clear all scanner debug logs?"
 msgstr "Obrisati sve zapisnike za otklanjanje pogrešaka skenera?"
 
-#: admin/class-admin.php:791
+#: admin/class-admin.php:823
 msgid "Debug logs cleared."
 msgstr "Dnevnici za otklanjanje pogrešaka obrisani."
 
-#: admin/class-admin.php:792
+#: admin/class-admin.php:824
 msgid "Failed to clear debug logs."
 msgstr "Brisanje debug zapisnika nije uspjelo."
 
 #. translators: %s: preset name
-#: admin/class-admin.php:797
+#: admin/class-admin.php:829
 #, php-format
 msgid "Preset applied: %s"
 msgstr "Primijenjena predodređena postavka: %s"
 
-#: admin/class-admin.php:798
+#: admin/class-admin.php:830
 msgid "Failed to load banner settings."
 msgstr "Učitavanje postavki bannera nije uspjelo."
 
-#: admin/class-admin.php:799
+#: admin/class-admin.php:831
 msgid "Banner settings saved."
 msgstr "Postavke bannera su spremljene."
 
-#: admin/class-admin.php:800
+#: admin/class-admin.php:832
 msgid "Failed to save banner settings."
 msgstr "Spremanje postavki bannera nije uspjelo."
 
-#: admin/class-admin.php:802
+#: admin/class-admin.php:834
 msgid "Cookie banner enabled."
 msgstr "Banner kolačića omogućen."
 
-#: admin/class-admin.php:803
+#: admin/class-admin.php:835
 msgid "Cookie banner disabled."
 msgstr "Banner kolačića onemogućen."
 
-#: admin/class-admin.php:804
+#: admin/class-admin.php:836
 msgid "Failed to update banner status."
 msgstr "Ažuriranje statusa bannera nije uspjelo."
 
 #. translators: 1: the lifetime stored on the banner, in days. 2: the lifetime visitors are actually served, in days.
-#: admin/class-admin.php:809
+#: admin/class-admin.php:841
 #, php-format
 msgid "This banner stores %1$d days, but visitors are served %2$d days: the selected regulation bounds the lifetime when the banner is served."
 msgstr "Ovaj banner pohranjuje %1$d dana, ali posjetiteljima se prikazuje %2$d dana: odabrani propis ograničava trajanje pri prikazu bannera."
 
-#: admin/class-admin.php:811
+#: admin/class-admin.php:843
 msgid "Accessibility: low colour contrast"
 msgstr "Pristupačnost: slabi kontrast boja"
 
-#: admin/class-admin.php:812
+#: admin/class-admin.php:844
 msgid "These colour pairs fall below the WCAG AA 4.5:1 minimum and may be hard to read:"
 msgstr "Ovi parovi boja ne dosežu WCAG AA minimum od 4,5:1 i mogu biti teško čitljivi:"
 
-#: admin/class-admin.php:813
+#: admin/class-admin.php:845
 msgid "The notice background is translucent: the contrast of the title, description and buttons also depends on the page behind the banner, so check it on your site."
 msgstr ""
 
-#: admin/class-admin.php:814
+#: admin/class-admin.php:846
 msgid "Title vs banner background"
 msgstr "Naslov nasuprot pozadini bannera"
 
-#: admin/class-admin.php:815
+#: admin/class-admin.php:847
 msgid "Description vs banner background"
 msgstr "Opis nasuprot pozadini bannera"
 
-#: admin/class-admin.php:816
+#: admin/class-admin.php:848
 msgid "Link vs banner background"
 msgstr "Veza nasuprot pozadini bannera"
 
-#: admin/class-admin.php:817
+#: admin/class-admin.php:849
 msgid "Accept button text vs its background"
 msgstr "Tekst gumba Prihvati u odnosu na pozadinu"
 
-#: admin/class-admin.php:818
+#: admin/class-admin.php:850
 msgid "Reject button text vs its background"
 msgstr "Tekst gumba Odbij u odnosu na pozadinu"
 
-#: admin/class-admin.php:819
+#: admin/class-admin.php:851
 msgid "Settings button text vs its background"
 msgstr "Tekst gumba postavki naspram njegove pozadine"
 
-#: admin/class-admin.php:820
+#: admin/class-admin.php:852
 msgid "Save button text vs its background"
 msgstr "Tekst gumba Spremi u odnosu na pozadinu"
 
-#: admin/class-admin.php:821
+#: admin/class-admin.php:853
 msgid "Preference center Save button text vs its background"
 msgstr ""
 
-#: admin/class-admin.php:822
+#: admin/class-admin.php:854
 msgid "Accept button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:823
+#: admin/class-admin.php:855
 msgid "Reject button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:824
+#: admin/class-admin.php:856
 msgid "Settings button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:825
+#: admin/class-admin.php:857
 msgid "Save button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:826
+#: admin/class-admin.php:858
 msgid "Select Brand Logo"
 msgstr ""
 
-#: admin/class-admin.php:827
+#: admin/class-admin.php:859
 msgid "Uploading logo…"
 msgstr ""
 
-#: admin/class-admin.php:828
+#: admin/class-admin.php:860
 msgid "Logo uploaded successfully."
 msgstr ""
 
-#: admin/class-admin.php:829
+#: admin/class-admin.php:861
 msgid "Drag & drop a logo image or browse"
 msgstr ""
 
-#: admin/class-admin.php:830
+#: admin/class-admin.php:862
 msgid "Select Revisit Widget Image"
 msgstr ""
 
-#: admin/class-admin.php:831
+#: admin/class-admin.php:863
 msgid "Uploading image…"
 msgstr ""
 
-#: admin/class-admin.php:832
+#: admin/class-admin.php:864
 msgid "Image uploaded successfully."
 msgstr ""
 
-#: admin/class-admin.php:833
+#: admin/class-admin.php:865
 msgid "Drag & drop an image or browse"
 msgstr ""
 
-#: admin/class-admin.php:834
+#: admin/class-admin.php:866
 msgid "Upload is not available."
 msgstr ""
 
 #. translators: %s: maximum upload size in megabytes
-#: admin/class-admin.php:836
+#: admin/class-admin.php:868
 #, php-format
 msgid "File too large (max %s MB)."
 msgstr ""
 
-#: admin/class-admin.php:837
+#: admin/class-admin.php:869
 msgid "Upload failed"
 msgstr ""
 
-#: admin/class-admin.php:838
+#: admin/class-admin.php:870
 msgid "Upload succeeded but no media URL was returned."
 msgstr ""
 
 #. translators: %s: error message
-#: admin/class-admin.php:840
+#: admin/class-admin.php:872
 #, php-format
 msgid "Upload failed: %s"
 msgstr ""
 
-#: admin/class-admin.php:841
+#: admin/class-admin.php:873
 msgid "Use this image"
 msgstr ""
 
-#: admin/class-admin.php:842
+#: admin/class-admin.php:874
 msgid "Media library unavailable."
 msgstr ""
 
-#: admin/class-admin.php:843
+#: admin/class-admin.php:875
 msgid "Category label vs banner background"
 msgstr "Oznaka kategorije nasuprot pozadini bannera"
 
-#: admin/class-admin.php:844
+#: admin/class-admin.php:876
 msgid "Do Not Sell text vs banner background"
 msgstr "Tekst «Ne prodaj» nasuprot pozadini bannera"
 
-#: admin/class-admin.php:851 admin/class-admin.php:979
+#: admin/class-admin.php:883 admin/class-admin.php:1011
 msgid "GVL updated."
 msgstr "GVL je ažuriran."
 
-#: admin/class-admin.php:852 admin/class-admin.php:981
+#: admin/class-admin.php:884 admin/class-admin.php:1013
 msgid "Failed to update GVL."
 msgstr "Ažuriranje GVL-a nije uspjelo."
 
-#: admin/class-admin.php:853
+#: admin/class-admin.php:885
 msgid "Please enter a MaxMind license key first."
 msgstr "Najprije unesite MaxMind licencijski ključ."
 
-#: admin/class-admin.php:854
+#: admin/class-admin.php:886
 msgid "GeoIP database updated successfully."
 msgstr "GeoIP baza podataka je uspješno ažurirana."
 
-#: admin/class-admin.php:855
+#: admin/class-admin.php:887
 msgid "Failed to update database."
 msgstr "Ažuriranje baze podataka nije uspjelo."
 
-#: admin/class-admin.php:856 admin/class-admin.php:961
-#: admin/class-admin.php:2389
+#: admin/class-admin.php:888 admin/class-admin.php:993
+#: admin/class-admin.php:2421
 msgid "No GVL data downloaded yet. Click \"Update GVL Now\" to download."
 msgstr "Još nisu preuzeti GVL podaci. Kliknite „Ažuriraj GVL sada“ za preuzimanje."
 
-#: admin/class-admin.php:857
+#: admin/class-admin.php:889
 msgid "No GVL data available."
 msgstr "Nema dostupnih GVL podataka."
 
-#: admin/class-admin.php:858 admin/class-admin.php:982
+#: admin/class-admin.php:890 admin/class-admin.php:1014
 msgid "GVL Version: "
 msgstr "Verzija GVL-a: "
 
-#: admin/class-admin.php:859 admin/class-admin.php:983
+#: admin/class-admin.php:891 admin/class-admin.php:1015
 msgid "Vendors: "
 msgstr "Dobavljači: "
 
-#: admin/class-admin.php:860 admin/class-admin.php:984
+#: admin/class-admin.php:892 admin/class-admin.php:1016
 msgid "Last Updated: "
 msgstr "Zadnje ažuriranje: "
 
-#: admin/class-admin.php:861
+#: admin/class-admin.php:893
 msgid "Database: "
 msgstr "Baza podataka: "
 
-#: admin/class-admin.php:862
+#: admin/class-admin.php:894
 msgid "{file} ({size} KB) - Last updated: {date}"
 msgstr "{file} ({size} KB) - Zadnje ažuriranje: {date}"
 
-#: admin/class-admin.php:863 admin/class-admin.php:980
+#: admin/class-admin.php:895 admin/class-admin.php:1012
 msgid "GVL updated: v{version} ({count} vendors)"
 msgstr "GVL ažuriran: v{version} ({count} dobavljača)"
 
-#: admin/class-admin.php:864
+#: admin/class-admin.php:896
 msgid "No GeoIP database installed. Enter your license key and click \"Update Database\"."
 msgstr "Nije instalirana GeoIP baza podataka. Unesite licencni ključ i kliknite „Ažuriraj bazu podataka“."
 
-#: admin/class-admin.php:865
+#: admin/class-admin.php:897
 msgid "A/B testing needs at least 2 selected banner variants to run."
 msgstr "A/B testiranje zahtijeva najmanje 2 odabrane varijante bannera za pokretanje."
 
-#: admin/class-admin.php:866
+#: admin/class-admin.php:898
 msgid "A/B testing is disabled while Cache Compatibility Mode is on."
 msgstr "A/B testiranje je onemogućeno dok je uključen Način kompatibilnosti s predmemorijom."
 
-#: admin/class-admin.php:867
+#: admin/class-admin.php:899
 msgid "Jurisdiction enforcement keeps Cache Compatibility Mode itself inactive. Enable the cache-safe jurisdiction bootstrap to cache compatible pages without weakening enforcement."
 msgstr "Provedba pravila nadležnosti drži sam Način kompatibilnosti predmemorije neaktivnim. Uključite bootstrap nadležnosti siguran za predmemoriju kako biste predmemorirali kompatibilne stranice bez slabljenja provedbe."
 
-#: admin/class-admin.php:868
+#: admin/class-admin.php:900
 msgid "Cache Compatibility Mode applies the conservative IAB TCF default (GDPR applies) to every visitor instead of deciding by country."
 msgstr "Način kompatibilnosti s predmemorijom primjenjuje konzervativnu zadanu IAB TCF postavku (GDPR se primjenjuje) na svakog posjetitelja, umjesto odlučivanja prema državi."
 
-#: admin/class-admin.php:869
+#: admin/class-admin.php:901
 msgid "Loading your pages and looking for the link…"
 msgstr "Učitavam vaše stranice i tražim poveznicu…"
 
-#: admin/class-admin.php:870
+#: admin/class-admin.php:902
 msgid "The check could not be run."
 msgstr "Provjeru nije bilo moguće pokrenuti."
 
-#: admin/class-admin.php:871
+#: admin/class-admin.php:903
 msgid "The footer link has not been verified, so the revisit widget stays forced on. Use \"Check my site for a withdrawal link\" to confirm the link is there."
 msgstr "Poveznica u podnožju nije provjerena, pa widget za ponovni pristup privoli ostaje prisilno uključen. Upotrijebite „Provjeri ima li na mojoj stranici poveznica za povlačenje privole“ kako biste potvrdili da je poveznica tamo."
 
 #. translators: %s: comma-separated list of the entries that will not be saved.
-#: admin/class-admin.php:873
+#: admin/class-admin.php:905
 #, php-format
 msgid "These Trusted Alternate Domains entries are neither a domain nor an http(s) URL and will not be saved: %s"
 msgstr ""
 
-#: admin/class-admin.php:874
+#: admin/class-admin.php:906
 msgid "Save settings to check whether the bootstrap can activate."
 msgstr "Spremite postavke kako biste provjerili može li se bootstrap aktivirati."
 
-#: admin/class-admin.php:875
+#: admin/class-admin.php:907
 msgid "Bootstrap readiness could not be determined. Pages keep the safe no-cache fallback."
 msgstr "Nije moguće utvrditi spremnost bootstrapa. Stranice zadržavaju sigurni pričuvni način bez predmemorije."
 
-#: admin/class-admin.php:879
+#: admin/class-admin.php:911
 msgid "Failed to load GCM settings."
 msgstr "Učitavanje GCM postavki nije uspjelo."
 
-#: admin/class-admin.php:880
+#: admin/class-admin.php:912
 msgid "GCM settings saved successfully."
 msgstr "GCM postavke su uspješno spremljene."
 
-#: admin/class-admin.php:881
+#: admin/class-admin.php:913
 msgid "Failed to save GCM settings."
 msgstr "Spremanje GCM postavki nije uspjelo."
 
 #. translators: %s: list of Google tag IDs.
-#: admin/class-admin.php:883
+#: admin/class-admin.php:915
 #, php-format
 msgid "Not saved, because they are not valid Google tag IDs: %s"
 msgstr ""
 
 #. translators: %s: list of Google tag IDs.
-#: admin/class-admin.php:885
+#: admin/class-admin.php:917
 #, php-format
 msgid "Your home page already loads %s outside this plugin. Remove the other copy, or the tag will be loaded twice."
 msgstr ""
 
 #. translators: %1$s: start index, %2$s: end index, %3$s: total entries
-#: admin/class-admin.php:890
+#: admin/class-admin.php:922
 #, php-format
 msgid "Showing %1$s\\u2013%2$s of %3$s"
 msgstr "Prikazuje se %1$s–%2$s od %3$s"
 
-#: admin/class-admin.php:893
+#: admin/class-admin.php:925
 msgid "Age affirmed"
 msgstr "Dob potvrđena"
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:897
+#: admin/class-admin.php:929
 #, php-format
 msgid "GPC exception: %s"
 msgstr "GPC iznimka: %s"
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:901
+#: admin/class-admin.php:933
 #, php-format
 msgid "GPC exception: %s — verified"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:905
+#: admin/class-admin.php:937
 #, php-format
 msgid "GPC exception: %s — unverified"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:909
+#: admin/class-admin.php:941
 #, php-format
 msgid "GPC exception: %s — carried"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:913
+#: admin/class-admin.php:945
 #, php-format
 msgid "GPC exception: %s — carried, unverified"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:918
+#: admin/class-admin.php:950
 #, php-format
 msgid "GPC exception: %s — carried, not judged"
 msgstr ""
 
-#: admin/class-admin.php:920
+#: admin/class-admin.php:952
 msgid "The visitor's browser recorded this exception to Global Privacy Control; the server recorded no verdict on it in this row."
 msgstr ""
 
-#: admin/class-admin.php:921
+#: admin/class-admin.php:953
 msgid "The server found every circumstance this exception needs: the GPC signal, the grant in the consent cookie, and a blocked placeholder for this service on the page."
 msgstr ""
 
-#: admin/class-admin.php:922
+#: admin/class-admin.php:954
 msgid "The server could not corroborate the circumstances this exception needs. This does not prove it was forged, only that it could not be confirmed."
 msgstr ""
 
-#: admin/class-admin.php:923
+#: admin/class-admin.php:955
 msgid "Already recorded for this visitor in an earlier row and verified there; carried forward, not judged again."
 msgstr ""
 
-#: admin/class-admin.php:924
+#: admin/class-admin.php:956
 msgid "Already recorded for this visitor in an earlier row the server could not corroborate; carried forward with that verdict, not judged again."
 msgstr ""
 
-#: admin/class-admin.php:925
+#: admin/class-admin.php:957
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr ""
 
-#: admin/class-admin.php:928
+#: admin/class-admin.php:960
 msgid "Privacy signal, banner unanswered"
 msgstr "Signal privatnosti, banner bez odgovora"
 
-#: admin/class-admin.php:933
+#: admin/class-admin.php:965
 msgid "Region the consent was enforced under (ISO 3166-2)."
 msgstr "Regija prema čijim je pravilima privola primijenjena (ISO 3166-2)."
 
-#: admin/class-admin.php:934
+#: admin/class-admin.php:966
 msgid "Country the consent was enforced under (ISO 3166-1)."
 msgstr "Država prema čijim je pravilima privola primijenjena (ISO 3166-1)."
 
-#: admin/class-admin.php:935
+#: admin/class-admin.php:967
 msgid "Jurisdiction ruleset applied at consent time."
 msgstr "Skup pravila jurisdikcije primijenjen u trenutku davanja privole."
 
-#: admin/class-admin.php:936
+#: admin/class-admin.php:968
 msgid "The request carried a Global Privacy Control signal (Sec-GPC: 1)."
 msgstr "Zahtjev je sadržavao signal Global Privacy Control (Sec-GPC: 1)."
 
-#: admin/class-admin.php:937
+#: admin/class-admin.php:969
 msgid "The request carried a Do Not Track signal (DNT: 1)."
 msgstr "Zahtjev je sadržavao signal Do Not Track (DNT: 1)."
 
-#: admin/class-admin.php:938
+#: admin/class-admin.php:970
 msgid "IAB TCF TC String recorded with this consent:"
 msgstr "IAB TCF TC String zabilježen uz ovu privolu:"
 
-#: admin/class-admin.php:939
+#: admin/class-admin.php:971
 msgid "IAB GPP string recorded with this consent:"
 msgstr "IAB GPP string zabilježen uz ovu privolu:"
 
-#: admin/class-admin.php:940
+#: admin/class-admin.php:972
 msgid "Failed to load consent logs."
 msgstr "Učitavanje zapisnika pristanka nije uspjelo."
 
-#: admin/class-admin.php:941
+#: admin/class-admin.php:973
 msgid "No consent logs found."
 msgstr "Nisu pronađeni zapisnici pristanka."
 
-#: admin/class-admin.php:942
+#: admin/class-admin.php:974
 msgid "CSV exported successfully."
 msgstr "CSV uspješno izvezen."
 
-#: admin/class-admin.php:943
+#: admin/class-admin.php:975
 msgid "Failed to export CSV."
 msgstr "Izvoz CSV-a nije uspio."
 
-#: admin/class-admin.php:944
+#: admin/class-admin.php:976
 msgid "← Prev"
 msgstr "← Preth"
 
-#: admin/class-admin.php:945
+#: admin/class-admin.php:977
 msgid "Next →"
 msgstr "Dalje →"
 
-#: admin/class-admin.php:949
+#: admin/class-admin.php:981
 msgid "Failed to load languages."
 msgstr "Učitavanje jezika nije uspjelo."
 
-#: admin/class-admin.php:950
+#: admin/class-admin.php:982
 msgid "No languages selected. Add one below."
 msgstr "Nije odabran nijedan jezik. Dodajte jedan u nastavku."
 
-#: admin/class-admin.php:951
+#: admin/class-admin.php:983
 msgid "At least one language must be selected."
 msgstr "Mora biti odabran barem jedan jezik."
 
-#: admin/class-admin.php:952
+#: admin/class-admin.php:984
 msgid "Added"
 msgstr "Dodano"
 
-#: admin/class-admin.php:953
+#: admin/class-admin.php:985
 msgid "No languages found."
 msgstr "Nisu pronađeni jezici."
 
 #. translators: %s: language name
-#: admin/class-admin.php:955
+#: admin/class-admin.php:987
 #, php-format
 msgid "Remove %s"
 msgstr "Ukloni %s"
 
-#: admin/class-admin.php:956
+#: admin/class-admin.php:988
 msgid "Languages saved successfully."
 msgstr "Jezici su uspješno spremljeni."
 
-#: admin/class-admin.php:957
+#: admin/class-admin.php:989
 msgid "Failed to save languages."
 msgstr "Spremanje jezika nije uspjelo."
 
-#: admin/class-admin.php:962
+#: admin/class-admin.php:994
 msgid "Failed to load GVL status."
 msgstr "Učitavanje statusa GVL-a nije uspjelo."
 
-#: admin/class-admin.php:963
+#: admin/class-admin.php:995
 msgid "Failed to load vendors. Make sure GVL is downloaded."
 msgstr "Učitavanje dobavljača nije uspjelo. Provjerite je li GVL preuzet."
 
-#: admin/class-admin.php:964
+#: admin/class-admin.php:996
 msgid "No vendors found."
 msgstr "Nisu pronađeni dobavljači."
 
-#: admin/class-admin.php:965
+#: admin/class-admin.php:997
 msgid "Failed to load vendor details."
 msgstr "Učitavanje podataka o dobavljaču nije uspjelo."
 
 #. translators: %1$d: current page, %2$d: total pages, %3$d: total vendor count
-#: admin/class-admin.php:967
+#: admin/class-admin.php:999
 #, php-format
 msgid "Page %1$d of %2$d (%3$d vendors)"
 msgstr "Stranica %1$d od %2$d (%3$d pružatelja)"
 
 #. translators: %d: number of selected vendors (singular)
-#: admin/class-admin.php:969
+#: admin/class-admin.php:1001
 #, php-format
 msgid "Selected: %d vendor"
 msgstr "Odabrano: %d dobavljač"
 
 #. translators: %d: number of selected vendors (plural)
-#: admin/class-admin.php:971
+#: admin/class-admin.php:1003
 #, php-format
 msgid "Selected: %d vendors"
 msgstr "Odabrano: %d dobavljača"
 
 #. translators: %d: number of vendors saved
-#: admin/class-admin.php:973
+#: admin/class-admin.php:1005
 #, php-format
 msgid "Saved %d vendor(s)."
 msgstr "Spremljeno %d dobavljač(a)."
 
-#: admin/class-admin.php:974
+#: admin/class-admin.php:1006
 msgid "Could not load your saved selection — reload before changing it."
 msgstr "Nije moguće učitati vašu spremljenu odabir — osvježite stranicu prije izmjene."
 
-#: admin/class-admin.php:975
+#: admin/class-admin.php:1007
 msgid "Your saved selection has not loaded yet — reload the page before saving."
 msgstr "Vaš spremljeni odabir još nije učitan — ponovo učitajte stranicu prije spremanja."
 
-#: admin/class-admin.php:976
+#: admin/class-admin.php:1008
 msgid "vendor(s) saved."
 msgstr "dobavljač/i spremljeni."
 
-#: admin/class-admin.php:977
+#: admin/class-admin.php:1009
 msgid "Saved {count} vendor(s)."
 msgstr "Spremljeno {count} dobavljač(a)."
 
-#: admin/class-admin.php:978
+#: admin/class-admin.php:1010
 msgid "Failed to save selection."
 msgstr "Spremanje odabira nije uspjelo."
 
-#: admin/class-admin.php:986 admin/class-admin.php:1132
+#: admin/class-admin.php:1018 admin/class-admin.php:1164
 msgid "Scanning cookie inventory…"
 msgstr "Skeniranje inventara kolačića…"
 
-#: admin/class-admin.php:987 admin/views/cookie-policy.php:201
+#: admin/class-admin.php:1019 admin/views/cookie-policy.php:201
 #: admin/views/gvl.php:52
 msgid "Loading saved selection…"
 msgstr "Učitavanje spremljenog odabira…"
 
-#: admin/class-admin.php:988
+#: admin/class-admin.php:1020
 msgid "Update the Global Vendor List first, then try Auto-detect again."
 msgstr "Prvo ažurirajte Global Vendor List, zatim pokušajte ponovo s automatskim otkrivanjem."
 
-#: admin/class-admin.php:989 admin/class-admin.php:1133
+#: admin/class-admin.php:1021 admin/class-admin.php:1165
 msgid "No scanner data yet. Run the cookie scanner first."
 msgstr "Još nema podataka skenera. Prvo pokrenite skener kolačića."
 
-#: admin/class-admin.php:990
+#: admin/class-admin.php:1022
 msgid "No matching ad-tech vendors were found in the scanned cookies."
 msgstr "Nisu pronađeni odgovarajući ad-tech dobavljači među skeniranim kolačićima."
 
 #. translators: %d: number of vendors pre-ticked from the cookie scan
-#: admin/class-admin.php:992
+#: admin/class-admin.php:1024
 #, php-format
 msgid "Pre-ticked %d vendor(s) from cookie scan. Click Save Selection to apply."
 msgstr "Unaprijed označeno %d dobavljača iz skeniranja kolačića. Kliknite Spremi odabir za primjenu."
 
 #. translators: %d: number of auto-detected vendors already in the selection
-#: admin/class-admin.php:994
+#: admin/class-admin.php:1026
 #, php-format
 msgid "All %d auto-detected vendor(s) were already in your selection."
 msgstr "Svi %d automatski otkriveni dobavljač/i već su bili u vašem odabiru."
 
 #. translators: %1$d: number of newly pre-ticked vendors, %2$d: number already selected
-#: admin/class-admin.php:996
+#: admin/class-admin.php:1028
 #, php-format
 msgid "Pre-ticked %1$d new vendor(s), %2$d were already selected. Click Save Selection to apply."
 msgstr "Unaprijed označeno %1$d novih dobavljača, %2$d je već bilo odabrano. Kliknite Spremi odabir za primjenu."
 
-#: admin/class-admin.php:997
+#: admin/class-admin.php:1029
 msgid "Auto-detect failed. Check the cookie scanner and try again."
 msgstr "Automatsko otkrivanje nije uspjelo. Provjerite skener kolačića i pokušajte ponovo."
 
-#: admin/class-admin.php:1001
+#: admin/class-admin.php:1033
 msgid "Exporting..."
 msgstr "Izvoz u tijeku..."
 
-#: admin/class-admin.php:1002
+#: admin/class-admin.php:1034
 msgid "Settings exported successfully."
 msgstr "Postavke su uspješno izvezene."
 
-#: admin/class-admin.php:1003
+#: admin/class-admin.php:1035
 msgid "Export failed."
 msgstr "Izvoz nije uspio."
 
-#: admin/class-admin.php:1004
+#: admin/class-admin.php:1036
 msgid "Invalid JSON file."
 msgstr "Nevažeća JSON datoteka."
 
-#: admin/class-admin.php:1005
+#: admin/class-admin.php:1037
 msgid "This file is not a FAZ Cookie Manager export."
 msgstr "Ova datoteka nije izvoz FAZ Cookie Managera."
 
-#: admin/class-admin.php:1006
+#: admin/class-admin.php:1038
 msgid "This will overwrite your current settings. Continue?"
 msgstr "Ovo će prebrisati vaše trenutne postavke. Nastaviti?"
 
-#: admin/class-admin.php:1007
+#: admin/class-admin.php:1039
 msgid "Importing..."
 msgstr "Uvoz u tijeku..."
 
-#: admin/class-admin.php:1008
+#: admin/class-admin.php:1040
 msgid "Import completed successfully. Reloading..."
 msgstr "Uvoz uspješno dovršen. Učitavanje..."
 
-#: admin/class-admin.php:1009
+#: admin/class-admin.php:1041
 msgid "Settings imported successfully."
 msgstr "Postavke su uspješno uvezene."
 
 #. translators: %s: low-level error message surfaced from the import endpoint
-#: admin/class-admin.php:1011
+#: admin/class-admin.php:1043
 #, php-format
 msgid "Import failed: %s"
 msgstr "Uvoz nije uspio: %s"
 
-#: admin/class-admin.php:1015
+#: admin/class-admin.php:1047
 msgid "Please select both start and end dates."
 msgstr "Odaberi i početni i završni datum."
 
-#: admin/class-admin.php:1016
+#: admin/class-admin.php:1048
 msgid "Start date must be before end date."
 msgstr "Datum početka mora biti prije datuma završetka."
 
-#: admin/class-admin.php:1017
+#: admin/class-admin.php:1049
 msgid "No category data yet."
 msgstr "Još nema podataka o kategorijama."
 
-#: admin/class-admin.php:1018
+#: admin/class-admin.php:1050
 msgid "No consents recorded for these variants yet. Results appear once visitors respond to the banner."
 msgstr "Za ove varijante još nisu zabilježene privole. Rezultati će se pojaviti nakon što posjetitelji odgovore na banner."
 
 #. translators: {accepted}: accepted count, {total}: total consent count.
-#: admin/class-admin.php:1020
+#: admin/class-admin.php:1052
 msgid "{accepted} accepted of {total} consents"
 msgstr "{accepted} prihvaćeno od {total} privola"
 
-#: admin/class-admin.php:1021
+#: admin/class-admin.php:1053
 msgid "Could not load A/B test results."
 msgstr "Nije moguće učitati rezultate A/B testa."
 
-#: admin/class-admin.php:1022
+#: admin/class-admin.php:1054
 msgid "Last 24 Hours"
 msgstr "Posljednja 24 sata"
 
 #. translators: %s: date range label injected by JS
-#: admin/class-admin.php:1023 admin/views/dashboard.php:89
+#: admin/class-admin.php:1055 admin/views/dashboard.php:89
 #: admin/views/dashboard.php:124 admin/views/dashboard.php:216
 msgid "Last 7 Days"
 msgstr "Zadnjih 7 dana"
 
-#: admin/class-admin.php:1024 admin/views/dashboard.php:173
+#: admin/class-admin.php:1056 admin/views/dashboard.php:173
 msgid "Last 30 Days"
 msgstr "Zadnjih 30 dana"
 
-#: admin/class-admin.php:1025
+#: admin/class-admin.php:1057
 msgid "Last Year"
 msgstr "Posljednja godina"
 
-#: admin/class-admin.php:1026
+#: admin/class-admin.php:1058
 msgid "All Time"
 msgstr "Cijelo razdoblje"
 
 #. translators: %d: number of days.
-#: admin/class-admin.php:1028
+#: admin/class-admin.php:1060
 #, php-format
 msgid "Last %d Days"
 msgstr "Posljednjih %d dana"
 
-#: admin/class-admin.php:1031
+#: admin/class-admin.php:1063
 msgid "Matching pages"
 msgstr ""
 
-#: admin/class-admin.php:1032
+#: admin/class-admin.php:1064
 msgid "Searching pages…"
 msgstr ""
 
-#: admin/class-admin.php:1033
+#: admin/class-admin.php:1065
 msgid "Use the arrow keys and Enter to choose a page."
 msgstr ""
 
-#: admin/class-admin.php:1034
+#: admin/class-admin.php:1066
 msgid "No published pages found. You can enter a URL manually."
 msgstr ""
 
-#: admin/class-admin.php:1035
+#: admin/class-admin.php:1067
 msgid "Page search is unavailable. You can enter a URL manually."
 msgstr ""
 
 #. translators: %s: selected language name.
-#: admin/class-admin.php:1040
+#: admin/class-admin.php:1072
 #, php-format
 msgid "Cookie policy language: %s"
 msgstr ""
 
-#: admin/class-admin.php:1041
+#: admin/class-admin.php:1073
 msgid "Starting scan…"
 msgstr "Pokretanje skeniranja…"
 
-#: admin/class-admin.php:1042
+#: admin/class-admin.php:1074
 msgid "The scan could not be started. You can skip this step or run a full scan on the Cookies page."
 msgstr "Skeniranje nije moguće pokrenuti. Ovaj korak možete preskočiti ili pokrenuti potpuno skeniranje na stranici Kolačići."
 
-#: admin/class-admin.php:1043
+#: admin/class-admin.php:1075
 msgid "Cookie scan could not be started."
 msgstr "Skeniranje kolačića nije moguće pokrenuti."
 
-#: admin/class-admin.php:1044
+#: admin/class-admin.php:1076
 msgid "The scanner could not load. You can skip this step and run a full scan on the Cookies page."
 msgstr "Skener se nije mogao učitati. Ovaj korak možete preskočiti i pokrenuti potpuno skeniranje na stranici Kolačići."
 
 #. translators: %d: number of cookies found by the scan.
-#: admin/class-admin.php:1046
+#: admin/class-admin.php:1078
 #, php-format
 msgid "Scan complete — %d cookies found."
 msgstr "Skeniranje dovršeno — pronađeno %d kolačića."
 
-#: admin/class-admin.php:1047
+#: admin/class-admin.php:1079
 msgid "Scan complete. No new cookies were found."
 msgstr "Skeniranje dovršeno. Nisu pronađeni novi kolačići."
 
-#: admin/class-admin.php:1048
+#: admin/class-admin.php:1080
 msgid "Setup complete. Your cookie banner is ready."
 msgstr "Postavljanje je dovršeno. Vaš banner za kolačiće je spreman."
 
-#: admin/class-admin.php:1049
+#: admin/class-admin.php:1081
 #: admin/modules/settings/includes/class-onboarding.php:275
 #: admin/modules/settings/includes/class-onboarding.php:444
 msgid "Setup could not be saved. Please try again."
 msgstr "Postavljanje nije bilo moguće spremiti. Pokušajte ponovo."
 
 #. translators: %s: name of the detected plugin (e.g. a cache plugin).
-#: admin/class-admin.php:1051
+#: admin/class-admin.php:1083
 #, php-format
 msgid "Detected: %s"
 msgstr "Otkriveno: %s"
 
-#: admin/class-admin.php:1052
+#: admin/class-admin.php:1084
 msgid "Google tags detected on this site"
 msgstr "Na ovoj stranici otkrivene su Google oznake"
 
-#: admin/class-admin.php:1053
+#: admin/class-admin.php:1085
 msgid "Found by the cookie scan"
 msgstr "Pronađeno skeniranjem kolačića"
 
-#: admin/class-admin.php:1054
+#: admin/class-admin.php:1086
 msgid "Active plugin detected"
 msgstr "Otkriven aktivan dodatak"
 
-#: admin/class-admin.php:1055
+#: admin/class-admin.php:1087
 msgid "Currently always allowed"
 msgstr "Trenutno uvijek dopušteno"
 
-#: admin/class-admin.php:1059
+#: admin/class-admin.php:1091
 msgid "Status copied to clipboard!"
 msgstr "Status kopiran u međuspremnik!"
 
-#: admin/class-admin.php:1064
+#: admin/class-admin.php:1096
 msgid "Country"
 msgstr "Zemlja"
 
-#: admin/class-admin.php:1065
+#: admin/class-admin.php:1097
 msgid "Ruleset override"
 msgstr "Nadjačavanje skupa pravila"
 
-#: admin/class-admin.php:1066
+#: admin/class-admin.php:1098
 msgid "Delta fields"
 msgstr "Delta polja"
 
-#: admin/class-admin.php:1067
+#: admin/class-admin.php:1099
 msgid "Action"
 msgstr "Radnja"
 
-#: admin/class-admin.php:1069
+#: admin/class-admin.php:1101
 msgid "(auto-detect)"
 msgstr "(automatsko otkrivanje)"
 
 #. translators: %d: number of country overrides configured
-#: admin/class-admin.php:1071
+#: admin/class-admin.php:1103
 #, php-format
 msgid "%d override configured."
 msgstr "%d nadjačavanje konfigurirano."
 
 #. translators: %d: number of country overrides configured
-#: admin/class-admin.php:1073
+#: admin/class-admin.php:1105
 #, php-format
 msgid "%d overrides configured."
 msgstr "%d nadjačavanja konfigurirana."
 
-#: admin/class-admin.php:1074
+#: admin/class-admin.php:1106
 msgid "Add override"
 msgstr "Dodaj nadjačavanje"
 
-#: admin/class-admin.php:1075
+#: admin/class-admin.php:1107
 msgid "No per-country overrides configured. Rule-sets are resolved and enforced automatically per country and US state."
 msgstr "Nisu konfigurirana nadjačavanja po državama. Skupovi pravila automatski se određuju i primjenjuju prema državi i saveznoj državi SAD-a."
 
-#: admin/class-admin.php:1076
+#: admin/class-admin.php:1108
 msgid "Remove this override?"
 msgstr "Ukloniti ovo nadjačavanje?"
 
-#: admin/class-admin.php:1078
+#: admin/class-admin.php:1110
 msgid "Runtime rule-set application"
 msgstr "Primjena skupa pravila u stvarnom vremenu"
 
-#: admin/class-admin.php:1079 admin/class-admin.php:1088
+#: admin/class-admin.php:1111 admin/class-admin.php:1120
 msgid "✅ active"
 msgstr "✅ aktivno"
 
-#: admin/class-admin.php:1080
+#: admin/class-admin.php:1112
 msgid "⚠️ disabled by Geo-Targeting settings or the faz_geo_ruleset_runtime filter"
 msgstr "⚠️ onemogućeno postavkama Geo-ciljanja ili filtrom faz_geo_ruleset_runtime"
 
-#: admin/class-admin.php:1081
+#: admin/class-admin.php:1113
 msgid "Catalog rulesets"
 msgstr "Katalog skupova pravila"
 
-#: admin/class-admin.php:1082
+#: admin/class-admin.php:1114
 msgid "Fallback ruleset"
 msgstr "Pričuvni skup pravila"
 
-#: admin/class-admin.php:1083
+#: admin/class-admin.php:1115
 msgid "ipinfo opt-in"
 msgstr "ipinfo opt-in"
 
-#: admin/class-admin.php:1084
+#: admin/class-admin.php:1116
 msgid "ipinfo API key"
 msgstr "ipinfo API ključ"
 
-#: admin/class-admin.php:1085
+#: admin/class-admin.php:1117
 msgid "Schema migration v2"
 msgstr "Migracija sheme v2"
 
-#: admin/class-admin.php:1086
+#: admin/class-admin.php:1118
 msgid "Pending columns"
 msgstr "Stupci na čekanju"
 
-#: admin/class-admin.php:1087
+#: admin/class-admin.php:1119
 msgid "Migration disabled"
 msgstr "Migracija onemogućena"
 
-#: admin/class-admin.php:1089
+#: admin/class-admin.php:1121
 msgid "⚪ disabled"
 msgstr "⚪ onemogućeno"
 
-#: admin/class-admin.php:1090
+#: admin/class-admin.php:1122
 msgid "✅ configured"
 msgstr "✅ konfigurirano"
 
-#: admin/class-admin.php:1091
+#: admin/class-admin.php:1123
 msgid "⚪ not set"
 msgstr "⚪ nije postavljeno"
 
-#: admin/class-admin.php:1092
+#: admin/class-admin.php:1124
 msgid "✅ complete"
 msgstr "✅ dovršeno"
 
-#: admin/class-admin.php:1093
+#: admin/class-admin.php:1125
 msgid "⚠️ incomplete"
 msgstr "⚠️ nepotpuno"
 
-#: admin/class-admin.php:1095
+#: admin/class-admin.php:1127
 msgid "Resolved ruleset"
 msgstr "Razriješeni skup pravila"
 
-#: admin/class-admin.php:1096
+#: admin/class-admin.php:1128
 msgid "Full ruleset JSON"
 msgstr "Potpuni JSON skup pravila"
 
-#: admin/class-admin.php:1098
+#: admin/class-admin.php:1130
 msgid "Settings saved."
 msgstr "Postavke su spremljene."
 
-#: admin/class-admin.php:1099
+#: admin/class-admin.php:1131
 msgid "API key"
 msgstr "API ključ"
 
-#: admin/class-admin.php:1100
+#: admin/class-admin.php:1132
 msgid "(stored — leave blank to keep)"
 msgstr "(pohranjeno — ostavite prazno za zadržavanje)"
 
-#: admin/class-admin.php:1101
+#: admin/class-admin.php:1133
 msgid "token from ipinfo.io/account/token"
 msgstr "token s ipinfo.io/account/token"
 
-#: admin/class-admin.php:1102
+#: admin/class-admin.php:1134
 msgid "Enable ipinfo.io VPN detection"
 msgstr "Omogući otkrivanje VPN-a putem ipinfo.io"
 
-#: admin/class-admin.php:1103
+#: admin/class-admin.php:1135
 msgid "I attest to having a DPF / SCC / DPA agreement with ipinfo.io for cross-border data transfer of EU/UK visitor IPs (required for opt-in)"
 msgstr "Izjavljujem da imam sporazum DPF / SCC / DPA s ipinfo.io za prekogranični prijenos podataka IP adresa posjetitelja iz EU/UK (obavezno za opt-in)"
 
-#: admin/class-admin.php:1105
+#: admin/class-admin.php:1137
 msgid "I attest to having a Standard Contract (PIPL Art. 38) or CAC security assessment (Art. 40) for cross-border data transfers OF data subject to PIPL, OR to not process any data that requires such mechanisms."
 msgstr "Izjavljujem da imam Standardni ugovor (PIPL čl. 38) ili CAC sigurnosnu procjenu (čl. 40) za prekogranične prijenose podataka koji podliježu PIPL-u, ILI da ne obrađujem podatke koji zahtijevaju takve mehanizme."
 
 #. translators: %1$s: localised timestamp, %2$s: WP user id of the attesting admin
-#: admin/class-admin.php:1107
+#: admin/class-admin.php:1139
 #, php-format
 msgid "Attested at %1$s by user ID %2$s"
 msgstr "Potvrđeno %1$s od korisnika s ID-om %2$s"
 
-#: admin/class-admin.php:1109
+#: admin/class-admin.php:1141
 msgid "Save"
 msgstr "Spremi"
 
 #. translators: %s: low-level error message from the REST endpoint
-#: admin/class-admin.php:1111
+#: admin/class-admin.php:1143
 #, php-format
 msgid "Error: %s"
 msgstr "Greška: %s"
 
-#: admin/class-admin.php:1115
+#: admin/class-admin.php:1147
 msgid "Load failed"
 msgstr "Učitavanje nije uspjelo"
 
-#: admin/class-admin.php:1117
+#: admin/class-admin.php:1149
 msgid "Saved."
 msgstr "Spremljeno."
 
-#: admin/class-admin.php:1118
+#: admin/class-admin.php:1150
 msgid "Save failed"
 msgstr "Spremanje nije uspjelo"
 
-#: admin/class-admin.php:1119
+#: admin/class-admin.php:1151
 msgid "Preview failed"
 msgstr "Pregled nije uspio"
 
-#: admin/class-admin.php:1120
+#: admin/class-admin.php:1152
 msgid "The generator could not start on this page. Please reload; if it persists, a plugin or theme conflict is likely."
 msgstr "Generator se nije mogao pokrenuti na ovoj stranici. Ponovno učitajte stranicu; ako se problem nastavi, vjerojatno je riječ o sukobu s dodatkom ili temom."
 
-#: admin/class-admin.php:1122
+#: admin/class-admin.php:1154
 msgid "Version confirmed. Existing consents are unchanged."
 msgstr "Verzija potvrđena. Postojeće privole ostaju nepromijenjene."
 
-#: admin/class-admin.php:1123
+#: admin/class-admin.php:1155
 msgid "All returning visitors will be shown the consent banner again on their next visit. Continue?"
 msgstr "Svim posjetiteljima koji se vraćaju banner za privolu bit će ponovno prikazan pri sljedećem posjetu. Nastaviti?"
 
-#: admin/class-admin.php:1124
+#: admin/class-admin.php:1156
 msgid "Consents invalidated — returning visitors will be asked again."
 msgstr "Privole su poništene — posjetitelji koji se vraćaju bit će ponovno upitani."
 
-#: admin/class-admin.php:1127 admin/views/dashboard.php:222
+#: admin/class-admin.php:1159 admin/views/dashboard.php:222
 #: admin/views/geo-routing.php:56 admin/views/geo-routing.php:67
 #: admin/views/geo-routing.php:78 admin/views/geo-routing.php:123
 #: admin/views/geo-routing.php:134
 msgid "Loading…"
 msgstr "Učitavanje…"
 
-#: admin/class-admin.php:1128
+#: admin/class-admin.php:1160
 msgid "Could not load the sections."
 msgstr "Nije moguće učitati odjeljke."
 
-#: admin/class-admin.php:1129
+#: admin/class-admin.php:1161
 msgid "No template ships for this language, so the sections below show the bundled fallback. What you write is still stored against the language you picked."
 msgstr "Za ovaj jezik nije isporučen predložak, pa se odjeljci u nastavku prikazuju uz ugrađeni pričuvni tekst. Ono što napišete i dalje se sprema uz jezik koji ste odabrali."
 
-#: admin/class-admin.php:1130
+#: admin/class-admin.php:1162
 msgid "Detected"
 msgstr "Otkriveno"
 
-#: admin/class-admin.php:1131
+#: admin/class-admin.php:1163
 msgid "The cookie scanner observed a tracking domain for this service on your site."
 msgstr "Skener kolačića uočio je domenu za praćenje za ovu uslugu na vašoj stranici."
 
-#: admin/class-admin.php:1134
+#: admin/class-admin.php:1166
 msgid "No matching services found among scanned cookies."
 msgstr "Nisu pronađene odgovarajuće usluge među skeniranim kolačićima."
 
 #. translators: %d: number of detected services already selected
-#: admin/class-admin.php:1136
+#: admin/class-admin.php:1168
 #, php-format
 msgid "All %d detected service(s) are already selected."
 msgstr "Svi %d otkriveni servis/i već su odabrani."
 
-#: admin/class-admin.php:1137
+#: admin/class-admin.php:1169
 msgid "Detected services left unticked, as you set them."
 msgstr "Otkrivene usluge ostavljene neoznačenima, kako ste ih postavili."
 
 #. translators: %1$d: number of newly pre-ticked services, %2$d: number of services already selected
-#: admin/class-admin.php:1139
+#: admin/class-admin.php:1171
 #, php-format
 msgid "Pre-ticked %1$d new service(s), %2$d were already selected. Click Save to commit."
 msgstr "Unaprijed označeno %1$d novih usluga, %2$d je već bilo odabrano. Kliknite Spremi za potvrdu."
 
-#: admin/class-admin.php:1140
+#: admin/class-admin.php:1172
 msgid "Auto-detect failed"
 msgstr "Automatsko otkrivanje nije uspjelo"
 
-#: admin/class-admin.php:1142
+#: admin/class-admin.php:1174
 msgid "Analytics"
 msgstr "Analitika"
 
-#: admin/class-admin.php:1143
+#: admin/class-admin.php:1175
 msgid "Heatmaps & session recording"
 msgstr "Heatmape i snimanje sesije"
 
-#: admin/class-admin.php:1144
+#: admin/class-admin.php:1176
 msgid "Advertising pixels"
 msgstr "Oglašivački pikseli"
 
-#: admin/class-admin.php:1145
+#: admin/class-admin.php:1177
 msgid "CDN, edge & performance"
 msgstr "CDN, edge i performanse"
 
-#: admin/class-admin.php:1146
+#: admin/class-admin.php:1178
 msgid "Anti-bot & forms"
 msgstr "Anti-bot i obrasci"
 
-#: admin/class-admin.php:1147
+#: admin/class-admin.php:1179
 msgid "Maps, embeds & media"
 msgstr "Karte, ugrađeni sadržaji i mediji"
 
-#: admin/class-admin.php:1148
+#: admin/class-admin.php:1180
 msgid "Chat & support"
 msgstr "Chat i podrška"
 
-#: admin/class-admin.php:1149
+#: admin/class-admin.php:1181
 msgid "Email & marketing automation"
 msgstr "E-pošta i marketinška automatizacija"
 
-#: admin/class-admin.php:1150
+#: admin/class-admin.php:1182
 msgid "Payments & commerce"
 msgstr "Plaćanja i trgovina"
 
-#: admin/class-admin.php:1151
+#: admin/class-admin.php:1183
 msgid "Social sign-in & auth"
 msgstr "Društvena prijava i autentifikacija"
 
-#: admin/class-admin.php:1152
+#: admin/class-admin.php:1184
 msgid "Error & RUM monitoring"
 msgstr "Praćenje grešaka i RUM"
 
-#: admin/class-admin.php:1153
+#: admin/class-admin.php:1185
 msgid "Personalisation & A/B testing"
 msgstr "Personalizacija i A/B testiranje"
 
-#: admin/class-admin.php:1154
+#: admin/class-admin.php:1186
 msgid "Push notifications"
 msgstr "Push obavijesti"
 
-#: admin/class-admin.php:1158
+#: admin/class-admin.php:1190
 msgid "Google Analytics 4"
 msgstr "Google Analytics 4"
 
-#: admin/class-admin.php:1159
+#: admin/class-admin.php:1191
 msgid "Google Tag Manager"
 msgstr "Google Tag Manager"
 
-#: admin/class-admin.php:1160
+#: admin/class-admin.php:1192
 msgid "Matomo Analytics"
 msgstr "Matomo Analytics"
 
-#: admin/class-admin.php:1161
+#: admin/class-admin.php:1193
 msgid "Plausible Analytics"
 msgstr "Plausible Analytics"
 
-#: admin/class-admin.php:1162
+#: admin/class-admin.php:1194
 msgid "Mixpanel"
 msgstr "Mixpanel"
 
-#: admin/class-admin.php:1163
+#: admin/class-admin.php:1195
 msgid "Amplitude"
 msgstr "Amplitude"
 
-#: admin/class-admin.php:1164
+#: admin/class-admin.php:1196
 msgid "Heap"
 msgstr "Heap"
 
-#: admin/class-admin.php:1165
+#: admin/class-admin.php:1197
 msgid "Fathom Analytics"
 msgstr "Fathom Analytics"
 
-#: admin/class-admin.php:1166
+#: admin/class-admin.php:1198
 msgid "Statcounter"
 msgstr "Statcounter"
 
-#: admin/class-admin.php:1168
+#: admin/class-admin.php:1200
 msgid "Hotjar"
 msgstr "Hotjar"
 
-#: admin/class-admin.php:1169 admin/views/system-status.php:470
+#: admin/class-admin.php:1201 admin/views/system-status.php:470
 msgid "Microsoft Clarity"
 msgstr "Microsoft Clarity"
 
-#: admin/class-admin.php:1170
+#: admin/class-admin.php:1202
 msgid "Mouseflow"
 msgstr "Mouseflow"
 
-#: admin/class-admin.php:1171
+#: admin/class-admin.php:1203
 msgid "Smartlook"
 msgstr "Smartlook"
 
-#: admin/class-admin.php:1172
+#: admin/class-admin.php:1204
 msgid "Lucky Orange"
 msgstr "Lucky Orange"
 
-#: admin/class-admin.php:1173
+#: admin/class-admin.php:1205
 msgid "FullStory"
 msgstr "FullStory"
 
-#: admin/class-admin.php:1174
+#: admin/class-admin.php:1206
 msgid "LogRocket"
 msgstr "LogRocket"
 
-#: admin/class-admin.php:1175
+#: admin/class-admin.php:1207
 msgid "Crazy Egg"
 msgstr "Crazy Egg"
 
-#: admin/class-admin.php:1177
+#: admin/class-admin.php:1209
 msgid "Google Ads"
 msgstr "Google Ads"
 
-#: admin/class-admin.php:1178
+#: admin/class-admin.php:1210
 msgid "Meta (Facebook) Pixel"
 msgstr "Meta (Facebook) Pixel"
 
-#: admin/class-admin.php:1179
+#: admin/class-admin.php:1211
 msgid "TikTok Pixel"
 msgstr "TikTok Pixel"
 
-#: admin/class-admin.php:1180
+#: admin/class-admin.php:1212
 msgid "LinkedIn Insight Tag"
 msgstr "LinkedIn Insight Tag"
 
-#: admin/class-admin.php:1181 admin/views/system-status.php:469
+#: admin/class-admin.php:1213 admin/views/system-status.php:469
 msgid "Microsoft UET"
 msgstr "Microsoft UET"
 
-#: admin/class-admin.php:1182
+#: admin/class-admin.php:1214
 msgid "Twitter (X) Pixel"
 msgstr "Twitter (X) Pixel"
 
-#: admin/class-admin.php:1183
+#: admin/class-admin.php:1215
 msgid "Pinterest Tag"
 msgstr "Pinterest Tag"
 
-#: admin/class-admin.php:1184
+#: admin/class-admin.php:1216
 msgid "Reddit Pixel"
 msgstr "Reddit Pixel"
 
-#: admin/class-admin.php:1185
+#: admin/class-admin.php:1217
 msgid "Snapchat Pixel"
 msgstr "Snapchat Pixel"
 
-#: admin/class-admin.php:1186
+#: admin/class-admin.php:1218
 msgid "Quora Pixel"
 msgstr "Quora Pixel"
 
-#: admin/class-admin.php:1187
+#: admin/class-admin.php:1219
 msgid "Outbrain"
 msgstr "Outbrain"
 
-#: admin/class-admin.php:1188
+#: admin/class-admin.php:1220
 msgid "Taboola"
 msgstr "Taboola"
 
-#: admin/class-admin.php:1189
+#: admin/class-admin.php:1221
 msgid "Criteo"
 msgstr "Criteo"
 
-#: admin/class-admin.php:1191
+#: admin/class-admin.php:1223
 msgid "Cloudflare"
 msgstr "Cloudflare"
 
-#: admin/class-admin.php:1192
+#: admin/class-admin.php:1224
 msgid "Fastly"
 msgstr "Fastly"
 
-#: admin/class-admin.php:1193
+#: admin/class-admin.php:1225
 msgid "Akamai"
 msgstr "Akamai"
 
-#: admin/class-admin.php:1194
+#: admin/class-admin.php:1226
 msgid "Amazon CloudFront"
 msgstr "Amazon CloudFront"
 
-#: admin/class-admin.php:1195
+#: admin/class-admin.php:1227
 msgid "BunnyCDN"
 msgstr "BunnyCDN"
 
-#: admin/class-admin.php:1196
+#: admin/class-admin.php:1228
 msgid "jsDelivr"
 msgstr "jsDelivr"
 
-#: admin/class-admin.php:1198
+#: admin/class-admin.php:1230
 msgid "Google reCAPTCHA"
 msgstr "Google reCAPTCHA"
 
-#: admin/class-admin.php:1199
+#: admin/class-admin.php:1231
 msgid "hCaptcha"
 msgstr "hCaptcha"
 
-#: admin/class-admin.php:1200
+#: admin/class-admin.php:1232
 msgid "Cloudflare Turnstile"
 msgstr "Cloudflare Turnstile"
 
-#: admin/class-admin.php:1201
+#: admin/class-admin.php:1233
 msgid "Akismet"
 msgstr "Akismet"
 
-#: admin/class-admin.php:1203
+#: admin/class-admin.php:1235
 msgid "Google Maps"
 msgstr "Google Maps"
 
-#: admin/class-admin.php:1204
+#: admin/class-admin.php:1236
 msgid "Mapbox"
 msgstr "Mapbox"
 
-#: admin/class-admin.php:1205
+#: admin/class-admin.php:1237
 msgid "OpenStreetMap"
 msgstr "OpenStreetMap"
 
-#: admin/class-admin.php:1206
+#: admin/class-admin.php:1238
 msgid "YouTube (embed)"
 msgstr "YouTube (ugrađen)"
 
-#: admin/class-admin.php:1207
+#: admin/class-admin.php:1239
 msgid "Vimeo (embed)"
 msgstr "Vimeo (ugrađen)"
 
-#: admin/class-admin.php:1208
+#: admin/class-admin.php:1240
 msgid "Twitter / X (embed)"
 msgstr "Twitter / X (ugradnja)"
 
-#: admin/class-admin.php:1209
+#: admin/class-admin.php:1241
 msgid "Instagram (embed)"
 msgstr "Instagram (ugrađeno)"
 
-#: admin/class-admin.php:1210
+#: admin/class-admin.php:1242
 msgid "Spotify (embed)"
 msgstr "Spotify (ugrađen)"
 
-#: admin/class-admin.php:1211
+#: admin/class-admin.php:1243
 msgid "SoundCloud (embed)"
 msgstr "SoundCloud (ugrađen)"
 
-#: admin/class-admin.php:1212
+#: admin/class-admin.php:1244
 msgid "Wistia"
 msgstr "Wistia"
 
-#: admin/class-admin.php:1213
+#: admin/class-admin.php:1245
 msgid "Brightcove"
 msgstr "Brightcove"
 
-#: admin/class-admin.php:1214
+#: admin/class-admin.php:1246
 msgid "JW Player"
 msgstr "JW Player"
 
-#: admin/class-admin.php:1216
+#: admin/class-admin.php:1248
 msgid "Intercom"
 msgstr "Intercom"
 
-#: admin/class-admin.php:1217
+#: admin/class-admin.php:1249
 msgid "Zendesk Chat"
 msgstr "Zendesk Chat"
 
-#: admin/class-admin.php:1218
+#: admin/class-admin.php:1250
 msgid "Crisp"
 msgstr "Crisp"
 
-#: admin/class-admin.php:1219
+#: admin/class-admin.php:1251
 msgid "LiveChat"
 msgstr "LiveChat"
 
-#: admin/class-admin.php:1220
+#: admin/class-admin.php:1252
 msgid "Tawk.to"
 msgstr "Tawk.to"
 
-#: admin/class-admin.php:1221
+#: admin/class-admin.php:1253
 msgid "Drift"
 msgstr "Drift"
 
-#: admin/class-admin.php:1222
+#: admin/class-admin.php:1254
 msgid "HubSpot Chat"
 msgstr "HubSpot Chat"
 
-#: admin/class-admin.php:1223
+#: admin/class-admin.php:1255
 msgid "Tidio"
 msgstr "Tidio"
 
-#: admin/class-admin.php:1225
+#: admin/class-admin.php:1257
 msgid "Mailchimp"
 msgstr "Mailchimp"
 
-#: admin/class-admin.php:1226
+#: admin/class-admin.php:1258
 msgid "ActiveCampaign"
 msgstr "ActiveCampaign"
 
-#: admin/class-admin.php:1227
+#: admin/class-admin.php:1259
 msgid "ConvertKit / Kit"
 msgstr "ConvertKit / Kit"
 
-#: admin/class-admin.php:1228
+#: admin/class-admin.php:1260
 msgid "HubSpot"
 msgstr "HubSpot"
 
-#: admin/class-admin.php:1229
+#: admin/class-admin.php:1261
 msgid "Brevo (Sendinblue)"
 msgstr "Brevo (Sendinblue)"
 
-#: admin/class-admin.php:1230
+#: admin/class-admin.php:1262
 msgid "Klaviyo"
 msgstr "Klaviyo"
 
-#: admin/class-admin.php:1231
+#: admin/class-admin.php:1263
 msgid "Salesforce Pardot"
 msgstr "Salesforce Pardot"
 
-#: admin/class-admin.php:1232
+#: admin/class-admin.php:1264
 msgid "Adobe Marketo Engage"
 msgstr "Adobe Marketo Engage"
 
-#: admin/class-admin.php:1233
+#: admin/class-admin.php:1265
 msgid "Adobe Analytics"
 msgstr "Adobe Analytics"
 
-#: admin/class-admin.php:1235
+#: admin/class-admin.php:1267
 msgid "Stripe"
 msgstr "Stripe"
 
-#: admin/class-admin.php:1236
+#: admin/class-admin.php:1268
 msgid "PayPal"
 msgstr "PayPal"
 
-#: admin/class-admin.php:1237
+#: admin/class-admin.php:1269
 msgid "Square"
 msgstr "Square"
 
-#: admin/class-admin.php:1238
+#: admin/class-admin.php:1270
 msgid "Shopify"
 msgstr "Shopify"
 
-#: admin/class-admin.php:1240
+#: admin/class-admin.php:1272
 msgid "Sign in with Google"
 msgstr "Prijava putem Googlea"
 
-#: admin/class-admin.php:1241
+#: admin/class-admin.php:1273
 msgid "Sign in with Apple"
 msgstr "Prijava putem Applea"
 
-#: admin/class-admin.php:1242
+#: admin/class-admin.php:1274
 msgid "Sign in with Facebook"
 msgstr "Prijava putem Facebooka"
 
-#: admin/class-admin.php:1243
+#: admin/class-admin.php:1275
 msgid "Auth0"
 msgstr "Auth0"
 
-#: admin/class-admin.php:1244
+#: admin/class-admin.php:1276
 msgid "Okta"
 msgstr "Okta"
 
-#: admin/class-admin.php:1246
+#: admin/class-admin.php:1278
 msgid "Sentry"
 msgstr "Sentry"
 
-#: admin/class-admin.php:1247
+#: admin/class-admin.php:1279
 msgid "New Relic"
 msgstr "New Relic"
 
-#: admin/class-admin.php:1248
+#: admin/class-admin.php:1280
 msgid "Datadog"
 msgstr "Datadog"
 
-#: admin/class-admin.php:1249
+#: admin/class-admin.php:1281
 msgid "Bugsnag"
 msgstr "Bugsnag"
 
-#: admin/class-admin.php:1250
+#: admin/class-admin.php:1282
 msgid "Raygun"
 msgstr "Raygun"
 
-#: admin/class-admin.php:1252
+#: admin/class-admin.php:1284
 msgid "Optimizely"
 msgstr "Optimizely"
 
-#: admin/class-admin.php:1253
+#: admin/class-admin.php:1285
 msgid "VWO"
 msgstr "VWO"
 
-#: admin/class-admin.php:1254
+#: admin/class-admin.php:1286
 msgid "Convert.com"
 msgstr "Convert.com"
 
-#: admin/class-admin.php:1255
+#: admin/class-admin.php:1287
 msgid "AB Tasty"
 msgstr "AB Tasty"
 
-#: admin/class-admin.php:1257
+#: admin/class-admin.php:1289
 msgid "OneSignal"
 msgstr "OneSignal"
 
-#: admin/class-admin.php:1258
+#: admin/class-admin.php:1290
 msgid "Pushwoosh"
 msgstr "Pushwoosh"
 
-#: admin/class-admin.php:1259
+#: admin/class-admin.php:1291
 msgid "Firebase Cloud Messaging"
 msgstr "Firebase Cloud Messaging"
 
-#: admin/class-admin.php:1678 admin/class-admin.php:1679
-#: admin/class-admin.php:1708 admin/class-admin.php:1709
+#: admin/class-admin.php:1710 admin/class-admin.php:1711
+#: admin/class-admin.php:1740 admin/class-admin.php:1741
 msgid "FAZ Cookie"
 msgstr "FAZ Cookie"
 
-#: admin/class-admin.php:1730
+#: admin/class-admin.php:1762
 msgid "FAZ Cookie Manager — Network"
 msgstr "FAZ Cookie Manager — mreža"
 
-#: admin/class-admin.php:1732
+#: admin/class-admin.php:1764
 msgid "Multisite Configuration"
 msgstr "Multisite konfiguracija"
 
-#: admin/class-admin.php:1733
+#: admin/class-admin.php:1765
 msgid "FAZ Cookie Manager is network-activated. Each subsite has its own independent configuration."
 msgstr "FAZ Cookie Manager aktiviran je na razini mreže. Svaka podstranica ima vlastitu neovisnu konfiguraciju."
 
-#: admin/class-admin.php:1734
+#: admin/class-admin.php:1766
 msgid "Navigate to each subsite's admin panel to configure the cookie banner, categories, and settings."
 msgstr "Otvorite administracijsko sučelje svake podstranice za konfiguraciju bannera za kolačiće, kategorija i postavki."
 
-#: admin/class-admin.php:1736
+#: admin/class-admin.php:1768
 msgid "Active Sites"
 msgstr "Aktivne stranice"
 
-#: admin/class-admin.php:1740
+#: admin/class-admin.php:1772
 msgid "Site"
 msgstr "Stranica"
 
-#: admin/class-admin.php:1741 admin/views/banner.php:211
+#: admin/class-admin.php:1773 admin/views/banner.php:211
 msgid "Banner Status"
 msgstr "Status bannera"
 
-#: admin/class-admin.php:1742 admin/views/cookies.php:179
-#: admin/views/cookies.php:261
+#: admin/class-admin.php:1774 admin/views/cookies.php:193
+#: admin/views/cookies.php:275
 msgid "Actions"
 msgstr "Radnje"
 
-#: admin/class-admin.php:1779
+#: admin/class-admin.php:1811
 msgid "Active"
 msgstr "Aktivno"
 
-#: admin/class-admin.php:1781
+#: admin/class-admin.php:1813
 msgid "Inactive"
 msgstr "Neaktivno"
 
-#: admin/class-admin.php:1784
+#: admin/class-admin.php:1816
 msgid "Configure"
 msgstr "Konfiguriraj"
 
-#: admin/class-admin.php:2027
+#: admin/class-admin.php:2059
 msgid "WooCommerce detected"
 msgstr "WooCommerce je detektiran"
 
-#: admin/class-admin.php:2028
+#: admin/class-admin.php:2060
 msgid "FAZ Cookie Manager automatically whitelists WooCommerce core scripts and payment gateway scripts (PayPal, Stripe, Mollie, etc.) on checkout and cart pages so your store keeps working. This can be customised via the"
 msgstr "FAZ Cookie Manager automatski stavlja na bijelu listu osnovne WooCommerce skripte i skripte platnih sustava (PayPal, Stripe, Mollie itd.) na stranicama naplate i košarice kako bi trgovina nastavila raditi. Ovo se može prilagoditi putem"
 
-#: admin/class-admin.php:2029
+#: admin/class-admin.php:2061
 msgid "and"
 msgstr "i"
 
-#: admin/class-admin.php:2030
+#: admin/class-admin.php:2062
 msgid "filters."
 msgstr "filtera."
 
-#: admin/class-admin.php:2032 admin/class-admin.php:2184
-#: admin/class-admin.php:2666 admin/class-admin.php:2706
-#: admin/class-admin.php:2776
+#: admin/class-admin.php:2064 admin/class-admin.php:2216
+#: admin/class-admin.php:2698 admin/class-admin.php:2738
+#: admin/class-admin.php:2808
 msgid "Dismiss this notice"
 msgstr "Odbaci ovu obavijest"
 
-#: admin/class-admin.php:2128
+#: admin/class-admin.php:2160
 msgid "Instagram Feed is handling its own consent"
 msgstr "Instagram Feed samostalno upravlja vlastitom privolom"
 
-#: admin/class-admin.php:2129
+#: admin/class-admin.php:2161
 msgid "Its GDPR setting is set to Yes, so it serves local copies of images and never contacts Instagram. There is nothing left to block, so your cookie settings do not apply to that feed — and a visitor accepting will not restore the connection either, because Instagram Feed's restriction does not depend on consent."
 msgstr "Njegova GDPR postavka je postavljena na Da, pa poslužuje lokalne kopije slika i nikada ne kontaktira Instagram. Nema više ničega za blokiranje, pa se vaše postavke kolačića ne primjenjuju na taj feed — a prihvaćanje posjetitelja neće obnoviti vezu, jer ograničenje Instagram Feeda ne ovisi o privoli."
 
-#: admin/class-admin.php:2132
-#: admin/modules/cookies/api/class-cookies-api.php:1190
+#: admin/class-admin.php:2164
+#: admin/modules/cookies/api/class-cookies-api.php:1228
 msgid "Open Instagram Feed settings"
 msgstr "Otvori postavke Instagram Feeda"
 
-#: admin/class-admin.php:2133 admin/class-admin.php:2436
+#: admin/class-admin.php:2165 admin/class-admin.php:2468
 #: admin/views/dashboard.php:32
 msgid "Dismiss"
 msgstr "Odbaci"
 
-#: admin/class-admin.php:2136
+#: admin/class-admin.php:2168
 msgid "Set it to Automatic or No there if you would rather the visitor's choice decided whether that feed loads."
 msgstr "Postavite ga na Automatski ili Ne ako želite da izbor posjetitelja odlučuje hoće li se taj feed učitati."
 
-#: admin/class-admin.php:2176
+#: admin/class-admin.php:2208
 msgid "Payment plugin detected"
 msgstr "Otkriven dodatak za plaćanje"
 
 #. translators: %s: comma-separated list of detected payment plugin names.
-#: admin/class-admin.php:2179
+#: admin/class-admin.php:2211
 #, php-format
 msgid "FAZ Cookie Manager blocks payment provider scripts (PayPal, Stripe, …) until consent, so a payment form in %s can fail with an error like \"paypal is not defined\" until you authorise the provider. If your payment forms are broken, enable the specific gateway under Settings → Script Blocking → Payment gateways (it loads that provider's scripts before consent — your decision and responsibility)."
 msgstr "FAZ Cookie Manager blokira skripte pružatelja usluga plaćanja (PayPal, Stripe, …) do davanja privole, pa obrazac za plaćanje u %s može zakazati s pogreškom poput „paypal is not defined“ dok ne odobrite pružatelja usluge. Ako su vaši obrasci za plaćanje neispravni, omogućite odgovarajućeg pružatelja usluge plaćanja pod Postavke → Blokiranje skripti → Pružatelji usluga plaćanja (time se učitavaju skripte tog pružatelja prije privole — to je vaša odluka i odgovornost)."
 
-#: admin/class-admin.php:2182
+#: admin/class-admin.php:2214
 msgid "Open settings"
 msgstr "Otvori postavke"
 
-#: admin/class-admin.php:2212
+#: admin/class-admin.php:2244
 msgid "Cookie definitions are using the built-in snapshot. Download the latest version from GitHub for improved categorization."
 msgstr "Definicije kolačića koriste ugrađenu snimku. Preuzmite najnoviju verziju s GitHuba za poboljšanu kategorizaciju."
 
-#: admin/class-admin.php:2214
+#: admin/class-admin.php:2246
 msgid "Update Cookie Definitions"
 msgstr "Ažuriraj definicije kolačića"
 
-#: admin/class-admin.php:2291
+#: admin/class-admin.php:2323
 msgid "Visitors under an opt-in privacy law are seeing an opt-in version of your banner."
 msgstr ""
 
-#: admin/class-admin.php:2292
+#: admin/class-admin.php:2324
 msgid "No active GDPR banner covers every country. Visitors who need opt-in consent and have no matching GDPR banner see an opt-in version of your banner, with Accept and Reject buttons and your policy links. Optional cookies stay blocked until they choose. Add a global GDPR banner to use your own wording for them."
 msgstr "Nijedan aktivni GDPR natpis ne pokriva sve zemlje. Posjetitelji koji trebaju dati prethodnu privolu i nemaju primjenjiv GDPR natpis vide verziju vašeg natpisa s prethodnom privolom, gumbima Prihvati i Odbij te poveznicama na vaša pravila. Neobavezni kolačići ostaju blokirani dok ne odaberu. Dodajte globalni GDPR natpis za vlastiti tekst."
 
-#: admin/class-admin.php:2295
+#: admin/class-admin.php:2327
 msgid "No working country source is available, so every visitor receives the protective opt-in fallback."
 msgstr "Nije dostupan ispravan izvor za određivanje zemlje, pa svi posjetitelji dobivaju zaštitnu verziju s prethodnom privolom."
 
-#: admin/class-admin.php:2304
+#: admin/class-admin.php:2336
 msgid "Already made a choice? The banner normally stays closed. Check it here to reopen it for your administrator account without clearing consent or changing other visitors' choices."
 msgstr "Već ste odabrali? Natpis obično ostaje zatvoren. Ovdje ga ponovno otvorite za svoj administratorski račun bez brisanja privole ili promjene odabira drugih posjetitelja."
 
-#: admin/class-admin.php:2306
+#: admin/class-admin.php:2338
 msgid "Check the banner on your site"
 msgstr "Provjeri natpis na web-mjestu"
 
-#: admin/class-admin.php:2308
+#: admin/class-admin.php:2340
 msgid "Open banner settings"
 msgstr "Otvori postavke bannera"
 
-#: admin/class-admin.php:2310
+#: admin/class-admin.php:2342
 msgid "Open geolocation settings"
 msgstr ""
 
 #. translators: %d: number of new cookies found
-#: admin/class-admin.php:2337
+#: admin/class-admin.php:2369
 #, php-format
 msgid "Scheduled scan found %d new cookie(s)."
 msgstr "Zakazano skeniranje pronašlo je %d novih kolačića."
 
-#: admin/class-admin.php:2341
+#: admin/class-admin.php:2373
 msgid "Review now"
 msgstr "Pregledaj sada"
 
-#: admin/class-admin.php:2387 admin/views/settings.php:535
+#: admin/class-admin.php:2419 admin/views/settings.php:535
 #: admin/views/setup.php:201
 msgid "IAB TCF"
 msgstr "IAB TCF"
 
-#: admin/class-admin.php:2388 admin/modules/gvl/api/class-api.php:399
+#: admin/class-admin.php:2420 admin/modules/gvl/api/class-api.php:399
 msgid "GVL data not available. Please update GVL first."
 msgstr "GVL podaci nisu dostupni. Najprije ažurirajte GVL."
 
-#: admin/class-admin.php:2391 admin/class-admin.php:2434
+#: admin/class-admin.php:2423 admin/class-admin.php:2466
 msgid "Go to Vendor List"
 msgstr "Idi na popis dobavljača"
 
 #. translators: %s: comma-separated list of service names
-#: admin/class-admin.php:2428
+#: admin/class-admin.php:2460
 #, php-format
 msgid "FAZ Cookie Manager detected services on your site that are not covered by any selected IAB vendor: %s."
 msgstr "FAZ Cookie Manager detektirao je usluge na vašoj stranici koje nisu pokrivene nijednim odabranim IAB dobavljačem: %s."
 
-#: admin/class-admin.php:2432
+#: admin/class-admin.php:2464
 msgid "Add the matching vendors to ensure proper TCF consent for these services."
 msgstr "Dodajte odgovarajuće dobavljače kako biste osigurali ispravnu TCF privolu za ove usluge."
 
-#: admin/class-admin.php:2568
+#: admin/class-admin.php:2600
 msgid "FAZ Cookie Manager — Geo-routing is on but has no effect"
 msgstr "FAZ Cookie Manager — Geo-usmjeravanje je uključeno ali nema učinka"
 
-#: admin/class-admin.php:2569
+#: admin/class-admin.php:2601
 msgid "Geo-routing is enabled in Settings with \"Hide banner outside target regions\" as the default behaviour, but no target regions are selected and none of your banners has a target-countries list. In this configuration the plugin tells the CDN that every page is country-dependent (so no full-page cache is kept) while the geo-routing gate has nothing to target, so it can never actually fire. The most common symptom is \"X-Cdn-Cache-Status: MISS\" on every page, and a Lighthouse drop."
 msgstr "Geo-usmjeravanje je omogućeno u Postavkama s \"Sakrij banner izvan ciljnih regija\" kao zadanim ponašanjem, ali nisu odabrane ciljne regije i nijedan vaš banner nema popis ciljnih zemalja. U ovoj konfiguraciji dodatak govori CDN-u da svaka stranica ovisi o državi (stoga se ne čuva predmemorija cijele stranice), dok geo-usmjeravajući prolaz nema ništa za ciljanje i stoga se nikada ne može aktivirati. Najčešći simptom je \"X-Cdn-Cache-Status: MISS\" na svakoj stranici i pad Lighthouse ocjene."
 
-#: admin/class-admin.php:2570
+#: admin/class-admin.php:2602
 msgid "Read this before you disable it: Geo-routing does two jobs. It picks a per-country banner, and it applies the jurisdiction ruleset resolved from the visitor's country, out of the plugin's whole catalogue — GDPR, UK GDPR, the US state laws, and the rest. Turning it off restores full-page caching and stops both. Every visitor is then handled by whatever law your active banner itself is set to, wherever they are — so if that banner is set to an opt-out law such as CCPA, nothing is blocked before consent, including for visitors in the EEA."
 msgstr "Pročitajte ovo prije nego što ga onemogućite: Geo-usmjeravanje obavlja dva zadatka. Odabire banner po zemlji i primjenjuje skup pravila nadležnosti određen prema zemlji posjetitelja, iz cijelog kataloga dodatka — GDPR, UK GDPR, zakoni američkih saveznih država i ostali. Njegovim isključivanjem ponovno se uspostavlja predmemorija cijele stranice i zaustavljaju se obje funkcije. Svaki posjetitelj tada se tretira prema zakonu na koji je postavljen vaš aktivni banner, gdje god se nalazio — stoga, ako je taj banner postavljen na zakon opt-out tipa poput CCPA-a, ništa se ne blokira prije privole, uključujući posjetitelje iz EGP-a."
 
-#: admin/class-admin.php:2571
+#: admin/class-admin.php:2603
 msgid "So: disable Geo-routing if your site serves one jurisdiction and your banner is already configured for it, and you want the cache back. Keep it on if you rely on the plugin to apply the right law per country — in that case select one or more target regions in Settings → Geolocation, or add a target-countries list to at least one banner, and the warning will clear on its own."
 msgstr "Dakle: onemogućite Geo-usmjeravanje ako vaša stranica opslužuje jednu nadležnost i vaš banner je već za nju konfiguriran, a želite natrag predmemoriju. Ostavite ga uključenim ako se oslanjate na to da dodatak primjenjuje ispravan zakon po zemlji — u tom slučaju odaberite jednu ili više ciljanih regija u Postavkama → Geolokacija ili dodajte popis ciljanih zemalja barem jednom banneru, a upozorenje će nestati samo od sebe."
 
-#: admin/class-admin.php:2575 admin/class-admin.php:2617
+#: admin/class-admin.php:2607 admin/class-admin.php:2649
 msgid "Disable Geo-routing now"
 msgstr "Onemogući geo-usmjeravanje sada"
 
-#: admin/class-admin.php:2577
+#: admin/class-admin.php:2609
 msgid "Open Geo-routing settings"
 msgstr "Otvori postavke geo-usmjeravanja"
 
-#: admin/class-admin.php:2615
+#: admin/class-admin.php:2647
 msgid "Disabling…"
 msgstr "Onemogućavanje…"
 
-#: admin/class-admin.php:2616
+#: admin/class-admin.php:2648
 msgid "Geo-routing disabled. The CDN cache should start filling again within minutes of organic traffic. Per-country jurisdiction rulesets are no longer applied: every visitor is now handled by the law your active banner is set to. Re-enable Geo-Targeting in Settings → Geolocation if you need it back."
 msgstr "Geo-usmjeravanje onemogućeno. CDN predmemorija trebala bi se ponovno početi puniti unutar nekoliko minuta organskog prometa. Skupovi pravila nadležnosti po zemljama više se ne primjenjuju: svaki posjetitelj sada se tretira prema zakonu na koji je postavljen vaš aktivni banner. Ako to opet trebate, ponovno omogućite Geo-ciljanje u Postavkama → Geolokacija."
 
-#: admin/class-admin.php:2658
+#: admin/class-admin.php:2690
 msgid "FAZ Cookie Manager — Geo-Targeting now also controls jurisdiction enforcement"
 msgstr "FAZ Cookie Manager — Geo-ciljanje sada upravlja i provedbom nadležnosti"
 
-#: admin/class-admin.php:2659
+#: admin/class-admin.php:2691
 msgid "Until this update the plugin always applied the jurisdiction ruleset resolved from each visitor's country, whether or not Geo-Targeting was switched on. That is now what the Geo-Targeting toggle controls. Your site had it switched off, so this update switched it ON for you — otherwise visitors would have silently stopped being handled under their own country's law. Nothing about which visitors see the banner has changed."
 msgstr "Do ove nadogradnje dodatak je uvijek primjenjivao skup pravila nadležnosti određen prema zemlji svakog posjetitelja, bez obzira na to je li Geo-ciljanje bilo uključeno. To sada upravlja prekidač Geo-ciljanja. Na vašoj stranici bio je isključen, pa ga je ova nadogradnja UKLJUČILA umjesto vas — inače bi posjetitelji tiho prestali biti tretirani prema zakonu vlastite zemlje. Ništa se nije promijenilo u pogledu toga kojim se posjetiteljima prikazuje banner."
 
-#: admin/class-admin.php:2660
+#: admin/class-admin.php:2692
 msgid "If your site serves a single jurisdiction and your banner is already configured for it, you can safely turn Geo-Targeting off in Settings → Geolocation. Doing so also restores full-page caching, because the plugin then no longer has to tell your cache or CDN that every page depends on the visitor's country."
 msgstr "Ako vaša stranica opslužuje jednu nadležnost i vaš banner je već za nju konfiguriran, možete bez brige isključiti Geo-ciljanje u Postavkama → Geolokacija. Time se ujedno ponovno uspostavlja predmemorija cijele stranice, jer dodatak tada više ne mora vašoj predmemoriji ili CDN-u javljati da svaka stranica ovisi o zemlji posjetitelja."
 
-#: admin/class-admin.php:2664
+#: admin/class-admin.php:2696
 msgid "Open Geo-Targeting settings"
 msgstr "Otvori postavke Geo-ciljanja"
 
-#: admin/class-admin.php:2698
+#: admin/class-admin.php:2730
 msgid "FAZ Cookie Manager — the Functional category is no longer marked as sale or sharing"
 msgstr "FAZ Cookie Manager — kategorija Functional više nije označena kao prodaja ili dijeljenje"
 
-#: admin/class-admin.php:2699
+#: admin/class-admin.php:2731
 msgid "Installs created before version 1.17.2 marked every category as involving the sale and sharing of personal data, Functional included, because that was the database default at the time. This update cleared it, because nobody chose it here."
 msgstr "Instalacije stvorene prije verzije 1.17.2 označavale su svaku kategoriju kao prodaju i dijeljenje osobnih podataka, uključujući Functional, jer je to tada bila zadana vrijednost baze podataka. Ova je nadogradnja to uklonila jer to ovdje nitko nije odabrao."
 
-#: admin/class-admin.php:2700
+#: admin/class-admin.php:2732
 msgid "What changes for your visitors: a browser sending Global Privacy Control is opted out of the categories marked Sale or Sharing, so maps, videos and other functional embeds were being blocked for those visitors with no way to accept them. They load again now. If your Functional category really does involve selling or sharing personal data, mark it again on the Cookies screen — the column is now shown on every site."
 msgstr "Što se mijenja za vaše posjetitelje: preglednik koji šalje Global Privacy Control isključen je iz kategorija označenih kao Prodaja ili Dijeljenje, pa su karte, videozapisi i drugi funkcionalni ugrađeni sadržaji bili blokirani za te posjetitelje bez ikakvog načina da ih prihvate. Sada se ponovno učitavaju. Ako vaša kategorija Functional doista uključuje prodaju ili dijeljenje osobnih podataka, označite je ponovno na stranici Kolačići — stupac se sada prikazuje na svakoj web-stranici."
 
-#: admin/class-admin.php:2704
+#: admin/class-admin.php:2736
 msgid "Open the cookie categories"
 msgstr "Otvori kategorije kolačića"
 
-#: admin/class-admin.php:2741
+#: admin/class-admin.php:2773
 msgid "FAZ Cookie Manager — the Sourcebuster cookies (sbjs_*) now belong to Marketing"
 msgstr ""
 
-#: admin/class-admin.php:2742
+#: admin/class-admin.php:2774
 msgid "WooCommerce uses Sourcebuster to record where each visitor came from and links it to the order. WooCommerce asks for marketing consent for it, and FAZ now blocks it until Marketing is accepted. The cookies were classified as Analytics, so a visitor who accepted only Marketing had them deleted again and the order lost its source."
 msgstr ""
 
 #. translators: %d: number of cookies moved to the Marketing category.
-#: admin/class-admin.php:2747
+#: admin/class-admin.php:2779
 #, php-format
 msgid "This update moved %d Sourcebuster cookie from Analytics to Marketing. It had been classified by a scan, not by anyone here."
 msgid_plural "This update moved %d Sourcebuster cookies from Analytics to Marketing. They had been classified by a scan, not by anyone here."
@@ -2344,7 +2458,7 @@ msgstr[1] ""
 msgstr[2] ""
 
 #. translators: %d: number of cookies left in the category an administrator chose.
-#: admin/class-admin.php:2761
+#: admin/class-admin.php:2793
 #, php-format
 msgid "%d Sourcebuster cookie was saved or imported in another category, so it was left as it is. WooCommerce asks for marketing consent for Sourcebuster, and FAZ removes a cookie whose category the visitor has not accepted: check that its category in the cookie list is the one you intend."
 msgid_plural "%d Sourcebuster cookies were saved or imported in another category, so they were left as they are. WooCommerce asks for marketing consent for Sourcebuster, and FAZ removes a cookie whose category the visitor has not accepted: check that their category in the cookie list is the one you intend."
@@ -2352,71 +2466,71 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: admin/class-admin.php:2774
+#: admin/class-admin.php:2806
 msgid "Open the cookie list"
 msgstr ""
 
-#: admin/class-admin.php:2918
+#: admin/class-admin.php:2950
 msgid "Cookie Consent Overview"
 msgstr "Pregled privola za kolačiće"
 
 #. translators: %d: number of consent interactions in last 30 days
-#: admin/class-admin.php:2985
+#: admin/class-admin.php:3017
 #, php-format
 msgid "%d consent interactions in the last 30 days."
 msgstr "%d interakcija s privolom u zadnjih 30 dana."
 
-#: admin/class-admin.php:2989
+#: admin/class-admin.php:3021
 msgid "View details"
 msgstr "Prikaži detalje"
 
-#: admin/class-admin.php:3042 admin/views/cookie-policy.php:113
+#: admin/class-admin.php:3074 admin/views/cookie-policy.php:113
 msgid "Legal entity name"
 msgstr "Naziv pravnog subjekta"
 
-#: admin/class-admin.php:3043 admin/views/cookie-policy.php:121
+#: admin/class-admin.php:3075 admin/views/cookie-policy.php:121
 msgid "Privacy contact email"
 msgstr "E-mail za kontakt o privatnosti"
 
-#: admin/class-admin.php:3044 admin/views/cookie-policy.php:117
+#: admin/class-admin.php:3076 admin/views/cookie-policy.php:117
 msgid "Postal address"
 msgstr "Poštanska adresa"
 
-#: admin/class-admin.php:3045 admin/views/cookie-policy.php:145
+#: admin/class-admin.php:3077 admin/views/cookie-policy.php:145
 msgid "DPO / Encarregado / Information Officer name"
 msgstr "Ime DPO-a / Encarregado / Information Officera"
 
-#: admin/class-admin.php:3046 admin/views/cookie-policy.php:149
+#: admin/class-admin.php:3078 admin/views/cookie-policy.php:149
 msgid "DPO / Encarregado / Information Officer email"
 msgstr "E-pošta DPO-a / Encarregado / Information Officera"
 
-#: admin/class-admin.php:3047 admin/views/cookie-policy.php:299
+#: admin/class-admin.php:3079 admin/views/cookie-policy.php:299
 msgid "Separate Privacy Policy URL (required for POPIA)"
 msgstr "URL zasebnih Pravila o privatnosti (obavezno za POPIA)"
 
-#: admin/class-admin.php:3050
+#: admin/class-admin.php:3082
 msgid "FAZ Cookie Policy: a published cookie policy is missing details its jurisdiction requires."
 msgstr "FAZ Cookie Policy: objavljenim pravilima o kolačićima nedostaju podaci koje zahtijeva njihova jurisdikcija."
 
-#: admin/class-admin.php:3053
+#: admin/class-admin.php:3085
 msgid "(no title)"
 msgstr "(bez naslova)"
 
 #. translators: %s: comma-separated list of missing settings, e.g. "company name, contact email".
-#: admin/class-admin.php:3060
+#: admin/class-admin.php:3092
 #, php-format
 msgid "Missing: %s."
 msgstr "Nedostaje: %s."
 
-#: admin/class-admin.php:3062
+#: admin/class-admin.php:3094
 msgid "Visitors see no policy until these are filled in."
 msgstr "Posjetitelji ne vide nikakva pravila dok se ovi podaci ne ispune."
 
-#: admin/class-admin.php:3063
+#: admin/class-admin.php:3095
 msgid "Visitors still see this policy, without these details."
 msgstr "Posjetitelji i dalje vide ova pravila, ali bez ovih podataka."
 
-#: admin/class-admin.php:3067
+#: admin/class-admin.php:3099
 msgid "Fill in the missing details"
 msgstr "Ispunite podatke koji nedostaju"
 
@@ -2426,8 +2540,8 @@ msgstr "Ispunite podatke koji nedostaju"
 #: admin/modules/cookies/api/class-categories-api.php:244
 #: admin/modules/cookies/api/class-cookies-api.php:219
 #: admin/modules/cookies/api/class-cookies-api.php:515
-#: admin/modules/scanner/api/class-api.php:240
-#: admin/modules/scanner/api/class-api.php:1178
+#: admin/modules/scanner/api/class-api.php:241
+#: admin/modules/scanner/api/class-api.php:1245
 #: admin/modules/settings/api/class-api.php:665
 msgid "Unique identifier for the resource."
 msgstr "Jedinstveni identifikator resursa."
@@ -2438,7 +2552,7 @@ msgstr "Jedinstveni identifikator resursa."
 #: admin/modules/cookies/api/class-api-controller.php:172
 #: admin/modules/cookies/api/class-api-controller.php:225
 #: admin/modules/cookies/api/class-api-controller.php:232
-#: admin/modules/scanner/api/class-api.php:441
+#: admin/modules/scanner/api/class-api.php:469
 msgid "Invalid ID."
 msgstr "Nevažeći ID."
 
@@ -2670,92 +2784,92 @@ msgid "Transfers personal data to: %s"
 msgstr "Prenosi osobne podatke u: %s"
 
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:742
-#: frontend/modules/shortcodes/class-shortcodes.php:1184
+#: frontend/modules/shortcodes/class-shortcodes.php:1220
 #: includes/class-cookie-table-shortcode.php:270
 msgid "Read the provider's privacy policy"
 msgstr ""
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1178
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1206
 msgid "International data transfers"
 msgstr "Međunarodni prijenosi podataka"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1180
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1208
 msgid "Recipient country:"
 msgstr "Zemlja primatelja:"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1182
-#: frontend/modules/shortcodes/class-shortcodes.php:1151
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1210
+#: frontend/modules/shortcodes/class-shortcodes.php:1187
 #: includes/class-cookie-table-shortcode.php:246
 msgid "Safeguard:"
 msgstr "Zaštitna mjera:"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1226
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1254
 msgid "Some cookies listed above may transfer your personal data to a country outside the EU/EEA that does not have an EU adequacy decision. Under Articles 44 to 49 of the GDPR, such transfers require a valid transfer mechanism (for example an adequacy decision, Standard Contractual Clauses, or your explicit and informed consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Neki od gore navedenih kolačića mogu prenositi vaše osobne podatke u državu izvan EU-a/EGP-a koja nema odluku Europske unije o primjerenosti. Prema člancima od 44. do 49. GDPR-a, takvi prijenosi zahtijevaju valjan mehanizam prijenosa (na primjer odluku o primjerenosti, standardne ugovorne klauzule ili vašu izričitu i informiranu privolu). Država primateljica i zaštitna mjera koju je naveo voditelj ove stranice navedeni su u nastavku kako biste mogli donijeti informiranu odluku."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1228
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1256
 msgid "Some cookies listed above may transfer your personal data outside Brazil. Under Articles 33 to 36 of the LGPD, such transfers require a valid transfer mechanism (for example a destination country recognised by the ANPD as providing an adequate level of protection, standard contractual clauses approved by the ANPD, or your specific and highlighted consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Neki od gore navedenih kolačića mogu prenositi vaše osobne podatke izvan Brazila. Prema člancima od 33. do 36. LGPD-a, takvi prijenosi zahtijevaju valjan mehanizam prijenosa (na primjer odredišnu državu za koju je ANPD utvrdio da pruža primjerenu razinu zaštite, standardne ugovorne klauzule koje je odobrio ANPD ili vašu posebnu i istaknutu privolu). Država primateljica i zaštitna mjera koju je naveo voditelj ove stranice navedeni su u nastavku kako biste mogli donijeti informiranu odluku."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1230
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1258
 msgid "Some cookies listed above may transfer your personal information outside South Africa. Under section 72 of POPIA, such transfers require a valid ground (for example a recipient bound by a law, binding corporate rules or a binding agreement that provides a substantially similar level of protection, or your consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Neki od gore navedenih kolačića mogu prenositi vaše osobne informacije izvan Južnoafričke Republike. Prema odjeljku 72. POPIA-e, takvi prijenosi zahtijevaju valjanu osnovu (na primjer primatelja obvezanog zakonom, obvezujućim korporativnim pravilima ili obvezujućim sporazumom koji pružaju bitno sličnu razinu zaštite, ili vašu privolu). Država primateljica i zaštitna mjera koju je naveo voditelj ove stranice navedeni su u nastavku kako biste mogli donijeti informiranu odluku."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1232
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1260
 msgid "Some cookies listed above may transfer your personal information to a country other than the one you are browsing from. The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Neki od gore navedenih kolačića mogu prenositi vaše osobne informacije u državu različitu od one iz koje pregledavate stranicu. Država primateljica i zaštitna mjera koju je naveo voditelj ove stranice navedeni su u nastavku kako biste mogli donijeti informiranu odluku."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1253
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1281
 msgid "Transfers personal data outside the EU/EEA"
 msgstr "Prenosi osobne podatke izvan EU-a/EGP-a"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1254
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1282
 msgid "transfers personal data outside the EU/EEA"
 msgstr "prenosi osobne podatke izvan EU-a/EGP-a"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1257
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1285
 msgid "Transfers personal data outside Brazil"
 msgstr "Prenosi osobne podatke izvan Brazila"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1258
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1286
 msgid "transfers personal data outside Brazil"
 msgstr "prenosi osobne podatke izvan Brazila"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1261
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1289
 msgid "Transfers personal information outside South Africa"
 msgstr "Prenosi osobne informacije izvan Južnoafričke Republike"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1262
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1290
 msgid "transfers personal information outside South Africa"
 msgstr "prenosi osobne informacije izvan Južnoafričke Republike"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1265
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1293
 msgid "Transfers personal data to another country"
 msgstr "Prenosi osobne podatke u drugu državu"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1266
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1294
 msgid "transfers personal data to another country"
 msgstr "prenosi osobne podatke u drugu državu"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1771
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1799
 msgid "None declared."
 msgstr "Nije navedena."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1786
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1814
 msgid "No cookies declared."
 msgstr "Nema navedenih kolačića."
 
 #. translators: 1: jurisdiction, 2: lang
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1896
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1924
 #, php-format
 msgid "FAZ Cookie Policy: no template scaffold found for jurisdiction \"%1$s\" and language \"%2$s\". Configure the generator under FAZ Cookie Manager → Cookie Policy."
 msgstr "FAZ Cookie Policy: nije pronađen predložak za jurisdikciju \"%1$s\" i jezik \"%2$s\". Konfigurirajte generator u FAZ Cookie Manager → Cookie Policy."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1920
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1948
 msgid "FAZ Cookie Policy: visitors see this policy, but the company name or contact email it requires is missing. Fill them in in the Cookie Policy settings."
 msgstr "FAZ Cookie Policy: posjetitelji vide ova pravila, ali nedostaje obvezni naziv tvrtke ili kontaktna e-adresa. Ispunite ih u postavkama pravila o kolačićima."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1921
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1949
 msgid "FAZ Cookie Policy: complete the fields required for the selected jurisdiction before publishing this policy."
 msgstr "FAZ Cookie Policy: ispunite polja obvezna za odabranu jurisdikciju prije objave ovih pravila."
 
@@ -3653,46 +3767,62 @@ msgid "Link to the provider's own privacy policy, shown under the cookie in the 
 msgstr ""
 
 #: admin/modules/cookies/api/class-cookies-api.php:620
+msgid "Where the browser keeps this item: cookie, local (localStorage) or session (sessionStorage)."
+msgstr "Gdje preglednik čuva ovu stavku: cookie, local (localStorage) ili session (sessionStorage)."
+
+#: admin/modules/cookies/api/class-cookies-api.php:627
+msgid "When the browser scan first saw this item: on page load, or only after its simulated interaction. Empty when unknown."
+msgstr "Kada je skeniranje u pregledniku prvi put vidjelo ovu stavku: pri učitavanju stranice ili tek nakon simulirane interakcije. Prazno ako je nepoznato."
+
+#: admin/modules/cookies/api/class-cookies-api.php:633
+msgid "When an administrator last saved this item from the edit dialog, as GMT. Empty when it was never reviewed."
+msgstr "Kada je administrator posljednji put spremio ovu stavku iz dijaloga za uređivanje, u GMT-u. Prazno ako nikad nije pregledana."
+
+#: admin/modules/cookies/api/class-cookies-api.php:642
+msgid "Set to true to record that an administrator reviewed this item now."
+msgstr "Postavite na true kako biste zabilježili da je administrator upravo pregledao ovu stavku."
+
+#: admin/modules/cookies/api/class-cookies-api.php:647
 msgid "Also run the opt-in script on every page load while the category stays accepted, not only when consent is given."
 msgstr ""
 
-#: admin/modules/cookies/api/class-cookies-api.php:625
+#: admin/modules/cookies/api/class-cookies-api.php:652
 msgid "JavaScript executed when this cookie's category is accepted."
 msgstr "JavaScript koji se izvršava kada se prihvati kategorija ovog kolačića."
 
-#: admin/modules/cookies/api/class-cookies-api.php:641
+#: admin/modules/cookies/api/class-cookies-api.php:668
 msgid "JavaScript executed when this cookie's category is rejected or revoked."
 msgstr "JavaScript koji se izvršava kada se kategorija ovog kolačića odbije ili opozove."
 
-#: admin/modules/cookies/api/class-cookies-api.php:666
+#: admin/modules/cookies/api/class-cookies-api.php:693
 msgid "No cookies provided."
 msgstr "Nisu navedeni kolačići."
 
-#: admin/modules/cookies/api/class-cookies-api.php:738
+#: admin/modules/cookies/api/class-cookies-api.php:770
 msgid "No cookie IDs provided."
 msgstr "Nisu navedeni ID-ovi kolačića."
 
-#: admin/modules/cookies/api/class-cookies-api.php:833
+#: admin/modules/cookies/api/class-cookies-api.php:865
 msgid "The undo snapshot could not be saved, so nothing was deleted. The cookies were left in place."
 msgstr "Snimku za poništavanje nije bilo moguće spremiti, pa ništa nije izbrisano. Kolačići su ostavljeni netaknuti."
 
-#: admin/modules/cookies/api/class-cookies-api.php:966
+#: admin/modules/cookies/api/class-cookies-api.php:998
 msgid "There is no recently deleted batch to restore."
 msgstr "Nema nedavno izbrisane skupine za vraćanje."
 
-#: admin/modules/cookies/api/class-cookies-api.php:988
+#: admin/modules/cookies/api/class-cookies-api.php:1020
 msgid "This batch contains opt-in/opt-out blocker scripts, which your account is not allowed to save. Restoring it would put the cookies back without their blocking behaviour, so the batch has been left in the recycle bin for an administrator to restore."
 msgstr "Ova skupina sadrži skripte za blokiranje opt-in/opt-out, koje vaš račun nema dopuštenje spremati. Vraćanjem bi se kolačići vratili bez svog blokirajućeg ponašanja, pa je skupina ostavljena u košu za administratora koji je može vratiti."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1182
+#: admin/modules/cookies/api/class-cookies-api.php:1220
 msgid "Not applied"
 msgstr "Nije primijenjeno"
 
-#: admin/modules/cookies/api/class-cookies-api.php:1188
+#: admin/modules/cookies/api/class-cookies-api.php:1226
 msgid "Instagram Feed is set to serve local copies and contact nobody, so there is nothing left for this rule to block. Change its GDPR setting to Automatic or No to put this rule back in effect."
 msgstr "Instagram Feed je postavljen da poslužuje lokalne kopije i ne kontaktira nikoga, pa nema više ničega što bi ovo pravilo moglo blokirati. Promijenite njegovu GDPR postavku na Automatski ili Ne kako biste ponovno aktivirali ovo pravilo."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1290
+#: admin/modules/cookies/api/class-cookies-api.php:1328
 msgid "You do not have permission to modify script fields."
 msgstr "Nemate ovlaštenje za izmjenu polja skripte."
 
@@ -3760,86 +3890,86 @@ msgstr "Nepoznata vrsta događaja."
 msgid "Failed to record event."
 msgstr "Bilježenje događaja nije uspjelo."
 
-#: admin/modules/scanner/api/class-api.php:320
+#: admin/modules/scanner/api/class-api.php:348
 msgid "Could not declare that cookie because it could not be saved. Please try again."
 msgstr "Nije bilo moguće prijaviti taj kolačić jer ga nije bilo moguće spremiti. Pokušajte ponovo."
 
-#: admin/modules/scanner/api/class-api.php:327
+#: admin/modules/scanner/api/class-api.php:355
 msgid "No cookie name was supplied."
 msgstr "Nije naveden naziv kolačića."
 
-#: admin/modules/scanner/api/class-api.php:328
+#: admin/modules/scanner/api/class-api.php:356
 msgid "This is a WordPress authentication cookie. A logged-out visitor never receives it, so it cannot be declared."
 msgstr "Ovo je WordPressov kolačić za autentifikaciju. Odjavljeni posjetitelj nikada ga ne prima pa se ne može prijaviti."
 
-#: admin/modules/scanner/api/class-api.php:329
+#: admin/modules/scanner/api/class-api.php:357
 msgid "That cookie is no longer waiting for a decision. Run a new scan if you need to review it again."
 msgstr "Taj kolačić više ne čeka odluku. Pokrenite novo skeniranje ako ga trebate ponovno pregledati."
 
-#: admin/modules/scanner/api/class-api.php:371
+#: admin/modules/scanner/api/class-api.php:399
 #: admin/modules/scanner/includes/class-controller.php:638
 msgid "Invalid browser scan identifier."
 msgstr "Nevažeći identifikator skeniranja preglednika."
 
-#: admin/modules/scanner/api/class-api.php:472
+#: admin/modules/scanner/api/class-api.php:500
 msgid "A scan is already in progress, please wait for it to complete."
 msgstr "Skeniranje je već u tijeku, pričekajte da završi."
 
-#: admin/modules/scanner/api/class-api.php:635
+#: admin/modules/scanner/api/class-api.php:663
 msgid "The scan URL must match the current site domain."
 msgstr "URL skeniranja mora odgovarati domeni trenutne stranice."
 
-#: admin/modules/scanner/api/class-api.php:645
+#: admin/modules/scanner/api/class-api.php:673
 msgid "The scan URL must use the current site protocol, host, and port."
 msgstr "URL skeniranja mora koristiti trenutni protokol, host i port stranice."
 
-#: admin/modules/scanner/api/class-api.php:686
+#: admin/modules/scanner/api/class-api.php:714
 msgid "A server-scan redirect left the current site and was rejected."
 msgstr "Preusmjeravanje tijekom skeniranja poslužitelja napustilo je trenutnu stranicu i odbijeno je."
 
-#: admin/modules/scanner/api/class-api.php:787
+#: admin/modules/scanner/api/class-api.php:841
 msgid "Empty or invalid request body."
 msgstr "Prazno ili nevažeće tijelo zahtjeva."
 
-#: admin/modules/scanner/api/class-api.php:840
+#: admin/modules/scanner/api/class-api.php:894
 msgid "Another browser tab is running a scan for this administrator. Finish or close it, then start a new scan."
 msgstr "Druga kartica preglednika izvodi skeniranje za ovog administratora. Dovršite ili zatvorite je, a zatim pokrenite novo skeniranje."
 
 #. translators: %d: number of minutes a scan may stay idle before its capture session expires.
-#: admin/modules/scanner/api/class-api.php:846
+#: admin/modules/scanner/api/class-api.php:900
 #, php-format
 msgid "This scan session expired: the capture window closes after %d minutes without a scanned page reaching the server. Start a new scan."
 msgstr "Ova sesija skeniranja je istekla: prozor za snimanje zatvara se nakon %d minuta bez skenirane stranice koja stigne do poslužitelja. Pokrenite novo skeniranje."
 
-#: admin/modules/scanner/api/class-api.php:956
+#: admin/modules/scanner/api/class-api.php:1023
 msgid "The cookie import could not be completed, so nothing was saved. The scan results are kept for a few minutes — retry the import rather than re-running the scan. Review the scanner log if it fails again."
 msgstr "Uvoz kolačića nije bilo moguće dovršiti, pa ništa nije spremljeno. Rezultati skeniranja zadržani su nekoliko minuta — ponovite uvoz umjesto ponovnog pokretanja skeniranja. Pregledajte zapisnik skenera ako ponovno ne uspije."
 
-#: admin/modules/scanner/api/class-api.php:957
+#: admin/modules/scanner/api/class-api.php:1024
 msgid "The cookie import could not be completed. No completion status was recorded; review the scanner log and try again."
 msgstr "Uvoz kolačića nije bilo moguće dovršiti. Nije zabilježen status dovršetka; pregledajte zapisnik skenera i pokušajte ponovo."
 
-#: admin/modules/scanner/api/class-api.php:1184
+#: admin/modules/scanner/api/class-api.php:1251
 msgid "Scan status."
 msgstr "Status skeniranja."
 
-#: admin/modules/scanner/api/class-api.php:1190
+#: admin/modules/scanner/api/class-api.php:1257
 msgid "Scan type."
 msgstr "Vrsta skeniranja."
 
-#: admin/modules/scanner/api/class-api.php:1196
+#: admin/modules/scanner/api/class-api.php:1263
 msgid "Scan date."
 msgstr "Datum skeniranja."
 
-#: admin/modules/scanner/api/class-api.php:1202
+#: admin/modules/scanner/api/class-api.php:1269
 msgid "Total cookies found."
 msgstr "Ukupno pronađenih kolačića."
 
-#: admin/modules/scanner/api/class-api.php:1208
+#: admin/modules/scanner/api/class-api.php:1275
 msgid "Total pages scanned."
 msgstr "Ukupno skeniranih stranica."
 
-#: admin/modules/scanner/api/class-api.php:1214
+#: admin/modules/scanner/api/class-api.php:1281
 msgid "Maximum pages to scan."
 msgstr "Maksimalan broj stranica za skeniranje."
 
@@ -3853,28 +3983,28 @@ msgstr "Za ovog administratora već je u tijeku drugo skeniranje preglednikom."
 msgid "The browser scan session has expired."
 msgstr "Sesija skeniranja preglednika je istekla."
 
-#: admin/modules/scanner/includes/class-controller.php:2492
+#: admin/modules/scanner/includes/class-controller.php:2507
 msgid "The site hostname could not be resolved, so the scanner did not fetch it."
 msgstr "Naziv hosta web-mjesta nije moguće razriješiti pa ga skener nije dohvatio."
 
-#: admin/modules/scanner/includes/class-controller.php:2496
-#: admin/modules/scanner/includes/class-controller.php:2502
+#: admin/modules/scanner/includes/class-controller.php:2511
+#: admin/modules/scanner/includes/class-controller.php:2517
 msgid "The site hostname resolves to a private or reserved address, so the scanner did not fetch it."
 msgstr "Naziv hosta web-mjesta razrješava se u privatnu ili rezerviranu adresu pa ga skener nije dohvatio."
 
-#: admin/modules/scanner/includes/class-controller.php:2507
+#: admin/modules/scanner/includes/class-controller.php:2522
 msgid "Static IP pinning is limited to this site hostname."
 msgstr "Fiksiranje statičke IP adrese ograničeno je na naziv hosta ove stranice."
 
-#: admin/modules/scanner/includes/class-controller.php:2511
+#: admin/modules/scanner/includes/class-controller.php:2526
 msgid "Static IP pinning requires the WordPress cURL HTTP transport."
 msgstr "Fiksiranje statičke IP adrese zahtijeva WordPress cURL HTTP transport."
 
-#: admin/modules/scanner/includes/class-controller.php:2512
+#: admin/modules/scanner/includes/class-controller.php:2527
 msgid "Checking the site hostname address requires the WordPress cURL HTTP transport."
 msgstr "Provjera adrese naziva hosta web-mjesta zahtijeva WordPressov cURL HTTP prijenos."
 
-#: admin/modules/scanner/includes/class-controller.php:2518
+#: admin/modules/scanner/includes/class-controller.php:2533
 msgid "Scanner IP pinning requires a direct HTTP connection. Check your outgoing proxy settings."
 msgstr "Fiksiranje IP adrese skenera zahtijeva izravnu HTTP vezu. Provjerite postavke izlaznog proxy poslužitelja."
 
@@ -4540,7 +4670,7 @@ msgstr ""
 #: admin/views/banner.php:801 admin/views/banner.php:808
 #: admin/views/banner.php:815 admin/views/banner.php:822
 #: admin/views/banner.php:829 admin/views/banner.php:836
-#: admin/views/cookies.php:294
+#: admin/views/cookies.php:308
 msgid "Default"
 msgstr "Zadano"
 
@@ -5333,7 +5463,7 @@ msgid "Context"
 msgstr "Kontekst"
 
 #: admin/views/consent-logs.php:97 admin/views/cookies.php:71
-#: admin/views/cookies.php:183 admin/views/dashboard.php:199
+#: admin/views/cookies.php:197 admin/views/dashboard.php:199
 msgid "Loading..."
 msgstr "Učitavanje..."
 
@@ -5735,137 +5865,141 @@ msgstr "odabrano"
 msgid "Delete Selected"
 msgstr "Obriši odabrano"
 
-#: admin/views/cookies.php:174
+#: admin/views/cookies.php:180
+msgid "Show only entries never reviewed"
+msgstr "Prikaži samo nikad pregledane unose"
+
+#: admin/views/cookies.php:188
 msgid "Select all cookies"
 msgstr "Odaberi sve kolačiće"
 
-#: admin/views/cookies.php:175 includes/class-dsar-admin.php:127
+#: admin/views/cookies.php:189 includes/class-dsar-admin.php:127
 #: includes/class-dsar-shortcode.php:327 includes/class-utils.php:1894
 msgid "Name"
 msgstr "Naziv"
 
-#: admin/views/cookies.php:195
+#: admin/views/cookies.php:209
 msgid "Cookie Definitions"
 msgstr "Definicije kolačića"
 
-#: admin/views/cookies.php:197
+#: admin/views/cookies.php:211
 msgid "Update Definitions"
 msgstr "Ažuriraj definicije"
 
-#: admin/views/cookies.php:220
+#: admin/views/cookies.php:234
 msgid "Last automatic definitions update attempt:"
 msgstr ""
 
-#: admin/views/cookies.php:222
+#: admin/views/cookies.php:236
 msgid "Successful"
 msgstr ""
 
-#: admin/views/cookies.php:222
+#: admin/views/cookies.php:236
 msgid "Failed; existing definitions retained."
 msgstr ""
 
-#: admin/views/cookies.php:226
+#: admin/views/cookies.php:240
 msgid "Cookie definitions are sourced from the <a href=\"https://github.com/fabiodalez-dev/Open-Cookie-Database\" target=\"_blank\" rel=\"noopener\">Open Cookie Database</a> (Apache-2.0 license). These definitions power the auto-categorize feature."
 msgstr "Definicije kolačića preuzimaju se iz <a href=\"https://github.com/fabiodalez-dev/Open-Cookie-Database\" target=\"_blank\" rel=\"noopener\">Open Cookie Database</a> (licenca Apache-2.0). Te definicije pokreću značajku automatske kategorizacije."
 
-#: admin/views/cookies.php:227
+#: admin/views/cookies.php:241
 msgid "Loading status..."
 msgstr "Učitavanje statusa..."
 
-#: admin/views/cookies.php:234
+#: admin/views/cookies.php:248
 msgid "Content Blocker Templates"
 msgstr "Predlošci blokatora sadržaja"
 
-#: admin/views/cookies.php:237
+#: admin/views/cookies.php:251
 msgid "Pre-configured blocking rules for popular services. Click to add a template to your custom rules."
 msgstr "Unaprijed konfigurirana pravila blokiranja za popularne usluge. Kliknite za dodavanje predloška u vlastita pravila."
 
-#: admin/views/cookies.php:239
+#: admin/views/cookies.php:253
 msgid "Loading templates..."
 msgstr "Učitavanje predložaka..."
 
-#: admin/views/cookies.php:247
+#: admin/views/cookies.php:261
 msgid "Script Blocking — Custom Rules"
 msgstr "Blokiranje skripti — prilagođena pravila"
 
-#: admin/views/cookies.php:249
+#: admin/views/cookies.php:263
 msgid "Save Rules"
 msgstr "Spremi pravila"
 
-#: admin/views/cookies.php:254
+#: admin/views/cookies.php:268
 msgid "Add custom URL patterns to block. Each pattern is matched against script/iframe src, inline code, and enqueued handle names. The plugin already blocks 143+ known services automatically."
 msgstr "Dodajte prilagođene URL obrasce za blokiranje. Svaki obrazac uspoređuje se sa src atributom skripte/iframea, inline kodom i nazivima učitanih handleova. Plugin već automatski blokira više od 143 poznate usluge."
 
-#: admin/views/cookies.php:259
+#: admin/views/cookies.php:273
 msgid "URL Pattern"
 msgstr "URL obrazac"
 
 #. translators: Button to add a new custom script blocking rule
-#: admin/views/cookies.php:270
+#: admin/views/cookies.php:284
 msgid "+ Add Rule"
 msgstr "+ Dodaj pravilo"
 
-#: admin/views/cookies.php:278
+#: admin/views/cookies.php:292
 msgid "Cookie Table Shortcode"
 msgstr "Shortcode tablice kolačića"
 
-#: admin/views/cookies.php:281
+#: admin/views/cookies.php:295
 msgid "Use the following shortcode to display a table of all cookies on any page or post (e.g. your Cookie Policy page):"
 msgstr "Upotrijebite sljedeći shortcode za prikaz tablice svih kolačića na bilo kojoj stranici ili objavi (npr. na stranici Pravila o kolačićima):"
 
-#: admin/views/cookies.php:284 admin/views/cookies.php:332
+#: admin/views/cookies.php:298 admin/views/cookies.php:346
 msgid "Copy"
 msgstr "Kopiraj"
 
-#: admin/views/cookies.php:287
+#: admin/views/cookies.php:301
 msgid "Advanced options"
 msgstr "Napredne opcije"
 
-#: admin/views/cookies.php:289
+#: admin/views/cookies.php:303
 msgid "You can customize the shortcode with these attributes:"
 msgstr "Shortcode možete prilagoditi ovim atributima:"
 
-#: admin/views/cookies.php:293
+#: admin/views/cookies.php:307
 msgid "Attribute"
 msgstr "Atribut"
 
-#: admin/views/cookies.php:302
+#: admin/views/cookies.php:316
 msgid "Comma-separated list of columns. Available: <code>name</code>, <code>domain</code>, <code>duration</code>, <code>description</code>, <code>category</code>"
 msgstr "Popis stupaca odvojenih zarezima. Dostupno: <code>name</code>, <code>domain</code>, <code>duration</code>, <code>description</code>, <code>category</code>"
 
-#: admin/views/cookies.php:306
+#: admin/views/cookies.php:320
 msgid "(all)"
 msgstr "(sve)"
 
-#: admin/views/cookies.php:307
+#: admin/views/cookies.php:321
 msgid "Filter by category slug (e.g. <code>analytics</code>) or ID"
 msgstr "Filtriraj prema slugu kategorije (npr. <code>analytics</code>) ili ID-u"
 
-#: admin/views/cookies.php:311 includes/class-dsar-shortcode.php:2110
+#: admin/views/cookies.php:325 includes/class-dsar-shortcode.php:2110
 msgid "(none)"
 msgstr "(nijedno)"
 
-#: admin/views/cookies.php:312
+#: admin/views/cookies.php:326
 msgid "Optional heading text above the table"
 msgstr "Opcionalni tekst naslova iznad tablice"
 
-#: admin/views/cookies.php:316
+#: admin/views/cookies.php:330
 msgid "<strong>Example:</strong> <code>[faz_cookie_table columns=\"name,duration,description\" category=\"analytics\"]</code>"
 msgstr "<strong>Primjer:</strong> <code>[faz_cookie_table columns=\"name,duration,description\" category=\"analytics\"]</code>"
 
-#: admin/views/cookies.php:317
+#: admin/views/cookies.php:331
 msgid "The legacy shortcode <code>[cookie_audit]</code> is also supported for backward compatibility."
 msgstr "Naslijeđeni shortcode <code>[cookie_audit]</code> također je podržan radi kompatibilnosti unatrag."
 
-#: admin/views/cookies.php:326
+#: admin/views/cookies.php:340
 msgid "Cookie Policy Shortcode"
 msgstr "Shortcode pravila o kolačićima"
 
-#: admin/views/cookies.php:329
+#: admin/views/cookies.php:343
 msgid "Use the following shortcode to display a complete cookie policy page:"
 msgstr "Upotrijebite sljedeći shortcode za prikaz potpune stranice pravila o kolačićima:"
 
-#: admin/views/cookies.php:334
+#: admin/views/cookies.php:348
 msgid "Generates a complete cookie policy with sections: What Are Cookies, How We Use Cookies, Cookies We Use (table), How to Manage Cookies, and contact information. Customise with attributes: <code>site_name</code>, <code>contact</code>, <code>show_table</code>."
 msgstr "Generira potpunu stranicu pravila o kolačićima s odjeljcima: Što su kolačići, Kako koristimo kolačiće, Kolačići koje koristimo (tablica), Kako upravljati kolačićima i kontakt informacije. Prilagodite atributima: <code>site_name</code>, <code>contact</code>, <code>show_table</code>."
 
@@ -8180,24 +8314,28 @@ msgstr "Prikaži više"
 msgid "Show less"
 msgstr "Prikaži manje"
 
-#: frontend/modules/shortcodes/class-shortcodes.php:684
+#: frontend/modules/shortcodes/class-shortcodes.php:682
+msgid "Type"
+msgstr "Vrsta"
+
+#: frontend/modules/shortcodes/class-shortcodes.php:698
 msgid "Data transfer"
 msgstr "Prijenos podataka"
 
-#: frontend/modules/shortcodes/class-shortcodes.php:697
+#: frontend/modules/shortcodes/class-shortcodes.php:711
 msgid "Privacy policy"
 msgstr ""
 
-#: frontend/modules/shortcodes/class-shortcodes.php:1130
+#: frontend/modules/shortcodes/class-shortcodes.php:1166
 #: includes/class-cookie-table-shortcode.php:237
 msgid "This cookie may transfer personal data to:"
 msgstr "Ovaj kolačić može prenijeti osobne podatke u:"
 
-#: frontend/modules/shortcodes/class-shortcodes.php:1145
+#: frontend/modules/shortcodes/class-shortcodes.php:1181
 msgid "This cookie may transfer personal data to a country without an EU adequacy decision."
 msgstr "Ovaj kolačić može prenijeti osobne podatke u zemlju bez odluke EU-a o primjerenosti."
 
-#: frontend/modules/shortcodes/class-shortcodes.php:1146
+#: frontend/modules/shortcodes/class-shortcodes.php:1182
 #: includes/class-cookie-table-shortcode.php:241
 msgid "This cookie may transfer personal data to another country."
 msgstr "Ovaj kolačić može prenijeti osobne podatke u drugu državu."
