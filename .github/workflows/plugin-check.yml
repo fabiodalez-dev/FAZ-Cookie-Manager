@@ -60,6 +60,10 @@ jobs:
             "port": 8880,
             "testsPort": 8881,
             "testsEnvironment": false,
+            "config": {
+              "WP_MEMORY_LIMIT": "1G",
+              "WP_MAX_MEMORY_LIMIT": "1G"
+            },
             "mappings": {
               "wp-content/plugins/faz-cookie-manager": "/tmp/faz-cookie-manager",
               "faz-plugin-check-results": "/tmp/faz-plugin-check-results"
@@ -93,5 +97,13 @@ jobs:
           # Plugin Check can print ERROR findings and still exit 0. Write a
           # machine-readable result through a separate bind mount, then
           # independently reject errors, empty output or malformed results.
-          wp-env run cli sh -c 'wp plugin check faz-cookie-manager --categories=plugin_repo --format=strict-json --fields=file,line,column,type,code,message > /var/www/html/faz-plugin-check-results/results.json'
+          #
+          # 1 GiB for this one command. Plugin Check holds the PHPCS token
+          # stream of every file it sniffs, and at the 256 MiB the container
+          # gives PHP it died with "Allowed memory size of 268435456 bytes
+          # exhausted" as soon as the plugin grew a little: a red check that
+          # says nothing about the plugin. In this image `wp` is the phar
+          # itself, so PHP is invoked on it directly to pass the limit; the
+          # two constants in .wp-env.json let WordPress raise it as far.
+          wp-env run cli sh -c 'php -d memory_limit=1G "$(command -v wp)" plugin check faz-cookie-manager --categories=plugin_repo --format=strict-json --fields=file,line,column,type,code,message > /var/www/html/faz-plugin-check-results/results.json'
           python3 scripts/check-plugin-check.py /tmp/faz-plugin-check-results/results.json
