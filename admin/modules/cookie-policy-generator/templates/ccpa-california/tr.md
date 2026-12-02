@@ -36,8 +36,8 @@ CCPA § 1798.140(v) kapsamında tanımlanan şu Kişisel Bilgi kategorilerini to
 - Siteyle etkileşimleri denetlemek
 - Kişisel Bilgilerin kısa süreli, geçici kullanımı
 - Hizmetimizin kalite ve güvenliğini sürdürmek ve iyileştirmek
-- Onayınızla analitik yürütmek
-- **Yalnızca katılım onayınızla** reklamları kişiselleştirmek
+- Analitik yürütmek — varsayılan olarak etkindir; çekildiğinizde veya tarayıcınız bir Global Privacy Control sinyali gönderdiğinde durur
+- Reklamları kişiselleştirmek — varsayılan olarak etkindir; **çekildiğinizde** veya tarayıcınız bir Global Privacy Control sinyali gönderdiğinde durur
 
 ## Kullanılan çerezler
 
@@ -49,7 +49,7 @@ CCPA § 1798.140(v) kapsamında tanımlanan şu Kişisel Bilgi kategorilerini to
 
 {{THIRD_PARTY_SERVICES}}
 
-Katılım onayı vermediğiniz sürece, bağlamlar arası davranışsal reklamcılık amacıyla **Kişisel Bilgileri satmayız veya paylaşmayız**. Dilediğiniz zaman çekilmek için web sitesinin alt bilgisindeki "Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum" bağlantısına tıklayın.
+Bağlamlar arası davranışsal reklamcılık amacıyla **Kişisel Bilgilerinizi satabilir veya paylaşabiliriz**. Bu satış veya paylaşım, siz **çekilmediğiniz** sürece etkin kalır. Dilediğiniz zaman çekilmek için çerez bildirimindeki "Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum" seçeneğini kullanın; bildirimi çerez ayarları simgesinden yeniden açabilirsiniz. Çekildiğinizde, Kişisel Bilgileriniz bu amaçlarla satılmaz veya paylaşılmaz. 16 yaşın altında olduğunu bildiğimiz tüketicilerin Kişisel Bilgilerini, olumlu katılım onayları olmadan satmayız veya paylaşmayız (13 yaş altı çocuklar için ebeveyn onayı gerekir; Cal. Civ. Code § 1798.120(c)).
 
 ## Saklama
 

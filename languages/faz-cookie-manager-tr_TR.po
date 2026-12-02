@@ -3038,8 +3038,8 @@ msgstr ""
 "- Siteyle etkileşimleri denetlemek\n"
 "- Kişisel Bilgilerin kısa süreli, geçici kullanımı\n"
 "- Hizmetimizin kalite ve güvenliğini sürdürmek ve iyileştirmek\n"
-"- Onayınızla analitik yürütmek\n"
-"- **Yalnızca katılım onayınızla** reklamları kişiselleştirmek"
+"- Analitik yürütmek — varsayılan olarak etkindir; çekildiğinizde veya tarayıcınız bir Global Privacy Control sinyali gönderdiğinde durur\n"
+"- Reklamları kişiselleştirmek — varsayılan olarak etkindir; **çekildiğinizde** veya tarayıcınız bir Global Privacy Control sinyali gönderdiğinde durur"
 
 #: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:173
 msgctxt "Cookie policy template: ccpa-california / section-5"
@@ -3069,7 +3069,7 @@ msgstr ""
 "\n"
 "{{THIRD_PARTY_SERVICES}}\n"
 "\n"
-"Katılım onayı vermediğiniz sürece, bağlamlar arası davranışsal reklamcılık amacıyla **Kişisel Bilgileri satmayız veya paylaşmayız**. Dilediğiniz zaman çekilmek için web sitesinin alt bilgisindeki \"Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum\" bağlantısına tıklayın."
+"Bağlamlar arası davranışsal reklamcılık amacıyla **Kişisel Bilgilerinizi satabilir veya paylaşabiliriz**. Bu satış veya paylaşım, siz **çekilmediğiniz** sürece etkin kalır. Dilediğiniz zaman çekilmek için çerez bildirimindeki \"Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum\" seçeneğini kullanın; bildirimi çerez ayarları simgesinden yeniden açabilirsiniz. Çekildiğinizde, Kişisel Bilgileriniz bu amaçlarla satılmaz veya paylaşılmaz. 16 yaşın altında olduğunu bildiğimiz tüketicilerin Kişisel Bilgilerini, olumlu katılım onayları olmadan satmayız veya paylaşmayız (13 yaş altı çocuklar için ebeveyn onayı gerekir; Cal. Civ. Code § 1798.120(c))."
 
 #: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:191
 msgctxt "Cookie policy template: ccpa-california / section-7"
