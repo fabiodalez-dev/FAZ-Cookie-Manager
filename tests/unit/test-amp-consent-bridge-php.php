@@ -620,9 +620,10 @@ namespace {
 	// ── AMP and the classic page must agree on the scope fingerprint ────────
 	// resolve_context() folded any non-ccpa law to "gdpr" while class-frontend
 	// hashes $banner->get_law() verbatim. The banner UI offers "gdpr_ccpa" and
-	// the setup wizard writes "both"/"popia", so on those the two fingerprints
-	// diverged and each surface permanently rejected the other's cookie.
-	foreach ( array( 'gdpr', 'ccpa', 'gdpr_ccpa', 'both', 'popia' ) as $raw_law ) {
+	// the setup wizard writes "both"/"popia"/"kvkk", so on those the two
+	// fingerprints diverged and each surface permanently rejected the other's
+	// cookie.
+	foreach ( array( 'gdpr', 'ccpa', 'gdpr_ccpa', 'both', 'popia', 'kvkk' ) as $raw_law ) {
 		$classic_fp = substr( wp_hash( 'main-banner|' . $raw_law, 'auth' ), 0, 32 );
 		$amp_context = array(
 			'slug'              => 'main-banner',
@@ -645,6 +646,27 @@ namespace {
 			"an AMP cookie written under '{$raw_law}' is readable back under the same scope"
 		);
 	}
+
+	// The loop above builds the context it writes with, so a bug inside
+	// resolve_context() that folded "kvkk" into "gdpr" would still pass. Drive
+	// the real update/check path with the banner's own law and compare the
+	// fingerprint the bridge writes with the one the classic page hashes.
+	$GLOBALS['faz_test_cookie'] = '';
+	unset( $_COOKIE['fazcookie-consent'] );
+	$banner->law        = 'kvkk';
+	$banner->properties = null;
+	$kvkk_update        = $bridge->handle_update( new Faz_AMP_Test_Request(
+		$base + array( 'consentStateValue' => 'accepted', 'purposeConsents' => array( 'analytics' => 1 ) ),
+		'/faz/v1/amp-consent/update'
+	) );
+	amp_ok( ! is_wp_error( $kvkk_update ), 'an update under a KVKK banner is accepted' );
+	amp_ok(
+		false !== strpos( $GLOBALS['faz_test_cookie'] . ',', '__scope.fp:' . faz_scope_fingerprint( 'main-banner', 'kvkk' ) . ',' ),
+		'the bridge writes the classic fingerprint for the banner\'s KVKK law'
+	);
+	$kvkk_check = $bridge->handle_check( new Faz_AMP_Test_Request( $base + array( 'consentStateValue' => 'accepted' ) ) );
+	amp_same( $kvkk_check->get_data()['consentStateValue'], 'accepted', 'a KVKK cookie written by handle_update() is accepted by handle_check()' );
+	$banner->law = 'gdpr';
 
 	// ── One scope predicate, strict on AMP ──────────────────────────────────
 	// The classic blocker and this bridge now share faz_consent_cookie_scope_changed();

@@ -125,6 +125,22 @@ if ( ! function_exists( '_x' ) ) {
 		if ( empty( $GLOBALS['faz_test_state']['translate'] ) ) {
 			return (string) $text;
 		}
+		// A partially translated catalogue, which is what a language pack
+		// usually is: only the contexts ending in one of these suffixes come
+		// back translated, every other one returns its msgid.
+		$only = $GLOBALS['faz_test_state']['translate_only'] ?? null;
+		if ( is_array( $only ) ) {
+			$hit = false;
+			foreach ( $only as $suffix ) {
+				if ( substr( (string) $context, -strlen( $suffix ) ) === $suffix ) {
+					$hit = true;
+					break;
+				}
+			}
+			if ( ! $hit ) {
+				return (string) $text;
+			}
+		}
 		return rtrim( (string) $text ) . "\n\n_(translated fixture section)_";
 	}
 }
@@ -1138,8 +1154,10 @@ if ( ! $faz_update_mode ) {
 				false !== strpos( $plain, 'privacy@example.test' ),
 				"$jurisdiction/$language: the unencoded policy prints the privacy contact, so its absence below is meaningful"
 			);
-			if ( 'ccpa-california' !== $jurisdiction ) {
-				// The CCPA templates do not print a DPO; every other one does.
+			if ( ! in_array( $jurisdiction, array( 'ccpa-california', 'turkey-kvkk' ), true ) ) {
+				// The CCPA templates do not print a DPO, and the KVKK notice
+				// prints only the controller's contact (KVKK has no DPO
+				// institution); every other jurisdiction does.
 				assert_true(
 					false !== strpos( $plain, 'dpo@example.test' ),
 					"$jurisdiction/$language: the unencoded policy prints the DPO address, so its absence below is meaningful"
@@ -1167,6 +1185,102 @@ if ( ! $faz_update_mode ) {
 		assert_true( false !== strpos( $text, $email ), 'Markdown-sensitive email characters remain readable verbatim' );
 		assert_true( false === strpos( $encoded, esc_html( $email ) ), 'Markdown-sensitive addresses are also encoded' );
 	}
+}
+
+// ---------------------------------------------------------------------------
+// A jurisdiction that bundles fewer scaffolds than Generator::LANGUAGES
+// (turkey-kvkk ships en and tr only) renders the English scaffold for every
+// other site language. Three things can then happen to it, and each one must
+// leave ONE language on the page:
+//
+//   - no translation installed: the English text, with the date line, the
+//     cookie table, the disclaimer and <article lang> in English too;
+//   - a complete translation: the translated text, with everything around it
+//     in the site language;
+//   - a PARTIAL translation, which is what a language pack normally is: the
+//     English text, untouched. Merging the translated sections into a scaffold
+//     written in another language is the mixed policy the fallback exists to
+//     prevent, and it would also move the page chrome to the site language
+//     around a body that is still mostly English.
+//
+// Section-by-section merging stays safe for a scaffold in the site's own
+// language, where an untranslated section falls back to reviewed text in that
+// same language; only the borrowed scaffold needs all-or-nothing.
+if ( ! $faz_update_mode ) {
+	echo "\n-- language fallback of a jurisdiction without a scaffold for the site language --\n";
+	$faz_fallback_render = static function ( $jurisdiction, $locale, $translate, $only = null ) {
+		$GLOBALS['faz_test_state']['options']        = array(
+			'faz_cookie_policy_data' => faz_fx_company() + array( 'jurisdiction' => $jurisdiction, 'language' => 'it' ),
+		);
+		$GLOBALS['faz_test_state']['locale']         = $locale;
+		$GLOBALS['faz_test_state']['locale_stack']   = array();
+		$GLOBALS['faz_test_state']['translate']      = $translate;
+		$GLOBALS['faz_test_state']['translate_only'] = $only;
+		$GLOBALS['faz_test_state']['is_admin_user']  = false;
+		$GLOBALS['wpdb']->rows           = faz_fx_cookie_rows();
+		$GLOBALS['wpdb']->tables_present = true;
+		faz_reset_renderer_statics();
+		$html = Renderer::render( array( 'lang' => 'it' ) );
+		$GLOBALS['faz_test_state']['translate']      = false;
+		$GLOBALS['faz_test_state']['translate_only'] = null;
+		return $html;
+	};
+	$faz_it_disclaimer = 'Questa cookie policy è stata generata';
+	$faz_en_disclaimer = 'This cookie policy was generated';
+	$faz_marker        = '(translated fixture section)';
+	$faz_two_sections  = array( '/ section-4', '/ section-7' );
+
+	// Each scenario gets its own it_* locale: the catalogue is memoised per
+	// locale for the whole request (see the gdpr-gettext-merge fixture).
+	$faz_plain = $faz_fallback_render( 'turkey-kvkk', 'it_IT', false );
+	assert_true(
+		false !== strpos( $faz_plain, 'Identity of the data controller' ) && false === strpos( $faz_plain, $faz_marker ),
+		'turkey-kvkk/it, no translation: the English scaffold is rendered'
+	);
+	assert_true(
+		false !== strpos( $faz_plain, ' lang="en"' ) && false === strpos( $faz_plain, ' lang="it"' ),
+		'turkey-kvkk/it, no translation: <article lang> names the language of the text (en)'
+	);
+	assert_true(
+		false !== strpos( $faz_plain, $faz_en_disclaimer ) && false === strpos( $faz_plain, $faz_it_disclaimer ),
+		'turkey-kvkk/it, no translation: the disclaimer is in English like the body'
+	);
+
+	$faz_full = $faz_fallback_render( 'turkey-kvkk', 'it_SM', true );
+	assert_true(
+		13 === substr_count( $faz_full, $faz_marker ),
+		'turkey-kvkk/it, complete translation: all 13 sections come from gettext although no it.md is bundled'
+	);
+	assert_true(
+		false !== strpos( $faz_full, ' lang="it"' ) && false !== strpos( $faz_full, $faz_it_disclaimer ),
+		'turkey-kvkk/it, complete translation: <article lang> and the disclaimer follow the site language'
+	);
+
+	$faz_partial = $faz_fallback_render( 'turkey-kvkk', 'it_CH', true, $faz_two_sections );
+	assert_true(
+		false === strpos( $faz_partial, $faz_marker ),
+		'turkey-kvkk/it, 2 of 13 sections translated: no translated section is merged into the English scaffold'
+	);
+	assert_true(
+		false !== strpos( $faz_partial, ' lang="en"' ) && false === strpos( $faz_partial, ' lang="it"' ),
+		'turkey-kvkk/it, 2 of 13 sections translated: <article lang> stays en, the language of the text'
+	);
+	assert_true(
+		false !== strpos( $faz_partial, $faz_en_disclaimer ) && false === strpos( $faz_partial, $faz_it_disclaimer ),
+		'turkey-kvkk/it, 2 of 13 sections translated: the disclaimer stays in English like the body'
+	);
+	assert_true(
+		'' !== $hash_of( $faz_plain ) && $hash_of( $faz_partial ) === $hash_of( $faz_plain ),
+		'turkey-kvkk/it: a partial translation leaves the policy version where the untranslated render put it'
+	);
+
+	// The same partial catalogue on a scaffold in the site's own language keeps
+	// merging section by section, as it always has.
+	$faz_native_partial = $faz_fallback_render( 'gdpr-strict', 'it_VA', true, $faz_two_sections );
+	assert_true(
+		2 === substr_count( $faz_native_partial, $faz_marker ) && false !== strpos( $faz_native_partial, ' lang="it"' ),
+		'gdpr-strict/it, 2 sections translated: a scaffold in the site language still merges them one by one'
+	);
 }
 
 // ---------------------------------------------------------------------------

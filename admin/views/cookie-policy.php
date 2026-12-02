@@ -34,6 +34,9 @@ $faz_cp_bundled_language_names = array(
 	'pt-BR' => __( 'Portuguese (Brazil)', 'faz-cookie-manager' ),
 	'bg'    => __( 'Bulgarian', 'faz-cookie-manager' ),
 	'cs'    => __( 'Czech', 'faz-cookie-manager' ),
+	'nl'    => __( 'Dutch', 'faz-cookie-manager' ),
+	'hr'    => __( 'Croatian', 'faz-cookie-manager' ),
+	'tr'    => __( 'Turkish', 'faz-cookie-manager' ),
 );
 ?>
 <div id="faz-cookie-policy-app"
@@ -132,6 +135,11 @@ $faz_cp_bundled_language_names = array(
 					<label for="cp-company-registry"><?php esc_html_e( 'Registry / VAT / CNPJ (optional)', 'faz-cookie-manager' ); ?></label>
 					<input type="text" id="cp-company-registry" name="company.registry" class="faz-input">
 				</div>
+				<div class="faz-form-group">
+					<label for="cp-company-representative"><?php esc_html_e( 'Data controller representative (optional)', 'faz-cookie-manager' ); ?></label>
+					<input type="text" id="cp-company-representative" name="company.representative" class="faz-input">
+					<div class="faz-help"><?php esc_html_e( 'Under KVKK (Türkiye), if applicable — particularly for controllers established outside Türkiye — enter the representative\'s name and contact details.', 'faz-cookie-manager' ); ?></div>
+				</div>
 			</div>
 		</div>
 
@@ -166,9 +174,11 @@ $faz_cp_bundled_language_names = array(
 						<option value="ccpa-california"><?php esc_html_e( 'CCPA / CPRA (California, USA)', 'faz-cookie-manager' ); ?></option>
 						<option value="lgpd-brazil"><?php esc_html_e( 'LGPD (Brazil)', 'faz-cookie-manager' ); ?></option>
 						<option value="popia-southafrica"><?php esc_html_e( 'POPIA (South Africa)', 'faz-cookie-manager' ); ?></option>
+						<option value="turkey-kvkk"><?php esc_html_e( 'KVKK (Türkiye)', 'faz-cookie-manager' ); ?></option>
 					</select>
 					<div class="faz-help"><?php esc_html_e( 'Override per shortcode call with [faz_cookie_policy_complete jurisdiction="..."].', 'faz-cookie-manager' ); ?></div>
 					<p id="cp-ccpa-methods-summary" class="faz-help" hidden><?php esc_html_e( 'For CCPA, review the rights section in Policy text below and configure the request methods your business provides. The default email-only wording does not fit every business.', 'faz-cookie-manager' ); ?></p>
+					<p id="cp-kvkk-summary" class="faz-help" hidden><?php esc_html_e( 'For KVKK (Law 6698, m.10), the aydınlatma must name the data controller, its address and a contact email before any cookie data is processed. Fill in the company name, postal address and privacy contact email above; the policy will not publish until they are set.', 'faz-cookie-manager' ); ?></p>
 				</div>
 			</div>
 		</div>
@@ -232,6 +242,7 @@ $faz_cp_bundled_language_names = array(
 								<option value="ccpa-california"><?php esc_html_e( 'CCPA / CPRA (California, USA)', 'faz-cookie-manager' ); ?></option>
 								<option value="lgpd-brazil"><?php esc_html_e( 'LGPD (Brazil)', 'faz-cookie-manager' ); ?></option>
 								<option value="popia-southafrica"><?php esc_html_e( 'POPIA (South Africa)', 'faz-cookie-manager' ); ?></option>
+								<option value="turkey-kvkk"><?php esc_html_e( 'KVKK (Türkiye)', 'faz-cookie-manager' ); ?></option>
 							</select>
 						</div>
 						<div class="faz-form-group" style="margin:0;">

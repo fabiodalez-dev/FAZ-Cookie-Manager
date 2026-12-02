@@ -29,7 +29,7 @@
  *   - no `****` survives anywhere;
  *   - every line the stripper changed is a whole sentence, never one that
  *     starts in lower case, on `Civ.`, `UE ` or a closing bracket;
- *   - in all 40 scaffolds the opening sentence stays whole, names the
+ *   - in every shipped scaffold the opening sentence stays whole, names the
  *     controller with the formula of its language and cites its law;
  *   - the neighbours of a dropped sentence stay byte for byte.
  *
@@ -166,12 +166,14 @@ $evs_formula = array(
 	'cs'    => 'provozovatel tohoto webu',
 	'hr'    => 'voditelj ove web stranice',
 	'bg'    => 'операторът на този уебсайт',
+	'tr'    => 'bu web sitesinin işletmecisi',
 );
 $evs_law = array(
 	'gdpr-strict'       => '2016/679',
 	'ccpa-california'   => 'CCPA',
 	'lgpd-brazil'       => 'LGPD',
 	'popia-southafrica' => 'POPIA',
+	'turkey-kvkk'       => 'KVKK',
 );
 $openings = 0;
 foreach ( $templates as $file ) {
@@ -197,7 +199,7 @@ foreach ( $templates as $file ) {
 	evs_check( $ok, "{$name}: with no name saved the opening stays whole, names the controller neutrally and cites " . $evs_law[ $jur ], $expected );
 	$openings += $ok ? 1 : 0;
 }
-evs_check( 40 === $openings, "all 40 openings survive an empty controller name ({$openings})" );
+evs_check( count( $templates ) === $openings, 'all ' . count( $templates ) . " openings survive an empty controller name ({$openings})" );
 
 // Grammar the substitution alone would get wrong: the Czech `jak společnost
 // provozovatel` and the Portuguese `como a o responsável`.

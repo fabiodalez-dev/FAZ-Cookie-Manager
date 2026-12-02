@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.26.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-21T09:44:56+00:00\n"
+"POT-Creation-Date: 2026-11-30T09:07:14+00:00\n"
 "PO-Revision-Date: 2026-07-31 20:48+0200\n"
 "Last-Translator: Fabio D'Alessandro\n"
 "Language-Team: Italian\n"
@@ -140,13 +140,13 @@ msgid "Cookie Name"
 msgstr "Nome cookie"
 
 #: admin/class-admin.php:624
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:735
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:738
 #: admin/views/cookies.php:176 includes/class-cookie-table-shortcode.php:302
 msgid "Domain"
 msgstr "Dominio"
 
 #: admin/class-admin.php:625
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:736
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:739
 #: admin/views/cookies.php:177
 #: frontend/modules/shortcodes/class-shortcodes.php:285
 #: includes/class-cookie-table-shortcode.php:303
@@ -158,7 +158,7 @@ msgid "e.g. 1 year"
 msgstr "es. 1 anno"
 
 #: admin/class-admin.php:627
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:737
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:740
 #: admin/views/banner.php:1024 admin/views/banner.php:1072
 #: admin/views/cookies.php:66 admin/views/cookies.php:178
 #: admin/views/cookies.php:295
@@ -1215,7 +1215,7 @@ msgstr "Salvataggio della selezione non riuscito."
 msgid "Scanning cookie inventory…"
 msgstr "Scansione inventario cookie in corso…"
 
-#: admin/class-admin.php:987 admin/views/cookie-policy.php:201
+#: admin/class-admin.php:987 admin/views/cookie-policy.php:206
 #: admin/views/gvl.php:52
 msgid "Loading saved selection…"
 msgstr "Caricamento selezione salvata…"
@@ -1406,8 +1406,8 @@ msgid "Setup complete. Your cookie banner is ready."
 msgstr "Configurazione completata. Il banner cookie è pronto."
 
 #: admin/class-admin.php:1049
-#: admin/modules/settings/includes/class-onboarding.php:275
-#: admin/modules/settings/includes/class-onboarding.php:444
+#: admin/modules/settings/includes/class-onboarding.php:296
+#: admin/modules/settings/includes/class-onboarding.php:465
 msgid "Setup could not be saved. Please try again."
 msgstr "Impossibile salvare la configurazione. Riprova."
 
@@ -2239,7 +2239,7 @@ msgid "Review now"
 msgstr "Rivedi ora"
 
 #: admin/class-admin.php:2387 admin/views/settings.php:535
-#: admin/views/setup.php:201
+#: admin/views/setup.php:209
 msgid "IAB TCF"
 msgstr "IAB TCF"
 
@@ -2367,27 +2367,27 @@ msgstr "%d interazioni di consenso negli ultimi 30 giorni."
 msgid "View details"
 msgstr "Visualizza dettagli"
 
-#: admin/class-admin.php:3042 admin/views/cookie-policy.php:113
+#: admin/class-admin.php:3042 admin/views/cookie-policy.php:116
 msgid "Legal entity name"
 msgstr "Nome dell'entità legale"
 
-#: admin/class-admin.php:3043 admin/views/cookie-policy.php:121
+#: admin/class-admin.php:3043 admin/views/cookie-policy.php:124
 msgid "Privacy contact email"
 msgstr "Email contatto privacy"
 
-#: admin/class-admin.php:3044 admin/views/cookie-policy.php:117
+#: admin/class-admin.php:3044 admin/views/cookie-policy.php:120
 msgid "Postal address"
 msgstr "Indirizzo postale"
 
-#: admin/class-admin.php:3045 admin/views/cookie-policy.php:145
+#: admin/class-admin.php:3045 admin/views/cookie-policy.php:148
 msgid "DPO / Encarregado / Information Officer name"
 msgstr "DPO / Encarregado / nome dell'Information Officer"
 
-#: admin/class-admin.php:3046 admin/views/cookie-policy.php:149
+#: admin/class-admin.php:3046 admin/views/cookie-policy.php:152
 msgid "DPO / Encarregado / Information Officer email"
 msgstr "DPO / Encarregado / email dell'Information Officer"
 
-#: admin/class-admin.php:3047 admin/views/cookie-policy.php:299
+#: admin/class-admin.php:3047 admin/views/cookie-policy.php:305
 msgid "Separate Privacy Policy URL (required for POPIA)"
 msgstr "URL della Privacy Policy separata (obbligatorio per il POPIA)"
 
@@ -2649,110 +2649,126 @@ msgstr "Non esiste un modello di policy per quella giurisdizione e lingua."
 msgid "Complete all fields required for the selected jurisdiction before saving or previewing the Cookie Policy."
 msgstr "Compila tutti i campi richiesti dalla giurisdizione selezionata prima di salvare o di visualizzare l'anteprima della Cookie Policy."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:734
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:737
 #: admin/views/system-status.php:496
 #: frontend/modules/shortcodes/class-shortcodes.php:283
 #: includes/class-cookie-table-shortcode.php:301
 msgid "Cookie"
 msgstr "Cookie"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:738
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:741
 msgid "cookies"
 msgstr "cookie"
 
 #. translators: %s: recipient country name.
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:740
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:743
 #, php-format
 msgid "Transfers personal data to: %s"
 msgstr "Trasferisce dati personali verso: %s"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:742
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:745
 #: frontend/modules/shortcodes/class-shortcodes.php:1184
 #: includes/class-cookie-table-shortcode.php:270
 msgid "Read the provider's privacy policy"
 msgstr "Leggi la privacy policy del fornitore"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1178
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1181
 msgid "International data transfers"
 msgstr "Trasferimenti internazionali di dati"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1180
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1183
 msgid "Recipient country:"
 msgstr "Paese destinatario:"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1182
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1185
 #: frontend/modules/shortcodes/class-shortcodes.php:1151
 #: includes/class-cookie-table-shortcode.php:246
 msgid "Safeguard:"
 msgstr "Garanzia:"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1226
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1229
 msgid "Some cookies listed above may transfer your personal data to a country outside the EU/EEA that does not have an EU adequacy decision. Under Articles 44 to 49 of the GDPR, such transfers require a valid transfer mechanism (for example an adequacy decision, Standard Contractual Clauses, or your explicit and informed consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Alcuni cookie elencati sopra potrebbero trasferire i tuoi dati personali verso un Paese al di fuori dell’UE/SEE che non dispone di una decisione di adeguatezza dell’UE. Ai sensi degli articoli da 44 a 49 del GDPR, tali trasferimenti richiedono un meccanismo di trasferimento valido (ad esempio una decisione di adeguatezza, le Clausole Contrattuali Standard o il tuo consenso esplicito e informato). Il Paese destinatario e la garanzia descritta dal gestore di questo sito sono indicati di seguito, così da consentirti una scelta consapevole."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1228
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1231
 msgid "Some cookies listed above may transfer your personal data outside Brazil. Under Articles 33 to 36 of the LGPD, such transfers require a valid transfer mechanism (for example a destination country recognised by the ANPD as providing an adequate level of protection, standard contractual clauses approved by the ANPD, or your specific and highlighted consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Alcuni dei cookie elencati sopra possono trasferire i tuoi dati personali al di fuori del Brasile. Ai sensi degli articoli da 33 a 36 della LGPD, questi trasferimenti richiedono un meccanismo di trasferimento valido (ad esempio un Paese di destinazione riconosciuto dall'ANPD come in grado di garantire un livello di protezione adeguato, clausole contrattuali tipo approvate dall'ANPD, oppure il tuo consenso specifico ed evidenziato). Il Paese destinatario e la garanzia descritta dal gestore di questo sito sono indicati di seguito, così che tu possa fare una scelta informata."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1230
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1233
 msgid "Some cookies listed above may transfer your personal information outside South Africa. Under section 72 of POPIA, such transfers require a valid ground (for example a recipient bound by a law, binding corporate rules or a binding agreement that provides a substantially similar level of protection, or your consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Alcuni dei cookie elencati sopra possono trasferire le tue informazioni personali al di fuori del Sudafrica. Ai sensi della sezione 72 del POPIA, questi trasferimenti richiedono una base valida (ad esempio un destinatario vincolato da una legge, da norme vincolanti d'impresa o da un accordo vincolante che garantisca un livello di protezione sostanzialmente equivalente, oppure il tuo consenso). Il Paese destinatario e la garanzia descritta dal gestore di questo sito sono indicati di seguito, così che tu possa fare una scelta informata."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1232
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1235
+msgid "Some cookies listed above may transfer your personal data outside Türkiye. Under Article 9 of the KVKK (Law 6698, as amended in 2024), such transfers rest on an adequacy decision of the Board (Article 9(1)-(2)); on one of the appropriate safeguards in Article 9(4) — the Standard Contracts announced by the Board and notified within five business days (Article 9(4)(c) and 9(5)), binding corporate rules approved by the Board (Article 9(4)(b)), or a written undertaking authorised by the Board (Article 9(4)(ç)); or, only for occasional transfers and after you have been informed of the possible risks, on your explicit consent (Article 9(6)(a)). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1237
 msgid "Some cookies listed above may transfer your personal information to a country other than the one you are browsing from. The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice."
 msgstr "Alcuni dei cookie elencati sopra possono trasferire le tue informazioni personali in un Paese diverso da quello da cui stai navigando. Il Paese destinatario e la garanzia descritta dal gestore di questo sito sono indicati di seguito, così che tu possa fare una scelta informata."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1253
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1258
 msgid "Transfers personal data outside the EU/EEA"
 msgstr "Trasferisce dati personali al di fuori dell’UE/SEE"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1254
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1259
 msgid "transfers personal data outside the EU/EEA"
 msgstr "trasferisce dati personali al di fuori dell’UE/SEE"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1257
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1262
 msgid "Transfers personal data outside Brazil"
 msgstr "Trasferisce dati personali al di fuori del Brasile"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1258
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1263
 msgid "transfers personal data outside Brazil"
 msgstr "trasferisce dati personali al di fuori del Brasile"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1261
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1266
 msgid "Transfers personal information outside South Africa"
 msgstr "Trasferisce informazioni personali al di fuori del Sudafrica"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1262
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1267
 msgid "transfers personal information outside South Africa"
 msgstr "trasferisce informazioni personali al di fuori del Sudafrica"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1265
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1270
+#, fuzzy
+#| msgid "Transfers personal data outside Brazil"
+msgid "Transfers personal data outside Türkiye"
+msgstr "Trasferisce dati personali al di fuori del Brasile"
+
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1271
+#, fuzzy
+#| msgid "transfers personal data outside Brazil"
+msgid "transfers personal data outside Türkiye"
+msgstr "trasferisce dati personali al di fuori del Brasile"
+
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1274
 msgid "Transfers personal data to another country"
 msgstr "Trasferisce dati personali in un altro Paese"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1266
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1275
 msgid "transfers personal data to another country"
 msgstr "trasferisce dati personali in un altro Paese"
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1771
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1780
 msgid "None declared."
 msgstr "Nessuno dichiarato."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1786
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1795
 msgid "No cookies declared."
 msgstr "Nessun cookie dichiarato."
 
 #. translators: 1: jurisdiction, 2: lang
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1896
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1906
 #, php-format
 msgid "FAZ Cookie Policy: no template scaffold found for jurisdiction \"%1$s\" and language \"%2$s\". Configure the generator under FAZ Cookie Manager → Cookie Policy."
 msgstr "FAZ Cookie Policy: nessun modello trovato per la giurisdizione \"%1$s\" e la lingua \"%2$s\". Configura il generatore in FAZ Cookie Manager → Cookie Policy."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1920
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1930
 msgid "FAZ Cookie Policy: visitors see this policy, but the company name or contact email it requires is missing. Fill them in in the Cookie Policy settings."
 msgstr "FAZ Cookie Policy: i visitatori vedono questa informativa, ma manca il nome dell'azienda o l'email di contatto richiesti. Compilali nelle impostazioni dell'Informativa cookie."
 
-#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1921
+#: admin/modules/cookie-policy-generator/includes/class-renderer.php:1931
 msgid "FAZ Cookie Policy: complete the fields required for the selected jurisdiction before publishing this policy."
 msgstr "FAZ Cookie Policy: compila i campi richiesti dalla giurisdizione selezionata prima di pubblicare questa policy."
 
@@ -3482,6 +3498,179 @@ msgstr ""
 "\n"
 "Per qualsiasi domanda su questa Cookie Policy, contattaci all’indirizzo **{{COMPANY_EMAIL}}**."
 
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:450
+msgctxt "Cookie policy template: turkey-kvkk / introduction"
+msgid ""
+"# Cookie Notice (KVKK — Türkiye)\n"
+"\n"
+"**Last updated:** {{LAST_UPDATED_DATE}}\n"
+"\n"
+"This Cookie Notice has been prepared by **{{COMPANY_NAME}}** (\"we\", \"us\", the \"data controller\") as data controller, under Article 10 of Türkiye's Personal Data Protection Law No. 6698 (\"KVKK\" or the \"Law\") and the Communiqué on the Procedures and Principles Applicable to the Fulfilment of the Obligation to Inform (Serie No: 2018/10), with respect to the personal data obtained automatically through the cookies used on our website. This notice only fulfils the controller's obligation to inform under Article 10 of the Law; it does **not** ask you for any approval or explicit consent. Your explicit consent for cookies is collected separately, through the cookie banner, by a distinct declaration of will; you are not required to approve this text."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:459
+#, fuzzy
+msgctxt "Cookie policy template: turkey-kvkk / section-1"
+msgid ""
+"## 1. Identity of the data controller\n"
+"\n"
+"- **Data controller:** {{COMPANY_NAME}}\n"
+"- **Data controller representative:** {{COMPANY_REPRESENTATIVE}}\n"
+"- **Address:** {{COMPANY_ADDRESS}}\n"
+"- **Email / application address:** {{COMPANY_EMAIL}}\n"
+"- **Registry / Tax ID:** {{COMPANY_REGISTRY}}"
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:469
+msgctxt "Cookie policy template: turkey-kvkk / section-2"
+msgid ""
+"## 2. Purposes and legal basis of processing\n"
+"\n"
+"Personal data obtained through the cookies and similar technologies (pixel tags, gifs, localStorage) on our website — identity, contact, customer transaction, marketing, transaction security and online identifier data — are processed, depending on the cookie type, for the purposes and under the legal grounds set out in Article 5 of the Law:\n"
+"\n"
+"- **Strictly necessary cookies** — cookies required for displaying the site and for the proper functioning of the online services offered (e.g. session management, security, and remembering your consent choices). Legal ground: Article 5(2)(c) — processing is necessary for the establishment or performance of a contract, provided it is directly related to the contract and the personal data of the parties is processed — and Article 5(2)(f) — legitimate interest of the data controller. Your consent is not sought for these cookies and they cannot be refused; disabling them breaks the basic functions of the site.\n"
+"- **Functional cookies** — used to save your choices (language, region, appearance) and to personalise the site for you. Legal ground: your explicit consent (Article 5(1)). These cookies are not set without your consent.\n"
+"- **Analytics / measurement cookies** — used to measure visitor numbers and site traffic for general, statistical purposes. Legal ground: your explicit consent (Article 5(1)). These cookies are not set without your consent.\n"
+"- **Marketing / advertising / targeting cookies** — used to present you with personalised product and service promotions based on your viewing history and visitor profile, and to measure the effectiveness of advertising campaigns; includes profiling and behavioural advertising. Legal ground: your explicit consent only (Article 5(1)). These cookies are never set without your consent."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:481
+msgctxt "Cookie policy template: turkey-kvkk / section-3"
+msgid ""
+"## 3. Cookies used\n"
+"\n"
+"Below you will find the cookies used on our site, with their names, providers, retention periods, purposes, and whether they are first- or third-party:\n"
+"\n"
+"{{COOKIE_CATEGORIES}}\n"
+"\n"
+"First-party cookies are set by the site you visit; third-party cookies are set by servers other than the site. Third-party cookies are subject to the privacy policies of the relevant third parties."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:492
+#, fuzzy
+#| msgctxt "Cookie policy template: gdpr-strict / section-5"
+#| msgid ""
+#| "## Third-party services\n"
+#| "\n"
+#| "Where you give consent, this site may load resources from the following third-party services, which set their own cookies:\n"
+#| "\n"
+#| "{{THIRD_PARTY_SERVICES}}\n"
+#| "\n"
+#| "Each third party is an independent data controller for the cookies it sets; please consult their respective privacy policies."
+msgctxt "Cookie policy template: turkey-kvkk / section-4"
+msgid ""
+"## 4. Third-party services\n"
+"\n"
+"Where you have given your explicit consent, our site may load resources from the following third-party services, which set their own cookies:\n"
+"\n"
+"{{THIRD_PARTY_SERVICES}}\n"
+"\n"
+"Each third party is an independent data controller for the cookies it sets; please consult their privacy policies."
+msgstr ""
+"## Servizi di terze parti\n"
+"\n"
+"Con il tuo consenso, il sito può caricare risorse dai seguenti servizi terzi, che impostano i propri cookie:\n"
+"\n"
+"{{THIRD_PARTY_SERVICES}}\n"
+"\n"
+"Ogni terza parte è titolare autonomo del trattamento per i cookie che imposta; consulta le rispettive informative privacy."
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:503
+msgctxt "Cookie policy template: turkey-kvkk / section-5"
+msgid ""
+"## 5. To whom and for what purpose personal data may be transferred\n"
+"\n"
+"**Domestic transfers (Article 8):** Your personal data may be transferred, subject to the conditions set out in Article 5 of the Law and in accordance with the transfer rules in Article 8, to consultants and technical service providers we engage within the scope of our legitimate interests (hosting, CDN, security, email infrastructure), and to public authorities or competent private bodies expressly provided for by law.\n"
+"\n"
+"**Transfers abroad (Article 9):** Personal data processed through cookies is transferred abroad only on the basis of one of the following mechanisms under Article 9:\n"
+"\n"
+"- transfer to countries, sectors within a country, or international organisations for which the Board has issued an adequacy decision (Article 9(1); the decision procedure is in Article 9(2));\n"
+"- where there is no adequacy decision, one of the appropriate safeguards in Article 9(4), provided that the data subject can exercise their rights and has access to effective remedies in the destination country: the standard contract announced by the Board, signed and notified to the Board within five business days of signature (Article 9(4)(c) and 9(5)); binding corporate rules approved by the Board (Article 9(4)(b)); or a written undertaking authorised by the Board (Article 9(4)(ç));\n"
+"- where neither an adequacy decision nor one of the Article 9(4) safeguards is available, the exceptions in Article 9(6) apply **only to occasional transfers** (for example where the transfer is necessary for the performance of a contract — Article 9(6)(b)-(c); or superior public interest — Article 9(6)(ç));\n"
+"- where none of the above applies and the transfer is occasional: your **explicit consent**, given after you have been informed of the possible risks (Article 9(6)(a)). You may withdraw your explicit consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal.\n"
+"\n"
+"Where one of our third-party providers is established outside Türkiye, your personal data is transferred only on the basis of one of the mechanisms above. The recipient country and the safeguard relied on are shown in the transfer section of this notice, and only for the cookies whose transfer details have been declared."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:519
+msgctxt "Cookie policy template: turkey-kvkk / section-6"
+msgid ""
+"## 6. Method of collection\n"
+"\n"
+"Your personal data is collected automatically, by electronic means, through cookies, pixel tags and similar technologies, at the latest when you enter our website."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:526
+#, fuzzy
+#| msgctxt "Cookie policy template: gdpr-strict / section-6"
+#| msgid ""
+#| "## How long we keep data\n"
+#| "\n"
+#| "Records of the consent choices you make in our cookie banner are kept for {{CONSENT_RECORD_RETENTION}} from collection, so that we can demonstrate the consent we rely on. Other data collected through cookies, including analytics data, is kept only for as long as its purpose requires and, where no shorter cookie-specific period is shown, for no longer than the declared fallback period of {{RETENTION_PERIOD}}. Strictly necessary cookies are retained only for the duration of the session or as required for the technical function they serve. See the table above for the specific lifetime of each cookie."
+msgctxt "Cookie policy template: turkey-kvkk / section-7"
+msgid ""
+"## 7. Retention period\n"
+"\n"
+"Records of the consent choices you make in our cookie banner are kept for {{CONSENT_RECORD_RETENTION}} from collection, so that we can demonstrate the consent we rely on. Other data collected through cookies — including analytics data — is kept only for as long as its purpose requires and, where no shorter cookie-specific period is shown, for no longer than the declared fallback period of {{RETENTION_PERIOD}}. Strictly necessary cookies are retained only for the duration of the session or as required for the technical function they serve. See the table above for the specific lifetime of each cookie."
+msgstr ""
+"## Periodo di conservazione\n"
+"\n"
+"I registri delle scelte di consenso che fai nel nostro banner dei cookie sono conservati per {{CONSENT_RECORD_RETENTION}} dalla raccolta, così da poter dimostrare il consenso su cui ci basiamo. Gli altri dati raccolti tramite cookie, compresi i dati analitici, sono conservati solo per il tempo richiesto dalla loro finalità e, se non è indicato un periodo più breve specifico del cookie, per non oltre il periodo di riferimento dichiarato di {{RETENTION_PERIOD}}. I cookie strettamente necessari sono conservati per la durata della sessione o per il tempo necessario alla loro funzione tecnica. Consulta la tabella per la durata specifica di ogni cookie."
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:533
+msgctxt "Cookie policy template: turkey-kvkk / section-8"
+msgid ""
+"## 8. Your rights under Article 11 and how to apply\n"
+"\n"
+"As a data subject, you have the following rights under Article 11 of the Law:\n"
+"\n"
+"- to learn whether your personal data is processed, and to request information about it;\n"
+"- to learn the purpose of processing and whether your data is used in line with that purpose;\n"
+"- to know the third parties, in Türkiye or abroad, to whom your personal data is transferred;\n"
+"- to request rectification of incomplete or incorrectly processed personal data;\n"
+"- to request erasure or destruction of your personal data where the reasons for processing have ceased, even if processed lawfully under the Law and other applicable statutes;\n"
+"- to request that such rectification and erasure/destruction be notified to the third parties to whom your data was transferred;\n"
+"- to object to the emergence of a result against you that is based exclusively on automated processing carried out through automatic systems;\n"
+"- to claim compensation for damages arising from the unlawful processing of your personal data.\n"
+"\n"
+"To exercise these rights, you may send an application containing the information required to identify you and clearly stating the right you invoke, by e-mail to **{{COMPANY_EMAIL}}** or by post to **{{COMPANY_ADDRESS}}**. Your applications will be concluded free of charge, as soon as possible and within thirty (30) days at the latest; if the transaction requires an additional cost, a fee may be charged according to the tariff set by the Personal Data Protection Board. In case your request is rejected, the response is found insufficient, or is not answered in time, you retain the right to lodge a complaint with the Board (the Personal Data Protection Authority) and to seek judicial review of Board decisions ({{OFFICIAL_RESOURCES_URL}})."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:551
+msgctxt "Cookie policy template: turkey-kvkk / section-9"
+msgid ""
+"## 9. How to manage your cookie preferences\n"
+"\n"
+"- On your first visit you can open the cookie management panel from the banner. If the banner uses the KVKK preset, the \"Accept All\" and \"Reject All\" options are equally visible.\n"
+"- You can reopen the panel at any time via the cookie icon at the bottom of each page or the \"Cookie preferences\" link.\n"
+"- You cannot refuse strictly necessary cookies, but you can block or delete cookies in your browser settings (for example, in Chrome: Settings → Privacy and security → Cookies and other site data). Blocking cookies may affect the operation of some features of the site.\n"
+"- You can withdraw your consent at any time; withdrawal operates prospectively and does not affect the lawfulness of processing carried out before withdrawal."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:561
+msgctxt "Cookie policy template: turkey-kvkk / section-10"
+msgid ""
+"## 10. Separation of notice and explicit consent (Board Decision 2026/347)\n"
+"\n"
+"Pursuant to Decision No. 2026/347 of the Personal Data Protection Board dated 18.02.2026, the obligation to inform and the collection of explicit consent are fulfilled separately. This text is only an information notice; it does not ask you for any consent or explicit consent. Your explicit consent for the personal data processed through cookies is collected separately, through the cookie banner, by a distinct declaration of will; you are not asked to \"read/approve\" this text. You may withdraw your explicit consent at any time."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:568
+msgctxt "Cookie policy template: turkey-kvkk / section-11"
+msgid ""
+"## 11. Updates to this notice\n"
+"\n"
+"This notice may be updated when necessary; the current version and date are published on this page. In case of material changes, you will be re-informed and your cookie preferences may need to be collected again."
+msgstr ""
+
+#: admin/modules/cookie-policy-generator/includes/cookie-policy-gettext-catalog.php:575
+msgctxt "Cookie policy template: turkey-kvkk / section-12"
+msgid ""
+"## 12. Contact\n"
+"\n"
+"For questions about this notice, contact us at **{{COMPANY_EMAIL}}**. For detailed information about the Personal Data Protection Authority and the ways to apply or complain to the Authority: {{OFFICIAL_RESOURCES_URL}}"
+msgstr ""
+
 #. translators: %s: Class method name.
 #: admin/modules/cookies/api/class-api-controller.php:44
 #: admin/modules/cookies/api/class-api-controller.php:54
@@ -3876,8 +4065,8 @@ msgid "Scanner IP pinning requires a direct HTTP connection. Check your outgoing
 msgstr "Il pinning dell’indirizzo IP dello scanner richiede una connessione HTTP diretta. Controlla le impostazioni del proxy in uscita."
 
 #: admin/modules/settings/api/class-api.php:365
-#: admin/modules/settings/includes/class-onboarding.php:160
-#: admin/modules/settings/includes/class-onboarding.php:349
+#: admin/modules/settings/includes/class-onboarding.php:179
+#: admin/modules/settings/includes/class-onboarding.php:370
 msgid "Choose a valid privacy law before finishing setup."
 msgstr "Scegli una normativa sulla privacy valida prima di completare la configurazione."
 
@@ -4020,64 +4209,68 @@ msgstr "Le richieste cloud non sono disponibili in modalità locale."
 msgid "Payments are not available in local mode."
 msgstr "I pagamenti non sono disponibili in modalità locale."
 
-#: admin/modules/settings/includes/class-onboarding.php:179
+#: admin/modules/settings/includes/class-onboarding.php:198
 msgid "CCPA"
 msgstr "CCPA"
 
-#: admin/modules/settings/includes/class-onboarding.php:181
+#: admin/modules/settings/includes/class-onboarding.php:200
 msgid "POPIA"
 msgstr "POPIA"
 
-#: admin/modules/settings/includes/class-onboarding.php:183
+#: admin/modules/settings/includes/class-onboarding.php:202
+msgid "KVKK"
+msgstr ""
+
+#: admin/modules/settings/includes/class-onboarding.php:204
 msgid "GDPR"
 msgstr "GDPR"
 
-#: admin/modules/settings/includes/class-onboarding.php:263
+#: admin/modules/settings/includes/class-onboarding.php:284
 msgid "The cookie banner could not be created. Please try again."
 msgstr "Impossibile creare il banner cookie. Riprova."
 
-#: admin/modules/settings/includes/class-onboarding.php:411
+#: admin/modules/settings/includes/class-onboarding.php:432
 msgid "Google Consent Mode settings could not be saved. Please try again."
 msgstr "Impossibile salvare le impostazioni di Google Consent Mode. Riprova."
 
-#: admin/modules/settings/includes/class-onboarding.php:425
+#: admin/modules/settings/includes/class-onboarding.php:446
 msgid "Setup settings could not be saved. Please try again."
 msgstr "Impossibile salvare le impostazioni della configurazione guidata. Riprova."
 
-#: admin/modules/settings/includes/class-onboarding.php:436
+#: admin/modules/settings/includes/class-onboarding.php:457
 msgid "Setup could not be committed. Please try again."
 msgstr "Impossibile confermare le modifiche della configurazione guidata. Riprova."
 
-#: admin/modules/settings/includes/class-onboarding.php:476
+#: admin/modules/settings/includes/class-onboarding.php:497
 msgid "Setup could not start a safe save operation. Please try again."
 msgstr "Impossibile avviare un salvataggio protetto della configurazione guidata. Riprova."
 
-#: admin/modules/settings/includes/class-onboarding.php:558
+#: admin/modules/settings/includes/class-onboarding.php:579
 msgid "Cache Compatibility Mode pauses the running A/B banner test: variants are only split server-side, which this mode disables."
 msgstr "La modalità compatibilità cache mette in pausa il test A/B dei banner in corso: le varianti vengono suddivise solo lato server, cosa che questa modalità disabilita."
 
-#: admin/modules/settings/includes/class-onboarding.php:593
+#: admin/modules/settings/includes/class-onboarding.php:614
 msgid "IAB TCF was not enabled: it requires a registered CMP ID between 2 and 4095. Add it under Settings and re-enable TCF there."
 msgstr "IAB TCF non è stato attivato: richiede un CMP ID registrato tra 2 e 4095. Aggiungilo nelle Impostazioni e riattiva il TCF da lì."
 
-#: admin/modules/settings/includes/class-onboarding.php:706
+#: admin/modules/settings/includes/class-onboarding.php:727
 msgid "Payment gateways must be sent as an object or an array."
 msgstr "I gateway di pagamento devono essere inviati come oggetto o come array."
 
-#: admin/modules/settings/includes/class-onboarding.php:716
+#: admin/modules/settings/includes/class-onboarding.php:737
 msgid "Payment gateways must be submitted as either a list or a keyed map, not both."
 msgstr "I gateway di pagamento devono essere inviati come elenco oppure come mappa con chiavi, non entrambi."
 
-#: admin/modules/settings/includes/class-onboarding.php:729
+#: admin/modules/settings/includes/class-onboarding.php:750
 msgid "Unknown payment gateway in the submitted list."
 msgstr "Gateway di pagamento sconosciuto nell'elenco inviato."
 
-#: admin/modules/settings/includes/class-onboarding.php:738
+#: admin/modules/settings/includes/class-onboarding.php:759
 msgid "Unknown payment gateway key."
 msgstr "Chiave gateway di pagamento sconosciuta."
 
-#: admin/modules/settings/includes/class-onboarding.php:747
-#: admin/modules/settings/includes/class-onboarding.php:758
+#: admin/modules/settings/includes/class-onboarding.php:768
+#: admin/modules/settings/includes/class-onboarding.php:779
 msgid "Payment gateway values must be true or false."
 msgstr "I valori dei gateway di pagamento devono essere true o false."
 
@@ -4103,23 +4296,29 @@ msgstr "La configurazione è completata, ma la pagina dell'informativa cookie no
 msgid "The cookie policy page was saved as a draft because the details POPIA requires are not all set yet: the company name, address and privacy contact email, the Information Officer's name and email, and the privacy policy URL. Fill them in on the Cookie Policy page, then publish the page and link it from the Cookie Banner page."
 msgstr "La pagina della Cookie Policy è stata salvata come bozza perché non sono ancora impostati tutti i dati richiesti dal POPIA: nome, indirizzo ed email di contatto per la privacy dell'azienda, nome ed email dell'Information Officer e URL della privacy policy. Compilali nella pagina Cookie Policy, poi pubblica la pagina e collegala dalla pagina Banner dei cookie."
 
-#: admin/modules/settings/includes/class-policy-page.php:86
+#: admin/modules/settings/includes/class-policy-page.php:87
+#, fuzzy
+#| msgid "The cookie policy page was saved as a draft because the details POPIA requires are not all set yet: the company name, address and privacy contact email, the Information Officer's name and email, and the privacy policy URL. Fill them in on the Cookie Policy page, then publish the page and link it from the Cookie Banner page."
+msgid "The cookie policy page was saved as a draft because the details KVKK requires are not all set yet: the company name, postal address and privacy contact email (Kanun 6698, m.10). Fill them in on the Cookie Policy page, then publish the page and link it from the Cookie Banner page."
+msgstr "La pagina della Cookie Policy è stata salvata come bozza perché non sono ancora impostati tutti i dati richiesti dal POPIA: nome, indirizzo ed email di contatto per la privacy dell'azienda, nome ed email dell'Information Officer e URL della privacy policy. Compilali nella pagina Cookie Policy, poi pubblica la pagina e collegala dalla pagina Banner dei cookie."
+
+#: admin/modules/settings/includes/class-policy-page.php:88
 msgid "The cookie policy page was saved as a draft because the company name and privacy contact email are not set yet. Fill them in on the Cookie Policy page, then publish the page and link it from the Cookie Banner page."
 msgstr "La pagina della Cookie Policy è stata salvata come bozza perché il nome dell'azienda e l'email di contatto per la privacy non sono ancora impostati. Compilali nella pagina Cookie Policy, poi pubblica la pagina e collegala dalla pagina Banner dei cookie."
 
-#: admin/modules/settings/includes/class-policy-page.php:88
+#: admin/modules/settings/includes/class-policy-page.php:90
 msgid "The cookie policy page was created, but the banner could not be linked to it. Set the privacy link on the Cookie Banner page."
 msgstr "La pagina dell'informativa cookie è stata creata, ma non è stato possibile collegarla al banner. Imposta il link all'informativa nella pagina Banner cookie."
 
-#: admin/modules/settings/includes/class-policy-page.php:182
+#: admin/modules/settings/includes/class-policy-page.php:184
 msgid "Cookie policy creation is already in progress. Please try again shortly."
 msgstr "La creazione della Cookie Policy è già in corso. Riprova tra poco."
 
-#: admin/modules/settings/includes/class-policy-page.php:220
+#: admin/modules/settings/includes/class-policy-page.php:222
 msgid "The cookie policy page could not be created. Please try again."
 msgstr "Impossibile creare la pagina della Cookie Policy. Riprova."
 
-#: admin/modules/settings/includes/class-policy-page.php:242
+#: admin/modules/settings/includes/class-policy-page.php:244
 msgid "The cookie policy page is not public. Publish it without password protection in Pages, then link it from the Cookie Banner page."
 msgstr "La pagina dell'informativa cookie non è pubblica. Pubblicala senza protezione con password in Pagine, poi collegala dalla pagina Banner cookie."
 
@@ -4461,7 +4660,7 @@ msgstr "Link Informativa"
 msgid "Cookie Policy URL"
 msgstr "URL Informativa cookie"
 
-#: admin/views/banner.php:439 admin/views/cookie-policy.php:301
+#: admin/views/banner.php:439 admin/views/cookie-policy.php:307
 msgid "Type a page title to find its URL, or enter a link manually."
 msgstr "Digita il titolo di una pagina per trovare il suo URL, oppure inserisci un collegamento manualmente."
 
@@ -5115,7 +5314,7 @@ msgid "Brazil (LGPD)"
 msgstr "Brasile (LGPD)"
 
 #: admin/views/banner.php:1361 admin/views/settings.php:733
-#: admin/views/setup.php:189
+#: admin/views/setup.php:196
 msgid "Australia"
 msgstr "Australia"
 
@@ -5127,59 +5326,69 @@ msgstr "Giappone (APPI)"
 msgid "Switzerland (nFADP)"
 msgstr "Svizzera (nFADP)"
 
-#: admin/views/banner.php:1370
+#: admin/views/banner.php:1364
+#, fuzzy
+#| msgid "South Africa"
+msgid "South Africa (POPIA)"
+msgstr "Sudafrica"
+
+#: admin/views/banner.php:1365
+msgid "Türkiye (KVKK)"
+msgstr ""
+
+#: admin/views/banner.php:1372
 msgid "Custom country list"
 msgstr "Elenco paesi personalizzato"
 
-#: admin/views/banner.php:1373
+#: admin/views/banner.php:1375
 msgid "Additional ISO-3166 alpha-2 country codes"
 msgstr "Codici paese ISO-3166 alfa-2 aggiuntivi"
 
-#: admin/views/banner.php:1374
+#: admin/views/banner.php:1376
 msgid "e.g. NZ, SG, KR"
 msgstr "es. NZ, SG, KR"
 
-#: admin/views/banner.php:1375
+#: admin/views/banner.php:1377
 msgid "Comma-separated, two letters per code. Use this for countries not covered by the region presets above. Codes are normalised to upper-case and deduplicated automatically."
 msgstr "Separati da virgola, due lettere per codice. Usali per i paesi non coperti dalle impostazioni predefinite per regione. I codici vengono normalizzati in maiuscolo e deduplicati automaticamente."
 
-#: admin/views/banner.php:1381
+#: admin/views/banner.php:1383
 msgid "Priority & fallback"
 msgstr "Priorità e fallback"
 
-#: admin/views/banner.php:1384
+#: admin/views/banner.php:1386
 msgid "Priority"
 msgstr "Priorità"
 
-#: admin/views/banner.php:1386
+#: admin/views/banner.php:1388
 msgid "Tie-breaker when several banners are candidates for the same visitor. Higher wins. Default 0. This applies to banners targeting the same country AND to banners with no targeting at all, so it still decides between your match-all banners on a site that cannot resolve a country."
 msgstr "Criterio di scelta quando più banner sono candidati per lo stesso visitatore. Vince il valore più alto. Predefinito 0. Vale sia per i banner che puntano allo stesso paese SIA per quelli senza alcun targeting, quindi decide ancora fra i tuoi banner universali su un sito che non riesce a risolvere il paese."
 
-#: admin/views/banner.php:1392
+#: admin/views/banner.php:1394
 msgid "Use this banner as the default fallback"
 msgstr "Usa questo banner come fallback predefinito"
 
-#: admin/views/banner.php:1394
+#: admin/views/banner.php:1396
 msgid "Shown to visitors from countries no banner targets explicitly. Exactly one banner should be marked as default. Saving this option will clear the flag on every other banner."
 msgstr "Mostrato ai visitatori di paesi non esplicitamente coperti da nessun banner. Esattamente un banner dovrebbe essere contrassegnato come predefinito. Salvando questa opzione verrà rimosso il flag da tutti gli altri banner."
 
-#: admin/views/banner.php:1410
+#: admin/views/banner.php:1412
 msgid "Frontend banner preview"
 msgstr "Anteprima banner frontend"
 
-#: admin/views/banner.php:1418
+#: admin/views/banner.php:1420
 msgid "Loading real site preview..."
 msgstr "Caricamento anteprima del sito reale..."
 
-#: admin/views/banner.php:1423
+#: admin/views/banner.php:1425
 msgid "Save Banner Settings"
 msgstr "Salva impostazioni banner"
 
-#: admin/views/banner.php:1424
+#: admin/views/banner.php:1426
 msgid "Hide Preview"
 msgstr "Nascondi anteprima"
 
-#: admin/views/banner.php:1425
+#: admin/views/banner.php:1427
 msgid "Refresh Preview"
 msgstr "Aggiorna anteprima"
 
@@ -5366,257 +5575,286 @@ msgstr "Bulgaro"
 msgid "Czech"
 msgstr "Ceco"
 
-#: admin/views/cookie-policy.php:55
+#: admin/views/cookie-policy.php:37
+msgid "Dutch"
+msgstr ""
+
+#: admin/views/cookie-policy.php:38
+msgid "Croatian"
+msgstr ""
+
+#: admin/views/cookie-policy.php:39
+msgid "Turkish"
+msgstr ""
+
+#: admin/views/cookie-policy.php:58
 msgid "The Cookie Policy editor did not load, so Save and Preview will not work on this page. A browser privacy shield or ad blocker is most likely blocking its script (the filename contains the word “cookie”, which some block lists match). Allow scripts for /wp-admin in this browser — or pause the shield for this page — then reload."
 msgstr "L'editor della Cookie Policy non si è caricato, quindi Salva e Anteprima non funzioneranno su questa pagina. Con ogni probabilità uno scudo per la privacy o un ad blocker del browser sta bloccando il suo script (il nome del file contiene la parola “cookie”, che alcune liste di blocco intercettano). Consenti gli script per /wp-admin in questo browser — oppure sospendi lo scudo per questa pagina — poi ricarica."
 
 #. translators: 1: previously confirmed version, 2: current version.
-#: admin/views/cookie-policy.php:81
+#: admin/views/cookie-policy.php:84
 #, php-format
 msgid "Your Cookie Policy has changed since you last confirmed it (version %1$s → %2$s)."
 msgstr "La Cookie Policy è cambiata dall'ultima conferma (versione %1$s → %2$s)."
 
-#: admin/views/cookie-policy.php:88
+#: admin/views/cookie-policy.php:91
 msgid "FAZ never re-asks visitors automatically — you decide whether this change is material. Template and translation updates shipped with the plugin also move this version and are usually minor."
 msgstr "FAZ non richiede mai automaticamente un nuovo consenso ai visitatori: sei tu a decidere se la modifica è sostanziale. Anche gli aggiornamenti di modelli e traduzioni inclusi nel plugin cambiano questa versione e di solito sono modifiche minori."
 
-#: admin/views/cookie-policy.php:90
+#: admin/views/cookie-policy.php:93
 msgid "This was a minor change — keep existing consents"
 msgstr "Modifica minore — mantieni i consensi esistenti"
 
-#: admin/views/cookie-policy.php:91
+#: admin/views/cookie-policy.php:94
 msgid "Material change — ask visitors to consent again"
 msgstr "Modifica sostanziale — richiedi nuovamente il consenso"
 
-#: admin/views/cookie-policy.php:92
+#: admin/views/cookie-policy.php:95
 msgid "Decide later"
 msgstr "Decidi più tardi"
 
-#: admin/views/cookie-policy.php:109
+#: admin/views/cookie-policy.php:112
 msgid "Company details"
 msgstr "Dettagli aziendali"
 
-#: admin/views/cookie-policy.php:127
+#: admin/views/cookie-policy.php:130
 msgid "Obfuscate public email addresses"
 msgstr "Offusca gli indirizzi email pubblici"
 
-#: admin/views/cookie-policy.php:129
+#: admin/views/cookie-policy.php:132
 msgid "Encodes privacy contact and privacy officer email addresses in cookie policies as HTML character references. Visitors can still read and copy them, and existing email links still work, without JavaScript. Deters simple scrapers, but cannot prevent collection by bots that decode HTML. Enabled by default."
 msgstr "Codifica come riferimenti a caratteri HTML gli indirizzi email del contatto privacy e del responsabile della protezione dei dati nelle cookie policy. I visitatori possono ancora leggerli e copiarli, e i link email esistenti continuano a funzionare, senza JavaScript. Scoraggia gli scraper semplici, ma non impedisce la raccolta da parte dei bot che decodificano l'HTML. Attivo per impostazione predefinita."
 
-#: admin/views/cookie-policy.php:132
+#: admin/views/cookie-policy.php:135
 msgid "Registry / VAT / CNPJ (optional)"
 msgstr "Registro / P.IVA / CNPJ (facoltativo)"
 
+#: admin/views/cookie-policy.php:139
+msgid "Data controller representative (optional)"
+msgstr ""
+
 #: admin/views/cookie-policy.php:141
+msgid "Under KVKK (Türkiye), if applicable — particularly for controllers established outside Türkiye — enter the representative's name and contact details."
+msgstr ""
+
+#: admin/views/cookie-policy.php:144
 msgid "Privacy officer / DPO"
 msgstr "Responsabile della privacy / DPO"
 
-#: admin/views/cookie-policy.php:151
+#: admin/views/cookie-policy.php:154
 msgid "Mandatory for LGPD (Art. 41). Under POPIA, the head of a public or private body is the Information Officer by default; name and contact email are required by this POPIA template. Recommended for GDPR where no DPO is legally required."
 msgstr "Obbligatorio per la LGPD (Art. 41). Ai sensi del POPIA, il vertice di un ente pubblico o privato è per impostazione predefinita l'Information Officer; nome ed email di contatto sono richiesti da questo template POPIA. Consigliato per il GDPR quando non è obbligatorio un DPO."
 
-#: admin/views/cookie-policy.php:159 admin/views/cookie-policy.php:229
+#: admin/views/cookie-policy.php:162 admin/views/cookie-policy.php:234
 msgid "Jurisdiction"
 msgstr "Giurisdizione"
 
-#: admin/views/cookie-policy.php:163
+#: admin/views/cookie-policy.php:166
 msgid "Primary jurisdiction"
 msgstr "Giurisdizione principale"
 
-#: admin/views/cookie-policy.php:165 admin/views/cookie-policy.php:231
+#: admin/views/cookie-policy.php:168 admin/views/cookie-policy.php:236
 msgid "GDPR (EU / EEA / UK)"
 msgstr "GDPR (UE / SEE / UK)"
 
-#: admin/views/cookie-policy.php:166 admin/views/cookie-policy.php:232
+#: admin/views/cookie-policy.php:169 admin/views/cookie-policy.php:237
 msgid "CCPA / CPRA (California, USA)"
 msgstr "CCPA / CPRA (California, USA)"
 
-#: admin/views/cookie-policy.php:167 admin/views/cookie-policy.php:233
+#: admin/views/cookie-policy.php:170 admin/views/cookie-policy.php:238
 msgid "LGPD (Brazil)"
 msgstr "LGPD (Brasile)"
 
-#: admin/views/cookie-policy.php:168 admin/views/cookie-policy.php:234
+#: admin/views/cookie-policy.php:171 admin/views/cookie-policy.php:239
 #: admin/views/setup.php:137
 msgid "POPIA (South Africa)"
 msgstr "POPIA (Sudafrica)"
 
-#: admin/views/cookie-policy.php:170
+#: admin/views/cookie-policy.php:172 admin/views/cookie-policy.php:240
+#: admin/views/setup.php:144
+msgid "KVKK (Türkiye)"
+msgstr ""
+
+#: admin/views/cookie-policy.php:174
 msgid "Override per shortcode call with [faz_cookie_policy_complete jurisdiction=\"...\"]."
 msgstr "Sostituisci per singola chiamata shortcode con [faz_cookie_policy_complete jurisdiction=\"...\"]."
 
-#: admin/views/cookie-policy.php:171
+#: admin/views/cookie-policy.php:175
 msgid "For CCPA, review the rights section in Policy text below and configure the request methods your business provides. The default email-only wording does not fit every business."
 msgstr "Per il CCPA, rivedi la sezione sui diritti in Testo della policy qui sotto e configura i canali di richiesta che la tua azienda mette a disposizione. La formulazione predefinita, che prevede solo l'email, non è adatta a tutte le aziende."
 
-#: admin/views/cookie-policy.php:188
+#: admin/views/cookie-policy.php:176
+msgid "For KVKK (Law 6698, m.10), the aydınlatma must name the data controller, its address and a contact email before any cookie data is processed. Fill in the company name, postal address and privacy contact email above; the policy will not publish until they are set."
+msgstr ""
+
+#: admin/views/cookie-policy.php:193
 msgid "Third-party services"
 msgstr "Servizi di terze parti"
 
-#: admin/views/cookie-policy.php:190 admin/views/cookie-policy.php:219
+#: admin/views/cookie-policy.php:195 admin/views/cookie-policy.php:224
 msgid "— advanced, optional"
 msgstr "— avanzato, opzionale"
 
-#: admin/views/cookie-policy.php:196
+#: admin/views/cookie-policy.php:201
 msgid "<strong>You probably don't need this.</strong> If you've run the cookie scanner (section 5 below), the policy already names every service from your site's actual cookies. This section is only useful for services that exchange data with third parties <em>without setting cookies</em> — for example: server-side Google Tag Manager, Meta CAPI server events, pixel iframes that block the visitor cookie store, embedded analytics that opt out of cookies. Leave it empty unless you know one of those applies."
 msgstr "<strong>Probabilmente non ti serve.</strong> Se hai eseguito lo scanner dei cookie (sezione 5 sotto), la policy elenca già ogni servizio dai cookie effettivi del tuo sito. Questa sezione è utile solo per i servizi che scambiano dati con terze parti <em>senza impostare cookie</em> — ad esempio: Google Tag Manager lato server, eventi server Meta CAPI, pixel iframe che bloccano il cookie store del visitatore, analytics incorporati che rifiutano i cookie. Lasciala vuota a meno che tu non sappia che uno di questi si applica."
 
-#: admin/views/cookie-policy.php:200
+#: admin/views/cookie-policy.php:205
 msgid "Pre-tick services whose tracking domains were observed by the cookie scanner. You still need to click Save to commit."
 msgstr "Preseleziona i servizi i cui domini di tracciamento sono stati rilevati dallo scanner di cookie. Devi comunque fare clic su Salva per confermare."
 
-#: admin/views/cookie-policy.php:200 admin/views/gvl.php:50
+#: admin/views/cookie-policy.php:205 admin/views/gvl.php:50
 msgid "Auto-detect from cookie scan"
 msgstr "Rilevamento automatico dalla scansione cookie"
 
-#: admin/views/cookie-policy.php:217
+#: admin/views/cookie-policy.php:222
 msgid "Policy text"
 msgstr "Testo della policy"
 
-#: admin/views/cookie-policy.php:225
+#: admin/views/cookie-policy.php:230
 msgid "<strong>You probably don't need this.</strong> The shipped sections are reviewed starting points. Fill a box only to replace that section with your own wording — placeholders such as <code>{{COMPANY_NAME}}</code> keep working inside it. Text you write here is <strong>your</strong> document, so review the disclaimer setting below accordingly. Leave a box empty to keep the shipped text."
 msgstr "<strong>Probabilmente non ti serve.</strong> Le sezioni incluse sono punti di partenza già rivisti. Compila una casella solo per sostituire quella sezione con parole tue — i segnaposto come <code>{{COMPANY_NAME}}</code> continuano a funzionare al suo interno. Il testo che scrivi qui è un documento <strong>tuo</strong>, quindi valuta di conseguenza l'impostazione del disclaimer qui sotto. Lascia una casella vuota per mantenere il testo incluso."
 
-#: admin/views/cookie-policy.php:238 admin/views/cookies.php:49
-#: admin/views/setup.php:198
+#: admin/views/cookie-policy.php:244 admin/views/cookies.php:49
+#: admin/views/setup.php:206
 msgid "Language"
 msgstr "Lingua"
 
-#: admin/views/cookie-policy.php:254
+#: admin/views/cookie-policy.php:260
 msgid "Load sections"
 msgstr "Carica le sezioni"
 
-#: admin/views/cookie-policy.php:259
+#: admin/views/cookie-policy.php:265
 msgid "CCPA request methods: the default rights section uses the privacy email. Email alone is appropriate only for a business operating exclusively online with a direct relationship with the consumers whose information it collects. Otherwise, replace the rights section below with at least two designated request methods, including a toll-free number and a method on your website. Use your real contact details in every published language."
 msgstr "Canali di richiesta CCPA: la sezione predefinita sui diritti usa l'email per la privacy. La sola email è appropriata solo per un'azienda che opera esclusivamente online e ha un rapporto diretto con i consumatori di cui raccoglie le informazioni. Altrimenti, sostituisci la sezione sui diritti qui sotto con almeno due canali di richiesta designati, tra cui un numero verde e un canale sul tuo sito web. Usa i tuoi recapiti reali in ogni lingua pubblicata."
 
-#: admin/views/cookie-policy.php:260
+#: admin/views/cookie-policy.php:266
 msgid "Also describe how to request a limit on sensitive information use and disclosure when that right applies. Provide the required website link and request method; an opt-out or limit request must not require identity verification or an account."
 msgstr "Descrivi anche come richiedere una limitazione dell'uso e della divulgazione delle informazioni sensibili quando tale diritto è applicabile. Fornisci il link al sito web e il canale di richiesta richiesti; una richiesta di opt-out o di limitazione non deve richiedere la verifica dell'identità né un account."
 
-#: admin/views/cookie-policy.php:260
+#: admin/views/cookie-policy.php:266
 msgid "CPPA request guidance"
 msgstr "Indicazioni sui canali di richiesta CPPA"
 
-#: admin/views/cookie-policy.php:270
+#: admin/views/cookie-policy.php:276
 msgid "Cookies on this site"
 msgstr "Cookie su questo sito"
 
 #. translators: %s: URL of the Cookies admin page
-#: admin/views/cookie-policy.php:278
+#: admin/views/cookie-policy.php:284
 #, php-format
 msgid "The cookie list is auto-populated from the <a href=\"%s\">Cookies admin page</a>. Add or scan cookies there; the generator reads the latest snapshot at render time."
 msgstr "L'elenco dei cookie viene popolato automaticamente dalla <a href=\"%s\">pagina di amministrazione Cookie</a>. Aggiungi o scansiona i cookie lì; il generatore legge l'ultima istantanea al momento del rendering."
 
-#: admin/views/cookie-policy.php:290
+#: admin/views/cookie-policy.php:296
 msgid "Retention &amp; links"
 msgstr "Conservazione &amp; link"
 
-#: admin/views/cookie-policy.php:294
+#: admin/views/cookie-policy.php:300
 msgid "Declared fallback retention period (months)"
 msgstr "Periodo di conservazione residuale dichiarato (mesi)"
 
-#: admin/views/cookie-policy.php:296
+#: admin/views/cookie-policy.php:302
 msgid "Used only as a policy declaration when no shorter cookie-specific period applies. It does not change consent-log or third-party analytics retention settings."
 msgstr "Usato solo come dichiarazione nella policy quando non si applica un periodo più breve specifico per il singolo cookie. Non modifica le impostazioni di conservazione dei registri di consenso né quelle delle analytics di terze parti."
 
-#: admin/views/cookie-policy.php:296
+#: admin/views/cookie-policy.php:302
 msgid "The period the policy states for consent records is the consent log retention set under Settings."
 msgstr "Il periodo indicato dalla policy per i registri di consenso è la conservazione dei registri di consenso impostata in Impostazioni."
 
-#: admin/views/cookie-policy.php:300
+#: admin/views/cookie-policy.php:306
 msgid "https://example.com/privacy"
 msgstr "https://example.com/privacy"
 
-#: admin/views/cookie-policy.php:309
+#: admin/views/cookie-policy.php:315
 msgid "Default language"
 msgstr "Lingua predefinita"
 
-#: admin/views/cookie-policy.php:313
+#: admin/views/cookie-policy.php:319
 msgid "Force a specific language (otherwise follows visitor locale)"
 msgstr "Forza una lingua specifica (altrimenti segue il locale del visitatore)"
 
-#: admin/views/cookie-policy.php:315
+#: admin/views/cookie-policy.php:321
 msgid "Follow visitor locale (recommended)"
 msgstr "Segui il locale del visitatore (consigliato)"
 
-#: admin/views/cookie-policy.php:335
+#: admin/views/cookie-policy.php:341
 msgid "Footer disclaimer"
 msgstr "Disclaimer a piè di pagina"
 
-#: admin/views/cookie-policy.php:342
+#: admin/views/cookie-policy.php:348
 msgid "Show the disclaimer at the bottom of the policy"
 msgstr "Mostra il disclaimer in fondo alla policy"
 
-#: admin/views/cookie-policy.php:344
+#: admin/views/cookie-policy.php:350
 msgid "When enabled, a short notice is appended to clarify that the generated policy is a template and not legal advice. Recommended for sites without an in-house legal review."
 msgstr "Se abilitato, viene aggiunta una breve nota per chiarire che la policy generata è un modello e non una consulenza legale. Consigliato per i siti privi di revisione legale interna."
 
-#: admin/views/cookie-policy.php:347
+#: admin/views/cookie-policy.php:353
 msgid "Custom disclaimer text (optional)"
 msgstr "Testo di disclaimer personalizzato (facoltativo)"
 
-#: admin/views/cookie-policy.php:348
+#: admin/views/cookie-policy.php:354
 msgid "Leave empty to use the default localised disclaimer."
 msgstr "Lascia vuoto per utilizzare la dichiarazione di non responsabilità localizzata predefinita."
 
-#: admin/views/cookie-policy.php:349
+#: admin/views/cookie-policy.php:355
 msgid "Basic HTML is allowed (links, emphasis, line breaks). Leave blank to fall back to the standard FAZ disclaimer in the active language."
 msgstr "È consentito l'HTML base (link, enfasi, interruzioni di riga). Lasciare vuoto per utilizzare il disclaimer FAZ standard nella lingua attiva."
 
-#: admin/views/cookie-policy.php:357
+#: admin/views/cookie-policy.php:363
 msgid "Save settings"
 msgstr "Salva impostazioni"
 
-#: admin/views/cookie-policy.php:358 admin/views/geo-routing.php:42
+#: admin/views/cookie-policy.php:364 admin/views/geo-routing.php:42
 msgid "Preview"
 msgstr "Anteprima"
 
-#: admin/views/cookie-policy.php:368
+#: admin/views/cookie-policy.php:374
 msgid "Embed the policy"
 msgstr "Incorpora la policy"
 
-#: admin/views/cookie-policy.php:371
+#: admin/views/cookie-policy.php:377
 msgid "Paste this shortcode on any page or post:"
 msgstr "Incolla questo shortcode in qualsiasi pagina o articolo:"
 
-#: admin/views/cookie-policy.php:373
+#: admin/views/cookie-policy.php:379
 msgid "With explicit language or jurisdiction:"
 msgstr "Con lingua o giurisdizione esplicita:"
 
-#: admin/views/cookie-policy.php:379
+#: admin/views/cookie-policy.php:385
 msgid "By default the policy does <strong>not</strong> print its own title — your page already has one, so a second \"Cookie Policy\" heading would duplicate it. Add <code>show_title=\"true\"</code> if you embed the policy somewhere without a page title and want the heading back."
 msgstr "Per impostazione predefinita, la policy <strong>non</strong> stampa il proprio titolo — la tua pagina ne ha già uno, quindi un secondo heading \"Cookie Policy\" sarebbe un duplicato. Aggiungi <code>show_title=\"true\"</code> se incorpori la policy in un punto privo di titolo di pagina e desideri ripristinare l’intestazione."
 
-#: admin/views/cookie-policy.php:381
+#: admin/views/cookie-policy.php:387
 msgid "<strong>Note:</strong> the long-standing <code>[faz_cookie_policy]</code> shortcode (with <code>site_name</code> / <code>contact</code> / <code>show_table</code> attributes) is still supported for backward compatibility. The new <code>[faz_cookie_policy_complete]</code> renders the jurisdiction-aware template from the form above."
 msgstr "<strong>Nota:</strong> il classico shortcode <code>[faz_cookie_policy]</code> (con gli attributi <code>site_name</code> / <code>contact</code> / <code>show_table</code>) è ancora supportato per compatibilità con le versioni precedenti. Il nuovo <code>[faz_cookie_policy_complete]</code> esegue il rendering del template aggiornato in base alla giurisdizione dal modulo sopra."
 
-#: admin/views/cookie-policy.php:384
+#: admin/views/cookie-policy.php:390
 msgid "Editor compatibility:"
 msgstr "Compatibilità con l'editor:"
 
-#: admin/views/cookie-policy.php:386
+#: admin/views/cookie-policy.php:392
 msgid "Classic editor: paste the shortcode anywhere in the content area."
 msgstr "Editor classico: incolla lo shortcode in qualsiasi punto dell'area contenuto."
 
-#: admin/views/cookie-policy.php:387
+#: admin/views/cookie-policy.php:393
 msgid "Gutenberg / block editor: add a <strong>Shortcode block</strong>, paste the code inside."
 msgstr "Gutenberg / editor a blocchi: aggiungi un <strong>blocco Shortcode</strong>, incolla il codice al suo interno."
 
-#: admin/views/cookie-policy.php:388
+#: admin/views/cookie-policy.php:394
 msgid "Page builders (Bricks, Elementor, Beaver, Divi, WPBakery): use the builder's <strong>Shortcode</strong> widget/element and paste the code. Some builders (Bricks in particular) skip <code>the_content()</code> entirely on pages without a builder template, so the bare shortcode in the WP editor will not render — use the shortcode element of your builder instead."
 msgstr "Page builder (Bricks, Elementor, Beaver, Divi, WPBakery): usa il widget/elemento <strong>Shortcode</strong> del builder e incolla il codice. Alcuni builder (Bricks in particolare) saltano completamente <code>the_content()</code> nelle pagine senza template del builder, quindi lo shortcode nudo nell'editor WP non verrà renderizzato — usa l'elemento shortcode del tuo builder."
 
-#: admin/views/cookie-policy.php:389
+#: admin/views/cookie-policy.php:395
 msgid "Theme template files: <code>echo do_shortcode( '[faz_cookie_policy_complete]' );</code>"
 msgstr "File di template del tema: <code>echo do_shortcode( '[faz_cookie_policy_complete]' );</code>"
 
-#: admin/views/cookie-policy.php:390
+#: admin/views/cookie-policy.php:396
 msgid "WordPress block templates (FSE themes like Twenty Twenty-Four/Five): add a Shortcode block to your <em>Single Page</em> template, or use the Shortcode block on the individual page."
 msgstr "Template a blocchi WordPress (temi FSE come Twenty Twenty-Four/Five): aggiungi un blocco Shortcode al tuo template <em>Pagina singola</em>, oppure usa il blocco Shortcode sulla singola pagina."
 
-#: admin/views/cookie-policy.php:398
+#: admin/views/cookie-policy.php:404
 msgid "Close preview"
 msgstr "Chiudi anteprima"
 
@@ -5874,7 +6112,7 @@ msgstr "Completa la configurazione del tuo banner cookie"
 msgid "A few guided steps configure consent correctly for the privacy law that applies to your visitors."
 msgstr "Pochi passaggi guidati configurano correttamente il consenso in base alla normativa sulla privacy applicabile ai tuoi visitatori."
 
-#: admin/views/dashboard.php:31 admin/views/setup.php:479
+#: admin/views/dashboard.php:31 admin/views/setup.php:487
 msgid "Finish setup"
 msgstr "Completa la configurazione"
 
@@ -5986,7 +6224,7 @@ msgstr "Collegamenti rapidi"
 msgid "Manage Cookies"
 msgstr "Gestisci cookie"
 
-#: admin/views/gcm.php:14 admin/views/setup.php:306
+#: admin/views/gcm.php:14 admin/views/setup.php:314
 msgid "Google Consent Mode v2"
 msgstr "Google Consent Mode v2"
 
@@ -6854,7 +7092,7 @@ msgstr "Codice paese dell'editore"
 msgid "ISO 3166-1 alpha-2 code of the publisher's country (e.g. IT, DE, FR). Used in the TCF consent string."
 msgstr "Codice ISO 3166-1 alpha-2 del paese dell'editore (ad es. IT, DE, FR). Utilizzato nella stringa di consenso TCF."
 
-#: admin/views/settings.php:552 admin/views/setup.php:348
+#: admin/views/settings.php:552 admin/views/setup.php:356
 msgid "CMP ID"
 msgstr "ID CMP"
 
@@ -6924,7 +7162,7 @@ msgstr "Qui non c'è nulla in grado di risolvere il paese di un visitatore, quin
 msgid "When a visitor needs opt-in consent and no active GDPR banner applies, your opt-out banner is shown with its look and policy links but with the default GDPR text and buttons. The visitor can accept or reject before optional cookies are set. To use your own wording, add a banner with the GDPR law."
 msgstr "Quando un visitatore deve prestare il consenso preventivo e non è disponibile un banner GDPR attivo applicabile, il banner opt-out mantiene il proprio aspetto e i link alle informative, ma usa i testi e i pulsanti GDPR predefiniti. Il visitatore può accettare o rifiutare prima che vengano impostati cookie facoltativi. Per usare testi personalizzati, aggiungi un banner con normativa GDPR."
 
-#: admin/views/settings.php:675 admin/views/setup.php:376
+#: admin/views/settings.php:675 admin/views/setup.php:384
 msgid "Cache-safe jurisdiction bootstrap"
 msgstr "Bootstrap giurisdizionale cache-safe"
 
@@ -6952,207 +7190,211 @@ msgstr "Sia scegliere le regioni sia nascondere il banner fuori da esse hanno bi
 msgid "Target Regions"
 msgstr "Regioni di destinazione"
 
-#: admin/views/settings.php:728 admin/views/setup.php:184
+#: admin/views/settings.php:728 admin/views/setup.php:191
 msgid "EU / EEA"
 msgstr "UE / SEE"
 
-#: admin/views/settings.php:729 admin/views/setup.php:185
+#: admin/views/settings.php:729 admin/views/setup.php:192
 msgid "United Kingdom"
 msgstr "Regno Unito"
 
-#: admin/views/settings.php:730 admin/views/setup.php:186
+#: admin/views/settings.php:730 admin/views/setup.php:193
 msgid "United States"
 msgstr "Stati Uniti"
 
-#: admin/views/settings.php:731 admin/views/setup.php:187
+#: admin/views/settings.php:731 admin/views/setup.php:194
 msgid "Canada"
 msgstr "Canada"
 
-#: admin/views/settings.php:732 admin/views/setup.php:188
+#: admin/views/settings.php:732 admin/views/setup.php:195
 msgid "Brazil"
 msgstr "Brasile"
 
-#: admin/views/settings.php:734 admin/views/setup.php:190
+#: admin/views/settings.php:734 admin/views/setup.php:197
 msgid "Japan"
 msgstr "Giappone"
 
-#: admin/views/settings.php:735 admin/views/setup.php:191
+#: admin/views/settings.php:735 admin/views/setup.php:198
 msgid "Switzerland"
 msgstr "Svizzera"
 
-#: admin/views/settings.php:736 admin/views/setup.php:192
+#: admin/views/settings.php:736 admin/views/setup.php:199
 msgid "South Africa"
 msgstr "Sudafrica"
 
-#: admin/views/settings.php:746
+#: admin/views/settings.php:737 admin/views/setup.php:200
+msgid "Türkiye"
+msgstr ""
+
+#: admin/views/settings.php:747
 msgid "Select which regions should see the cookie banner. Visitors from other regions will not see it (if \"Hide banner\" is selected below)."
 msgstr "Seleziona le regioni che devono visualizzare il banner sui cookie. I visitatori provenienti da altre regioni non lo vedranno (se è selezionato «Nascondi banner» in basso)."
 
-#: admin/views/settings.php:749
+#: admin/views/settings.php:750
 msgid "Non-target visitors"
 msgstr "Visitatori non target"
 
-#: admin/views/settings.php:751
+#: admin/views/settings.php:752
 msgid "Show banner anyway (safest)"
 msgstr "Mostra comunque il banner (più sicuro)"
 
-#: admin/views/settings.php:752
+#: admin/views/settings.php:753
 msgid "Hide banner (scripts load normally)"
 msgstr "Nascondi banner (gli script si caricano normalmente)"
 
-#: admin/views/settings.php:754
+#: admin/views/settings.php:755
 msgid "What happens when a visitor is from outside the target regions. \"Show banner anyway\" is the safest option and recommended for sites with global audiences."
 msgstr "Cosa accade quando un visitatore proviene da fuori le regioni di destinazione. \"Mostra comunque il banner\" è l'opzione più sicura e consigliata per i siti con un pubblico globale."
 
-#: admin/views/settings.php:761
+#: admin/views/settings.php:762
 msgid "GeoIP Database (MaxMind GeoLite2)"
 msgstr "Database GeoIP (MaxMind GeoLite2)"
 
-#: admin/views/settings.php:765
+#: admin/views/settings.php:766
 msgid "Geo-targeting requires a MaxMind GeoLite2 database. <a href=\"https://www.maxmind.com/en/geolite2/signup\" target=\"_blank\" rel=\"noopener\">Get a free license key</a>."
 msgstr "Il geo-targeting richiede un database MaxMind GeoLite2. <a href=\"https://www.maxmind.com/en/geolite2/signup\" target=\"_blank\" rel=\"noopener\">Ottieni una chiave di licenza gratuita</a>."
 
-#: admin/views/settings.php:768
+#: admin/views/settings.php:769
 msgid "Database edition"
 msgstr "Edizione del database"
 
-#: admin/views/settings.php:770
+#: admin/views/settings.php:771
 msgid "Country &#8212; country-level only (recommended)"
 msgstr "Country &#8212; solo a livello di paese (consigliato)"
 
-#: admin/views/settings.php:771
+#: admin/views/settings.php:772
 msgid "City &#8212; adds region / state detection"
 msgstr "City &#8212; aggiunge il rilevamento di regione / stato"
 
-#: admin/views/settings.php:774
+#: admin/views/settings.php:775
 msgid "<strong>Country</strong> (~10 MB) resolves the visitor&#8217;s country only &#8212; enough for country-based banner targeting and most per-jurisdiction rules. <strong>City</strong> (~60&#8211;110 MB) additionally resolves the region / province / state, which a few rules need: sub-national regimes such as <em>Quebec Law 25</em> apply only inside one region of a country, so without City (or a Cloudflare <code>CF-Region-Code</code> header) the plugin can only see &#8220;Canada&#8221; and cannot route that visitor to the Quebec ruleset. Choose City only if you rely on region-level routing &#8212; it is a much larger download. Changing this and clicking &#8220;Update Database&#8221; replaces the installed database."
 msgstr "<strong>Country</strong> (~10 MB) rileva solo il paese del visitatore &#8212; sufficiente per il targeting del banner per paese e per la maggior parte delle regole per giurisdizione. <strong>City</strong> (~60&#8211;110 MB) rileva inoltre la regione / provincia / stato, di cui alcune regole hanno bisogno: regimi sub-nazionali come la <em>Legge 25 del Quebec</em> si applicano solo all&#8217;interno di una regione di un paese, quindi senza City (o un&#8217;intestazione Cloudflare <code>CF-Region-Code</code>) il plugin vede solo &#8220;Canada&#8221; e non può instradare quel visitatore al ruleset del Quebec. Scegli City solo se ti affidi all&#8217;instradamento a livello di regione &#8212; è un download molto più grande. Modificando questa impostazione e facendo clic su &#8220;Aggiorna database&#8221; il database installato viene sostituito."
 
-#: admin/views/settings.php:778
+#: admin/views/settings.php:779
 msgid "MaxMind License Key"
 msgstr "Chiave di licenza MaxMind"
 
-#: admin/views/settings.php:779
+#: admin/views/settings.php:780
 msgid "Enter your MaxMind license key"
 msgstr "Inserire la chiave di licenza MaxMind"
 
-#: admin/views/settings.php:783
+#: admin/views/settings.php:784
 msgid "Update Database"
 msgstr "Aggiorna database"
 
-#: admin/views/settings.php:789
+#: admin/views/settings.php:790
 msgid "Data Management"
 msgstr "Gestione dei dati"
 
-#: admin/views/settings.php:796
+#: admin/views/settings.php:797
 msgid "Remove all data on uninstall"
 msgstr "Rimuovi tutti i dati alla disinstallazione"
 
-#: admin/views/settings.php:798
+#: admin/views/settings.php:799
 msgid "When enabled, deleting the plugin will permanently remove ALL data: cookies, categories, consent logs, pageviews, banner settings, and scan history. Keep this OFF if you plan to reinstall or update the plugin."
 msgstr "Se abilitato, l’eliminazione del plugin rimuoverà definitivamente TUTTI i dati: cookie, categorie, log dei consensi, visualizzazioni di pagina, impostazioni del banner e cronologia delle scansioni. Tieni questa opzione DISATTIVATA se prevedi di reinstallare o aggiornare il plugin."
 
-#: admin/views/settings.php:801
+#: admin/views/settings.php:802
 msgid "Privacy Request Retention Period (months)"
 msgstr "Periodo di conservazione delle richieste privacy (mesi)"
 
-#: admin/views/settings.php:803
+#: admin/views/settings.php:804
 msgid "How long completed privacy (DSAR) request records are kept before automatic deletion. They are the evidence that a data-subject request was answered, so a minimum of 12–24 months is recommended. Default is 24 months."
 msgstr "Per quanto tempo vengono conservate le richieste privacy (DSAR) già evase prima della cancellazione automatica. Sono la prova che a una richiesta dell'interessato è stata data risposta, quindi si consiglia un minimo di 12-24 mesi. Il valore predefinito è 24 mesi."
 
-#: admin/views/settings.php:811
+#: admin/views/settings.php:812
 msgid "Paid Memberships Pro integration"
 msgstr "Integrazione Paid Memberships Pro"
 
-#: admin/views/settings.php:815
+#: admin/views/settings.php:816
 msgid "Offer selected Paid Memberships Pro levels a privacy-preserving membership alternative: logged-in members skip the cookie banner, necessary storage remains available, and <strong>all optional purposes stay denied</strong> until the member explicitly changes them in the preference center. Other visitors continue to use the standard consent flow."
 msgstr "Offri ai livelli Paid Memberships Pro selezionati un'alternativa di iscrizione che tutela la privacy: i membri autenticati non vedono il banner cookie, l'archiviazione necessaria resta disponibile e <strong>tutte le finalità facoltative restano negate</strong> finché il membro non le modifica esplicitamente nel centro preferenze. Gli altri visitatori continuano a usare il normale flusso di consenso."
 
-#: admin/views/settings.php:818
+#: admin/views/settings.php:819
 msgid "Legal note:"
 msgstr "Nota legale:"
 
-#: admin/views/settings.php:819
+#: admin/views/settings.php:820
 msgid "This option does not grant consent on the member's behalf. Disclose the privacy-preserving membership alternative in your Terms and Privacy Policy, keep the paid service genuinely equivalent, and leave the standard preference control available so members can change any optional purpose at any time. Assess your specific model with qualified counsel; EDPB Opinion 08/2024 does not make every consent-or-pay implementation lawful."
 msgstr "Questa opzione non concede il consenso per conto del membro. Descrivi l'alternativa di iscrizione rispettosa della privacy nei Termini e nella Privacy Policy, mantieni il servizio a pagamento realmente equivalente e lascia disponibile il normale controllo delle preferenze affinché i membri possano modificare in qualsiasi momento ogni finalità facoltativa. Valuta il tuo modello specifico con un consulente qualificato: il Parere EDPB 08/2024 non rende lecito ogni modello «consenso o pagamento»."
 
-#: admin/views/settings.php:825
+#: admin/views/settings.php:826
 msgid "Enable PMP integration"
 msgstr "Abilita integrazione PMP"
 
-#: admin/views/settings.php:829
+#: admin/views/settings.php:830
 msgid "Exempt membership level IDs"
 msgstr "ID livello di iscrizione esenti"
 
-#: admin/views/settings.php:830
+#: admin/views/settings.php:831
 msgid "e.g. 2, 3, 5"
 msgstr "es. 2, 3, 5"
 
-#: admin/views/settings.php:832
+#: admin/views/settings.php:833
 msgid "Comma-separated PMP level IDs whose members should be exempted. Find level IDs in <strong>Memberships → Settings → Levels</strong>. Leave empty to disable exemption."
 msgstr "ID livello PMP separati da virgola i cui membri devono essere esenti. Trova gli ID livello in <strong>Memberships → Settings → Levels</strong>. Lascia vuoto per disabilitare l'esenzione."
 
-#: admin/views/settings.php:841
+#: admin/views/settings.php:842
 msgid "Footer legal links"
 msgstr "Link legali nel footer"
 
-#: admin/views/settings.php:848
+#: admin/views/settings.php:849
 msgid "Show legal links in the footer"
 msgstr "Mostra i link legali nel footer"
 
-#: admin/views/settings.php:850
+#: admin/views/settings.php:851
 msgid "Off by default. When enabled, the pages you select below are printed as a small navigation block in your theme footer (via wp_footer). The markup is identical for every visitor — it does not depend on consent, login state or country — so it stays safe to serve from a page cache."
 msgstr "Disattivato per impostazione predefinita. Se attivato, le pagine selezionate qui sotto vengono mostrate come un piccolo blocco di navigazione nel footer del tema (tramite wp_footer). Il markup è identico per ogni visitatore — non dipende dal consenso, dallo stato di accesso o dal Paese — quindi può essere servito in sicurezza dalla cache delle pagine."
 
-#: admin/views/settings.php:853
+#: admin/views/settings.php:854
 msgid "Pages to link"
 msgstr "Pagine da collegare"
 
 #. translators: %d: WordPress page ID.
-#: admin/views/settings.php:891
+#: admin/views/settings.php:892
 #, php-format
 msgid "Page #%d (unavailable)"
 msgstr "Pagina #%d (non disponibile)"
 
 #. translators: %d: WordPress page ID.
-#: admin/views/settings.php:897
+#: admin/views/settings.php:898
 #, php-format
 msgid "Page #%d (untitled)"
 msgstr "Pagina #%d (senza titolo)"
 
-#: admin/views/settings.php:927
+#: admin/views/settings.php:928
 msgid "No published pages yet. Publish your Cookie Policy or Privacy Policy page first."
 msgstr "Non ci sono ancora pagine pubblicate. Pubblica prima la pagina della Cookie Policy o della Privacy Policy."
 
-#: admin/views/settings.php:936
+#: admin/views/settings.php:937
 msgid "Custom label (optional)"
 msgstr "Etichetta personalizzata (facoltativa)"
 
-#: admin/views/settings.php:940
+#: admin/views/settings.php:941
 msgid "Selected links appear first in their saved order. Leave the label empty to use the page title. Unpublished or unavailable selections stay visible here so you can remove them; they are never printed in the footer."
 msgstr "I link selezionati appaiono per primi nell'ordine salvato. Lascia vuota l'etichetta per usare il titolo della pagina. Le selezioni non pubblicate o non disponibili restano visibili qui per poterle rimuovere; non vengono mai mostrate nel footer."
 
-#: admin/views/settings.php:948
+#: admin/views/settings.php:949
 msgid "Force re-consent"
 msgstr "Forza nuovo consenso"
 
-#: admin/views/settings.php:952
+#: admin/views/settings.php:953
 msgid "Show the cookie banner again to all returning visitors. Useful when you change which cookies or services are used on your site (e.g. new AdSense tags, added analytics) and want prior visitors to renew their consent before those services run."
 msgstr "Mostra nuovamente il banner sui cookie a tutti i visitatori di ritorno. Utile quando si cambia quali cookie o servizi sono utilizzati sul sito (es. nuovi tag AdSense, analisi aggiunte) e si desidera che i visitatori precedenti rinnovino il consenso prima che tali servizi vengano eseguiti."
 
-#: admin/views/settings.php:955
+#: admin/views/settings.php:956
 msgid "Current consent revision"
 msgstr "Revisione del consenso attuale"
 
-#: admin/views/settings.php:959
+#: admin/views/settings.php:960
 msgid "Invalidate all consents"
 msgstr "Invalida tutti i consensi"
 
-#: admin/views/settings.php:962
+#: admin/views/settings.php:963
 msgid "Visitors whose stored consent has a lower revision will see the banner again on their next visit. This does not affect the current page load."
 msgstr "I visitatori il cui consenso memorizzato ha una revisione inferiore vedranno nuovamente il banner alla loro prossima visita. Questo non influisce sul caricamento della pagina corrente."
 
-#: admin/views/settings.php:970
+#: admin/views/settings.php:971
 msgid "Save Settings"
 msgstr "Salva impostazioni"
 
@@ -7169,11 +7411,12 @@ msgid "Opt-in model: no cookie is set before consent."
 msgstr "Modello opt-in: nessun cookie viene impostato prima del consenso."
 
 #: admin/views/setup.php:119 admin/views/setup.php:133
-#: admin/views/setup.php:140
+#: admin/views/setup.php:140 admin/views/setup.php:147
 msgid "Consent is remembered for up to 180 days."
 msgstr "Il consenso viene ricordato per un massimo di 180 giorni."
 
 #: admin/views/setup.php:120 admin/views/setup.php:141
+#: admin/views/setup.php:148
 msgid "Equal-weight Accept and Reject buttons are shown, with no pre-ticked categories."
 msgstr "Vengono mostrati pulsanti Accetta e Rifiuta di pari peso, senza categorie pre-selezionate."
 
@@ -7217,364 +7460,370 @@ msgstr "Vengono mostrati pulsanti Accetta e Rifiuta di pari peso, insieme al con
 msgid "For visitors covered by South Africa's Protection of Personal Information Act. This conservative preset uses voluntary, specific and informed consent under section 11(1)(a) for non-essential cookies. POPIA also permits other lawful justifications under section 11(1)(b)-(f), which must be assessed and documented separately."
 msgstr "Per i visitatori coperti dal Protection of Personal Information Act sudafricano. Questo preset conservativo usa il consenso libero, specifico e informato ai sensi della sezione 11(1)(a) per i cookie non essenziali. POPIA ammette anche altre giustificazioni lecite ai sensi della sezione 11(1)(b)-(f), che devono essere valutate e documentate separatamente."
 
-#: admin/views/setup.php:139
+#: admin/views/setup.php:139 admin/views/setup.php:146
 msgid "Consent-based preset: non-essential cookies stay blocked until consent."
 msgstr "Preset basato sul consenso: i cookie non essenziali restano bloccati fino al consenso."
 
-#: admin/views/setup.php:160
+#: admin/views/setup.php:145
+msgid "For visitors covered by Türkiye's Personal Data Protection Law No. 6698. This preset follows the opt-in model required by the KVKK cookie guidance (Temmuz 2025): non-essential cookies stay blocked until the visitor actively opts in, \"Accept All\" and \"Reject All\" carry equal weight, no categories are pre-ticked, and your consent choice is kept for up to 180 days. The aydınlatma and your explicit consent are collected separately, as Kurul Decision 2026/347 requires."
+msgstr ""
+
+#: admin/views/setup.php:167
 msgid "Per-service consent toggles"
 msgstr "Interruttori di consenso per servizio"
 
-#: admin/views/setup.php:161
+#: admin/views/setup.php:168
 msgid "Let visitors accept or reject each detected service (YouTube, Google Analytics, …) individually inside the preference center, in addition to whole categories."
 msgstr "Consenti ai visitatori di accettare o rifiutare singolarmente ogni servizio rilevato (YouTube, Google Analytics, …) nel centro preferenze, oltre alle intere categorie."
 
-#: admin/views/setup.php:164
+#: admin/views/setup.php:171
 msgid "Google Tag Manager dataLayer events"
 msgstr "Eventi dataLayer di Google Tag Manager"
 
-#: admin/views/setup.php:165
+#: admin/views/setup.php:172
 msgid "Push consent choices to the GTM dataLayer so tags can react to consent without custom code."
 msgstr "Invia le scelte di consenso al dataLayer di GTM così i tag possono reagire al consenso senza codice personalizzato."
 
-#: admin/views/setup.php:168
+#: admin/views/setup.php:175
 msgid "Hide the banner from bots and crawlers"
 msgstr "Nascondi il banner a bot e crawler"
 
-#: admin/views/setup.php:169
+#: admin/views/setup.php:176
 msgid "Search engines and performance tools see the page without the banner. Recommended: keeps audits clean and has no effect on real visitors."
 msgstr "Motori di ricerca e strumenti di performance vedono la pagina senza banner. Consigliato: mantiene puliti gli audit e non ha alcun effetto sui visitatori reali."
 
-#: admin/views/setup.php:172
+#: admin/views/setup.php:179
 msgid "Cache Compatibility Mode"
 msgstr "Modalità compatibilità cache"
 
-#: admin/views/setup.php:173
+#: admin/views/setup.php:180
 msgid "Keeps one visitor-invariant page when jurisdiction enforcement is off and the active banner law applies to everyone. For compliant per-country enforcement with a page cache, use the cache-safe jurisdiction bootstrap in step 6."
 msgstr "Mantiene una pagina identica per tutti i visitatori quando l'enforcement giurisdizionale è disattivato e la legge del banner attivo si applica a tutti. Per un enforcement conforme per paese con una cache di pagina, usa il bootstrap giurisdizionale cache-safe al passaggio 6."
 
-#: admin/views/setup.php:176
+#: admin/views/setup.php:183
 msgid "Ad-blocker banner resilience"
 msgstr "Resilienza del banner agli ad-blocker"
 
-#: admin/views/setup.php:177
+#: admin/views/setup.php:184
 msgid "Re-asserts the legally required consent banner if an ad-block cosmetic filter hides it. It never blocks content and never forces interaction."
 msgstr "Ripristina il banner di consenso richiesto per legge se un filtro cosmetico anti-banner lo nasconde. Non blocca mai i contenuti e non forza mai l'interazione."
 
-#: admin/views/setup.php:197 admin/views/setup.php:441
+#: admin/views/setup.php:205 admin/views/setup.php:449
 msgid "Applicable law"
 msgstr "Normativa applicabile"
 
-#: admin/views/setup.php:199 admin/views/setup.php:271
+#: admin/views/setup.php:207 admin/views/setup.php:279
 msgid "Banner options"
 msgstr "Opzioni banner"
 
-#: admin/views/setup.php:200
+#: admin/views/setup.php:208
 msgid "Consent Mode"
 msgstr "Consent Mode"
 
-#: admin/views/setup.php:202
+#: admin/views/setup.php:210
 msgid "Jurisdiction routing"
 msgstr "Routing giurisdizionale"
 
-#: admin/views/setup.php:203
+#: admin/views/setup.php:211
 msgid "Find cookies"
 msgstr "Trova i cookie"
 
-#: admin/views/setup.php:204 admin/views/setup.php:437
+#: admin/views/setup.php:212 admin/views/setup.php:445
 msgid "Review & finish"
 msgstr "Rivedi e completa"
 
-#: admin/views/setup.php:209
+#: admin/views/setup.php:217
 msgid "Setup steps"
 msgstr "Passaggi di configurazione"
 
-#: admin/views/setup.php:223
+#: admin/views/setup.php:231
 msgid "Which privacy law applies to your visitors?"
 msgstr "Quale normativa sulla privacy si applica ai tuoi visitatori?"
 
-#: admin/views/setup.php:224
+#: admin/views/setup.php:232
 msgid "This sets a compliant baseline for your cookie banner. You can change every detail later on the Cookie Banner page."
 msgstr "Questo imposta una base conforme per il tuo banner cookie. Puoi modificare ogni dettaglio in seguito nella pagina Banner cookie."
 
-#: admin/views/setup.php:227
+#: admin/views/setup.php:235
 msgid "Applicable privacy law"
 msgstr "Normativa sulla privacy applicabile"
 
-#: admin/views/setup.php:243 admin/views/setup.php:444
+#: admin/views/setup.php:251 admin/views/setup.php:452
 msgid "Banner language"
 msgstr "Lingua del banner"
 
-#: admin/views/setup.php:244
+#: admin/views/setup.php:252
 msgid "The default language your cookie banner is shown in. It is pre-selected from your site language."
 msgstr "La lingua predefinita in cui viene mostrato il cookie banner. È pre-selezionata dalla lingua del sito."
 
-#: admin/views/setup.php:247
+#: admin/views/setup.php:255
 msgid "Default banner language"
 msgstr "Lingua predefinita del banner"
 
-#: admin/views/setup.php:249
+#: admin/views/setup.php:257
 msgid "Banner translation included"
 msgstr "Traduzione del banner inclusa"
 
-#: admin/views/setup.php:254
+#: admin/views/setup.php:262
 msgid "Shown in English until you translate it"
 msgstr "Mostrato in inglese finché non lo traduci"
 
-#: admin/views/setup.php:260
+#: admin/views/setup.php:268
 msgid "No banner translation ships for this language yet: visitors will see the banner in English until you translate its texts on the Languages page."
 msgstr "Per questa lingua non è ancora inclusa una traduzione del banner: i visitatori lo vedranno in inglese finché non ne traduci i testi nella pagina Lingue."
 
-#: admin/views/setup.php:264
+#: admin/views/setup.php:272
 msgid "Additional languages, automatic visitor-language detection and per-language banner texts are managed on the Languages page afterwards."
 msgstr "Lingue aggiuntive, rilevamento automatico della lingua del visitatore e testi del banner per lingua si gestiscono in seguito dalla pagina Lingue."
 
-#: admin/views/setup.php:265
+#: admin/views/setup.php:273
 msgid "Open the Languages page"
 msgstr "Apri la pagina Lingue"
 
-#: admin/views/setup.php:271 admin/views/setup.php:299
-#: admin/views/setup.php:333 admin/views/setup.php:406
+#: admin/views/setup.php:279 admin/views/setup.php:307
+#: admin/views/setup.php:341 admin/views/setup.php:414
 msgid "(optional)"
 msgstr "(facoltativo)"
 
-#: admin/views/setup.php:272
+#: admin/views/setup.php:280
 msgid "The most useful banner switches. Everything here can be changed later under Settings → Banner Control."
 msgstr "Gli interruttori più utili del banner. Tutto ciò che vedi qui può essere modificato in seguito in Impostazioni → Controllo banner."
 
-#: admin/views/setup.php:284
+#: admin/views/setup.php:292
 msgid "Unavailable while jurisdiction enforcement is active. Use the cache-safe jurisdiction bootstrap in step 6 to keep compatible pages cacheable without applying one country's consent model to another."
 msgstr "Non disponibile finché l'enforcement giurisdizionale è attivo. Usa il bootstrap giurisdizionale cache-safe al passaggio 6 per mantenere memorizzabili in cache le pagine compatibili senza applicare a un paese il modello di consenso di un altro."
 
-#: admin/views/setup.php:294
+#: admin/views/setup.php:302
 msgid "With Cache Compatibility Mode on, the bot-skip is bypassed: cached pages must stay identical for every visitor, so bots receive the banner too."
 msgstr "Con la modalità compatibilità cache attiva, il salto per i bot viene bypassato: le pagine in cache devono restare identiche per ogni visitatore, quindi anche i bot ricevono il banner."
 
-#: admin/views/setup.php:299
+#: admin/views/setup.php:307
 msgid "Consent Mode signals"
 msgstr "Segnali Consent Mode"
 
-#: admin/views/setup.php:300
+#: admin/views/setup.php:308
 msgid "Consent Mode tells Google and Microsoft tags what the visitor allowed, before any of their cookies are set. Turn it on if you use Google Analytics, Google Ads, Tag Manager, Bing UET or Clarity."
 msgstr "Il Consent Mode comunica ai tag di Google e Microsoft cosa ha consentito il visitatore, prima che venga impostato qualunque loro cookie. Attivalo se usi Google Analytics, Google Ads, Tag Manager, Bing UET o Clarity."
 
-#: admin/views/setup.php:309
+#: admin/views/setup.php:317
 msgid "Sends the standard consent signals (ad_storage, analytics_storage, …). Every signal starts as denied and is upgraded only after the visitor consents."
 msgstr "Invia i segnali di consenso standard (ad_storage, analytics_storage, …). Ogni segnale parte come negato e viene aggiornato solo dopo il consenso del visitatore."
 
-#: admin/views/setup.php:315
+#: admin/views/setup.php:323
 msgid "Microsoft UET consent mode"
 msgstr "Consent mode Microsoft UET"
 
-#: admin/views/setup.php:316
+#: admin/views/setup.php:324
 msgid "Sends consent signals to the Bing / Microsoft Advertising UET tag."
 msgstr "Invia i segnali di consenso al tag UET di Bing / Microsoft Advertising."
 
-#: admin/views/setup.php:322
+#: admin/views/setup.php:330
 msgid "Microsoft Clarity consent"
 msgstr "Consenso Microsoft Clarity"
 
-#: admin/views/setup.php:323
+#: admin/views/setup.php:331
 msgid "Gates Microsoft Clarity session recording behind the visitor's consent."
 msgstr "Subordina la registrazione delle sessioni di Microsoft Clarity al consenso del visitatore."
 
-#: admin/views/setup.php:328
+#: admin/views/setup.php:336
 msgid "Fine-tuning (region-specific defaults, URL passthrough, advanced mode) lives on the Google Consent Mode page."
 msgstr "Le regolazioni avanzate (default per regione, URL passthrough, modalità avanzata) si trovano nella pagina Google Consent Mode."
 
-#: admin/views/setup.php:333
+#: admin/views/setup.php:341
 msgid "IAB TCF framework"
 msgstr "Framework IAB TCF"
 
-#: admin/views/setup.php:334
+#: admin/views/setup.php:342
 msgid "Only for publishers who serve ads through vendors that require the IAB Transparency & Consent Framework (e.g. AdSense / Ad Manager in the EEA). It requires a CMP ID registered with IAB Europe — without one, leave this off."
 msgstr "Solo per publisher che veicolano pubblicità tramite vendor che richiedono lo IAB Transparency & Consent Framework (es. AdSense / Ad Manager nel SEE). Richiede un CMP ID registrato presso IAB Europe — se non ne hai uno, lascialo disattivato."
 
-#: admin/views/setup.php:340
+#: admin/views/setup.php:348
 msgid "Enable IAB TCF v2.3 support"
 msgstr "Attiva il supporto IAB TCF v2.3"
 
-#: admin/views/setup.php:341
+#: admin/views/setup.php:349
 msgid "Adds the TC string and the __tcfapi interface the ad vendors read."
 msgstr "Aggiunge la TC string e l'interfaccia __tcfapi lette dai vendor pubblicitari."
 
-#: admin/views/setup.php:349
+#: admin/views/setup.php:357
 msgid "e.g. 300"
 msgstr "es. 300"
 
-#: admin/views/setup.php:352
+#: admin/views/setup.php:360
 msgid "Publisher country (2 letters)"
 msgstr "Paese del publisher (2 lettere)"
 
-#: admin/views/setup.php:356
+#: admin/views/setup.php:364
 msgid "Enter your registered CMP ID (between 2 and 4095) to enable IAB TCF, or turn the toggle off."
 msgstr "Inserisci il tuo CMP ID registrato (tra 2 e 4095) per attivare IAB TCF, oppure disattiva l'interruttore."
 
-#: admin/views/setup.php:357
+#: admin/views/setup.php:365
 msgid "The publisher country must be a 2-letter code (e.g. IT, DE), or leave it empty."
 msgstr "Il paese del publisher deve essere un codice di 2 lettere (es. IT, DE), oppure lascialo vuoto."
 
-#: admin/views/setup.php:362
+#: admin/views/setup.php:370
 msgid "Jurisdiction rules and geo-routing"
 msgstr "Regole giurisdizionali e Geo-routing"
 
-#: admin/views/setup.php:363
+#: admin/views/setup.php:371
 msgid "Apply the correct consent defaults and mandatory controls for each visitor's country. Enforcement is enabled by default; banner visibility outside selected regions is a separate choice below."
 msgstr "Applica i valori di consenso predefiniti e i controlli obbligatori corretti per il paese di ogni visitatore. L'enforcement è attivo per impostazione predefinita; la visibilità del banner fuori dalle regioni selezionate è una scelta separata qui sotto."
 
-#: admin/views/setup.php:369
+#: admin/views/setup.php:377
 msgid "Apply jurisdiction rules by visitor location (recommended)"
 msgstr "Applica le regole giurisdizionali in base alla posizione del visitatore (consigliato)"
 
-#: admin/views/setup.php:370
+#: admin/views/setup.php:378
 msgid "Turning this off makes the law saved on the active banner apply to every visitor. For example, a CCPA banner will no longer gain GDPR blocking for an EEA visitor."
 msgstr "Disattivandolo, la legge salvata nel banner attivo si applica a ogni visitatore. Ad esempio, un banner CCPA non acquisirà più il blocco GDPR per un visitatore SEE."
 
-#: admin/views/setup.php:377
+#: admin/views/setup.php:385
 msgid "Recommended when a page cache or CDN is present. Compatible pages share one strict GDPR shell and resolve the live jurisdiction before the banner mounts or optional scripts run. Unsupported configurations remain protected and bypass the page cache."
 msgstr "Consigliato in presenza di una cache di pagina o di una CDN. Le pagine compatibili condividono un'unica shell GDPR rigorosa e risolvono la giurisdizione effettiva prima che il banner venga montato o che gli script opzionali vengano eseguiti. Le configurazioni non supportate restano protette ed escludono la cache di pagina."
 
-#: admin/views/setup.php:384
+#: admin/views/setup.php:392
 msgid "Regions that see the banner"
 msgstr "Regioni che vedono il banner"
 
-#: admin/views/setup.php:395
+#: admin/views/setup.php:403
 msgid "Visitors from other regions"
 msgstr "Visitatori dalle altre regioni"
 
-#: admin/views/setup.php:397
+#: admin/views/setup.php:405
 msgid "Still show the banner (safest)"
 msgstr "Mostra comunque il banner (più sicuro)"
 
-#: admin/views/setup.php:398
+#: admin/views/setup.php:406
 msgid "Hide the banner and allow cookies"
 msgstr "Nascondi il banner e consenti i cookie"
 
-#: admin/views/setup.php:406
+#: admin/views/setup.php:414
 msgid "Find your cookies"
 msgstr "Trova i tuoi cookie"
 
-#: admin/views/setup.php:407
+#: admin/views/setup.php:415
 msgid "A scan visits a sample of your pages in the background of this tab and loads them the way a visitor would, so it sees the cookies your scripts actually set — including the ones written by analytics, advertising and embedded players. It is optional, and you can always run it later from the Cookies page. Keep this tab open while it runs."
 msgstr "La scansione visita un campione delle tue pagine in secondo piano in questa scheda e le carica come farebbe un visitatore, così rileva i cookie che i tuoi script impostano davvero — compresi quelli scritti da analytics, pubblicità e player incorporati. È facoltativa e puoi sempre eseguirla in seguito dalla pagina Cookie. Tieni aperta questa scheda mentre è in corso."
 
-#: admin/views/setup.php:412
+#: admin/views/setup.php:420
 msgid "Run a quick scan"
 msgstr "Esegui una scansione rapida"
 
-#: admin/views/setup.php:414
+#: admin/views/setup.php:422
 msgid "Scan progress"
 msgstr "Avanzamento scansione"
 
-#: admin/views/setup.php:421
+#: admin/views/setup.php:429
 msgid "This scan covers a sample of your pages. To scan the whole site, or to re-scan after adding a service,"
 msgstr "Questa scansione copre un campione delle tue pagine. Per scansionare l'intero sito, o per ripetere la scansione dopo aver aggiunto un servizio,"
 
-#: admin/views/setup.php:422
+#: admin/views/setup.php:430
 msgid "use the Cookies page"
 msgstr "usa la pagina Cookie"
 
-#: admin/views/setup.php:428
+#: admin/views/setup.php:436
 msgid "Payment services detected"
 msgstr "Servizi di pagamento rilevati"
 
-#: admin/views/setup.php:429
+#: admin/views/setup.php:437
 msgid "These payment providers were detected on your site. Ticking one always allows its scripts and cookies — payment SDKs are strictly necessary for checkout, but enable this only where payments genuinely happen outside a WooCommerce checkout."
 msgstr "Questi provider di pagamento sono stati rilevati sul tuo sito. Selezionandone uno, i suoi script e cookie vengono sempre consentiti — gli SDK di pagamento sono strettamente necessari per il checkout, ma attivalo solo dove i pagamenti avvengono davvero fuori da un checkout WooCommerce."
 
-#: admin/views/setup.php:430
+#: admin/views/setup.php:438
 msgid "WooCommerce checkout and cart pages already allow payment scripts automatically — no opt-in needed for those pages."
 msgstr "Le pagine di checkout e carrello di WooCommerce consentono già automaticamente gli script di pagamento — per quelle pagine non serve alcun opt-in."
 
-#: admin/views/setup.php:438
+#: admin/views/setup.php:446
 msgid "Here is what will be applied. These are compliant defaults — the controls match the selected consent model and no categories are pre-ticked."
 msgstr "Ecco cosa verrà applicato. Sono impostazioni predefinite conformi: i controlli corrispondono al modello di consenso selezionato e nessuna categoria è pre-selezionata."
 
-#: admin/views/setup.php:442
+#: admin/views/setup.php:450
 msgid "Consent model"
 msgstr "Modello di consenso"
 
-#: admin/views/setup.php:443
+#: admin/views/setup.php:451
 msgid "Consent expiry"
 msgstr "Scadenza del consenso"
 
-#: admin/views/setup.php:445
+#: admin/views/setup.php:453
 msgid "Enabled options"
 msgstr "Opzioni attivate"
 
-#: admin/views/setup.php:446
+#: admin/views/setup.php:454
 msgid "Being turned off"
 msgstr "In disattivazione"
 
-#: admin/views/setup.php:447
+#: admin/views/setup.php:455
 msgid "Jurisdiction enforcement"
 msgstr "Enforcement giurisdizionale"
 
-#: admin/views/setup.php:448
+#: admin/views/setup.php:456
 msgid "Payment compatibility"
 msgstr "Compatibilità pagamenti"
 
-#: admin/views/setup.php:449
+#: admin/views/setup.php:457
 msgid "other regions: banner still shown"
 msgstr "altre regioni: banner comunque mostrato"
 
-#: admin/views/setup.php:450
+#: admin/views/setup.php:458
 msgid "other regions: banner hidden, cookies allowed"
 msgstr "altre regioni: banner nascosto, cookie consentiti"
 
-#: admin/views/setup.php:451
+#: admin/views/setup.php:459
 msgid "EU / EEA, United Kingdom (default)"
 msgstr "UE / SEE, Regno Unito (predefinito)"
 
-#: admin/views/setup.php:452
+#: admin/views/setup.php:460
 msgid "Note: jurisdiction enforcement keeps Cache Compatibility Mode itself inactive. Use the cache-safe jurisdiction bootstrap for compatible cached pages."
 msgstr "Nota: l'enforcement giurisdizionale mantiene inattiva la Modalità compatibilità cache. Usa il bootstrap giurisdizionale cache-safe per le pagine compatibili memorizzate in cache."
 
-#: admin/views/setup.php:453
+#: admin/views/setup.php:461
 msgid "Note: Cache Compatibility Mode with IAB TCF serves the same cached page to every region (e.g. an EU gdprApplies=true page to a US visitor) — consider keeping one of the two off, or vary the cache by country at the CDN."
 msgstr "Nota: la modalità compatibilità cache con IAB TCF serve la stessa pagina in cache a ogni regione (es. una pagina UE gdprApplies=true a un visitatore USA) — valuta di tenere disattivata una delle due, oppure varia la cache per paese sulla CDN."
 
-#: admin/views/setup.php:454
+#: admin/views/setup.php:462
 msgid "Warning: jurisdiction enforcement will be off. The law saved on the active banner will apply to every visitor, so a CCPA banner will not gain GDPR blocking for EEA visitors."
 msgstr "Avviso: l'enforcement giurisdizionale sarà disattivato. La legge salvata nel banner attivo si applicherà a ogni visitatore, quindi un banner CCPA non acquisirà il blocco GDPR per i visitatori SEE."
 
-#: admin/views/setup.php:455
+#: admin/views/setup.php:463
 msgid "Cache-safe bootstrap will activate only when the saved configuration passes its safety checks. Otherwise FAZ keeps jurisdiction enforcement on and bypasses the full-page cache."
 msgstr "Il bootstrap cache-safe si attiverà solo quando la configurazione salvata supera i controlli di sicurezza. In caso contrario, FAZ mantiene attivo l'enforcement giurisdizionale ed esclude la cache full-page."
 
-#: admin/views/setup.php:456
+#: admin/views/setup.php:464
 msgid "Consent logging stays on for accountability."
 msgstr "La registrazione del consenso resta attiva per la rendicontabilità."
 
-#: admin/views/setup.php:458
+#: admin/views/setup.php:466
 msgid "Consent logging is kept on for accountability, and your cookie banner will be shown to visitors. You can adjust anything afterwards on the Cookie Banner and Settings pages."
 msgstr "La registrazione del consenso resta attiva per la rendicontabilità e il tuo banner cookie verrà mostrato ai visitatori. Puoi modificare qualsiasi impostazione in seguito nelle pagine Banner cookie e Impostazioni."
 
-#: admin/views/setup.php:460
+#: admin/views/setup.php:468
 msgid "Cookie policy page"
 msgstr "Pagina della Cookie Policy"
 
-#: admin/views/setup.php:464
+#: admin/views/setup.php:472
 msgid "Create the cookie policy page when setup finishes"
 msgstr "Crea la pagina della Cookie Policy al termine della configurazione"
 
-#: admin/views/setup.php:465
-msgid "The page is created from the standard template in the selected language. It is published immediately, visible to visitors, only when the company details the selected law requires are already saved on the Cookie Policy page: the company name and privacy contact email, and for South Africa (POPIA) also the company address, the Information Officer's name and email and the privacy policy URL. Otherwise it is saved as a draft for you to complete and publish. An existing generated page in that language is reused and custom banner links are kept."
+#: admin/views/setup.php:473
+#, fuzzy
+#| msgid "The page is created from the standard template in the selected language. It is published immediately, visible to visitors, only when the company details the selected law requires are already saved on the Cookie Policy page: the company name and privacy contact email, and for South Africa (POPIA) also the company address, the Information Officer's name and email and the privacy policy URL. Otherwise it is saved as a draft for you to complete and publish. An existing generated page in that language is reused and custom banner links are kept."
+msgid "The page is created from the standard template in the selected language. It is published immediately, visible to visitors, only when the company details the selected law requires are already saved on the Cookie Policy page: the company name and privacy contact email, and for South Africa (POPIA) also the company address, the Information Officer's name and email and the privacy policy URL, and for Türkiye (KVKK) also the company postal address. Otherwise it is saved as a draft for you to complete and publish. An existing generated page in that language is reused and custom banner links are kept."
 msgstr "La pagina viene creata dal modello standard nella lingua selezionata. Viene pubblicata subito, visibile ai visitatori, solo se i dati aziendali richiesti dalla legge selezionata sono già salvati nella pagina Cookie Policy: il nome dell'azienda e l'email di contatto per la privacy e, per il Sudafrica (POPIA), anche l'indirizzo dell'azienda, nome ed email dell'Information Officer e l'URL della privacy policy. Altrimenti viene salvata come bozza da completare e pubblicare. Una pagina già generata in quella lingua viene riutilizzata e i link personalizzati del banner vengono mantenuti."
 
-#: admin/views/setup.php:468
+#: admin/views/setup.php:476
 msgid "No cookie policy template ships in the selected language for this law, so the page cannot be created here. Write the policy on the Cookie Policy page instead."
 msgstr "Per questa legge non è incluso un modello di informativa cookie nella lingua selezionata, quindi la pagina non può essere creata da qui. Scrivi l'informativa nella pagina Informativa cookie."
 
-#: admin/views/setup.php:470
+#: admin/views/setup.php:478
 msgid "Review your company details and policy text on the Cookie Policy page before using the banner on your live site."
 msgstr "Verifica i dati aziendali e il testo dell'informativa nella sezione Cookie Policy prima di usare il banner sul sito pubblico."
 
-#: admin/views/setup.php:476
+#: admin/views/setup.php:484
 msgid "Back"
 msgstr "Indietro"
 
-#: admin/views/setup.php:478
+#: admin/views/setup.php:486
 msgid "Next"
 msgstr "Avanti"
 

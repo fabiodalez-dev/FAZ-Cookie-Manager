@@ -109,6 +109,7 @@ class Renderer {
 		'cs'    => 'provozovatel tohoto webu',
 		'nl'    => 'de beheerder van deze website',
 		'hr'    => 'voditelj ove web stranice',
+		'tr'    => 'bu web sitesinin işletmecisi',
 	);
 
 	/**
@@ -139,6 +140,7 @@ class Renderer {
 		'cs'    => 'Žádná deklarovaná.',
 		'nl'    => 'Geen opgegeven.',
 		'hr'    => 'Nije navedena.',
+		'tr'    => 'Beyan edilmedi.',
 	);
 
 	/**
@@ -157,6 +159,7 @@ class Renderer {
 		'cs'    => 'Žádné deklarované soubory cookie.',
 		'nl'    => 'Geen cookies opgegeven.',
 		'hr'    => 'Nema navedenih kolačića.',
+		'tr'    => 'Çerez beyan edilmedi.',
 	);
 
 	/**
@@ -165,7 +168,7 @@ class Renderer {
 	 *
 	 * @var string[]
 	 */
-	const CONSENT_RECORD_RETENTION_JURISDICTIONS = array( 'gdpr-strict', 'lgpd-brazil' );
+	const CONSENT_RECORD_RETENTION_JURISDICTIONS = array( 'gdpr-strict', 'lgpd-brazil', 'turkey-kvkk' );
 
 	/**
 	 * Object-cache key of the rendered cookie table for one document.
@@ -200,7 +203,10 @@ class Renderer {
 
 	/** Invalidate declarations after an administrator changes their visibility. */
 	public static function clear_cookie_declaration_cache() {
-		$languages = array_unique( array_merge( faz_selected_languages(), array( faz_current_language() ) ) );
+		// A policy with no translation for the site language is rendered in the
+		// jurisdiction's native language, and its cookie table is cached under
+		// that language — which need not be one the site has selected.
+		$languages = array_unique( array_merge( faz_selected_languages(), array( faz_current_language() ), array_values( Generator::NATIVE_LANG ) ) );
 		self::delete_cookie_list_cache( $languages );
 		foreach ( $languages as $language ) {
 			wp_cache_delete( 'faz_cookie_policy_transfers_' . $language, 'faz_cookie_policy' );
@@ -268,14 +274,14 @@ class Renderer {
 		//
 		// Since 1.34.2 the controller identity is required for every
 		// jurisdiction, but that gate belongs to PUBLISHING (REST save, wizard,
-		// policy page). At render time only POPIA refuses, as before: a
-		// GDPR/CCPA/LGPD page already live on an upgraded site keeps rendering
-		// for visitors, because blanking it would remove the cookie inventory
-		// and the withdrawal instructions on an automatic update. The
-		// administrator sees the actionable notice above the document.
+		// policy page). At render time only POPIA and KVKK refuse, as before:
+		// a GDPR/CCPA/LGPD page already live on an upgraded site keeps
+		// rendering for visitors, because blanking it would remove the cookie
+		// inventory and the withdrawal instructions on an automatic update.
+		// The administrator sees the actionable notice above the document.
 		$admin_notice = '';
 		if ( $doc->missing_required_settings( $jurisdiction, $settings ) ) {
-			if ( 'popia-southafrica' === $jurisdiction ) {
+			if ( in_array( $jurisdiction, array( 'popia-southafrica', 'turkey-kvkk' ), true ) ) {
 				return self::incomplete_configuration_notice();
 			}
 			$admin_notice = self::incomplete_configuration_notice( true );
@@ -295,18 +301,22 @@ class Renderer {
 		// The empty-result branch below still handles a legitimate empty
 		// template file.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a plugin-shipped Markdown template, not user content.
-		$scaffold = (string) file_get_contents( $template_path );
-		if ( '' === $scaffold ) {
+		$raw_scaffold = (string) file_get_contents( $template_path );
+		if ( '' === $raw_scaffold ) {
 			return self::no_template_notice( $jurisdiction, $lang );
 		}
-		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $scaffold, $doc );
-
-		// Administrator-authored sections win over both the bundled template and
-		// any translation: an explicit editorial decision is the most specific
-		// source there is. Applied here — after gettext, before substitution —
-		// so custom text still gets placeholders resolved and passes through the
-		// same escaping as shipped text, with no second sanitisation path.
+		// Apply gettext and admin overrides using the requested language first so
+		// languages without a bundled .md file still receive installed .mo
+		// translations and matching override anchors. If neither gettext nor
+		// overrides changed the fallback template, switch $lang to the resolved
+		// template's language so the date line, cookie table, disclaimer and
+		// <article lang> match the text visitors actually read.
+		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $raw_scaffold, $doc );
 		$scaffold = Section_Overrides::apply( $jurisdiction, $lang, $scaffold, $settings );
+		$resolved_lang = basename( $template_path, '.md' );
+		if ( '' !== $resolved_lang && $resolved_lang !== $lang && $scaffold === $raw_scaffold ) {
+			$lang = $resolved_lang;
+		}
 
 		// FR-03 step 5: build data.
 		$data = $doc->build_data( $settings, $jurisdiction, $lang );
@@ -509,10 +519,11 @@ class Renderer {
 		return array(
 			'jurisdiction'         => 'gdpr-strict',
 			'company'              => array(
-				'name'     => '',
-				'address'  => '',
-				'email'    => '',
-				'registry' => '',
+				'name'           => '',
+				'address'        => '',
+				'email'          => '',
+				'registry'       => '',
+				'representative' => '',
 			),
 			'dpo'                  => array(
 				'name'    => '',
@@ -608,6 +619,11 @@ class Renderer {
 			'LANGUAGE_NAME'          => esc_html( self::language_display_name( $lang, $lang ) ),
 			'OFFICIAL_RESOURCES_URL' => esc_url( self::official_resources_url( $jurisdiction ) ),
 		);
+
+		$representative = self::scalar_string( $company['representative'] ?? '' );
+		if ( 'turkey-kvkk' === $jurisdiction || '' !== $representative ) {
+			$data['COMPANY_REPRESENTATIVE'] = esc_html( $representative );
+		}
 
 		// FR-07 accountability: fold a compact fingerprint of the flagged
 		// third-country-transfer data into the substitution data so the policy
@@ -1228,6 +1244,8 @@ class Renderer {
 				return esc_html__( 'Some cookies listed above may transfer your personal data outside Brazil. Under Articles 33 to 36 of the LGPD, such transfers require a valid transfer mechanism (for example a destination country recognised by the ANPD as providing an adequate level of protection, standard contractual clauses approved by the ANPD, or your specific and highlighted consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice.', 'faz-cookie-manager' );
 			case 'popia-southafrica':
 				return esc_html__( 'Some cookies listed above may transfer your personal information outside South Africa. Under section 72 of POPIA, such transfers require a valid ground (for example a recipient bound by a law, binding corporate rules or a binding agreement that provides a substantially similar level of protection, or your consent). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice.', 'faz-cookie-manager' );
+			case 'turkey-kvkk':
+				return esc_html__( 'Some cookies listed above may transfer your personal data outside Türkiye. Under Article 9 of the KVKK (Law 6698, as amended in 2024), such transfers rest on an adequacy decision of the Board (Article 9(1)-(2)); on one of the appropriate safeguards in Article 9(4) — the Standard Contracts announced by the Board and notified within five business days (Article 9(4)(c) and 9(5)), binding corporate rules approved by the Board (Article 9(4)(b)), or a written undertaking authorised by the Board (Article 9(4)(ç)); or, only for occasional transfers and after you have been informed of the possible risks, on your explicit consent (Article 9(6)(a)). The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice.', 'faz-cookie-manager' );
 			default:
 				return esc_html__( 'Some cookies listed above may transfer your personal information to a country other than the one you are browsing from. The recipient country and the safeguard described by the operator of this site are listed below so that you can make an informed choice.', 'faz-cookie-manager' );
 		}
@@ -1260,6 +1278,10 @@ class Renderer {
 				return $sentence_case
 					? esc_html__( 'Transfers personal information outside South Africa', 'faz-cookie-manager' )
 					: esc_html__( 'transfers personal information outside South Africa', 'faz-cookie-manager' );
+			case 'turkey-kvkk':
+				return $sentence_case
+					? esc_html__( 'Transfers personal data outside Türkiye', 'faz-cookie-manager' )
+					: esc_html__( 'transfers personal data outside Türkiye', 'faz-cookie-manager' );
 			default:
 				return $sentence_case
 					? esc_html__( 'Transfers personal data to another country', 'faz-cookie-manager' )
@@ -1871,6 +1893,7 @@ class Renderer {
 				'cs'    => 'Tyto zásady používání cookies byly vygenerovány pluginem FAZ Cookie Manager na základě šablony pro jurisdikci %s. Šablony nepředstavují právní poradenství. Provozovatel tohoto webu zůstává správcem osobních údajů ve smyslu platných právních předpisů a odpovídá za správnost a přiměřenost zveřejněného obsahu. Pro informace specifické pro danou jurisdikci se obraťte na: %s.',
 				'nl'    => 'Dit cookiebeleid is gegenereerd door FAZ Cookie Manager op basis van een sjabloon voor het rechtsgebied %s. Sjablonen vormen geen juridisch advies. De beheerder van deze website blijft de verwerkingsverantwoordelijke in de zin van het toepasselijke recht en is verantwoordelijk voor de juistheid en toereikendheid van de gepubliceerde inhoud. Raadpleeg voor richtsnoeren die specifiek zijn voor het rechtsgebied: %s.',
 				'hr'    => 'Ova pravila o kolačićima generirao je FAZ Cookie Manager na temelju predloška za jurisdikciju %s. Predlošci ne predstavljaju pravni savjet. Administrator ove web stranice ostaje voditelj obrade osobnih podataka u skladu s mjerodavnim pravom i odgovoran je za točnost i primjerenost objavljenog sadržaja. Za smjernice specifične za jurisdikciju pogledajte: %s.',
+				'tr'    => 'Bu çerez politikası, FAZ Cookie Manager tarafından %s yetki alanı için bir şablon iskelet kullanılarak oluşturulmuştur. Şablonlar hukuki tavsiye niteliği taşımaz. Bu sitenin yöneticisi, geçerli yasa kapsamında veri sorumlusu olarak kalır ve yayımlanan içeriğin doğruluğundan ve yeterliliğinden sorumludur. Yetki alanına özgü rehberlik için başvurun: %s.',
 			);
 			$tpl = $texts[ $lang ] ?? $texts['en'];
 			$jurisdiction_label = self::jurisdiction_display_name( $jurisdiction, $lang );
@@ -2180,6 +2203,7 @@ class Renderer {
 			'nl'    => array( 'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december' ),
 			// Genitive forms, for the same reason as Czech ("3. lipnja 2026.").
 			'hr'    => array( 'siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca' ),
+			'tr'    => array( 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık' ),
 		);
 		return $names[ $lang ] ?? $names['en'];
 	}
@@ -2250,6 +2274,7 @@ class Renderer {
 			'cs'    => self::czech_month_label( $months ),
 			'nl'    => $one ? '%d maand' : '%d maanden',
 			'hr'    => self::croatian_month_label( $months ),
+			'tr'    => '%d ay', // Ay adları sayıyla değişmez.
 		);
 		return sprintf( $labels[ $lang ] ?? $labels['en'], $months );
 	}
@@ -2302,10 +2327,11 @@ class Renderer {
 	 */
 	private static function jurisdiction_display_name( $jurisdiction, $lang ) {
 		$names = array(
-			'gdpr-strict'       => array( 'en' => 'GDPR (EU/EEA/UK)', 'it' => 'GDPR (UE/SEE/UK)', 'fr' => 'RGPD (UE/EEE/UK)', 'de' => 'DSGVO (EU/EWR/UK)', 'es' => 'RGPD (UE/EEE/UK)', 'pt-BR' => 'GDPR (UE/EEE/UK)', 'bg' => 'GDPR (ЕС/ЕИП/Обединеното кралство)', 'cs' => 'GDPR (EU/EHP/UK)', 'nl' => 'AVG (EU/EER/VK)', 'hr' => 'GDPR (EU/EGP/UK)' ),
-			'ccpa-california'   => array( 'en' => 'CCPA/CPRA (California)', 'it' => 'CCPA/CPRA (California)', 'fr' => 'CCPA/CPRA (Californie)', 'de' => 'CCPA/CPRA (Kalifornien)', 'es' => 'CCPA/CPRA (California)', 'pt-BR' => 'CCPA/CPRA (Califórnia)', 'bg' => 'CCPA/CPRA (Калифорния)', 'cs' => 'CCPA/CPRA (Kalifornie)', 'nl' => 'CCPA/CPRA (Californië)', 'hr' => 'CCPA/CPRA (Kalifornija)' ),
-			'lgpd-brazil'       => array( 'en' => 'LGPD (Brazil)', 'it' => 'LGPD (Brasile)', 'fr' => 'LGPD (Brésil)', 'de' => 'LGPD (Brasilien)', 'es' => 'LGPD (Brasil)', 'pt-BR' => 'LGPD (Brasil)', 'bg' => 'LGPD (Бразилия)', 'cs' => 'LGPD (Brazílie)', 'nl' => 'LGPD (Brazilië)', 'hr' => 'LGPD (Brazil)' ),
-			'popia-southafrica' => array( 'en' => 'POPIA (South Africa)', 'it' => 'POPIA (Sudafrica)', 'fr' => 'POPIA (Afrique du Sud)', 'de' => 'POPIA (Südafrika)', 'es' => 'POPIA (Sudáfrica)', 'pt-BR' => 'POPIA (África do Sul)', 'bg' => 'POPIA (Южна Африка)', 'cs' => 'POPIA (Jihoafrická republika)', 'nl' => 'POPIA (Zuid-Afrika)', 'hr' => 'POPIA (Južna Afrika)' ),
+			'gdpr-strict'       => array( 'en' => 'GDPR (EU/EEA/UK)', 'it' => 'GDPR (UE/SEE/UK)', 'fr' => 'RGPD (UE/EEE/UK)', 'de' => 'DSGVO (EU/EWR/UK)', 'es' => 'RGPD (UE/EEE/UK)', 'pt-BR' => 'GDPR (UE/EEE/UK)', 'bg' => 'GDPR (ЕС/ЕИП/Обединеното кралство)', 'cs' => 'GDPR (EU/EHP/UK)', 'nl' => 'AVG (EU/EER/VK)', 'hr' => 'GDPR (EU/EGP/UK)', 'tr' => 'GDPR (AB/AEA/BK)' ),
+			'ccpa-california'   => array( 'en' => 'CCPA/CPRA (California)', 'it' => 'CCPA/CPRA (California)', 'fr' => 'CCPA/CPRA (Californie)', 'de' => 'CCPA/CPRA (Kalifornien)', 'es' => 'CCPA/CPRA (California)', 'pt-BR' => 'CCPA/CPRA (Califórnia)', 'bg' => 'CCPA/CPRA (Калифорния)', 'cs' => 'CCPA/CPRA (Kalifornie)', 'nl' => 'CCPA/CPRA (Californië)', 'hr' => 'CCPA/CPRA (Kalifornija)', 'tr' => 'CCPA/CPRA (Kaliforniya)' ),
+			'lgpd-brazil'       => array( 'en' => 'LGPD (Brazil)', 'it' => 'LGPD (Brasile)', 'fr' => 'LGPD (Brésil)', 'de' => 'LGPD (Brasilien)', 'es' => 'LGPD (Brasil)', 'pt-BR' => 'LGPD (Brasil)', 'bg' => 'LGPD (Бразилия)', 'cs' => 'LGPD (Brazílie)', 'nl' => 'LGPD (Brazilië)', 'hr' => 'LGPD (Brazil)', 'tr' => 'LGPD (Brezilya)' ),
+			'popia-southafrica' => array( 'en' => 'POPIA (South Africa)', 'it' => 'POPIA (Sudafrica)', 'fr' => 'POPIA (Afrique du Sud)', 'de' => 'POPIA (Südafrika)', 'es' => 'POPIA (Sudáfrica)', 'pt-BR' => 'POPIA (África do Sul)', 'bg' => 'POPIA (Южна Африка)', 'cs' => 'POPIA (Jihoafrická republika)', 'nl' => 'POPIA (Zuid-Afrika)', 'hr' => 'POPIA (Južna Afrika)', 'tr' => 'POPIA (Güney Afrika)' ),
+			'turkey-kvkk'       => array( 'en' => 'KVKK (Türkiye)', 'it' => 'KVKK (Turchia)', 'fr' => 'KVKK (Turquie)', 'de' => 'KVKK (Türkei)', 'es' => 'KVKK (Turquía)', 'pt-BR' => 'KVKK (Turquia)', 'bg' => 'KVKK (Турция)', 'cs' => 'KVKK (Turecko)', 'nl' => 'KVKK (Turkije)', 'hr' => 'KVKK (Turska)', 'tr' => 'KVKK (Türkiye)' ),
 		);
 		return $names[ $jurisdiction ][ $lang ] ?? $names[ $jurisdiction ]['en'] ?? $jurisdiction;
 	}
@@ -2330,6 +2356,7 @@ class Renderer {
 			'cs'    => 'Čeština',
 			'nl'    => 'Nederlands',
 			'hr'    => 'Hrvatski',
+			'tr'    => 'Türkçe',
 		);
 		return $names[ $lang ] ?? $lang;
 	}
@@ -2346,6 +2373,7 @@ class Renderer {
 			'ccpa-california'   => 'https://cppa.ca.gov/',
 			'lgpd-brazil'       => 'https://www.gov.br/anpd/pt-br',
 			'popia-southafrica' => 'https://inforegulator.org.za/',
+			'turkey-kvkk'       => 'https://www.kvkk.gov.tr/',
 		);
 		return $urls[ $jurisdiction ] ?? '';
 	}
