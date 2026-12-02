@@ -350,7 +350,11 @@ class Cookie extends Store {
 		// it: `n.js`, `in.js` or `ab.min.js` is one or two letters followed
 		// by an extension every script URL has, so it is a fragment of
 		// countless names (`*.min.js`, `main.js`), not a file of its own.
-		if ( preg_match( '/^(.*?)(?:\.min)?\.(?:js|mjs|cjs|css|map|json|php|html?)$/i', $pattern, $file ) && preg_match_all( '/[a-z0-9]/i', $file[1] ) < 3 ) {
+		// A query or fragment after it adds nothing specific: WordPress puts
+		// `?ver=` on almost every enqueued script, so `n.js?ver=` is as broad
+		// as `n.js`. The name is read up to the first `?` or `#`.
+		$path = preg_replace( '/[?#].*$/s', '', $pattern );
+		if ( preg_match( '/^(.*?)(?:\.min)?\.(?:js|mjs|cjs|css|map|json|php|html?)$/i', $path, $file ) && preg_match_all( '/[a-z0-9]/i', $file[1] ) < 3 ) {
 			return true;
 		}
 		if ( $alnum >= 4 ) {
