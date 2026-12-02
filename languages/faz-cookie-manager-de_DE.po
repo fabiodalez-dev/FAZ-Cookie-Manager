@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FAZ Cookie Manager 1.9.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-11-21T09:44:56+00:00\n"
+"POT-Creation-Date: 2026-12-02T13:54:06+00:00\n"
 "PO-Revision-Date: 2026-04-10\n"
 "Last-Translator: Fabio D'Alessandro\n"
 "Language-Team: German\n"
@@ -39,113 +39,113 @@ msgstr "Fabio D'Alessandro"
 msgid "https://fabiodalez.it/"
 msgstr "https://fabiodalez.it/"
 
-#: admin/class-admin.php:307 admin/views/base.php:19
+#: admin/class-admin.php:308 admin/views/base.php:19
 msgid "Dashboard"
 msgstr "Dashboard"
 
-#: admin/class-admin.php:312 admin/views/base.php:20
+#: admin/class-admin.php:313 admin/views/base.php:20
 #: admin/views/dashboard.php:239
 msgid "Cookie Banner"
 msgstr "Cookie-Banner"
 
-#: admin/class-admin.php:317 admin/views/base.php:21
+#: admin/class-admin.php:318 admin/views/base.php:21
 #: frontend/class-frontend.php:4242
 #: frontend/modules/banner-rest/class-banner-rest.php:612
 msgid "Cookies"
 msgstr "Cookies"
 
-#: admin/class-admin.php:322 admin/views/base.php:22
+#: admin/class-admin.php:323 admin/views/base.php:22
 #: admin/views/dashboard.php:247 admin/views/settings.php:396
 msgid "Consent Logs"
 msgstr "Einwilligungsprotokolle"
 
-#: admin/class-admin.php:327 admin/views/base.php:23
+#: admin/class-admin.php:328 admin/views/base.php:23
 #: admin/views/dashboard.php:243 admin/views/system-status.php:408
 msgid "Google Consent Mode"
 msgstr "Google Consent Mode"
 
-#: admin/class-admin.php:332 admin/views/base.php:24
+#: admin/class-admin.php:333 admin/views/base.php:24
 #: admin/views/dashboard.php:251
 msgid "Languages"
 msgstr "Sprachen"
 
-#: admin/class-admin.php:337
+#: admin/class-admin.php:338
 msgid "Vendor List (IAB)"
 msgstr "Anbieterliste (IAB)"
 
-#: admin/class-admin.php:342 admin/views/geo-routing.php:26
+#: admin/class-admin.php:343 admin/views/geo-routing.php:26
 msgid "Geo-routing"
 msgstr "Geo-Routing"
 
-#: admin/class-admin.php:347 admin/views/banner.php:434 admin/views/base.php:28
+#: admin/class-admin.php:348 admin/views/banner.php:434 admin/views/base.php:28
 #: frontend/class-amp-consent.php:513 includes/blocks/class-blocks.php:67
 msgid "Cookie Policy"
 msgstr "Cookie-Richtlinie"
 
-#: admin/class-admin.php:352 admin/class-admin.php:3001 admin/views/base.php:25
+#: admin/class-admin.php:353 admin/class-admin.php:3002 admin/views/base.php:25
 #: admin/views/dashboard.php:255 admin/views/system-status.php:454
 #: includes/blocks/editor.js:27 includes/blocks/editor.js:60
 #: includes/blocks/editor.js:93
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: admin/class-admin.php:357 admin/views/base.php:27
+#: admin/class-admin.php:358 admin/views/base.php:27
 msgid "Import / Export"
 msgstr "Importieren / Exportieren"
 
-#: admin/class-admin.php:362 admin/views/base.php:29
+#: admin/class-admin.php:363 admin/views/base.php:29
 msgid "System Status"
 msgstr "Systemstatus"
 
-#: admin/class-admin.php:373
+#: admin/class-admin.php:374
 msgid "Setup"
 msgstr "Einrichtung"
 
-#: admin/class-admin.php:601 admin/class-admin.php:2974
+#: admin/class-admin.php:602 admin/class-admin.php:2975
 #: admin/views/consent-logs.php:27 admin/views/consent-logs.php:52
 msgid "Accepted"
 msgstr "Akzeptiert"
 
-#: admin/class-admin.php:602 admin/class-admin.php:2978
+#: admin/class-admin.php:603 admin/class-admin.php:2979
 #: admin/views/consent-logs.php:34 admin/views/consent-logs.php:53
 msgid "Rejected"
 msgstr "Abgelehnt"
 
-#: admin/class-admin.php:603
+#: admin/class-admin.php:604
 msgid "total responses"
 msgstr "Antworten insgesamt"
 
-#: admin/class-admin.php:605 admin/class-admin.php:849
+#: admin/class-admin.php:606 admin/class-admin.php:850
 msgid "Settings saved successfully."
 msgstr "Einstellungen erfolgreich gespeichert."
 
-#: admin/class-admin.php:606 admin/class-admin.php:850
+#: admin/class-admin.php:607 admin/class-admin.php:851
 msgid "Failed to save settings."
 msgstr "Einstellungen konnten nicht gespeichert werden."
 
-#: admin/class-admin.php:607 admin/class-admin.php:848
+#: admin/class-admin.php:608 admin/class-admin.php:849
 msgid "Failed to load settings."
 msgstr "Einstellungen konnten nicht geladen werden."
 
-#: admin/class-admin.php:610 admin/class-admin.php:1116
+#: admin/class-admin.php:611 admin/class-admin.php:1117
 msgid "Saving…"
 msgstr "Wird gespeichert…"
 
-#: admin/class-admin.php:611
+#: admin/class-admin.php:612
 msgid "Are you sure you want to delete this?"
 msgstr "Sind Sie sicher, dass Sie dies löschen möchten?"
 
-#: admin/class-admin.php:623
+#: admin/class-admin.php:624
 msgid "Cookie Name"
 msgstr "Cookie-Name"
 
-#: admin/class-admin.php:624
+#: admin/class-admin.php:625
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:735
 #: admin/views/cookies.php:176 includes/class-cookie-table-shortcode.php:302
 msgid "Domain"
 msgstr "Domain"
 
-#: admin/class-admin.php:625
+#: admin/class-admin.php:626
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:736
 #: admin/views/cookies.php:177
 #: frontend/modules/shortcodes/class-shortcodes.php:285
@@ -153,11 +153,11 @@ msgstr "Domain"
 msgid "Duration"
 msgstr "Speicherdauer"
 
-#: admin/class-admin.php:626
+#: admin/class-admin.php:627
 msgid "e.g. 1 year"
 msgstr "z. B. 1 Jahr"
 
-#: admin/class-admin.php:627
+#: admin/class-admin.php:628
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:737
 #: admin/views/banner.php:1024 admin/views/banner.php:1072
 #: admin/views/cookies.php:66 admin/views/cookies.php:178
@@ -167,2174 +167,2174 @@ msgstr "z. B. 1 Jahr"
 msgid "Description"
 msgstr "Beschreibung"
 
-#: admin/class-admin.php:629
+#: admin/class-admin.php:630
 msgid "Service ID (read-only)"
 msgstr ""
 
-#: admin/class-admin.php:630
+#: admin/class-admin.php:631
 msgid "Assigned from the cookie name when you save"
 msgstr ""
 
-#: admin/class-admin.php:631
+#: admin/class-admin.php:632
 msgid "Query this key in window.getFazConsent().services to learn whether the visitor has accepted this cookie."
 msgstr ""
 
-#: admin/class-admin.php:632
+#: admin/class-admin.php:633
 msgid "Provider privacy policy URL"
 msgstr ""
 
-#: admin/class-admin.php:633
+#: admin/class-admin.php:634
 msgid "https://provider.example/privacy"
 msgstr ""
 
-#: admin/class-admin.php:634
+#: admin/class-admin.php:635
 msgid "Shown as a link under the cookie in the banner and in the cookie policy, so visitors can read the provider's policy before deciding."
 msgstr ""
 
-#: admin/class-admin.php:635
+#: admin/class-admin.php:636
 msgid "Also run the opt-in script on every page load while the category stays accepted"
 msgstr ""
 
-#: admin/class-admin.php:636
+#: admin/class-admin.php:637
 msgid "Delete selected cookie(s)?"
 msgstr "Ausgewählte Cookie(s) löschen?"
 
-#: admin/class-admin.php:637
+#: admin/class-admin.php:638
 msgid "Bulk delete failed."
 msgstr "Massenlöschung fehlgeschlagen."
 
-#: admin/class-admin.php:638
+#: admin/class-admin.php:639
 msgid "Categories saved."
 msgstr "Kategorien gespeichert."
 
-#: admin/class-admin.php:639
+#: admin/class-admin.php:640
 msgid "Delete all stale"
 msgstr "Alle veralteten löschen"
 
-#: admin/class-admin.php:640 admin/views/cookies.php:88
+#: admin/class-admin.php:641 admin/views/cookies.php:88
 #: admin/views/cookies.php:95
 msgid "All Cookies"
 msgstr "Alle Cookies"
 
-#: admin/class-admin.php:641
+#: admin/class-admin.php:642
 msgid "hidden"
 msgstr "ausgeblendet"
 
-#: admin/class-admin.php:642
+#: admin/class-admin.php:643
 msgid "Hidden from frontend"
 msgstr "Im Frontend ausgeblendet"
 
 #. translators: %d: number of seconds until retry
-#: admin/class-admin.php:644
+#: admin/class-admin.php:645
 #, php-format
 msgid "Server busy, retrying in %ds..."
 msgstr "Server ausgelastet, erneuter Versuch in %ds..."
 
 #. translators: %d: total number of pages to scan
-#: admin/class-admin.php:646
+#: admin/class-admin.php:647
 #, php-format
 msgid "Scanning 0/%d pages..."
 msgstr "Scanne 0/%d Seiten..."
 
-#: admin/class-admin.php:647
+#: admin/class-admin.php:648
 msgid "e.g. custom-tracker.com/script.js"
 msgstr "z. B. custom-tracker.com/script.js"
 
 #. translators: %1$d: number of rules added, %2$s: template name
-#: admin/class-admin.php:649
+#: admin/class-admin.php:650
 #, php-format
 msgid "Added %1$d rules from %2$s (saved)"
 msgstr "%1$d Regeln von %2$s hinzugefügt (gespeichert)"
 
 #. translators: %s: template name
-#: admin/class-admin.php:651
+#: admin/class-admin.php:652
 #, php-format
 msgid "All cookies from %s already exist"
 msgstr "Alle Cookies von %s sind bereits vorhanden"
 
-#: admin/class-admin.php:652 includes/class-cookie-table-shortcode.php:373
+#: admin/class-admin.php:653 includes/class-cookie-table-shortcode.php:373
 msgid "No cookies found."
 msgstr "Keine Cookies gefunden."
 
-#: admin/class-admin.php:653
+#: admin/class-admin.php:654
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: admin/class-admin.php:654 admin/class-admin.php:1068
+#: admin/class-admin.php:655 admin/class-admin.php:1069
 msgid "Delete"
 msgstr "Löschen"
 
-#: admin/class-admin.php:655
+#: admin/class-admin.php:656
 msgid "Delete stale"
 msgstr "Veraltete löschen"
 
-#: admin/class-admin.php:656 admin/views/cookies.php:260
+#: admin/class-admin.php:657 admin/views/cookies.php:260
 #: admin/views/system-status.php:497
 #: includes/class-cookie-table-shortcode.php:305
 msgid "Category"
 msgstr "Kategorie"
 
-#: admin/class-admin.php:657
+#: admin/class-admin.php:658
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: admin/class-admin.php:658
+#: admin/class-admin.php:659
 msgid "Cookie updated."
 msgstr "Cookie aktualisiert."
 
-#: admin/class-admin.php:659
+#: admin/class-admin.php:660
 msgid "Cookie added."
 msgstr "Cookie hinzugefügt."
 
-#: admin/class-admin.php:660
+#: admin/class-admin.php:661
 msgid "Failed to save cookie."
 msgstr "Cookie konnte nicht gespeichert werden."
 
 #. translators: %s: cookie name
-#: admin/class-admin.php:662
+#: admin/class-admin.php:663
 #, php-format
 msgid "Delete cookie \"%s\"?"
 msgstr "Cookie \"%s\" löschen?"
 
-#: admin/class-admin.php:663
+#: admin/class-admin.php:664
 msgid "Cookie deleted."
 msgstr "Cookie gelöscht."
 
-#: admin/class-admin.php:664
+#: admin/class-admin.php:665
 msgid "Failed to delete cookie."
 msgstr "Cookie konnte nicht gelöscht werden."
 
-#: admin/class-admin.php:665
+#: admin/class-admin.php:666
 msgid "Stale cookie deleted."
 msgstr "Veraltetes Cookie gelöscht."
 
-#: admin/class-admin.php:666
+#: admin/class-admin.php:667
 msgid "Failed to delete stale cookie."
 msgstr "Veraltetes Cookie konnte nicht gelöscht werden."
 
-#: admin/class-admin.php:668
+#: admin/class-admin.php:669
 msgid "Select a service…"
 msgstr "Dienst auswählen …"
 
-#: admin/class-admin.php:669
+#: admin/class-admin.php:670
 msgid "Could not load services"
 msgstr "Dienste konnten nicht geladen werden"
 
 #. translators: 1: service label, 2: number of cookies registered.
-#: admin/class-admin.php:671
+#: admin/class-admin.php:672
 #, php-format
 msgid "%1$s: %2$d cookie(s) registered"
 msgstr "%1$s: %2$d Cookie(s) registriert"
 
-#: admin/class-admin.php:672
+#: admin/class-admin.php:673
 msgid "Could not register service."
 msgstr "Dienst konnte nicht registriert werden."
 
-#: admin/class-admin.php:673
+#: admin/class-admin.php:674
 msgid "Remove these cookie-policy entries? Cookies that load only after an interaction, during a flow, or as httpOnly cookies may still be present even if the scan did not observe them."
 msgstr "Diese Cookie-Richtlinien-Einträge entfernen? Cookies, die erst nach einer Interaktion, während eines Ablaufs oder als httpOnly-Cookies geladen werden, können weiterhin vorhanden sein, auch wenn der Scan sie nicht erfasst hat."
 
-#: admin/class-admin.php:674
+#: admin/class-admin.php:675
 msgid "No stale cookies to delete."
 msgstr "Keine veralteten Cookies zu löschen."
 
 #. translators: %d: number of entries the server kept because they have not yet been missing from enough consecutive complete scans.
-#: admin/class-admin.php:676
+#: admin/class-admin.php:677
 #, php-format
 msgid "%d entry(ies) were kept: they have not yet been missing from enough complete scans."
 msgstr "%d Eintrag/Einträge wurden beibehalten: Sie fehlten noch nicht in ausreichend vielen vollständigen Scans."
 
-#: admin/class-admin.php:678
+#: admin/class-admin.php:679
 msgid "Undo delete"
 msgstr "Löschen rückgängig machen"
 
 #. translators: %d: number of cookies in the most recent deleted batch that can still be restored.
-#: admin/class-admin.php:680
+#: admin/class-admin.php:681
 #, php-format
 msgid "%d recently deleted cookie(s) can still be restored."
 msgstr "%d kürzlich gelöschte(s) Cookie(s) können noch wiederhergestellt werden."
 
 #. translators: 1: number of cookies in the most recent deleted batch, 2: human-readable age of that batch, such as "3 hours" or "8 months".
-#: admin/class-admin.php:682
+#: admin/class-admin.php:683
 #, php-format
 msgid "%1$d deleted cookie(s) can still be restored (deleted %2$s ago)."
 msgstr "%1$d gelöschte(s) Cookie(s) können noch wiederhergestellt werden (gelöscht vor %2$s)."
 
 #. translators: %d: number of cookies put back by the restore.
-#: admin/class-admin.php:684
+#: admin/class-admin.php:685
 #, php-format
 msgid "%d cookie(s) restored."
 msgstr "%d Cookie(s) wiederhergestellt."
 
-#: admin/class-admin.php:685
+#: admin/class-admin.php:686
 msgid "Could not restore the deleted cookies."
 msgstr "Die gelöschten Cookies konnten nicht wiederhergestellt werden."
 
-#: admin/class-admin.php:686
+#: admin/class-admin.php:687
 msgid "There is nothing left to restore."
 msgstr "Es gibt nichts mehr wiederherzustellen."
 
-#: admin/class-admin.php:687
+#: admin/class-admin.php:688
 msgid "Nothing was deleted: the undo snapshot could not be saved, so the cookies were left in place."
 msgstr "Es wurde nichts gelöscht: Der Wiederherstellungs-Snapshot konnte nicht gespeichert werden, daher wurden die Cookies unverändert belassen."
 
 #. translators: %d: number of cookies that were present in the browser before the scan started and were not imported.
-#: admin/class-admin.php:692
+#: admin/class-admin.php:693
 #, php-format
 msgid "%d cookie(s) were already in your browser when the scan started, so they could not be attributed to any page and were not imported."
 msgstr "%d Cookie(s) befanden sich bereits in Ihrem Browser, als der Scan startete, konnten daher keiner Seite zugeordnet und nicht importiert werden."
 
-#: admin/class-admin.php:693
+#: admin/class-admin.php:694
 msgid "Show the names"
 msgstr "Namen anzeigen"
 
-#: admin/class-admin.php:694
+#: admin/class-admin.php:695
 msgid "If you recognise one as a cookie your site really sets, declare it in the list below — the scan already recorded its domain and lifetime."
 msgstr "Wenn Sie eines davon als ein Cookie erkennen, das Ihre Website tatsächlich setzt, deklarieren Sie es in der Liste unten — die Prüfung hat Domain und Lebensdauer bereits erfasst."
 
 #. translators: %s: id of the scan the visitor check belongs to (a 32-char hex token, not a number).
-#: admin/class-admin.php:698
+#: admin/class-admin.php:699
 #, php-format
 msgid "Server-side visitor check (headers only) — scan #%s:"
 msgstr "Serverseitige Besucherprüfung (nur Header) — Scan Nr. %s:"
 
 #. translators: 1: number of cookies, 2: comma-separated cookie names.
-#: admin/class-admin.php:700
+#: admin/class-admin.php:701
 #, php-format
 msgid "%1$d cookie(s) were set for the anonymous check but never seen by the logged-in browser scan, and were added to the declaration: %2$s"
 msgstr "%1$d Cookie(s) wurden bei der anonymen Prüfung gesetzt, aber vom Browser-Scan des angemeldeten Nutzers nie beobachtet, und wurden der Deklaration hinzugefügt: %2$s"
 
 #. translators: 1: number of cookies, 2: comma-separated cookie names.
-#: admin/class-admin.php:702
+#: admin/class-admin.php:703
 #, php-format
 msgid "%1$d cookie(s) the scan could not attribute were confirmed by the anonymous check — the site sets them for visitors, so they are declared: %2$s"
 msgstr "%1$d Cookie(s), die der Scan nicht zuordnen konnte, wurden durch die anonyme Prüfung bestätigt — die Website setzt sie für Besucher, daher werden sie deklariert: %2$s"
 
 #. translators: 1: number of cookies, 2: comma-separated cookie names.
-#: admin/class-admin.php:704
+#: admin/class-admin.php:705
 #, php-format
 msgid "%1$d cookie(s) were seen only in your browser and not confirmed for visitors; they stay reported, not declared: %2$s"
 msgstr "%1$d Cookie(s) wurden nur in Ihrem Browser beobachtet und für Besucher nicht bestätigt; sie bleiben gemeldet, aber nicht deklariert: %2$s"
 
-#: admin/class-admin.php:705
+#: admin/class-admin.php:706
 msgid "The anonymous check found no cookie differences against the browser scan."
 msgstr "Die anonyme Prüfung hat keine Cookie-Unterschiede zum Browser-Scan festgestellt."
 
-#: admin/class-admin.php:706
+#: admin/class-admin.php:707
 msgid "This check re-fetches the scanned pages without a login and compares Set-Cookie headers only. It cannot see cookies that JavaScript sets for anonymous visitors, nor cookies set only after an interaction (for example an add-to-cart request), so a clean result does not mean the visitor view is fully verified."
 msgstr "Diese Prüfung ruft die gescannten Seiten ohne Anmeldung erneut ab und vergleicht ausschließlich die Set-Cookie-Header. Sie kann keine Cookies erkennen, die JavaScript für anonyme Besucher setzt, ebenso wenig Cookies, die erst nach einer Interaktion gesetzt werden (zum Beispiel bei einer In-den-Warenkorb-Anfrage). Ein sauberes Ergebnis bedeutet daher nicht, dass die Besucheransicht vollständig verifiziert ist."
 
 #. translators: %d: number of cookies the scan could not attribute to a page.
-#: admin/class-admin.php:712
+#: admin/class-admin.php:713
 #, php-format
 msgid "%d cookie(s) were seen in your browser during the last scan but could not be attributed to a scanned page:"
 msgstr "%d Cookie(s) wurden bei der letzten Prüfung in Ihrem Browser gesehen, konnten aber keiner geprüften Seite zugeordnet werden:"
 
-#: admin/class-admin.php:713
+#: admin/class-admin.php:714
 msgid "A scan runs from your logged-in session, so it cannot tell whether visitors receive these too — that depends on how your site is configured. Declare the ones you know reach visitors; leave the rest."
 msgstr "Eine Prüfung läuft in Ihrer angemeldeten Sitzung und kann daher nicht feststellen, ob Besucher diese Cookies ebenfalls erhalten — das hängt von der Konfiguration Ihrer Website ab. Deklarieren Sie die Cookies, von denen Sie wissen, dass sie Besucher erreichen; lassen Sie die übrigen unangetastet."
 
-#: admin/class-admin.php:714
+#: admin/class-admin.php:715
 msgid "Declare this cookie"
 msgstr "Dieses Cookie deklarieren"
 
-#: admin/class-admin.php:715
+#: admin/class-admin.php:716
 msgid "This name is normally hidden from the banner and the cookie policy. Declaring it will also make it visible there. It is never deleted either way."
 msgstr "Dieser Name wird normalerweise im Banner und in der Cookie-Richtlinie ausgeblendet. Durch die Deklaration wird er auch dort sichtbar. Gelöscht wird er in keinem Fall."
 
 #. translators: %s: cookie name.
-#: admin/class-admin.php:717
+#: admin/class-admin.php:718
 #, php-format
 msgid "%s is now declared."
 msgstr "%s ist jetzt deklariert."
 
-#: admin/class-admin.php:718
+#: admin/class-admin.php:719
 msgid "Could not declare that cookie."
 msgstr "Dieses Cookie konnte nicht deklariert werden."
 
-#: admin/class-admin.php:720
+#: admin/class-admin.php:721
 msgid "Stop scan"
 msgstr "Scan stoppen"
 
-#: admin/class-admin.php:721
+#: admin/class-admin.php:722
 msgid "Stopping…"
 msgstr "Wird gestoppt …"
 
-#: admin/class-admin.php:722
+#: admin/class-admin.php:723
 msgid "(stopped by you before every page was visited)"
 msgstr "(von Ihnen gestoppt, bevor jede Seite besucht wurde)"
 
-#: admin/class-admin.php:723
+#: admin/class-admin.php:724
 msgid "Failed to delete stale cookies."
 msgstr "Veraltete Cookies konnten nicht gelöscht werden."
 
-#: admin/class-admin.php:724
+#: admin/class-admin.php:725
 msgid "Failed to load cookies for stale cleanup."
 msgstr "Cookies für die Bereinigung veralteter Daten konnten nicht geladen werden."
 
-#: admin/class-admin.php:725
+#: admin/class-admin.php:726
 msgid "Scanning..."
 msgstr "Wird gescannt..."
 
-#: admin/class-admin.php:726 admin/views/cookies.php:98
+#: admin/class-admin.php:727 admin/views/cookies.php:98
 msgid "Scan Site"
 msgstr "Website scannen"
 
-#: admin/class-admin.php:727
+#: admin/class-admin.php:728
 msgid "Scan failed."
 msgstr "Scan fehlgeschlagen."
 
 #. translators: %1$d: number of cookies found by the scan, %2$d: number of pages scanned
-#: admin/class-admin.php:729
+#: admin/class-admin.php:730
 #, php-format
 msgid "Scan complete — %1$d cookies found on %2$d pages"
 msgstr "Scan abgeschlossen — %1$d Cookies auf %2$d Seiten gefunden"
 
 #. translators: %s: machine-readable reason the scan stopped before visiting every page, e.g. "no-new-findings"
-#: admin/class-admin.php:731
+#: admin/class-admin.php:732
 #, php-format
 msgid "(early stop: %s)"
 msgstr "(vorzeitig beendet: %s)"
 
 #. translators: %d: number of catalogued cookies the latest scan did not observe
-#: admin/class-admin.php:733
+#: admin/class-admin.php:734
 #, php-format
 msgid "%d stale cookie(s) highlighted"
 msgstr "%d veraltete(s) Cookie(s) hervorgehoben"
 
 #. translators: appended to the scan summary when the scan was capped, incremental, early-stopped or degraded, and therefore could not prove that a catalogued cookie is gone.
-#: admin/class-admin.php:735
+#: admin/class-admin.php:736
 msgid "Scan coverage was incomplete, so no cookie was marked as stale."
 msgstr "Die Scan-Abdeckung war unvollständig, daher wurde kein Cookie als veraltet markiert."
 
-#: admin/class-admin.php:738
+#: admin/class-admin.php:739
 msgid "The browser scan was saved. Server-header enrichment is still running in the background, so a few more cookies may appear shortly."
 msgstr "Der Browser-Scan wurde gespeichert. Die Anreicherung mit Server-Headern läuft noch im Hintergrund, sodass in Kürze noch weitere Cookies erscheinen können."
 
-#: admin/class-admin.php:739
+#: admin/class-admin.php:740
 msgid "No pages found to scan."
 msgstr "Keine zu scannenden Seiten gefunden."
 
-#: admin/class-admin.php:740
+#: admin/class-admin.php:741
 msgid "Failed to discover pages."
 msgstr "Seiten konnten nicht ermittelt werden."
 
-#: admin/class-admin.php:741
+#: admin/class-admin.php:742
 msgid "Scan finished but failed to save results."
 msgstr "Scan abgeschlossen, aber die Ergebnisse konnten nicht gespeichert werden."
 
 #. translators: %1$d: number of cookies an earlier attempt already imported, %2$d: number of pages scanned
-#: admin/class-admin.php:746
+#: admin/class-admin.php:747
 #, php-format
 msgid "Already saved — %1$d cookies on %2$d pages were imported by an earlier attempt. Nothing was saved twice."
 msgstr "Bereits gespeichert — %1$d Cookies auf %2$d Seiten wurden durch einen früheren Versuch importiert. Es wurde nichts doppelt gespeichert."
 
-#: admin/class-admin.php:747
+#: admin/class-admin.php:748
 msgid "Not saved"
 msgstr "Nicht gespeichert"
 
-#: admin/class-admin.php:748
+#: admin/class-admin.php:749
 msgid "The scan finished but the results could not be saved. Nothing is lost — they are held on the server for a few minutes. Retrying saves them; it does not scan the site again."
 msgstr "Der Scan wurde abgeschlossen, aber die Ergebnisse konnten nicht gespeichert werden. Es geht nichts verloren — sie werden einige Minuten lang auf dem Server aufbewahrt. Ein erneuter Versuch speichert sie; die Website wird dabei nicht erneut gescannt."
 
-#: admin/class-admin.php:749
+#: admin/class-admin.php:750
 msgid "The scan finished but the results could not be saved. The capture session is held on the server for a few minutes, so retrying reuses it instead of failing — but this browser has to walk the pages again."
 msgstr "Der Scan wurde abgeschlossen, aber die Ergebnisse konnten nicht gespeichert werden. Die Erfassungssitzung wird einige Minuten lang auf dem Server aufbewahrt, sodass ein erneuter Versuch sie wiederverwendet, anstatt fehlzuschlagen — dieser Browser muss die Seiten jedoch erneut durchlaufen."
 
-#: admin/class-admin.php:750
+#: admin/class-admin.php:751
 msgid "Retry import"
 msgstr "Import erneut versuchen"
 
-#: admin/class-admin.php:751
+#: admin/class-admin.php:752
 msgid "Retry import (re-scans the site)"
 msgstr "Import erneut versuchen (scannt die Website erneut)"
 
-#: admin/class-admin.php:752
+#: admin/class-admin.php:753
 msgid "Discard"
 msgstr "Verwerfen"
 
 #. translators: %s: clock time the scan session was opened, e.g. "14:32"
-#: admin/class-admin.php:756
+#: admin/class-admin.php:757
 #, php-format
 msgid "A cookie scan session for your account is already open on the server (started at %s). A new scan cannot start until it ends."
 msgstr "Für Ihr Konto ist auf dem Server bereits eine Cookie-Scan-Sitzung geöffnet (gestartet um %s). Ein neuer Scan kann erst starten, wenn diese beendet ist."
 
 #. translators: %1$d: number of cookie observations captured so far, %2$s: clock time of the most recent one
-#: admin/class-admin.php:758
+#: admin/class-admin.php:759
 #, php-format
 msgid "It is capturing right now — %1$d observation(s) so far, the last at %2$s. If one of your other tabs is running a scan, let it finish. Ending the session discards everything it has captured."
 msgstr "Sie erfasst gerade Daten — bisher %1$d Beobachtung(en), die letzte um %2$s. Wenn einer Ihrer anderen Tabs einen Scan ausführt, lassen Sie ihn abschließen. Das Beenden der Sitzung verwirft alles bisher Erfasste."
 
 #. translators: %s: clock time the scan session last showed any activity
-#: admin/class-admin.php:760
+#: admin/class-admin.php:761
 #, php-format
 msgid "Nothing has reached the server since %s. If none of your tabs is running a scan, the tab that was driving this one is gone. The session will expire on its own in a few minutes, or you can end it now — ending it discards everything it captured."
 msgstr "Seit %s ist nichts mehr beim Server eingegangen. Wenn keiner Ihrer Tabs einen Scan ausführt, ist der Tab, der diesen gesteuert hat, nicht mehr vorhanden. Die Sitzung läuft in wenigen Minuten von selbst ab, oder Sie können sie jetzt beenden — das Beenden verwirft alles Erfasste."
 
-#: admin/class-admin.php:761
+#: admin/class-admin.php:762
 msgid "End this scan and discard its capture"
 msgstr "Diesen Scan beenden und seine Erfassung verwerfen"
 
-#: admin/class-admin.php:762
+#: admin/class-admin.php:763
 msgid "Scan session ended — its capture was discarded. You can start a new scan."
 msgstr "Scan-Sitzung beendet — ihre Erfassung wurde verworfen. Sie können einen neuen Scan starten."
 
-#: admin/class-admin.php:763
+#: admin/class-admin.php:764
 msgid "The browser scan could not inspect any page. Make sure the public site is reachable through the WordPress admin origin and that framing is not blocked."
 msgstr "Der Browser-Scan konnte keine Seite untersuchen. Stellen Sie sicher, dass die öffentliche Website über den WordPress-Admin-Ursprung erreichbar ist und dass das Framing nicht blockiert wird."
 
-#: admin/class-admin.php:764
+#: admin/class-admin.php:765
 msgid "Discovering pages..."
 msgstr "Seiten werden ermittelt..."
 
-#: admin/class-admin.php:765
+#: admin/class-admin.php:766
 msgid "Enriching with server scan..."
 msgstr "Anreicherung mit Server-Scan läuft..."
 
-#: admin/class-admin.php:766
+#: admin/class-admin.php:767
 msgid "Saving results..."
 msgstr "Ergebnisse werden gespeichert..."
 
-#: admin/class-admin.php:767
+#: admin/class-admin.php:768
 msgid "No cookies to process."
 msgstr "Keine Cookies zu verarbeiten."
 
-#: admin/class-admin.php:768
+#: admin/class-admin.php:769
 msgid "No uncategorized cookies to process."
 msgstr "Keine nicht kategorisierten Cookies zu verarbeiten."
 
-#: admin/class-admin.php:769
+#: admin/class-admin.php:770
 msgid "No cookies could be auto-categorized."
 msgstr "Kein Cookie konnte automatisch kategorisiert werden."
 
-#: admin/class-admin.php:770
+#: admin/class-admin.php:771
 msgid "Auto-categorize failed."
 msgstr "Automatisches Kategorisieren fehlgeschlagen."
 
-#: admin/class-admin.php:771
+#: admin/class-admin.php:772
 msgid "No definitions downloaded yet. Click \"Update Definitions\" to download."
 msgstr "Noch keine Definitionen heruntergeladen. Klicken Sie auf \"Definitionen aktualisieren\", um sie herunterzuladen."
 
-#: admin/class-admin.php:772
+#: admin/class-admin.php:773
 msgid "Could not load definitions status."
 msgstr "Status der Definitionen konnte nicht geladen werden."
 
-#: admin/class-admin.php:773
+#: admin/class-admin.php:774
 msgid "Downloading definitions from GitHub..."
 msgstr "Definitionen werden von GitHub heruntergeladen..."
 
-#: admin/class-admin.php:774
+#: admin/class-admin.php:775
 msgid "Definitions updated."
 msgstr "Definitionen aktualisiert."
 
-#: admin/class-admin.php:775
+#: admin/class-admin.php:776
 msgid "Update failed."
 msgstr "Aktualisierung fehlgeschlagen."
 
-#: admin/class-admin.php:776
+#: admin/class-admin.php:777
 msgid "Update failed. Check your network connection."
 msgstr "Aktualisierung fehlgeschlagen. Überprüfen Sie Ihre Netzwerkverbindung."
 
-#: admin/class-admin.php:777
+#: admin/class-admin.php:778
 msgid "— Select —"
 msgstr "— Auswählen —"
 
-#: admin/class-admin.php:778 admin/views/banner.php:358
+#: admin/class-admin.php:779 admin/views/banner.php:358
 #: admin/views/banner.php:883
 msgid "Remove"
 msgstr "Entfernen"
 
-#: admin/class-admin.php:779
+#: admin/class-admin.php:780
 msgid "rule(s) incomplete — fill in both pattern and category."
 msgstr "Regel(n) unvollständig — Muster und Kategorie ausfüllen."
 
-#: admin/class-admin.php:780
+#: admin/class-admin.php:781
 msgid "Custom rules saved."
 msgstr "Benutzerdefinierte Regeln gespeichert."
 
-#: admin/class-admin.php:781
+#: admin/class-admin.php:782
 msgid "Failed to save custom rules."
 msgstr "Benutzerdefinierte Regeln konnten nicht gespeichert werden."
 
-#: admin/class-admin.php:782
+#: admin/class-admin.php:783
 msgid "No templates available."
 msgstr "Keine Vorlagen verfügbar."
 
-#: admin/class-admin.php:783
+#: admin/class-admin.php:784
 msgid "No patterns or cookies in template."
 msgstr "Keine Muster oder Cookies in der Vorlage."
 
-#: admin/class-admin.php:784
+#: admin/class-admin.php:785
 msgid "not found — cookies not added."
 msgstr "nicht gefunden — Cookies nicht hinzugefügt."
 
-#: admin/class-admin.php:785
+#: admin/class-admin.php:786
 msgid "Failed to create cookies from template."
 msgstr "Cookies konnten nicht aus der Vorlage erstellt werden."
 
-#: admin/class-admin.php:786
+#: admin/class-admin.php:787
 msgid "Failed to load templates."
 msgstr "Vorlagen konnten nicht geladen werden."
 
-#: admin/class-admin.php:787
+#: admin/class-admin.php:788
 msgid "Shortcode copied!"
 msgstr "Shortcode kopiert!"
 
-#: admin/class-admin.php:788
+#: admin/class-admin.php:789
 msgid "No scan logs available."
 msgstr "Keine Scan-Protokolle verfügbar."
 
-#: admin/class-admin.php:789
+#: admin/class-admin.php:790
 msgid "Failed to download debug log."
 msgstr "Debug-Protokoll konnte nicht heruntergeladen werden."
 
-#: admin/class-admin.php:790
+#: admin/class-admin.php:791
 msgid "Clear all scanner debug logs?"
 msgstr "Alle Scanner-Debug-Protokolle löschen?"
 
-#: admin/class-admin.php:791
+#: admin/class-admin.php:792
 msgid "Debug logs cleared."
 msgstr "Debug-Protokolle gelöscht."
 
-#: admin/class-admin.php:792
+#: admin/class-admin.php:793
 msgid "Failed to clear debug logs."
 msgstr "Debug-Protokolle konnten nicht gelöscht werden."
 
 #. translators: %s: preset name
-#: admin/class-admin.php:797
+#: admin/class-admin.php:798
 #, php-format
 msgid "Preset applied: %s"
 msgstr "Voreinstellung angewendet: %s"
 
-#: admin/class-admin.php:798
+#: admin/class-admin.php:799
 msgid "Failed to load banner settings."
 msgstr "Banner-Einstellungen konnten nicht geladen werden."
 
-#: admin/class-admin.php:799
+#: admin/class-admin.php:800
 msgid "Banner settings saved."
 msgstr "Banner-Einstellungen gespeichert."
 
-#: admin/class-admin.php:800
+#: admin/class-admin.php:801
 msgid "Failed to save banner settings."
 msgstr "Banner-Einstellungen konnten nicht gespeichert werden."
 
-#: admin/class-admin.php:802
+#: admin/class-admin.php:803
 msgid "Cookie banner enabled."
 msgstr "Cookie-Banner aktiviert."
 
-#: admin/class-admin.php:803
+#: admin/class-admin.php:804
 msgid "Cookie banner disabled."
 msgstr "Cookie-Banner deaktiviert."
 
-#: admin/class-admin.php:804
+#: admin/class-admin.php:805
 msgid "Failed to update banner status."
 msgstr "Banner-Status konnte nicht aktualisiert werden."
 
 #. translators: 1: the lifetime stored on the banner, in days. 2: the lifetime visitors are actually served, in days.
-#: admin/class-admin.php:809
+#: admin/class-admin.php:810
 #, php-format
 msgid "This banner stores %1$d days, but visitors are served %2$d days: the selected regulation bounds the lifetime when the banner is served."
 msgstr "Dieses Banner speichert %1$d Tage, Besuchern werden jedoch %2$d Tage ausgeliefert: Die ausgewählte Regelung begrenzt die Gültigkeitsdauer bei der Auslieferung des Banners."
 
-#: admin/class-admin.php:811
+#: admin/class-admin.php:812
 msgid "Accessibility: low colour contrast"
 msgstr "Barrierefreiheit: geringer Farbkontrast"
 
-#: admin/class-admin.php:812
+#: admin/class-admin.php:813
 msgid "These colour pairs fall below the WCAG AA 4.5:1 minimum and may be hard to read:"
 msgstr "Diese Farbpaare unterschreiten das WCAG-AA-Minimum von 4,5:1 und sind möglicherweise schwer lesbar:"
 
-#: admin/class-admin.php:813
+#: admin/class-admin.php:814
 msgid "The notice background is translucent: the contrast of the title, description and buttons also depends on the page behind the banner, so check it on your site."
 msgstr ""
 
-#: admin/class-admin.php:814
+#: admin/class-admin.php:815
 msgid "Title vs banner background"
 msgstr "Titel vs. Banner-Hintergrund"
 
-#: admin/class-admin.php:815
+#: admin/class-admin.php:816
 msgid "Description vs banner background"
 msgstr "Beschreibung vs. Banner-Hintergrund"
 
-#: admin/class-admin.php:816
+#: admin/class-admin.php:817
 msgid "Link vs banner background"
 msgstr "Link vs. Banner-Hintergrund"
 
-#: admin/class-admin.php:817
+#: admin/class-admin.php:818
 msgid "Accept button text vs its background"
 msgstr "Text der Schaltfläche Akzeptieren im Vergleich zum Hintergrund"
 
-#: admin/class-admin.php:818
+#: admin/class-admin.php:819
 msgid "Reject button text vs its background"
 msgstr "Text der Ablehnen-Schaltfläche im Vergleich zum Hintergrund"
 
-#: admin/class-admin.php:819
+#: admin/class-admin.php:820
 msgid "Settings button text vs its background"
 msgstr "Text der Einstellungsschaltfläche im Verhältnis zu ihrem Hintergrund"
 
-#: admin/class-admin.php:820
+#: admin/class-admin.php:821
 msgid "Save button text vs its background"
 msgstr "Text der Speichern-Schaltfläche im Verhältnis zum Hintergrund"
 
-#: admin/class-admin.php:821
+#: admin/class-admin.php:822
 msgid "Preference center Save button text vs its background"
 msgstr ""
 
-#: admin/class-admin.php:822
+#: admin/class-admin.php:823
 msgid "Accept button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:823
+#: admin/class-admin.php:824
 msgid "Reject button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:824
+#: admin/class-admin.php:825
 msgid "Settings button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:825
+#: admin/class-admin.php:826
 msgid "Save button text vs its hover background"
 msgstr ""
 
-#: admin/class-admin.php:826
+#: admin/class-admin.php:827
 msgid "Select Brand Logo"
 msgstr ""
 
-#: admin/class-admin.php:827
+#: admin/class-admin.php:828
 msgid "Uploading logo…"
 msgstr ""
 
-#: admin/class-admin.php:828
+#: admin/class-admin.php:829
 msgid "Logo uploaded successfully."
 msgstr ""
 
-#: admin/class-admin.php:829
+#: admin/class-admin.php:830
 msgid "Drag & drop a logo image or browse"
 msgstr ""
 
-#: admin/class-admin.php:830
+#: admin/class-admin.php:831
 msgid "Select Revisit Widget Image"
 msgstr ""
 
-#: admin/class-admin.php:831
+#: admin/class-admin.php:832
 msgid "Uploading image…"
 msgstr ""
 
-#: admin/class-admin.php:832
+#: admin/class-admin.php:833
 msgid "Image uploaded successfully."
 msgstr ""
 
-#: admin/class-admin.php:833
+#: admin/class-admin.php:834
 msgid "Drag & drop an image or browse"
 msgstr ""
 
-#: admin/class-admin.php:834
+#: admin/class-admin.php:835
 msgid "Upload is not available."
 msgstr ""
 
 #. translators: %s: maximum upload size in megabytes
-#: admin/class-admin.php:836
+#: admin/class-admin.php:837
 #, php-format
 msgid "File too large (max %s MB)."
 msgstr ""
 
-#: admin/class-admin.php:837
+#: admin/class-admin.php:838
 msgid "Upload failed"
 msgstr ""
 
-#: admin/class-admin.php:838
+#: admin/class-admin.php:839
 msgid "Upload succeeded but no media URL was returned."
 msgstr ""
 
 #. translators: %s: error message
-#: admin/class-admin.php:840
+#: admin/class-admin.php:841
 #, php-format
 msgid "Upload failed: %s"
 msgstr ""
 
-#: admin/class-admin.php:841
+#: admin/class-admin.php:842
 msgid "Use this image"
 msgstr ""
 
-#: admin/class-admin.php:842
+#: admin/class-admin.php:843
 msgid "Media library unavailable."
 msgstr ""
 
-#: admin/class-admin.php:843
+#: admin/class-admin.php:844
 msgid "Category label vs banner background"
 msgstr "Kategoriebeschriftung vs. Bannerhintergrund"
 
-#: admin/class-admin.php:844
+#: admin/class-admin.php:845
 msgid "Do Not Sell text vs banner background"
 msgstr "«Nicht verkaufen»-Text vs. Banner-Hintergrund"
 
-#: admin/class-admin.php:851 admin/class-admin.php:979
+#: admin/class-admin.php:852 admin/class-admin.php:980
 msgid "GVL updated."
 msgstr "GVL aktualisiert."
 
-#: admin/class-admin.php:852 admin/class-admin.php:981
+#: admin/class-admin.php:853 admin/class-admin.php:982
 msgid "Failed to update GVL."
 msgstr "GVL konnte nicht aktualisiert werden."
 
-#: admin/class-admin.php:853
+#: admin/class-admin.php:854
 msgid "Please enter a MaxMind license key first."
 msgstr "Bitte geben Sie zuerst einen MaxMind-Lizenzschlüssel ein."
 
-#: admin/class-admin.php:854
+#: admin/class-admin.php:855
 msgid "GeoIP database updated successfully."
 msgstr "GeoIP-Datenbank erfolgreich aktualisiert."
 
-#: admin/class-admin.php:855
+#: admin/class-admin.php:856
 msgid "Failed to update database."
 msgstr "Datenbank konnte nicht aktualisiert werden."
 
-#: admin/class-admin.php:856 admin/class-admin.php:961
-#: admin/class-admin.php:2389
+#: admin/class-admin.php:857 admin/class-admin.php:962
+#: admin/class-admin.php:2390
 msgid "No GVL data downloaded yet. Click \"Update GVL Now\" to download."
 msgstr "Noch keine GVL-Daten heruntergeladen. Klicken Sie auf \"GVL jetzt aktualisieren\", um sie herunterzuladen."
 
-#: admin/class-admin.php:857
+#: admin/class-admin.php:858
 msgid "No GVL data available."
 msgstr "Keine GVL-Daten verfügbar."
 
-#: admin/class-admin.php:858 admin/class-admin.php:982
+#: admin/class-admin.php:859 admin/class-admin.php:983
 msgid "GVL Version: "
 msgstr "GVL-Version: "
 
-#: admin/class-admin.php:859 admin/class-admin.php:983
+#: admin/class-admin.php:860 admin/class-admin.php:984
 msgid "Vendors: "
 msgstr "Anbieter: "
 
-#: admin/class-admin.php:860 admin/class-admin.php:984
+#: admin/class-admin.php:861 admin/class-admin.php:985
 msgid "Last Updated: "
 msgstr "Zuletzt aktualisiert: "
 
-#: admin/class-admin.php:861
+#: admin/class-admin.php:862
 msgid "Database: "
 msgstr "Datenbank: "
 
-#: admin/class-admin.php:862
+#: admin/class-admin.php:863
 msgid "{file} ({size} KB) - Last updated: {date}"
 msgstr "{file} ({size} KB) - Zuletzt aktualisiert: {date}"
 
-#: admin/class-admin.php:863 admin/class-admin.php:980
+#: admin/class-admin.php:864 admin/class-admin.php:981
 msgid "GVL updated: v{version} ({count} vendors)"
 msgstr "GVL aktualisiert: v{version} ({count} Anbieter)"
 
-#: admin/class-admin.php:864
+#: admin/class-admin.php:865
 msgid "No GeoIP database installed. Enter your license key and click \"Update Database\"."
 msgstr "Keine GeoIP-Datenbank installiert. Geben Sie Ihren Lizenzschlüssel ein und klicken Sie auf \"Datenbank aktualisieren\"."
 
-#: admin/class-admin.php:865
+#: admin/class-admin.php:866
 msgid "A/B testing needs at least 2 selected banner variants to run."
 msgstr "Für A/B-Tests müssen mindestens 2 Banner-Varianten ausgewählt sein."
 
-#: admin/class-admin.php:866
+#: admin/class-admin.php:867
 msgid "A/B testing is disabled while Cache Compatibility Mode is on."
 msgstr "A/B-Tests sind deaktiviert, solange der Cache-Kompatibilitätsmodus aktiv ist."
 
-#: admin/class-admin.php:867
+#: admin/class-admin.php:868
 msgid "Jurisdiction enforcement keeps Cache Compatibility Mode itself inactive. Enable the cache-safe jurisdiction bootstrap to cache compatible pages without weakening enforcement."
 msgstr "Die Durchsetzung der Rechtsraumregeln hält den Cache-Kompatibilitätsmodus selbst inaktiv. Aktivieren Sie den cache-sicheren Rechtsraum-Bootstrap, um kompatible Seiten zwischenzuspeichern, ohne die Durchsetzung abzuschwächen."
 
-#: admin/class-admin.php:868
+#: admin/class-admin.php:869
 msgid "Cache Compatibility Mode applies the conservative IAB TCF default (GDPR applies) to every visitor instead of deciding by country."
 msgstr "Der Cache-Kompatibilitätsmodus wendet auf jeden Besucher den konservativen IAB-TCF-Standard an (GDPR gilt), anstatt nach Land zu entscheiden."
 
-#: admin/class-admin.php:869
+#: admin/class-admin.php:870
 msgid "Loading your pages and looking for the link…"
 msgstr "Ihre Seiten werden geladen und nach dem Link durchsucht…"
 
-#: admin/class-admin.php:870
+#: admin/class-admin.php:871
 msgid "The check could not be run."
 msgstr "Die Prüfung konnte nicht ausgeführt werden."
 
-#: admin/class-admin.php:871
+#: admin/class-admin.php:872
 msgid "The footer link has not been verified, so the revisit widget stays forced on. Use \"Check my site for a withdrawal link\" to confirm the link is there."
 msgstr "Der Footer-Link wurde nicht verifiziert, daher bleibt das Widget zum erneuten Aufrufen der Einwilligung erzwungen. Verwenden Sie „Website nach einem Widerrufslink durchsuchen“, um zu bestätigen, dass der Link vorhanden ist."
 
 #. translators: %s: comma-separated list of the entries that will not be saved.
-#: admin/class-admin.php:873
+#: admin/class-admin.php:874
 #, php-format
 msgid "These Trusted Alternate Domains entries are neither a domain nor an http(s) URL and will not be saved: %s"
 msgstr ""
 
-#: admin/class-admin.php:874
+#: admin/class-admin.php:875
 msgid "Save settings to check whether the bootstrap can activate."
 msgstr "Speichern Sie die Einstellungen, um zu prüfen, ob der Bootstrap aktiviert werden kann."
 
-#: admin/class-admin.php:875
+#: admin/class-admin.php:876
 msgid "Bootstrap readiness could not be determined. Pages keep the safe no-cache fallback."
 msgstr "Die Bootstrap-Bereitschaft konnte nicht ermittelt werden. Die Seiten behalten den sicheren Fallback ohne Cache bei."
 
-#: admin/class-admin.php:879
+#: admin/class-admin.php:880
 msgid "Failed to load GCM settings."
 msgstr "GCM-Einstellungen konnten nicht geladen werden."
 
-#: admin/class-admin.php:880
+#: admin/class-admin.php:881
 msgid "GCM settings saved successfully."
 msgstr "GCM-Einstellungen erfolgreich gespeichert."
 
-#: admin/class-admin.php:881
+#: admin/class-admin.php:882
 msgid "Failed to save GCM settings."
 msgstr "GCM-Einstellungen konnten nicht gespeichert werden."
 
 #. translators: %s: list of Google tag IDs.
-#: admin/class-admin.php:883
+#: admin/class-admin.php:884
 #, php-format
 msgid "Not saved, because they are not valid Google tag IDs: %s"
 msgstr ""
 
 #. translators: %s: list of Google tag IDs.
-#: admin/class-admin.php:885
+#: admin/class-admin.php:886
 #, php-format
 msgid "Your home page already loads %s outside this plugin. Remove the other copy, or the tag will be loaded twice."
 msgstr ""
 
 #. translators: %1$s: start index, %2$s: end index, %3$s: total entries
-#: admin/class-admin.php:890
+#: admin/class-admin.php:891
 #, php-format
 msgid "Showing %1$s\\u2013%2$s of %3$s"
 msgstr "%1$s–%2$s von %3$s wird angezeigt"
 
-#: admin/class-admin.php:893
+#: admin/class-admin.php:894
 msgid "Age affirmed"
 msgstr "Alter bestätigt"
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:897
+#: admin/class-admin.php:898
 #, php-format
 msgid "GPC exception: %s"
 msgstr "GPC-Ausnahme: %s"
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:901
+#: admin/class-admin.php:902
 #, php-format
 msgid "GPC exception: %s — verified"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:905
+#: admin/class-admin.php:906
 #, php-format
 msgid "GPC exception: %s — unverified"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:909
+#: admin/class-admin.php:910
 #, php-format
 msgid "GPC exception: %s — carried"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:913
+#: admin/class-admin.php:914
 #, php-format
 msgid "GPC exception: %s — carried, unverified"
 msgstr ""
 
 #. translators: %s: service identifier, e.g. google-maps
-#: admin/class-admin.php:918
+#: admin/class-admin.php:919
 #, php-format
 msgid "GPC exception: %s — carried, not judged"
 msgstr ""
 
-#: admin/class-admin.php:920
+#: admin/class-admin.php:921
 msgid "The visitor's browser recorded this exception to Global Privacy Control; the server recorded no verdict on it in this row."
 msgstr ""
 
-#: admin/class-admin.php:921
+#: admin/class-admin.php:922
 msgid "The server found every circumstance this exception needs: the GPC signal, the grant in the consent cookie, and a blocked placeholder for this service on the page."
 msgstr ""
 
-#: admin/class-admin.php:922
+#: admin/class-admin.php:923
 msgid "The server could not corroborate the circumstances this exception needs. This does not prove it was forged, only that it could not be confirmed."
 msgstr ""
 
-#: admin/class-admin.php:923
+#: admin/class-admin.php:924
 msgid "Already recorded for this visitor in an earlier row and verified there; carried forward, not judged again."
 msgstr ""
 
-#: admin/class-admin.php:924
+#: admin/class-admin.php:925
 msgid "Already recorded for this visitor in an earlier row the server could not corroborate; carried forward with that verdict, not judged again."
 msgstr ""
 
-#: admin/class-admin.php:925
+#: admin/class-admin.php:926
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr ""
 
-#: admin/class-admin.php:928
+#: admin/class-admin.php:929
 msgid "Privacy signal, banner unanswered"
 msgstr "Datenschutzsignal, Banner unbeantwortet"
 
-#: admin/class-admin.php:933
+#: admin/class-admin.php:934
 msgid "Region the consent was enforced under (ISO 3166-2)."
 msgstr "Region, nach deren Regeln die Einwilligung durchgesetzt wurde (ISO 3166-2)."
 
-#: admin/class-admin.php:934
+#: admin/class-admin.php:935
 msgid "Country the consent was enforced under (ISO 3166-1)."
 msgstr "Land, nach dessen Regeln die Einwilligung durchgesetzt wurde (ISO 3166-1)."
 
-#: admin/class-admin.php:935
+#: admin/class-admin.php:936
 msgid "Jurisdiction ruleset applied at consent time."
 msgstr "Rechtsraum-Regelwerk, das zum Zeitpunkt der Einwilligung angewendet wurde."
 
-#: admin/class-admin.php:936
+#: admin/class-admin.php:937
 msgid "The request carried a Global Privacy Control signal (Sec-GPC: 1)."
 msgstr "Die Anfrage enthielt ein Global-Privacy-Control-Signal (Sec-GPC: 1)."
 
-#: admin/class-admin.php:937
+#: admin/class-admin.php:938
 msgid "The request carried a Do Not Track signal (DNT: 1)."
 msgstr "Die Anfrage enthielt ein Do-Not-Track-Signal (DNT: 1)."
 
-#: admin/class-admin.php:938
+#: admin/class-admin.php:939
 msgid "IAB TCF TC String recorded with this consent:"
 msgstr "Mit dieser Einwilligung gespeicherter IAB-TCF-TC-String:"
 
-#: admin/class-admin.php:939
+#: admin/class-admin.php:940
 msgid "IAB GPP string recorded with this consent:"
 msgstr "Mit dieser Einwilligung gespeicherter IAB-GPP-String:"
 
-#: admin/class-admin.php:940
+#: admin/class-admin.php:941
 msgid "Failed to load consent logs."
 msgstr "Einwilligungsprotokolle konnten nicht geladen werden."
 
-#: admin/class-admin.php:941
+#: admin/class-admin.php:942
 msgid "No consent logs found."
 msgstr "Keine Einwilligungsprotokolle gefunden."
 
-#: admin/class-admin.php:942
+#: admin/class-admin.php:943
 msgid "CSV exported successfully."
 msgstr "CSV erfolgreich exportiert."
 
-#: admin/class-admin.php:943
+#: admin/class-admin.php:944
 msgid "Failed to export CSV."
 msgstr "CSV-Export fehlgeschlagen."
 
-#: admin/class-admin.php:944
+#: admin/class-admin.php:945
 msgid "← Prev"
 msgstr "← Zurück"
 
-#: admin/class-admin.php:945
+#: admin/class-admin.php:946
 msgid "Next →"
 msgstr "Weiter →"
 
-#: admin/class-admin.php:949
+#: admin/class-admin.php:950
 msgid "Failed to load languages."
 msgstr "Sprachen konnten nicht geladen werden."
 
-#: admin/class-admin.php:950
+#: admin/class-admin.php:951
 msgid "No languages selected. Add one below."
 msgstr "Keine Sprachen ausgewählt. Fügen Sie unten eine hinzu."
 
-#: admin/class-admin.php:951
+#: admin/class-admin.php:952
 msgid "At least one language must be selected."
 msgstr "Es muss mindestens eine Sprache ausgewählt werden."
 
-#: admin/class-admin.php:952
+#: admin/class-admin.php:953
 msgid "Added"
 msgstr "Hinzugefügt"
 
-#: admin/class-admin.php:953
+#: admin/class-admin.php:954
 msgid "No languages found."
 msgstr "Keine Sprachen gefunden."
 
 #. translators: %s: language name
-#: admin/class-admin.php:955
+#: admin/class-admin.php:956
 #, php-format
 msgid "Remove %s"
 msgstr "%s entfernen"
 
-#: admin/class-admin.php:956
+#: admin/class-admin.php:957
 msgid "Languages saved successfully."
 msgstr "Sprachen erfolgreich gespeichert."
 
-#: admin/class-admin.php:957
+#: admin/class-admin.php:958
 msgid "Failed to save languages."
 msgstr "Sprachen konnten nicht gespeichert werden."
 
-#: admin/class-admin.php:962
+#: admin/class-admin.php:963
 msgid "Failed to load GVL status."
 msgstr "GVL-Status konnte nicht geladen werden."
 
-#: admin/class-admin.php:963
+#: admin/class-admin.php:964
 msgid "Failed to load vendors. Make sure GVL is downloaded."
 msgstr "Anbieter konnten nicht geladen werden. Stellen Sie sicher, dass die GVL heruntergeladen ist."
 
-#: admin/class-admin.php:964
+#: admin/class-admin.php:965
 msgid "No vendors found."
 msgstr "Keine Anbieter gefunden."
 
-#: admin/class-admin.php:965
+#: admin/class-admin.php:966
 msgid "Failed to load vendor details."
 msgstr "Anbieterdetails konnten nicht geladen werden."
 
 #. translators: %1$d: current page, %2$d: total pages, %3$d: total vendor count
-#: admin/class-admin.php:967
+#: admin/class-admin.php:968
 #, php-format
 msgid "Page %1$d of %2$d (%3$d vendors)"
 msgstr "Seite %1$d von %2$d (%3$d Anbieter)"
 
 #. translators: %d: number of selected vendors (singular)
-#: admin/class-admin.php:969
+#: admin/class-admin.php:970
 #, php-format
 msgid "Selected: %d vendor"
 msgstr "Ausgewählt: %d Anbieter"
 
 #. translators: %d: number of selected vendors (plural)
-#: admin/class-admin.php:971
+#: admin/class-admin.php:972
 #, php-format
 msgid "Selected: %d vendors"
 msgstr "Ausgewählt: %d Anbieter"
 
 #. translators: %d: number of vendors saved
-#: admin/class-admin.php:973
+#: admin/class-admin.php:974
 #, php-format
 msgid "Saved %d vendor(s)."
 msgstr "%d Anbieter gespeichert."
 
-#: admin/class-admin.php:974
+#: admin/class-admin.php:975
 msgid "Could not load your saved selection — reload before changing it."
 msgstr "Gespeicherte Auswahl konnte nicht geladen werden — bitte neu laden, bevor Sie Änderungen vornehmen."
 
-#: admin/class-admin.php:975
+#: admin/class-admin.php:976
 msgid "Your saved selection has not loaded yet — reload the page before saving."
 msgstr "Ihre gespeicherte Auswahl wurde noch nicht geladen — laden Sie die Seite neu, bevor Sie speichern."
 
-#: admin/class-admin.php:976
+#: admin/class-admin.php:977
 msgid "vendor(s) saved."
 msgstr "Anbieter gespeichert."
 
-#: admin/class-admin.php:977
+#: admin/class-admin.php:978
 msgid "Saved {count} vendor(s)."
 msgstr "{count} Anbieter gespeichert."
 
-#: admin/class-admin.php:978
+#: admin/class-admin.php:979
 msgid "Failed to save selection."
 msgstr "Auswahl konnte nicht gespeichert werden."
 
-#: admin/class-admin.php:986 admin/class-admin.php:1132
+#: admin/class-admin.php:987 admin/class-admin.php:1133
 msgid "Scanning cookie inventory…"
 msgstr "Cookie-Inventar wird gescannt…"
 
-#: admin/class-admin.php:987 admin/views/cookie-policy.php:201
+#: admin/class-admin.php:988 admin/views/cookie-policy.php:201
 #: admin/views/gvl.php:52
 msgid "Loading saved selection…"
 msgstr "Gespeicherte Auswahl wird geladen…"
 
-#: admin/class-admin.php:988
+#: admin/class-admin.php:989
 msgid "Update the Global Vendor List first, then try Auto-detect again."
 msgstr "Aktualisieren Sie zuerst die Global Vendor List und versuchen Sie dann die automatische Erkennung erneut."
 
-#: admin/class-admin.php:989 admin/class-admin.php:1133
+#: admin/class-admin.php:990 admin/class-admin.php:1134
 msgid "No scanner data yet. Run the cookie scanner first."
 msgstr "Noch keine Scanner-Daten. Führen Sie zuerst den Cookie-Scanner aus."
 
-#: admin/class-admin.php:990
+#: admin/class-admin.php:991
 msgid "No matching ad-tech vendors were found in the scanned cookies."
 msgstr "Keine passenden Ad-Tech-Anbieter in den gescannten Cookies gefunden."
 
 #. translators: %d: number of vendors pre-ticked from the cookie scan
-#: admin/class-admin.php:992
+#: admin/class-admin.php:993
 #, php-format
 msgid "Pre-ticked %d vendor(s) from cookie scan. Click Save Selection to apply."
 msgstr "%d Anbieter aus dem Cookie-Scan vorausgewählt. Klicken Sie auf Auswahl speichern, um anzuwenden."
 
 #. translators: %d: number of auto-detected vendors already in the selection
-#: admin/class-admin.php:994
+#: admin/class-admin.php:995
 #, php-format
 msgid "All %d auto-detected vendor(s) were already in your selection."
 msgstr "Alle %d automatisch erkannten Anbieter waren bereits in Ihrer Auswahl."
 
 #. translators: %1$d: number of newly pre-ticked vendors, %2$d: number already selected
-#: admin/class-admin.php:996
+#: admin/class-admin.php:997
 #, php-format
 msgid "Pre-ticked %1$d new vendor(s), %2$d were already selected. Click Save Selection to apply."
 msgstr "%1$d neuer Anbieter vorausgewählt, %2$d waren bereits ausgewählt. Klicken Sie auf Auswahl speichern, um anzuwenden."
 
-#: admin/class-admin.php:997
+#: admin/class-admin.php:998
 msgid "Auto-detect failed. Check the cookie scanner and try again."
 msgstr "Automatische Erkennung fehlgeschlagen. Überprüfen Sie den Cookie-Scanner und versuchen Sie es erneut."
 
-#: admin/class-admin.php:1001
+#: admin/class-admin.php:1002
 msgid "Exporting..."
 msgstr "Wird exportiert..."
 
-#: admin/class-admin.php:1002
+#: admin/class-admin.php:1003
 msgid "Settings exported successfully."
 msgstr "Einstellungen erfolgreich exportiert."
 
-#: admin/class-admin.php:1003
+#: admin/class-admin.php:1004
 msgid "Export failed."
 msgstr "Export fehlgeschlagen."
 
-#: admin/class-admin.php:1004
+#: admin/class-admin.php:1005
 msgid "Invalid JSON file."
 msgstr "Ungültige JSON-Datei."
 
-#: admin/class-admin.php:1005
+#: admin/class-admin.php:1006
 msgid "This file is not a FAZ Cookie Manager export."
 msgstr "Diese Datei ist kein FAZ Cookie Manager-Export."
 
-#: admin/class-admin.php:1006
+#: admin/class-admin.php:1007
 msgid "This will overwrite your current settings. Continue?"
 msgstr "Dies überschreibt Ihre aktuellen Einstellungen. Fortfahren?"
 
-#: admin/class-admin.php:1007
+#: admin/class-admin.php:1008
 msgid "Importing..."
 msgstr "Wird importiert..."
 
-#: admin/class-admin.php:1008
+#: admin/class-admin.php:1009
 msgid "Import completed successfully. Reloading..."
 msgstr "Import erfolgreich abgeschlossen. Wird neu geladen..."
 
-#: admin/class-admin.php:1009
+#: admin/class-admin.php:1010
 msgid "Settings imported successfully."
 msgstr "Einstellungen erfolgreich importiert."
 
 #. translators: %s: low-level error message surfaced from the import endpoint
-#: admin/class-admin.php:1011
+#: admin/class-admin.php:1012
 #, php-format
 msgid "Import failed: %s"
 msgstr "Import fehlgeschlagen: %s"
 
-#: admin/class-admin.php:1015
+#: admin/class-admin.php:1016
 msgid "Please select both start and end dates."
 msgstr "Bitte wählen Sie sowohl Start- als auch Enddatum aus."
 
-#: admin/class-admin.php:1016
+#: admin/class-admin.php:1017
 msgid "Start date must be before end date."
 msgstr "Das Startdatum muss vor dem Enddatum liegen."
 
-#: admin/class-admin.php:1017
+#: admin/class-admin.php:1018
 msgid "No category data yet."
 msgstr "Noch keine Kategoriedaten vorhanden."
 
-#: admin/class-admin.php:1018
+#: admin/class-admin.php:1019
 msgid "No consents recorded for these variants yet. Results appear once visitors respond to the banner."
 msgstr "Für diese Varianten wurden noch keine Einwilligungen erfasst. Ergebnisse erscheinen, sobald Besucher auf das Banner reagieren."
 
 #. translators: {accepted}: accepted count, {total}: total consent count.
-#: admin/class-admin.php:1020
+#: admin/class-admin.php:1021
 msgid "{accepted} accepted of {total} consents"
 msgstr "{accepted} von {total} Einwilligungen akzeptiert"
 
-#: admin/class-admin.php:1021
+#: admin/class-admin.php:1022
 msgid "Could not load A/B test results."
 msgstr "A/B-Testergebnisse konnten nicht geladen werden."
 
-#: admin/class-admin.php:1022
+#: admin/class-admin.php:1023
 msgid "Last 24 Hours"
 msgstr "Letzte 24 Stunden"
 
 #. translators: %s: date range label injected by JS
-#: admin/class-admin.php:1023 admin/views/dashboard.php:89
+#: admin/class-admin.php:1024 admin/views/dashboard.php:89
 #: admin/views/dashboard.php:124 admin/views/dashboard.php:216
 msgid "Last 7 Days"
 msgstr "Letzte 7 Tage"
 
-#: admin/class-admin.php:1024 admin/views/dashboard.php:173
+#: admin/class-admin.php:1025 admin/views/dashboard.php:173
 msgid "Last 30 Days"
 msgstr "Letzte 30 Tage"
 
-#: admin/class-admin.php:1025
+#: admin/class-admin.php:1026
 msgid "Last Year"
 msgstr "Letztes Jahr"
 
-#: admin/class-admin.php:1026
+#: admin/class-admin.php:1027
 msgid "All Time"
 msgstr "Gesamter Zeitraum"
 
 #. translators: %d: number of days.
-#: admin/class-admin.php:1028
+#: admin/class-admin.php:1029
 #, php-format
 msgid "Last %d Days"
 msgstr "Letzte %d Tage"
 
-#: admin/class-admin.php:1031
+#: admin/class-admin.php:1032
 msgid "Matching pages"
 msgstr ""
 
-#: admin/class-admin.php:1032
+#: admin/class-admin.php:1033
 msgid "Searching pages…"
 msgstr ""
 
-#: admin/class-admin.php:1033
+#: admin/class-admin.php:1034
 msgid "Use the arrow keys and Enter to choose a page."
 msgstr ""
 
-#: admin/class-admin.php:1034
+#: admin/class-admin.php:1035
 msgid "No published pages found. You can enter a URL manually."
 msgstr ""
 
-#: admin/class-admin.php:1035
+#: admin/class-admin.php:1036
 msgid "Page search is unavailable. You can enter a URL manually."
 msgstr ""
 
 #. translators: %s: selected language name.
-#: admin/class-admin.php:1040
+#: admin/class-admin.php:1041
 #, php-format
 msgid "Cookie policy language: %s"
 msgstr ""
 
-#: admin/class-admin.php:1041
+#: admin/class-admin.php:1042
 msgid "Starting scan…"
 msgstr "Scan wird gestartet …"
 
-#: admin/class-admin.php:1042
+#: admin/class-admin.php:1043
 msgid "The scan could not be started. You can skip this step or run a full scan on the Cookies page."
 msgstr "Der Scan konnte nicht gestartet werden. Sie können diesen Schritt überspringen oder auf der Cookies-Seite einen vollständigen Scan ausführen."
 
-#: admin/class-admin.php:1043
+#: admin/class-admin.php:1044
 msgid "Cookie scan could not be started."
 msgstr "Cookie-Scan konnte nicht gestartet werden."
 
-#: admin/class-admin.php:1044
+#: admin/class-admin.php:1045
 msgid "The scanner could not load. You can skip this step and run a full scan on the Cookies page."
 msgstr "Der Scanner konnte nicht geladen werden. Sie können diesen Schritt überspringen und auf der Cookies-Seite einen vollständigen Scan ausführen."
 
 #. translators: %d: number of cookies found by the scan.
-#: admin/class-admin.php:1046
+#: admin/class-admin.php:1047
 #, php-format
 msgid "Scan complete — %d cookies found."
 msgstr "Scan abgeschlossen — %d Cookies gefunden."
 
-#: admin/class-admin.php:1047
+#: admin/class-admin.php:1048
 msgid "Scan complete. No new cookies were found."
 msgstr "Scan abgeschlossen. Es wurden keine neuen Cookies gefunden."
 
-#: admin/class-admin.php:1048
+#: admin/class-admin.php:1049
 msgid "Setup complete. Your cookie banner is ready."
 msgstr "Einrichtung abgeschlossen. Ihr Cookie-Banner ist bereit."
 
-#: admin/class-admin.php:1049
+#: admin/class-admin.php:1050
 #: admin/modules/settings/includes/class-onboarding.php:275
 #: admin/modules/settings/includes/class-onboarding.php:444
 msgid "Setup could not be saved. Please try again."
 msgstr "Die Einrichtung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
 
 #. translators: %s: name of the detected plugin (e.g. a cache plugin).
-#: admin/class-admin.php:1051
+#: admin/class-admin.php:1052
 #, php-format
 msgid "Detected: %s"
 msgstr "Erkannt: %s"
 
-#: admin/class-admin.php:1052
+#: admin/class-admin.php:1053
 msgid "Google tags detected on this site"
 msgstr "Google-Tags auf dieser Website erkannt"
 
-#: admin/class-admin.php:1053
+#: admin/class-admin.php:1054
 msgid "Found by the cookie scan"
 msgstr "Vom Cookie-Scan gefunden"
 
-#: admin/class-admin.php:1054
+#: admin/class-admin.php:1055
 msgid "Active plugin detected"
 msgstr "Aktives Plugin erkannt"
 
-#: admin/class-admin.php:1055
+#: admin/class-admin.php:1056
 msgid "Currently always allowed"
 msgstr "Derzeit immer erlaubt"
 
-#: admin/class-admin.php:1059
+#: admin/class-admin.php:1060
 msgid "Status copied to clipboard!"
 msgstr "Status in die Zwischenablage kopiert!"
 
-#: admin/class-admin.php:1064
+#: admin/class-admin.php:1065
 msgid "Country"
 msgstr "Land"
 
-#: admin/class-admin.php:1065
+#: admin/class-admin.php:1066
 msgid "Ruleset override"
 msgstr "Regelwerk-Überschreibung"
 
-#: admin/class-admin.php:1066
+#: admin/class-admin.php:1067
 msgid "Delta fields"
 msgstr "Delta-Felder"
 
-#: admin/class-admin.php:1067
+#: admin/class-admin.php:1068
 msgid "Action"
 msgstr "Aktion"
 
-#: admin/class-admin.php:1069
+#: admin/class-admin.php:1070
 msgid "(auto-detect)"
 msgstr "(automatische Erkennung)"
 
 #. translators: %d: number of country overrides configured
-#: admin/class-admin.php:1071
+#: admin/class-admin.php:1072
 #, php-format
 msgid "%d override configured."
 msgstr "%d Überschreibung konfiguriert."
 
 #. translators: %d: number of country overrides configured
-#: admin/class-admin.php:1073
+#: admin/class-admin.php:1074
 #, php-format
 msgid "%d overrides configured."
 msgstr "%d Überschreibungen konfiguriert."
 
-#: admin/class-admin.php:1074
+#: admin/class-admin.php:1075
 msgid "Add override"
 msgstr "Überschreibung hinzufügen"
 
-#: admin/class-admin.php:1075
+#: admin/class-admin.php:1076
 msgid "No per-country overrides configured. Rule-sets are resolved and enforced automatically per country and US state."
 msgstr "Keine länderspezifischen Überschreibungen konfiguriert. Regelsätze werden automatisch je Land und US-Bundesstaat aufgelöst und durchgesetzt."
 
-#: admin/class-admin.php:1076
+#: admin/class-admin.php:1077
 msgid "Remove this override?"
 msgstr "Diese Überschreibung entfernen?"
 
-#: admin/class-admin.php:1078
+#: admin/class-admin.php:1079
 msgid "Runtime rule-set application"
 msgstr "Laufzeit-Anwendung des Regelwerks"
 
-#: admin/class-admin.php:1079 admin/class-admin.php:1088
+#: admin/class-admin.php:1080 admin/class-admin.php:1089
 msgid "✅ active"
 msgstr "✅ aktiv"
 
-#: admin/class-admin.php:1080
+#: admin/class-admin.php:1081
 msgid "⚠️ disabled by Geo-Targeting settings or the faz_geo_ruleset_runtime filter"
 msgstr "⚠️ deaktiviert durch die Geo-Targeting-Einstellungen oder den Filter faz_geo_ruleset_runtime"
 
-#: admin/class-admin.php:1081
+#: admin/class-admin.php:1082
 msgid "Catalog rulesets"
 msgstr "Katalog-Regelwerke"
 
-#: admin/class-admin.php:1082
+#: admin/class-admin.php:1083
 msgid "Fallback ruleset"
 msgstr "Fallback-Regelwerk"
 
-#: admin/class-admin.php:1083
+#: admin/class-admin.php:1084
 msgid "ipinfo opt-in"
 msgstr "ipinfo-Opt-in"
 
-#: admin/class-admin.php:1084
+#: admin/class-admin.php:1085
 msgid "ipinfo API key"
 msgstr "ipinfo-API-Schlüssel"
 
-#: admin/class-admin.php:1085
+#: admin/class-admin.php:1086
 msgid "Schema migration v2"
 msgstr "Schema-Migration v2"
 
-#: admin/class-admin.php:1086
+#: admin/class-admin.php:1087
 msgid "Pending columns"
 msgstr "Ausstehende Spalten"
 
-#: admin/class-admin.php:1087
+#: admin/class-admin.php:1088
 msgid "Migration disabled"
 msgstr "Migration deaktiviert"
 
-#: admin/class-admin.php:1089
+#: admin/class-admin.php:1090
 msgid "⚪ disabled"
 msgstr "⚪ deaktiviert"
 
-#: admin/class-admin.php:1090
+#: admin/class-admin.php:1091
 msgid "✅ configured"
 msgstr "✅ konfiguriert"
 
-#: admin/class-admin.php:1091
+#: admin/class-admin.php:1092
 msgid "⚪ not set"
 msgstr "⚪ nicht festgelegt"
 
-#: admin/class-admin.php:1092
+#: admin/class-admin.php:1093
 msgid "✅ complete"
 msgstr "✅ vollständig"
 
-#: admin/class-admin.php:1093
+#: admin/class-admin.php:1094
 msgid "⚠️ incomplete"
 msgstr "⚠️ unvollständig"
 
-#: admin/class-admin.php:1095
+#: admin/class-admin.php:1096
 msgid "Resolved ruleset"
 msgstr "Aufgelöstes Regelwerk"
 
-#: admin/class-admin.php:1096
+#: admin/class-admin.php:1097
 msgid "Full ruleset JSON"
 msgstr "Vollständiger Regelwerk-JSON"
 
-#: admin/class-admin.php:1098
+#: admin/class-admin.php:1099
 msgid "Settings saved."
 msgstr "Einstellungen gespeichert."
 
-#: admin/class-admin.php:1099
+#: admin/class-admin.php:1100
 msgid "API key"
 msgstr "API-Schlüssel"
 
-#: admin/class-admin.php:1100
+#: admin/class-admin.php:1101
 msgid "(stored — leave blank to keep)"
 msgstr "(gespeichert — leer lassen, um beizubehalten)"
 
-#: admin/class-admin.php:1101
+#: admin/class-admin.php:1102
 msgid "token from ipinfo.io/account/token"
 msgstr "Token von ipinfo.io/account/token"
 
-#: admin/class-admin.php:1102
+#: admin/class-admin.php:1103
 msgid "Enable ipinfo.io VPN detection"
 msgstr "VPN-Erkennung von ipinfo.io aktivieren"
 
-#: admin/class-admin.php:1103
+#: admin/class-admin.php:1104
 msgid "I attest to having a DPF / SCC / DPA agreement with ipinfo.io for cross-border data transfer of EU/UK visitor IPs (required for opt-in)"
 msgstr "Ich bestätige, eine DPF / SCC / DPA-Vereinbarung mit ipinfo.io für den grenzüberschreitenden Datentransfer von EU/UK-Besucher-IPs zu haben (erforderlich für Opt-in)"
 
-#: admin/class-admin.php:1105
+#: admin/class-admin.php:1106
 msgid "I attest to having a Standard Contract (PIPL Art. 38) or CAC security assessment (Art. 40) for cross-border data transfers OF data subject to PIPL, OR to not process any data that requires such mechanisms."
 msgstr "Ich bestätige, einen Standardvertrag (PIPL Art. 38) oder eine CAC-Sicherheitsbewertung (Art. 40) für grenzüberschreitende Datenübermittlungen von PIPL-pflichtigen Daten zu haben, ODER keine Daten zu verarbeiten, die solche Mechanismen erfordern."
 
 #. translators: %1$s: localised timestamp, %2$s: WP user id of the attesting admin
-#: admin/class-admin.php:1107
+#: admin/class-admin.php:1108
 #, php-format
 msgid "Attested at %1$s by user ID %2$s"
 msgstr "Bestätigt am %1$s von Benutzer-ID %2$s"
 
-#: admin/class-admin.php:1109
+#: admin/class-admin.php:1110
 msgid "Save"
 msgstr "Speichern"
 
 #. translators: %s: low-level error message from the REST endpoint
-#: admin/class-admin.php:1111
+#: admin/class-admin.php:1112
 #, php-format
 msgid "Error: %s"
 msgstr "Fehler: %s"
 
-#: admin/class-admin.php:1115
+#: admin/class-admin.php:1116
 msgid "Load failed"
 msgstr "Laden fehlgeschlagen"
 
-#: admin/class-admin.php:1117
+#: admin/class-admin.php:1118
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: admin/class-admin.php:1118
+#: admin/class-admin.php:1119
 msgid "Save failed"
 msgstr "Speichern fehlgeschlagen"
 
-#: admin/class-admin.php:1119
+#: admin/class-admin.php:1120
 msgid "Preview failed"
 msgstr "Vorschau fehlgeschlagen"
 
-#: admin/class-admin.php:1120
+#: admin/class-admin.php:1121
 msgid "The generator could not start on this page. Please reload; if it persists, a plugin or theme conflict is likely."
 msgstr "Der Generator konnte auf dieser Seite nicht gestartet werden. Bitte laden Sie die Seite neu; besteht das Problem weiterhin, liegt wahrscheinlich ein Plugin- oder Theme-Konflikt vor."
 
-#: admin/class-admin.php:1122
+#: admin/class-admin.php:1123
 msgid "Version confirmed. Existing consents are unchanged."
 msgstr "Version bestätigt. Bestehende Einwilligungen bleiben unverändert."
 
-#: admin/class-admin.php:1123
+#: admin/class-admin.php:1124
 msgid "All returning visitors will be shown the consent banner again on their next visit. Continue?"
 msgstr "Allen wiederkehrenden Besuchern wird bei ihrem nächsten Besuch erneut das Einwilligungsbanner angezeigt. Fortfahren?"
 
-#: admin/class-admin.php:1124
+#: admin/class-admin.php:1125
 msgid "Consents invalidated — returning visitors will be asked again."
 msgstr "Einwilligungen für ungültig erklärt — wiederkehrende Besucher werden erneut gefragt."
 
-#: admin/class-admin.php:1127 admin/views/dashboard.php:222
+#: admin/class-admin.php:1128 admin/views/dashboard.php:222
 #: admin/views/geo-routing.php:56 admin/views/geo-routing.php:67
 #: admin/views/geo-routing.php:78 admin/views/geo-routing.php:123
 #: admin/views/geo-routing.php:134
 msgid "Loading…"
 msgstr "Wird geladen…"
 
-#: admin/class-admin.php:1128
+#: admin/class-admin.php:1129
 msgid "Could not load the sections."
 msgstr "Die Abschnitte konnten nicht geladen werden."
 
-#: admin/class-admin.php:1129
+#: admin/class-admin.php:1130
 msgid "No template ships for this language, so the sections below show the bundled fallback. What you write is still stored against the language you picked."
 msgstr "Für diese Sprache wird keine Vorlage mitgeliefert, daher zeigen die Abschnitte unten den mitgelieferten Fallback. Was Sie schreiben, wird dennoch der von Ihnen gewählten Sprache zugeordnet gespeichert."
 
-#: admin/class-admin.php:1130
+#: admin/class-admin.php:1131
 msgid "Detected"
 msgstr "Erkannt"
 
-#: admin/class-admin.php:1131
+#: admin/class-admin.php:1132
 msgid "The cookie scanner observed a tracking domain for this service on your site."
 msgstr "Der Cookie-Scanner hat eine Tracking-Domain für diesen Dienst auf Ihrer Website erkannt."
 
-#: admin/class-admin.php:1134
+#: admin/class-admin.php:1135
 msgid "No matching services found among scanned cookies."
 msgstr "Keine passenden Dienste unter den gescannten Cookies gefunden."
 
 #. translators: %d: number of detected services already selected
-#: admin/class-admin.php:1136
+#: admin/class-admin.php:1137
 #, php-format
 msgid "All %d detected service(s) are already selected."
 msgstr "Alle %d erkannten Dienste sind bereits ausgewählt."
 
-#: admin/class-admin.php:1137
+#: admin/class-admin.php:1138
 msgid "Detected services left unticked, as you set them."
 msgstr "Erkannte Dienste wie von Ihnen festgelegt deaktiviert gelassen."
 
 #. translators: %1$d: number of newly pre-ticked services, %2$d: number of services already selected
-#: admin/class-admin.php:1139
+#: admin/class-admin.php:1140
 #, php-format
 msgid "Pre-ticked %1$d new service(s), %2$d were already selected. Click Save to commit."
 msgstr "%1$d neuer Dienst(e) vorausgewählt, %2$d waren bereits ausgewählt. Klicken Sie auf Speichern, um zu bestätigen."
 
-#: admin/class-admin.php:1140
+#: admin/class-admin.php:1141
 msgid "Auto-detect failed"
 msgstr "Automatische Erkennung fehlgeschlagen"
 
-#: admin/class-admin.php:1142
+#: admin/class-admin.php:1143
 msgid "Analytics"
 msgstr "Analyse"
 
-#: admin/class-admin.php:1143
+#: admin/class-admin.php:1144
 msgid "Heatmaps & session recording"
 msgstr "Heatmaps & Sitzungsaufzeichnung"
 
-#: admin/class-admin.php:1144
+#: admin/class-admin.php:1145
 msgid "Advertising pixels"
 msgstr "Werbepixel"
 
-#: admin/class-admin.php:1145
+#: admin/class-admin.php:1146
 msgid "CDN, edge & performance"
 msgstr "CDN, Edge & Performance"
 
-#: admin/class-admin.php:1146
+#: admin/class-admin.php:1147
 msgid "Anti-bot & forms"
 msgstr "Anti-Bot & Formulare"
 
-#: admin/class-admin.php:1147
+#: admin/class-admin.php:1148
 msgid "Maps, embeds & media"
 msgstr "Karten, Einbettungen & Medien"
 
-#: admin/class-admin.php:1148
+#: admin/class-admin.php:1149
 msgid "Chat & support"
 msgstr "Chat & Support"
 
-#: admin/class-admin.php:1149
+#: admin/class-admin.php:1150
 msgid "Email & marketing automation"
 msgstr "E-Mail & Marketing-Automatisierung"
 
-#: admin/class-admin.php:1150
+#: admin/class-admin.php:1151
 msgid "Payments & commerce"
 msgstr "Zahlungen & Handel"
 
-#: admin/class-admin.php:1151
+#: admin/class-admin.php:1152
 msgid "Social sign-in & auth"
 msgstr "Social-Login & Authentifizierung"
 
-#: admin/class-admin.php:1152
+#: admin/class-admin.php:1153
 msgid "Error & RUM monitoring"
 msgstr "Fehler- & RUM-Monitoring"
 
-#: admin/class-admin.php:1153
+#: admin/class-admin.php:1154
 msgid "Personalisation & A/B testing"
 msgstr "Personalisierung & A/B-Tests"
 
-#: admin/class-admin.php:1154
+#: admin/class-admin.php:1155
 msgid "Push notifications"
 msgstr "Push-Benachrichtigungen"
 
-#: admin/class-admin.php:1158
+#: admin/class-admin.php:1159
 msgid "Google Analytics 4"
 msgstr "Google Analytics 4"
 
-#: admin/class-admin.php:1159
+#: admin/class-admin.php:1160
 msgid "Google Tag Manager"
 msgstr "Google Tag Manager"
 
-#: admin/class-admin.php:1160
+#: admin/class-admin.php:1161
 msgid "Matomo Analytics"
 msgstr "Matomo Analytics"
 
-#: admin/class-admin.php:1161
+#: admin/class-admin.php:1162
 msgid "Plausible Analytics"
 msgstr "Plausible Analytics"
 
-#: admin/class-admin.php:1162
+#: admin/class-admin.php:1163
 msgid "Mixpanel"
 msgstr "Mixpanel"
 
-#: admin/class-admin.php:1163
+#: admin/class-admin.php:1164
 msgid "Amplitude"
 msgstr "Amplitude"
 
-#: admin/class-admin.php:1164
+#: admin/class-admin.php:1165
 msgid "Heap"
 msgstr "Heap"
 
-#: admin/class-admin.php:1165
+#: admin/class-admin.php:1166
 msgid "Fathom Analytics"
 msgstr "Fathom Analytics"
 
-#: admin/class-admin.php:1166
+#: admin/class-admin.php:1167
 msgid "Statcounter"
 msgstr "Statcounter"
 
-#: admin/class-admin.php:1168
+#: admin/class-admin.php:1169
 msgid "Hotjar"
 msgstr "Hotjar"
 
-#: admin/class-admin.php:1169 admin/views/system-status.php:470
+#: admin/class-admin.php:1170 admin/views/system-status.php:470
 msgid "Microsoft Clarity"
 msgstr "Microsoft Clarity"
 
-#: admin/class-admin.php:1170
+#: admin/class-admin.php:1171
 msgid "Mouseflow"
 msgstr "Mouseflow"
 
-#: admin/class-admin.php:1171
+#: admin/class-admin.php:1172
 msgid "Smartlook"
 msgstr "Smartlook"
 
-#: admin/class-admin.php:1172
+#: admin/class-admin.php:1173
 msgid "Lucky Orange"
 msgstr "Lucky Orange"
 
-#: admin/class-admin.php:1173
+#: admin/class-admin.php:1174
 msgid "FullStory"
 msgstr "FullStory"
 
-#: admin/class-admin.php:1174
+#: admin/class-admin.php:1175
 msgid "LogRocket"
 msgstr "LogRocket"
 
-#: admin/class-admin.php:1175
+#: admin/class-admin.php:1176
 msgid "Crazy Egg"
 msgstr "Crazy Egg"
 
-#: admin/class-admin.php:1177
+#: admin/class-admin.php:1178
 msgid "Google Ads"
 msgstr "Google Ads"
 
-#: admin/class-admin.php:1178
+#: admin/class-admin.php:1179
 msgid "Meta (Facebook) Pixel"
 msgstr "Meta (Facebook) Pixel"
 
-#: admin/class-admin.php:1179
+#: admin/class-admin.php:1180
 msgid "TikTok Pixel"
 msgstr "TikTok Pixel"
 
-#: admin/class-admin.php:1180
+#: admin/class-admin.php:1181
 msgid "LinkedIn Insight Tag"
 msgstr "LinkedIn Insight Tag"
 
-#: admin/class-admin.php:1181 admin/views/system-status.php:469
+#: admin/class-admin.php:1182 admin/views/system-status.php:469
 msgid "Microsoft UET"
 msgstr "Microsoft UET"
 
-#: admin/class-admin.php:1182
+#: admin/class-admin.php:1183
 msgid "Twitter (X) Pixel"
 msgstr "Twitter (X) Pixel"
 
-#: admin/class-admin.php:1183
+#: admin/class-admin.php:1184
 msgid "Pinterest Tag"
 msgstr "Pinterest Tag"
 
-#: admin/class-admin.php:1184
+#: admin/class-admin.php:1185
 msgid "Reddit Pixel"
 msgstr "Reddit Pixel"
 
-#: admin/class-admin.php:1185
+#: admin/class-admin.php:1186
 msgid "Snapchat Pixel"
 msgstr "Snapchat Pixel"
 
-#: admin/class-admin.php:1186
+#: admin/class-admin.php:1187
 msgid "Quora Pixel"
 msgstr "Quora Pixel"
 
-#: admin/class-admin.php:1187
+#: admin/class-admin.php:1188
 msgid "Outbrain"
 msgstr "Outbrain"
 
-#: admin/class-admin.php:1188
+#: admin/class-admin.php:1189
 msgid "Taboola"
 msgstr "Taboola"
 
-#: admin/class-admin.php:1189
+#: admin/class-admin.php:1190
 msgid "Criteo"
 msgstr "Criteo"
 
-#: admin/class-admin.php:1191
+#: admin/class-admin.php:1192
 msgid "Cloudflare"
 msgstr "Cloudflare"
 
-#: admin/class-admin.php:1192
+#: admin/class-admin.php:1193
 msgid "Fastly"
 msgstr "Fastly"
 
-#: admin/class-admin.php:1193
+#: admin/class-admin.php:1194
 msgid "Akamai"
 msgstr "Akamai"
 
-#: admin/class-admin.php:1194
+#: admin/class-admin.php:1195
 msgid "Amazon CloudFront"
 msgstr "Amazon CloudFront"
 
-#: admin/class-admin.php:1195
+#: admin/class-admin.php:1196
 msgid "BunnyCDN"
 msgstr "BunnyCDN"
 
-#: admin/class-admin.php:1196
+#: admin/class-admin.php:1197
 msgid "jsDelivr"
 msgstr "jsDelivr"
 
-#: admin/class-admin.php:1198
+#: admin/class-admin.php:1199
 msgid "Google reCAPTCHA"
 msgstr "Google reCAPTCHA"
 
-#: admin/class-admin.php:1199
+#: admin/class-admin.php:1200
 msgid "hCaptcha"
 msgstr "hCaptcha"
 
-#: admin/class-admin.php:1200
+#: admin/class-admin.php:1201
 msgid "Cloudflare Turnstile"
 msgstr "Cloudflare Turnstile"
 
-#: admin/class-admin.php:1201
+#: admin/class-admin.php:1202
 msgid "Akismet"
 msgstr "Akismet"
 
-#: admin/class-admin.php:1203
+#: admin/class-admin.php:1204
 msgid "Google Maps"
 msgstr "Google Maps"
 
-#: admin/class-admin.php:1204
+#: admin/class-admin.php:1205
 msgid "Mapbox"
 msgstr "Mapbox"
 
-#: admin/class-admin.php:1205
+#: admin/class-admin.php:1206
 msgid "OpenStreetMap"
 msgstr "OpenStreetMap"
 
-#: admin/class-admin.php:1206
+#: admin/class-admin.php:1207
 msgid "YouTube (embed)"
 msgstr "YouTube (eingebettet)"
 
-#: admin/class-admin.php:1207
+#: admin/class-admin.php:1208
 msgid "Vimeo (embed)"
 msgstr "Vimeo (eingebettet)"
 
-#: admin/class-admin.php:1208
+#: admin/class-admin.php:1209
 msgid "Twitter / X (embed)"
 msgstr "Twitter / X (Einbettung)"
 
-#: admin/class-admin.php:1209
+#: admin/class-admin.php:1210
 msgid "Instagram (embed)"
 msgstr "Instagram (eingebettet)"
 
-#: admin/class-admin.php:1210
+#: admin/class-admin.php:1211
 msgid "Spotify (embed)"
 msgstr "Spotify (eingebettet)"
 
-#: admin/class-admin.php:1211
+#: admin/class-admin.php:1212
 msgid "SoundCloud (embed)"
 msgstr "SoundCloud (eingebettet)"
 
-#: admin/class-admin.php:1212
+#: admin/class-admin.php:1213
 msgid "Wistia"
 msgstr "Wistia"
 
-#: admin/class-admin.php:1213
+#: admin/class-admin.php:1214
 msgid "Brightcove"
 msgstr "Brightcove"
 
-#: admin/class-admin.php:1214
+#: admin/class-admin.php:1215
 msgid "JW Player"
 msgstr "JW Player"
 
-#: admin/class-admin.php:1216
+#: admin/class-admin.php:1217
 msgid "Intercom"
 msgstr "Intercom"
 
-#: admin/class-admin.php:1217
+#: admin/class-admin.php:1218
 msgid "Zendesk Chat"
 msgstr "Zendesk Chat"
 
-#: admin/class-admin.php:1218
+#: admin/class-admin.php:1219
 msgid "Crisp"
 msgstr "Crisp"
 
-#: admin/class-admin.php:1219
+#: admin/class-admin.php:1220
 msgid "LiveChat"
 msgstr "LiveChat"
 
-#: admin/class-admin.php:1220
+#: admin/class-admin.php:1221
 msgid "Tawk.to"
 msgstr "Tawk.to"
 
-#: admin/class-admin.php:1221
+#: admin/class-admin.php:1222
 msgid "Drift"
 msgstr "Drift"
 
-#: admin/class-admin.php:1222
+#: admin/class-admin.php:1223
 msgid "HubSpot Chat"
 msgstr "HubSpot Chat"
 
-#: admin/class-admin.php:1223
+#: admin/class-admin.php:1224
 msgid "Tidio"
 msgstr "Tidio"
 
-#: admin/class-admin.php:1225
+#: admin/class-admin.php:1226
 msgid "Mailchimp"
 msgstr "Mailchimp"
 
-#: admin/class-admin.php:1226
+#: admin/class-admin.php:1227
 msgid "ActiveCampaign"
 msgstr "ActiveCampaign"
 
-#: admin/class-admin.php:1227
+#: admin/class-admin.php:1228
 msgid "ConvertKit / Kit"
 msgstr "ConvertKit / Kit"
 
-#: admin/class-admin.php:1228
+#: admin/class-admin.php:1229
 msgid "HubSpot"
 msgstr "HubSpot"
 
-#: admin/class-admin.php:1229
+#: admin/class-admin.php:1230
 msgid "Brevo (Sendinblue)"
 msgstr "Brevo (Sendinblue)"
 
-#: admin/class-admin.php:1230
+#: admin/class-admin.php:1231
 msgid "Klaviyo"
 msgstr "Klaviyo"
 
-#: admin/class-admin.php:1231
+#: admin/class-admin.php:1232
 msgid "Salesforce Pardot"
 msgstr "Salesforce Pardot"
 
-#: admin/class-admin.php:1232
+#: admin/class-admin.php:1233
 msgid "Adobe Marketo Engage"
 msgstr "Adobe Marketo Engage"
 
-#: admin/class-admin.php:1233
+#: admin/class-admin.php:1234
 msgid "Adobe Analytics"
 msgstr "Adobe Analytics"
 
-#: admin/class-admin.php:1235
+#: admin/class-admin.php:1236
 msgid "Stripe"
 msgstr "Stripe"
 
-#: admin/class-admin.php:1236
+#: admin/class-admin.php:1237
 msgid "PayPal"
 msgstr "PayPal"
 
-#: admin/class-admin.php:1237
+#: admin/class-admin.php:1238
 msgid "Square"
 msgstr "Square"
 
-#: admin/class-admin.php:1238
+#: admin/class-admin.php:1239
 msgid "Shopify"
 msgstr "Shopify"
 
-#: admin/class-admin.php:1240
+#: admin/class-admin.php:1241
 msgid "Sign in with Google"
 msgstr "Mit Google anmelden"
 
-#: admin/class-admin.php:1241
+#: admin/class-admin.php:1242
 msgid "Sign in with Apple"
 msgstr "Mit Apple anmelden"
 
-#: admin/class-admin.php:1242
+#: admin/class-admin.php:1243
 msgid "Sign in with Facebook"
 msgstr "Mit Facebook anmelden"
 
-#: admin/class-admin.php:1243
+#: admin/class-admin.php:1244
 msgid "Auth0"
 msgstr "Auth0"
 
-#: admin/class-admin.php:1244
+#: admin/class-admin.php:1245
 msgid "Okta"
 msgstr "Okta"
 
-#: admin/class-admin.php:1246
+#: admin/class-admin.php:1247
 msgid "Sentry"
 msgstr "Sentry"
 
-#: admin/class-admin.php:1247
+#: admin/class-admin.php:1248
 msgid "New Relic"
 msgstr "New Relic"
 
-#: admin/class-admin.php:1248
+#: admin/class-admin.php:1249
 msgid "Datadog"
 msgstr "Datadog"
 
-#: admin/class-admin.php:1249
+#: admin/class-admin.php:1250
 msgid "Bugsnag"
 msgstr "Bugsnag"
 
-#: admin/class-admin.php:1250
+#: admin/class-admin.php:1251
 msgid "Raygun"
 msgstr "Raygun"
 
-#: admin/class-admin.php:1252
+#: admin/class-admin.php:1253
 msgid "Optimizely"
 msgstr "Optimizely"
 
-#: admin/class-admin.php:1253
+#: admin/class-admin.php:1254
 msgid "VWO"
 msgstr "VWO"
 
-#: admin/class-admin.php:1254
+#: admin/class-admin.php:1255
 msgid "Convert.com"
 msgstr "Convert.com"
 
-#: admin/class-admin.php:1255
+#: admin/class-admin.php:1256
 msgid "AB Tasty"
 msgstr "AB Tasty"
 
-#: admin/class-admin.php:1257
+#: admin/class-admin.php:1258
 msgid "OneSignal"
 msgstr "OneSignal"
 
-#: admin/class-admin.php:1258
+#: admin/class-admin.php:1259
 msgid "Pushwoosh"
 msgstr "Pushwoosh"
 
-#: admin/class-admin.php:1259
+#: admin/class-admin.php:1260
 msgid "Firebase Cloud Messaging"
 msgstr "Firebase Cloud Messaging"
 
-#: admin/class-admin.php:1678 admin/class-admin.php:1679
-#: admin/class-admin.php:1708 admin/class-admin.php:1709
+#: admin/class-admin.php:1679 admin/class-admin.php:1680
+#: admin/class-admin.php:1709 admin/class-admin.php:1710
 msgid "FAZ Cookie"
 msgstr "FAZ Cookie"
 
-#: admin/class-admin.php:1730
+#: admin/class-admin.php:1731
 msgid "FAZ Cookie Manager — Network"
 msgstr "FAZ Cookie Manager — Netzwerk"
 
-#: admin/class-admin.php:1732
+#: admin/class-admin.php:1733
 msgid "Multisite Configuration"
 msgstr "Multisite-Konfiguration"
 
-#: admin/class-admin.php:1733
+#: admin/class-admin.php:1734
 msgid "FAZ Cookie Manager is network-activated. Each subsite has its own independent configuration."
 msgstr "FAZ Cookie Manager ist netzwerkweit aktiviert. Jede Unterseite hat ihre eigene unabhängige Konfiguration."
 
-#: admin/class-admin.php:1734
+#: admin/class-admin.php:1735
 msgid "Navigate to each subsite's admin panel to configure the cookie banner, categories, and settings."
 msgstr "Rufen Sie das Administrationspanel jeder Unterseite auf, um das Cookie-Banner, Kategorien und Einstellungen zu konfigurieren."
 
-#: admin/class-admin.php:1736
+#: admin/class-admin.php:1737
 msgid "Active Sites"
 msgstr "Aktive Websites"
 
-#: admin/class-admin.php:1740
+#: admin/class-admin.php:1741
 msgid "Site"
 msgstr "Website"
 
-#: admin/class-admin.php:1741 admin/views/banner.php:211
+#: admin/class-admin.php:1742 admin/views/banner.php:211
 msgid "Banner Status"
 msgstr "Banner-Status"
 
-#: admin/class-admin.php:1742 admin/views/cookies.php:179
+#: admin/class-admin.php:1743 admin/views/cookies.php:179
 #: admin/views/cookies.php:261
 msgid "Actions"
 msgstr "Aktionen"
 
-#: admin/class-admin.php:1779
+#: admin/class-admin.php:1780
 msgid "Active"
 msgstr "Aktiv"
 
-#: admin/class-admin.php:1781
+#: admin/class-admin.php:1782
 msgid "Inactive"
 msgstr "Inaktiv"
 
-#: admin/class-admin.php:1784
+#: admin/class-admin.php:1785
 msgid "Configure"
 msgstr "Konfigurieren"
 
-#: admin/class-admin.php:2027
+#: admin/class-admin.php:2028
 msgid "WooCommerce detected"
 msgstr "WooCommerce erkannt"
 
-#: admin/class-admin.php:2028
+#: admin/class-admin.php:2029
 msgid "FAZ Cookie Manager automatically whitelists WooCommerce core scripts and payment gateway scripts (PayPal, Stripe, Mollie, etc.) on checkout and cart pages so your store keeps working. This can be customised via the"
 msgstr "FAZ Cookie Manager fügt WooCommerce-Kernscripts und Zahlungs-Gateway-Scripts (PayPal, Stripe, Mollie usw.) auf Kassen- und Warenkorbseiten automatisch zur Whitelist hinzu, damit Ihr Shop weiterhin funktioniert. Dies kann über angepasst werden"
 
-#: admin/class-admin.php:2029
+#: admin/class-admin.php:2030
 msgid "and"
 msgstr "und"
 
-#: admin/class-admin.php:2030
+#: admin/class-admin.php:2031
 msgid "filters."
 msgstr "Filter."
 
-#: admin/class-admin.php:2032 admin/class-admin.php:2184
-#: admin/class-admin.php:2666 admin/class-admin.php:2706
-#: admin/class-admin.php:2776
+#: admin/class-admin.php:2033 admin/class-admin.php:2185
+#: admin/class-admin.php:2667 admin/class-admin.php:2707
+#: admin/class-admin.php:2777 includes/class-necessary-review.php:373
 msgid "Dismiss this notice"
 msgstr "Diesen Hinweis ausblenden"
 
-#: admin/class-admin.php:2128
+#: admin/class-admin.php:2129
 msgid "Instagram Feed is handling its own consent"
 msgstr "Instagram Feed verwaltet die Einwilligung selbst"
 
-#: admin/class-admin.php:2129
+#: admin/class-admin.php:2130
 msgid "Its GDPR setting is set to Yes, so it serves local copies of images and never contacts Instagram. There is nothing left to block, so your cookie settings do not apply to that feed — and a visitor accepting will not restore the connection either, because Instagram Feed's restriction does not depend on consent."
 msgstr "Seine GDPR-Einstellung steht auf „Ja“, daher liefert es lokale Kopien der Bilder aus und kontaktiert Instagram nie. Es gibt somit nichts mehr zu blockieren, sodass Ihre Cookie-Einstellungen auf diesen Feed nicht zutreffen — und auch wenn ein Besucher akzeptiert, wird die Verbindung nicht wiederhergestellt, da die Einschränkung von Instagram Feed nicht von der Einwilligung abhängt."
 
-#: admin/class-admin.php:2132
-#: admin/modules/cookies/api/class-cookies-api.php:1190
+#: admin/class-admin.php:2133
+#: admin/modules/cookies/api/class-cookies-api.php:1216
 msgid "Open Instagram Feed settings"
 msgstr "Instagram-Feed-Einstellungen öffnen"
 
-#: admin/class-admin.php:2133 admin/class-admin.php:2436
+#: admin/class-admin.php:2134 admin/class-admin.php:2437
 #: admin/views/dashboard.php:32
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: admin/class-admin.php:2136
+#: admin/class-admin.php:2137
 msgid "Set it to Automatic or No there if you would rather the visitor's choice decided whether that feed loads."
 msgstr "Stellen Sie es dort auf „Automatisch“ oder „Nein“, wenn stattdessen die Wahl des Besuchers entscheiden soll, ob dieser Feed geladen wird."
 
-#: admin/class-admin.php:2176
+#: admin/class-admin.php:2177
 msgid "Payment plugin detected"
 msgstr "Zahlungs-Plugin erkannt"
 
 #. translators: %s: comma-separated list of detected payment plugin names.
-#: admin/class-admin.php:2179
+#: admin/class-admin.php:2180
 #, php-format
 msgid "FAZ Cookie Manager blocks payment provider scripts (PayPal, Stripe, …) until consent, so a payment form in %s can fail with an error like \"paypal is not defined\" until you authorise the provider. If your payment forms are broken, enable the specific gateway under Settings → Script Blocking → Payment gateways (it loads that provider's scripts before consent — your decision and responsibility)."
 msgstr "FAZ Cookie Manager blockiert Skripte von Zahlungsanbietern (PayPal, Stripe, …) bis zur Einwilligung, sodass ein Zahlungsformular in %s mit einem Fehler wie \"paypal is not defined\" fehlschlagen kann, bis Sie den Anbieter autorisieren. Wenn Ihre Zahlungsformulare nicht funktionieren, aktivieren Sie das jeweilige Gateway unter Einstellungen → Skriptblockierung → Zahlungsgateways (dies lädt die Skripte dieses Anbieters bereits vor der Einwilligung — Ihre Entscheidung und Verantwortung)."
 
-#: admin/class-admin.php:2182
+#: admin/class-admin.php:2183
 msgid "Open settings"
 msgstr "Einstellungen öffnen"
 
-#: admin/class-admin.php:2212
+#: admin/class-admin.php:2213
 msgid "Cookie definitions are using the built-in snapshot. Download the latest version from GitHub for improved categorization."
 msgstr "Die Cookie-Definitionen verwenden den integrierten Snapshot. Laden Sie die neueste Version von GitHub herunter, um die Kategorisierung zu verbessern."
 
-#: admin/class-admin.php:2214
+#: admin/class-admin.php:2215
 msgid "Update Cookie Definitions"
 msgstr "Cookie-Definitionen aktualisieren"
 
-#: admin/class-admin.php:2291
+#: admin/class-admin.php:2292
 msgid "Visitors under an opt-in privacy law are seeing an opt-in version of your banner."
 msgstr ""
 
-#: admin/class-admin.php:2292
+#: admin/class-admin.php:2293
 msgid "No active GDPR banner covers every country. Visitors who need opt-in consent and have no matching GDPR banner see an opt-in version of your banner, with Accept and Reject buttons and your policy links. Optional cookies stay blocked until they choose. Add a global GDPR banner to use your own wording for them."
 msgstr "Kein aktives GDPR-Banner deckt alle Länder ab. Besucher, die vorab zustimmen müssen und kein passendes GDPR-Banner haben, sehen eine Opt-in-Version Ihres Banners mit Schaltflächen zum Akzeptieren und Ablehnen sowie Ihren Richtlinienlinks. Optionale Cookies bleiben bis zur Entscheidung gesperrt. Fügen Sie für eigene Texte ein globales GDPR-Banner hinzu."
 
-#: admin/class-admin.php:2295
+#: admin/class-admin.php:2296
 msgid "No working country source is available, so every visitor receives the protective opt-in fallback."
 msgstr "Es steht keine funktionierende Quelle zur Ländererkennung zur Verfügung. Daher erhalten alle Besucher die schützende Opt-in-Version."
 
-#: admin/class-admin.php:2304
+#: admin/class-admin.php:2305
 msgid "Already made a choice? The banner normally stays closed. Check it here to reopen it for your administrator account without clearing consent or changing other visitors' choices."
 msgstr "Bereits eine Auswahl getroffen? Das Banner bleibt normalerweise geschlossen. Öffnen Sie es hier zur Prüfung für Ihr Administratorkonto, ohne die Einwilligung zu löschen oder die Auswahl anderer Besucher zu ändern."
 
-#: admin/class-admin.php:2306
+#: admin/class-admin.php:2307
 msgid "Check the banner on your site"
 msgstr "Banner auf Ihrer Website prüfen"
 
-#: admin/class-admin.php:2308
+#: admin/class-admin.php:2309
 msgid "Open banner settings"
 msgstr "Banner-Einstellungen öffnen"
 
-#: admin/class-admin.php:2310
+#: admin/class-admin.php:2311
 msgid "Open geolocation settings"
 msgstr ""
 
 #. translators: %d: number of new cookies found
-#: admin/class-admin.php:2337
+#: admin/class-admin.php:2338
 #, php-format
 msgid "Scheduled scan found %d new cookie(s)."
 msgstr "Der geplante Scan hat %d neues/neue Cookie(s) gefunden."
 
-#: admin/class-admin.php:2341
+#: admin/class-admin.php:2342
 msgid "Review now"
 msgstr "Jetzt überprüfen"
 
-#: admin/class-admin.php:2387 admin/views/settings.php:535
+#: admin/class-admin.php:2388 admin/views/settings.php:535
 #: admin/views/setup.php:201
 msgid "IAB TCF"
 msgstr "IAB TCF"
 
-#: admin/class-admin.php:2388 admin/modules/gvl/api/class-api.php:399
+#: admin/class-admin.php:2389 admin/modules/gvl/api/class-api.php:399
 msgid "GVL data not available. Please update GVL first."
 msgstr "GVL-Daten nicht verfügbar. Bitte zuerst die GVL aktualisieren."
 
-#: admin/class-admin.php:2391 admin/class-admin.php:2434
+#: admin/class-admin.php:2392 admin/class-admin.php:2435
 msgid "Go to Vendor List"
 msgstr "Zur Anbieterliste"
 
 #. translators: %s: comma-separated list of service names
-#: admin/class-admin.php:2428
+#: admin/class-admin.php:2429
 #, php-format
 msgid "FAZ Cookie Manager detected services on your site that are not covered by any selected IAB vendor: %s."
 msgstr "FAZ Cookie Manager hat Dienste auf Ihrer Website erkannt, die von keinem ausgewählten IAB-Anbieter abgedeckt werden: %s."
 
-#: admin/class-admin.php:2432
+#: admin/class-admin.php:2433
 msgid "Add the matching vendors to ensure proper TCF consent for these services."
 msgstr "Fügen Sie die passenden Anbieter hinzu, um die ordnungsgemäße TCF-Einwilligung für diese Dienste sicherzustellen."
 
-#: admin/class-admin.php:2568
+#: admin/class-admin.php:2569
 msgid "FAZ Cookie Manager — Geo-routing is on but has no effect"
 msgstr "FAZ Cookie Manager — Geo-Routing ist aktiv, hat aber keine Auswirkung"
 
-#: admin/class-admin.php:2569
+#: admin/class-admin.php:2570
 msgid "Geo-routing is enabled in Settings with \"Hide banner outside target regions\" as the default behaviour, but no target regions are selected and none of your banners has a target-countries list. In this configuration the plugin tells the CDN that every page is country-dependent (so no full-page cache is kept) while the geo-routing gate has nothing to target, so it can never actually fire. The most common symptom is \"X-Cdn-Cache-Status: MISS\" on every page, and a Lighthouse drop."
 msgstr "Geo-Routing ist in den Einstellungen mit \"Banner außerhalb der Zielregionen ausblenden\" als Standardverhalten aktiviert, es sind jedoch keine Zielregionen ausgewählt und keines Ihrer Banner hat eine Zielländerliste. In dieser Konfiguration teilt das Plugin dem CDN mit, dass jede Seite länderabhängig ist (daher wird kein seitenweiter Cache gespeichert), während das Geo-Routing-Gate kein Ziel hat und daher niemals auslösen kann. Das häufigste Symptom ist \"X-Cdn-Cache-Status: MISS\" auf jeder Seite und ein Lighthouse-Abfall."
 
-#: admin/class-admin.php:2570
+#: admin/class-admin.php:2571
 msgid "Read this before you disable it: Geo-routing does two jobs. It picks a per-country banner, and it applies the jurisdiction ruleset resolved from the visitor's country, out of the plugin's whole catalogue — GDPR, UK GDPR, the US state laws, and the rest. Turning it off restores full-page caching and stops both. Every visitor is then handled by whatever law your active banner itself is set to, wherever they are — so if that banner is set to an opt-out law such as CCPA, nothing is blocked before consent, including for visitors in the EEA."
 msgstr "Lesen Sie dies, bevor Sie es deaktivieren: Geo-Routing erfüllt zwei Aufgaben. Es wählt ein länderspezifisches Banner aus und wendet das Rechtsraum-Regelwerk an, das aus dem Land des Besuchers ermittelt wird — aus dem gesamten Katalog des Plugins: DSGVO, UK-DSGVO, die US-Bundesstaatsgesetze und die übrigen. Es zu deaktivieren stellt das vollständige Seiten-Caching wieder her und beendet beides. Jeder Besucher wird dann nach dem Recht behandelt, auf das Ihr aktives Banner selbst eingestellt ist, ganz gleich wo er sich befindet — ist dieses Banner also auf ein Opt-out-Gesetz wie CCPA eingestellt, wird vor der Einwilligung nichts blockiert, auch nicht für Besucher im EWR."
 
-#: admin/class-admin.php:2571
+#: admin/class-admin.php:2572
 msgid "So: disable Geo-routing if your site serves one jurisdiction and your banner is already configured for it, and you want the cache back. Keep it on if you rely on the plugin to apply the right law per country — in that case select one or more target regions in Settings → Geolocation, or add a target-countries list to at least one banner, and the warning will clear on its own."
 msgstr "Also: Deaktivieren Sie Geo-Routing, wenn Ihre Website nur einen Rechtsraum bedient und Ihr Banner bereits dafür konfiguriert ist und Sie den Cache zurückhaben möchten. Lassen Sie es aktiviert, wenn Sie sich darauf verlassen, dass das Plugin das richtige Recht pro Land anwendet — wählen Sie in diesem Fall eine oder mehrere Zielregionen unter Einstellungen → Geolokalisierung aus oder fügen Sie mindestens einem Banner eine Zielländerliste hinzu, dann verschwindet die Warnung von selbst."
 
-#: admin/class-admin.php:2575 admin/class-admin.php:2617
+#: admin/class-admin.php:2576 admin/class-admin.php:2618
 msgid "Disable Geo-routing now"
 msgstr "Geo-Routing jetzt deaktivieren"
 
-#: admin/class-admin.php:2577
+#: admin/class-admin.php:2578
 msgid "Open Geo-routing settings"
 msgstr "Geo-Routing-Einstellungen öffnen"
 
-#: admin/class-admin.php:2615
+#: admin/class-admin.php:2616
 msgid "Disabling…"
 msgstr "Wird deaktiviert…"
 
-#: admin/class-admin.php:2616
+#: admin/class-admin.php:2617
 msgid "Geo-routing disabled. The CDN cache should start filling again within minutes of organic traffic. Per-country jurisdiction rulesets are no longer applied: every visitor is now handled by the law your active banner is set to. Re-enable Geo-Targeting in Settings → Geolocation if you need it back."
 msgstr "Geo-Routing deaktiviert. Der CDN-Cache sollte sich innerhalb weniger Minuten organischen Traffics wieder füllen. Länderspezifische Rechtsraum-Regelwerke werden nicht mehr angewendet: Jeder Besucher wird jetzt nach dem Recht behandelt, auf das Ihr aktives Banner eingestellt ist. Aktivieren Sie Geo-Targeting bei Bedarf unter Einstellungen → Geolokalisierung wieder."
 
-#: admin/class-admin.php:2658
+#: admin/class-admin.php:2659
 msgid "FAZ Cookie Manager — Geo-Targeting now also controls jurisdiction enforcement"
 msgstr "FAZ Cookie Manager — Geo-Targeting steuert jetzt auch die Rechtsraum-Durchsetzung"
 
-#: admin/class-admin.php:2659
+#: admin/class-admin.php:2660
 msgid "Until this update the plugin always applied the jurisdiction ruleset resolved from each visitor's country, whether or not Geo-Targeting was switched on. That is now what the Geo-Targeting toggle controls. Your site had it switched off, so this update switched it ON for you — otherwise visitors would have silently stopped being handled under their own country's law. Nothing about which visitors see the banner has changed."
 msgstr "Bis zu diesem Update wendete das Plugin immer das Rechtsraum-Regelwerk an, das aus dem Land jedes Besuchers ermittelt wurde, unabhängig davon, ob Geo-Targeting eingeschaltet war. Genau das steuert jetzt der Geo-Targeting-Schalter. Auf Ihrer Website war er ausgeschaltet, daher hat dieses Update ihn für Sie EINGESCHALTET — andernfalls hätten Besucher stillschweigend aufgehört, nach dem Recht ihres eigenen Landes behandelt zu werden. An der Frage, welche Besucher das Banner sehen, hat sich nichts geändert."
 
-#: admin/class-admin.php:2660
+#: admin/class-admin.php:2661
 msgid "If your site serves a single jurisdiction and your banner is already configured for it, you can safely turn Geo-Targeting off in Settings → Geolocation. Doing so also restores full-page caching, because the plugin then no longer has to tell your cache or CDN that every page depends on the visitor's country."
 msgstr "Wenn Ihre Website nur einen Rechtsraum bedient und Ihr Banner bereits dafür konfiguriert ist, können Sie Geo-Targeting unter Einstellungen → Geolokalisierung bedenkenlos ausschalten. Dadurch wird auch das vollständige Seiten-Caching wiederhergestellt, da das Plugin Ihrem Cache oder CDN dann nicht mehr mitteilen muss, dass jede Seite vom Land des Besuchers abhängt."
 
-#: admin/class-admin.php:2664
+#: admin/class-admin.php:2665
 msgid "Open Geo-Targeting settings"
 msgstr "Geo-Targeting-Einstellungen öffnen"
 
-#: admin/class-admin.php:2698
+#: admin/class-admin.php:2699
 msgid "FAZ Cookie Manager — the Functional category is no longer marked as sale or sharing"
 msgstr "FAZ Cookie Manager — die Kategorie Funktionale ist nicht mehr als Verkauf oder Weitergabe gekennzeichnet"
 
-#: admin/class-admin.php:2699
+#: admin/class-admin.php:2700
 msgid "Installs created before version 1.17.2 marked every category as involving the sale and sharing of personal data, Functional included, because that was the database default at the time. This update cleared it, because nobody chose it here."
 msgstr "Vor Version 1.17.2 erstellte Installationen kennzeichneten jede Kategorie als Verkauf und Weitergabe personenbezogener Daten, auch Funktionale, weil das damals der Datenbankstandard war. Dieses Update hat es entfernt, weil es hier niemand ausgewählt hat."
 
-#: admin/class-admin.php:2700
+#: admin/class-admin.php:2701
 msgid "What changes for your visitors: a browser sending Global Privacy Control is opted out of the categories marked Sale or Sharing, so maps, videos and other functional embeds were being blocked for those visitors with no way to accept them. They load again now. If your Functional category really does involve selling or sharing personal data, mark it again on the Cookies screen — the column is now shown on every site."
 msgstr "Was sich für Ihre Besucher ändert: Ein Browser, der Global Privacy Control sendet, wird von den als Verkauf oder Weitergabe gekennzeichneten Kategorien ausgenommen, sodass Karten, Videos und andere funktionale Einbettungen für diese Besucher blockiert waren, ohne dass sie sie akzeptieren konnten. Sie laden jetzt wieder. Wenn Ihre Kategorie Funktionale wirklich den Verkauf oder die Weitergabe personenbezogener Daten beinhaltet, kennzeichnen Sie sie auf der Seite Cookies erneut — die Spalte wird jetzt auf jeder Website angezeigt."
 
-#: admin/class-admin.php:2704
+#: admin/class-admin.php:2705
 msgid "Open the cookie categories"
 msgstr "Cookie-Kategorien öffnen"
 
-#: admin/class-admin.php:2741
+#: admin/class-admin.php:2742
 msgid "FAZ Cookie Manager — the Sourcebuster cookies (sbjs_*) now belong to Marketing"
 msgstr ""
 
-#: admin/class-admin.php:2742
+#: admin/class-admin.php:2743
 msgid "WooCommerce uses Sourcebuster to record where each visitor came from and links it to the order. WooCommerce asks for marketing consent for it, and FAZ now blocks it until Marketing is accepted. The cookies were classified as Analytics, so a visitor who accepted only Marketing had them deleted again and the order lost its source."
 msgstr ""
 
 #. translators: %d: number of cookies moved to the Marketing category.
-#: admin/class-admin.php:2747
+#: admin/class-admin.php:2748
 #, php-format
 msgid "This update moved %d Sourcebuster cookie from Analytics to Marketing. It had been classified by a scan, not by anyone here."
 msgid_plural "This update moved %d Sourcebuster cookies from Analytics to Marketing. They had been classified by a scan, not by anyone here."
@@ -2342,78 +2342,78 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of cookies left in the category an administrator chose.
-#: admin/class-admin.php:2761
+#: admin/class-admin.php:2762
 #, php-format
 msgid "%d Sourcebuster cookie was saved or imported in another category, so it was left as it is. WooCommerce asks for marketing consent for Sourcebuster, and FAZ removes a cookie whose category the visitor has not accepted: check that its category in the cookie list is the one you intend."
 msgid_plural "%d Sourcebuster cookies were saved or imported in another category, so they were left as they are. WooCommerce asks for marketing consent for Sourcebuster, and FAZ removes a cookie whose category the visitor has not accepted: check that their category in the cookie list is the one you intend."
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/class-admin.php:2774
+#: admin/class-admin.php:2775
 msgid "Open the cookie list"
 msgstr ""
 
-#: admin/class-admin.php:2918
+#: admin/class-admin.php:2919
 msgid "Cookie Consent Overview"
 msgstr "Cookie-Einwilligungsübersicht"
 
 #. translators: %d: number of consent interactions in last 30 days
-#: admin/class-admin.php:2985
+#: admin/class-admin.php:2986
 #, php-format
 msgid "%d consent interactions in the last 30 days."
 msgstr "%d Zustimmungsinteraktionen in den letzten 30 Tagen."
 
-#: admin/class-admin.php:2989
+#: admin/class-admin.php:2990
 msgid "View details"
 msgstr "Details anzeigen"
 
-#: admin/class-admin.php:3042 admin/views/cookie-policy.php:113
+#: admin/class-admin.php:3043 admin/views/cookie-policy.php:113
 msgid "Legal entity name"
 msgstr "Name der juristischen Person"
 
-#: admin/class-admin.php:3043 admin/views/cookie-policy.php:121
+#: admin/class-admin.php:3044 admin/views/cookie-policy.php:121
 msgid "Privacy contact email"
 msgstr "Datenschutz-Kontakt-E-Mail"
 
-#: admin/class-admin.php:3044 admin/views/cookie-policy.php:117
+#: admin/class-admin.php:3045 admin/views/cookie-policy.php:117
 msgid "Postal address"
 msgstr "Postanschrift"
 
-#: admin/class-admin.php:3045 admin/views/cookie-policy.php:145
+#: admin/class-admin.php:3046 admin/views/cookie-policy.php:145
 msgid "DPO / Encarregado / Information Officer name"
 msgstr "DPO / Encarregado / Information Officer – Name"
 
-#: admin/class-admin.php:3046 admin/views/cookie-policy.php:149
+#: admin/class-admin.php:3047 admin/views/cookie-policy.php:149
 msgid "DPO / Encarregado / Information Officer email"
 msgstr "DPO / Encarregado / Information Officer – E-Mail"
 
-#: admin/class-admin.php:3047 admin/views/cookie-policy.php:299
+#: admin/class-admin.php:3048 admin/views/cookie-policy.php:299
 msgid "Separate Privacy Policy URL (required for POPIA)"
 msgstr "Separate URL der Datenschutzerklärung (für POPIA erforderlich)"
 
-#: admin/class-admin.php:3050
+#: admin/class-admin.php:3051
 msgid "FAZ Cookie Policy: a published cookie policy is missing details its jurisdiction requires."
 msgstr "FAZ Cookie Policy: Einer veröffentlichten Cookie-Richtlinie fehlen Angaben, die ihre Rechtsordnung verlangt."
 
-#: admin/class-admin.php:3053
+#: admin/class-admin.php:3054
 msgid "(no title)"
 msgstr "(kein Titel)"
 
 #. translators: %s: comma-separated list of missing settings, e.g. "company name, contact email".
-#: admin/class-admin.php:3060
+#: admin/class-admin.php:3061
 #, php-format
 msgid "Missing: %s."
 msgstr "Es fehlt: %s."
 
-#: admin/class-admin.php:3062
+#: admin/class-admin.php:3063
 msgid "Visitors see no policy until these are filled in."
 msgstr "Besucher sehen keine Richtlinie, bis diese Angaben ausgefüllt sind."
 
-#: admin/class-admin.php:3063
+#: admin/class-admin.php:3064
 msgid "Visitors still see this policy, without these details."
 msgstr "Besucher sehen diese Richtlinie weiterhin, ohne diese Angaben."
 
-#: admin/class-admin.php:3067
+#: admin/class-admin.php:3068
 msgid "Fill in the missing details"
 msgstr "Fehlende Angaben ausfüllen"
 
@@ -3565,9 +3565,9 @@ msgstr "Liste der Cookies in dieser Kategorie."
 msgid "You do not have permission to use this endpoint."
 msgstr "Du hast keine Berechtigung, diesen Endpunkt zu verwenden."
 
-#: admin/modules/cookies/api/class-cookie-scraper.php:135
-msgid "Failed to update cookie definitions. Check server logs for details."
-msgstr "Cookie-Definitionen konnten nicht aktualisiert werden. Details finden Sie in den Server-Protokollen."
+#: admin/modules/cookies/api/class-cookie-scraper.php:138
+msgid "Failed to update cookie definitions."
+msgstr "Cookie-Definitionen konnten nicht aktualisiert werden."
 
 #: admin/modules/cookies/api/class-cookies-api.php:389
 msgid "A service id is required."
@@ -3661,35 +3661,35 @@ msgstr "JavaScript, das ausgeführt wird, wenn die Kategorie dieses Cookies akze
 msgid "JavaScript executed when this cookie's category is rejected or revoked."
 msgstr "JavaScript, das ausgeführt wird, wenn die Kategorie dieses Cookies abgelehnt oder widerrufen wird."
 
-#: admin/modules/cookies/api/class-cookies-api.php:666
+#: admin/modules/cookies/api/class-cookies-api.php:685
 msgid "No cookies provided."
 msgstr "Keine Cookies angegeben."
 
-#: admin/modules/cookies/api/class-cookies-api.php:738
+#: admin/modules/cookies/api/class-cookies-api.php:764
 msgid "No cookie IDs provided."
 msgstr "Keine Cookie-IDs angegeben."
 
-#: admin/modules/cookies/api/class-cookies-api.php:833
+#: admin/modules/cookies/api/class-cookies-api.php:859
 msgid "The undo snapshot could not be saved, so nothing was deleted. The cookies were left in place."
 msgstr "Der Wiederherstellungs-Snapshot konnte nicht gespeichert werden, daher wurde nichts gelöscht. Die Cookies wurden unverändert belassen."
 
-#: admin/modules/cookies/api/class-cookies-api.php:966
+#: admin/modules/cookies/api/class-cookies-api.php:992
 msgid "There is no recently deleted batch to restore."
 msgstr "Es gibt keinen kürzlich gelöschten Stapel, der wiederhergestellt werden kann."
 
-#: admin/modules/cookies/api/class-cookies-api.php:988
+#: admin/modules/cookies/api/class-cookies-api.php:1014
 msgid "This batch contains opt-in/opt-out blocker scripts, which your account is not allowed to save. Restoring it would put the cookies back without their blocking behaviour, so the batch has been left in the recycle bin for an administrator to restore."
 msgstr "Dieser Stapel enthält Opt-in/Opt-out-Blockierskripte, die Ihr Konto nicht speichern darf. Eine Wiederherstellung würde die Cookies ohne ihr Blockierverhalten zurücksetzen. Der Stapel wurde daher im Papierkorb belassen, damit ein Administrator ihn wiederherstellen kann."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1182
+#: admin/modules/cookies/api/class-cookies-api.php:1208
 msgid "Not applied"
 msgstr "Nicht angewendet"
 
-#: admin/modules/cookies/api/class-cookies-api.php:1188
+#: admin/modules/cookies/api/class-cookies-api.php:1214
 msgid "Instagram Feed is set to serve local copies and contact nobody, so there is nothing left for this rule to block. Change its GDPR setting to Automatic or No to put this rule back in effect."
 msgstr "Instagram Feed ist so eingestellt, dass lokale Kopien bereitgestellt und niemand kontaktiert wird, sodass diese Regel nichts mehr zu blockieren hat. Ändern Sie die GDPR-Einstellung auf „Automatisch“ oder „Nein“, um diese Regel wieder in Kraft zu setzen."
 
-#: admin/modules/cookies/api/class-cookies-api.php:1290
+#: admin/modules/cookies/api/class-cookies-api.php:1316
 msgid "You do not have permission to modify script fields."
 msgstr "Du hast keine Berechtigung, Skriptfelder zu bearbeiten."
 
@@ -6781,8 +6781,8 @@ msgid "Update cookie definitions weekly"
 msgstr ""
 
 #: admin/views/settings.php:473
-msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. A failed download keeps the existing definitions."
-msgstr ""
+msgid "Optional: downloads the Open Cookie Database from raw.githubusercontent.com once a week. Off by default. Without this option, the bundled database is updated with plugin releases. Each download must carry a valid signature, and a failed or unsigned download keeps the existing definitions."
+msgstr "Optional: Lädt die Open Cookie Database einmal pro Woche von raw.githubusercontent.com herunter. Standardmäßig deaktiviert. Ohne diese Option wird die mitgelieferte Datenbank mit Plugin-Versionen aktualisiert. Jeder Download muss eine gültige Signatur tragen; bei einem fehlgeschlagenen oder unsignierten Download bleiben die vorhandenen Definitionen erhalten."
 
 #: admin/views/settings.php:476
 msgid "Scan Frequency"
@@ -6792,7 +6792,7 @@ msgstr "Scan-Häufigkeit"
 msgid "Daily"
 msgstr "Täglich"
 
-#: admin/views/settings.php:479 includes/class-activator.php:803
+#: admin/views/settings.php:479 includes/class-activator.php:805
 msgid "Weekly"
 msgstr "Wöchentlich"
 
@@ -8229,41 +8229,72 @@ msgstr "Eine Schaltfläche, die die Cookie-Einwilligungseinstellungen öffnet."
 msgid "Manage Cookie Preferences"
 msgstr "Cookie-Einstellungen verwalten"
 
-#: includes/class-activator.php:809
+#: includes/class-activator.php:811
 msgid "Once Daily (FAZ)"
 msgstr "Einmal täglich (FAZ)"
 
-#: includes/class-activator.php:815
+#: includes/class-activator.php:817
 msgid "Once Weekly (FAZ)"
 msgstr "Einmal wöchentlich (FAZ)"
 
-#: includes/class-activator.php:821
+#: includes/class-activator.php:823
 msgid "Once Monthly (FAZ)"
 msgstr "Einmal monatlich (FAZ)"
 
-#: includes/class-cli.php:455 includes/class-cli.php:464
+#: includes/class-cli.php:458 includes/class-cli.php:467
 msgid "FAZ Cookie Manager — Consent Logs & Privacy Requests"
 msgstr "FAZ Cookie Manager — Einwilligungsprotokolle und Datenschutzanfragen"
 
 #. translators: %d: HTTP status code returned by GitHub.
-#: includes/class-cookie-definitions.php:170
+#: includes/class-cookie-definitions.php:231
 #, php-format
 msgid "HTTP %d from GitHub"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:182
+#: includes/class-cookie-definitions.php:241
+#: includes/class-cookie-definitions.php:262
 msgid "Invalid JSON or empty dataset"
 msgstr ""
 
-#: includes/class-cookie-definitions.php:188
+#: includes/class-cookie-definitions.php:268
 msgid "No valid cookie definitions in response"
 msgstr ""
 
+#: includes/class-cookie-definitions.php:281
+msgid "Could not save the downloaded definitions. The existing definitions stay in use."
+msgstr "Die heruntergeladenen Definitionen konnten nicht gespeichert werden. Die vorhandenen Definitionen bleiben in Gebrauch."
+
+#: includes/class-cookie-definitions.php:327
+msgid "The downloaded definitions were saved, but their date and count could not be recorded. Run the update again."
+msgstr "Die heruntergeladenen Definitionen wurden gespeichert, aber ihr Datum und ihre Anzahl konnten nicht festgehalten werden. Führen Sie die Aktualisierung erneut aus."
+
+#. translators: 1: number of cookie definitions downloaded, 2: number of them moved out of the Necessary category.
+#: includes/class-cookie-definitions.php:337
+#, php-format
+msgid "Downloaded %1$d cookie definitions (%2$d marked necessary by the download but not by the bundled database were left uncategorized)"
+msgstr "%1$d Cookie-Definitionen heruntergeladen (%2$d, die der Download als notwendig einstuft, die mitgelieferte Datenbank aber nicht, bleiben unkategorisiert)"
+
 #. translators: %d: number of cookie definitions downloaded.
-#: includes/class-cookie-definitions.php:228
+#: includes/class-cookie-definitions.php:342
 #, php-format
 msgid "Downloaded %d cookie definitions"
 msgstr ""
+
+#: includes/class-cookie-definitions.php:363
+msgid "Cannot verify the download: this server has no Ed25519 support (PHP sodium). The existing definitions stay in use."
+msgstr "Der Download kann nicht überprüft werden: Dieser Server unterstützt Ed25519 (PHP sodium) nicht. Die vorhandenen Definitionen bleiben in Gebrauch."
+
+#: includes/class-cookie-definitions.php:375
+msgid "The definitions signature could not be downloaded. The existing definitions stay in use."
+msgstr "Die Signatur der Definitionen konnte nicht heruntergeladen werden. Die vorhandenen Definitionen bleiben in Gebrauch."
+
+#: includes/class-cookie-definitions.php:380
+msgid "The definitions signature is malformed. The existing definitions stay in use."
+msgstr "Die Signatur der Definitionen ist fehlerhaft. Die vorhandenen Definitionen bleiben in Gebrauch."
+
+#: includes/class-cookie-definitions.php:397
+msgid "The downloaded definitions do not match their signature. The existing definitions stay in use."
+msgstr "Die heruntergeladenen Definitionen stimmen nicht mit ihrer Signatur überein. Die vorhandenen Definitionen bleiben in Gebrauch."
 
 #: includes/class-cookie-policy-shortcode.php:71
 msgid "What Are Cookies"
@@ -8984,6 +9015,28 @@ msgstr "Datenbankdatei konnte nicht kopiert werden."
 msgid "No .mmdb file found in the archive."
 msgstr "Keine .mmdb-Datei im Archiv gefunden."
 
+#: includes/class-necessary-review.php:347
+msgid "FAZ Cookie Manager — check the cookies classified as necessary"
+msgstr "FAZ Cookie Manager — die als notwendig eingestuften Cookies prüfen"
+
+#. translators: %d: number of cookie catalogue entries.
+#: includes/class-necessary-review.php:351
+#, php-format
+msgid "%d entry in your cookie list is classified as Necessary without confirmation from the cookie database shipped with the plugin."
+msgid_plural "%d entries in your cookie list are classified as Necessary without confirmation from the cookie database shipped with the plugin."
+msgstr[0] "%d Eintrag in Ihrer Cookie-Liste ist als Notwendig eingestuft, ohne dass die mit dem Plugin ausgelieferte Cookie-Datenbank das bestätigt."
+msgstr[1] "%d Einträge in Ihrer Cookie-Liste sind als Notwendig eingestuft, ohne dass die mit dem Plugin ausgelieferte Cookie-Datenbank das bestätigt."
+
+#: includes/class-necessary-review.php:360
+msgid "Earlier versions could take a category from a downloaded copy of the Open Cookie Database that had not been verified. Necessary cookies are never blocked before consent, so please check that each of these really belongs there, and move the ones that do not. Nothing has been changed for you: these may well be correct, for example a payment or cart cookie you classified yourself. An entry leaves this list when you save or delete it."
+msgstr "Frühere Versionen konnten eine Kategorie aus einer heruntergeladenen Kopie der Open Cookie Database übernehmen, die nicht verifiziert war. Notwendige Cookies werden vor der Einwilligung nie blockiert. Bitte prüfen Sie daher, ob jeder dieser Einträge wirklich dorthin gehört, und verschieben Sie die, die nicht dorthin gehören. Es wurde nichts geändert: Die Einträge können durchaus richtig sein, zum Beispiel ein Zahlungs- oder Warenkorb-Cookie, das Sie selbst eingestuft haben. Ein Eintrag verschwindet aus dieser Liste, sobald Sie ihn speichern oder löschen."
+
+#. translators: %d: number of further cookie catalogue entries not listed by name.
+#: includes/class-necessary-review.php:367
+#, php-format
+msgid "… and %d more."
+msgstr "… und %d weitere."
+
 #: includes/class-privacy-policy-text.php:34
 msgid "You can change or withdraw your cookie choices using the cookie settings link in the site footer."
 msgstr "Sie können Ihre Cookie-Auswahl über den Link zu den Cookie-Einstellungen in der Fußzeile der Website ändern oder widerrufen."
@@ -9269,6 +9322,9 @@ msgstr "Schaltfläche"
 #: includes/blocks/editor.js:105
 msgid "Link"
 msgstr "Link"
+
+#~ msgid "Failed to update cookie definitions. Check server logs for details."
+#~ msgstr "Cookie-Definitionen konnten nicht aktualisiert werden. Details finden Sie in den Server-Protokollen."
 
 #~ msgid "PharData extension is required to extract the database."
 #~ msgstr "Die PharData-Erweiterung ist zum Extrahieren der Datenbank erforderlich."

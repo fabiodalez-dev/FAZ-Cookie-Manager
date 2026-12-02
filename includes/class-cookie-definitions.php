@@ -25,8 +25,11 @@ class Cookie_Definitions {
 	 * refresh is to pick up new definitions between plugin releases, and a
 	 * commit pin would freeze the data to the release that shipped it (the
 	 * bundled snapshot already does that). What the branch can deliver is
-	 * bounded instead: valid_definition() accepts only the known category
-	 * values, and the body is size-capped (MAX_RESPONSE_BYTES).
+	 * bounded instead: the body must carry a valid Ed25519 signature from a key
+	 * pinned in $public_keys (SIGNATURE_URL), valid_definition() accepts only
+	 * the known category values, the body is size-capped (MAX_RESPONSE_BYTES),
+	 * and demote_unvouched_necessary() keeps a download from moving a cookie
+	 * into the always-allowed category on its own say-so.
 	 */
 	// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- JSON cookie classification data, never executable code or a remotely hosted plugin asset.
 	const SOURCE_URL = 'https://raw.githubusercontent.com/fabiodalez-dev/Open-Cookie-Database/master/open-cookie-database.json';
@@ -39,6 +42,57 @@ class Cookie_Definitions {
 	 * a body cut at this size is not valid JSON and the refresh is refused.
 	 */
 	const MAX_RESPONSE_BYTES = 16777216;
+
+	/**
+	 * Detached signature over the raw bytes of SOURCE_URL, base64-encoded.
+	 *
+	 * Issue #291. The size and category checks bound what a refresh can
+	 * contain, not who wrote it: anyone able to push to the branch could ship a
+	 * well-formed dataset that reclassifies a tracker as necessary, and the
+	 * scanner would write that category into the catalogue the frontend
+	 * enforces. The signature ties the download to a key that is not on GitHub.
+	 */
+	// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- detached signature for the JSON above, never executable code.
+	const SIGNATURE_URL = 'https://raw.githubusercontent.com/fabiodalez-dev/Open-Cookie-Database/master/open-cookie-database.json.sig';
+
+	/**
+	 * Largest signature response accepted, in bytes (88 base64 chars + newline).
+	 */
+	const MAX_SIGNATURE_BYTES = 1024;
+
+	/**
+	 * Verification scheme recorded in META_KEY when a download is stored.
+	 *
+	 * A stored dataset whose metadata does not carry this value was saved by a
+	 * version that did not verify anything, so it is not used (the bundled
+	 * snapshot is) until the next verified refresh replaces it.
+	 */
+	const VERIFIED_SCHEME = 'ed25519-v1';
+
+	/**
+	 * Base64 Ed25519 public keys whose signatures a refresh accepts.
+	 *
+	 * A list so a key can be rotated: ship the new key next to the old one in a
+	 * release, start signing with it, then drop the old one. The secret halves
+	 * are kept off GitHub; scripts/sign-cookie-definitions.php signs with one.
+	 *
+	 * @var string[]
+	 */
+	private static $public_keys = array(
+		'k6klkKxhlWrYdSAqbT1IjQZeDqTkARnnqRXYXl9uShg=',
+	);
+
+	/**
+	 * Name of the Ed25519 detached-signature verifier.
+	 *
+	 * Always the sodium function in production. It is a property only so the
+	 * unit suite, whose PHP has ext-sodium compiled in, can name a function
+	 * that does not exist and exercise the sodium_compat fallback and the
+	 * refusal without Ed25519 support.
+	 *
+	 * @var string
+	 */
+	private static $verify_function = 'sodium_crypto_sign_verify_detached';
 
 	/**
 	 * Bundled snapshot shipped with the plugin for first-run lookups.
@@ -127,6 +181,13 @@ class Cookie_Definitions {
 	private $bundled_data = null;
 
 	/**
+	 * Keys of the bundled definitions that map to necessary.
+	 *
+	 * @var array|null
+	 */
+	private $bundled_necessary = null;
+
+	/**
 	 * Get singleton instance.
 	 *
 	 * @return self
@@ -173,7 +234,26 @@ class Cookie_Definitions {
 
 		$body = wp_remote_retrieve_body( $response );
 		// A body that reached the cap was cut by limit_response_size.
-		$data = strlen( $body ) >= self::MAX_RESPONSE_BYTES ? null : json_decode( $body, true );
+		if ( strlen( $body ) >= self::MAX_RESPONSE_BYTES ) {
+			return array(
+				'success' => false,
+				'count'   => 0,
+				'message' => __( 'Invalid JSON or empty dataset', 'faz-cookie-manager' ),
+			);
+		}
+
+		// Verify before decoding: nothing the body says is looked at until a
+		// pinned key has vouched for every byte of it.
+		$verified = $this->verify_signature( $body );
+		if ( true !== $verified ) {
+			return array(
+				'success' => false,
+				'count'   => 0,
+				'message' => $verified,
+			);
+		}
+
+		$data = json_decode( $body, true );
 
 		if ( ! is_array( $data ) || empty( $data ) ) {
 			return array(
@@ -188,45 +268,261 @@ class Cookie_Definitions {
 			return array( 'success' => false, 'count' => 0, 'message' => __( 'No valid cookie definitions in response', 'faz-cookie-manager' ) );
 		}
 
-		// Store raw definitions.
-		update_option( self::OPTION_KEY, $data, false ); // autoload=false (large)
-		update_option(
-			self::META_KEY,
-			array(
-				// Local time for display — every admin screen shows local — and
-				// the SAME instant in UTC for comparison. Storing only the local
-				// string forced the reader to guess the offset that was in force
-				// when it was written, which is unknowable across a DST change
-				// and is the ambiguity that made the comparison fragile. This is
-				// WordPress's own post_date / post_date_gmt convention.
-				'updated_at'     => current_time( 'mysql' ),
-				'updated_at_gmt' => current_time( 'mysql', true ),
-				'count'          => $total_cookies,
-				'source'         => self::SOURCE_URL,
-			),
-			false // autoload=false, matches OPTION_KEY and keeps meta out of the autoload bucket
-		);
+		$demoted = $this->demote_unvouched_necessary( $data );
+
+		// Store raw definitions. update_option() answers false both when the
+		// value is already identical and when the write failed; only the second
+		// may stop here, because the metadata below would otherwise vouch for
+		// whatever copy is still in the database, possibly an unverified one.
+		if ( ! update_option( self::OPTION_KEY, $data, false ) && get_option( self::OPTION_KEY ) !== $data ) { // autoload=false (large)
+			return array(
+				'success' => false,
+				'count'   => 0,
+				'message' => __( 'Could not save the downloaded definitions. The existing definitions stay in use.', 'faz-cookie-manager' ),
+			);
+		}
 
 		// Clear in-memory cache.
 		$this->lookup    = null;
 		$this->wildcards = null;
 		// …and the cross-request memo of this tier's verdicts. The frontend
 		// persists resolved name->category answers (misses included, stored as
-		// '') in faz_server_cookie_definition_map for an hour so the 2.5 MB
+		// '') in faz_server_cookie_definition_map_v2 for an hour so the 2.5 MB
 		// dataset is not re-materialized on every render. That memo is derived
-		// from the option just overwritten, so leaving it in place would let a
+		// from the option just written, so leaving it in place would let a
 		// freshly downloaded database sit behind stale verdicts — including
 		// negative ones for names it can now classify — until the TTL expired.
 		// The catalogue-tier sibling faz_server_cookie_category_map is busted on
 		// every write to ITS source; this is the same rule applied to this one.
-		delete_transient( 'faz_server_cookie_definition_map' );
+		delete_transient( 'faz_server_cookie_definition_map_v2' );
+
+		$meta = array(
+			// Local time for display — every admin screen shows local — and
+			// the SAME instant in UTC for comparison. Storing only the local
+			// string forced the reader to guess the offset that was in force
+			// when it was written, which is unknowable across a DST change
+			// and is the ambiguity that made the comparison fragile. This is
+			// WordPress's own post_date / post_date_gmt convention.
+			'updated_at'     => current_time( 'mysql' ),
+			'updated_at_gmt' => current_time( 'mysql', true ),
+			'count'          => $total_cookies,
+			'source'         => self::SOURCE_URL,
+			'verified'       => self::VERIFIED_SCHEME,
+			'demoted'        => $demoted,
+		);
+		// The same rule for the metadata: it is what marks the dataset as
+		// verified and what the admin screen reads the date and count from, so
+		// a write that failed must not be reported as a success. The dataset
+		// itself is already replaced at this point, so the message cannot say
+		// the existing definitions stayed in use. What happens to the new copy
+		// depends on the metadata left behind: under a legacy META_KEY without
+		// 'verified' it stays unused and the bundle answers; under metadata an
+		// earlier refresh marked verified it is live, described by the old
+		// date and count. Both are safe (the copy is verified) and both are
+		// cured by running the update again, which is what the message says.
+		if ( ! update_option( self::META_KEY, $meta, false ) && get_option( self::META_KEY ) !== $meta ) { // autoload=false, matches OPTION_KEY
+			return array(
+				'success' => false,
+				'count'   => 0,
+				'message' => __( 'The downloaded definitions were saved, but their date and count could not be recorded. Run the update again.', 'faz-cookie-manager' ),
+			);
+		}
 
 		return array(
 			'success' => true,
 			'count'   => $total_cookies,
-			/* translators: %d: number of cookie definitions downloaded. */
-			'message' => sprintf( __( 'Downloaded %d cookie definitions', 'faz-cookie-manager' ), $total_cookies ),
+			'message' => $demoted > 0
+				? sprintf(
+					/* translators: 1: number of cookie definitions downloaded, 2: number of them moved out of the Necessary category. */
+					__( 'Downloaded %1$d cookie definitions (%2$d marked necessary by the download but not by the bundled database were left uncategorized)', 'faz-cookie-manager' ),
+					$total_cookies,
+					$demoted
+				)
+				/* translators: %d: number of cookie definitions downloaded. */
+				: sprintf( __( 'Downloaded %d cookie definitions', 'faz-cookie-manager' ), $total_cookies ),
 		);
+	}
+
+	/**
+	 * Check the detached signature published next to SOURCE_URL.
+	 *
+	 * @param string $body Raw response body of SOURCE_URL.
+	 * @return true|string True when a pinned key verifies the body, otherwise
+	 *                     the reason the refresh is refused.
+	 */
+	private function verify_signature( $body ) {
+		$verify = self::$verify_function;
+		if ( ! function_exists( $verify ) && defined( 'ABSPATH' ) && defined( 'WPINC' ) ) {
+			// WordPress 5.2+ bundles sodium_compat for hosts without ext-sodium.
+			$compat = ABSPATH . WPINC . '/sodium_compat/autoload.php';
+			if ( is_readable( $compat ) ) {
+				require_once $compat;
+			}
+		}
+		if ( ! function_exists( $verify ) ) {
+			return __( 'Cannot verify the download: this server has no Ed25519 support (PHP sodium). The existing definitions stay in use.', 'faz-cookie-manager' );
+		}
+
+		$response = wp_remote_get(
+			self::SIGNATURE_URL,
+			array(
+				'timeout'             => 15,
+				'user-agent'          => 'FAZCookieManager/1.0 (WordPress)',
+				'limit_response_size' => self::MAX_SIGNATURE_BYTES,
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return __( 'The definitions signature could not be downloaded. The existing definitions stay in use.', 'faz-cookie-manager' );
+		}
+
+		$signature = base64_decode( trim( (string) wp_remote_retrieve_body( $response ) ), true );
+		if ( false === $signature || 64 !== strlen( $signature ) ) {
+			return __( 'The definitions signature is malformed. The existing definitions stay in use.', 'faz-cookie-manager' );
+		}
+
+		foreach ( self::$public_keys as $encoded ) {
+			$key = base64_decode( $encoded, true );
+			if ( false === $key || 32 !== strlen( $key ) ) {
+				continue;
+			}
+			try {
+				if ( $verify( $signature, $body, $key ) ) {
+					return true;
+				}
+			} catch ( \Throwable $e ) {
+				continue;
+			}
+		}
+
+		return __( 'The downloaded definitions do not match their signature. The existing definitions stay in use.', 'faz-cookie-manager' );
+	}
+
+	/**
+	 * Keep a download from promoting cookies into the necessary category.
+	 *
+	 * Necessary is the one category the frontend never blocks, so it is the
+	 * one a poisoned dataset would aim at. A signature proves the file came
+	 * from the publishing key; it says nothing about upstream rows that were
+	 * merged into it in good faith. So a download may confirm a cookie as
+	 * necessary — the bundled snapshot, reviewed and shipped with the plugin,
+	 * says so too (same name, same wildcard flag) — but may not make one
+	 * necessary on its own. Those rows are stored as Uncategorized: the
+	 * scanner still finds them and the administrator decides.
+	 *
+	 * @param array $data Decoded dataset, modified in place.
+	 * @return int Number of entries demoted.
+	 */
+	private function demote_unvouched_necessary( array &$data ) {
+		$vouched = $this->bundled_necessary_keys();
+
+		$demoted = 0;
+		foreach ( $data as $platform => $entries ) {
+			if ( ! is_array( $entries ) || empty( $entries ) ) {
+				continue;
+			}
+			$is_list = isset( $entries[0] );
+			$list    = $is_list ? $entries : array( $entries );
+			foreach ( $list as $i => $entry ) {
+				if ( 'necessary' !== $this->map_category( isset( $entry['category'] ) ? $entry['category'] : '' ) ) {
+					continue;
+				}
+				if ( isset( $vouched[ self::definition_key( $entry ) ] ) ) {
+					continue;
+				}
+				$list[ $i ]['category'] = 'Uncategorized';
+				++$demoted;
+			}
+			$data[ $platform ] = $is_list ? $list : $list[0];
+		}
+
+		return $demoted;
+	}
+
+	/**
+	 * Keys of the definitions the bundled snapshot marks necessary.
+	 *
+	 * @return array definition_key() => true.
+	 */
+	private function bundled_necessary_keys() {
+		if ( null !== $this->bundled_necessary ) {
+			return $this->bundled_necessary;
+		}
+		$vouched = array();
+		foreach ( $this->get_bundled_data() as $entries ) {
+			if ( ! is_array( $entries ) ) {
+				continue;
+			}
+			foreach ( isset( $entries[0] ) ? $entries : array( $entries ) as $entry ) {
+				if ( $this->valid_definition( $entry ) && 'necessary' === $this->map_category( isset( $entry['category'] ) ? $entry['category'] : '' ) ) {
+					$vouched[ self::definition_key( $entry ) ] = true;
+				}
+			}
+		}
+		$this->bundled_necessary = $vouched;
+		return $vouched;
+	}
+
+	/**
+	 * Whether the bundled snapshot marks a cookie name necessary.
+	 *
+	 * The same set demote_unvouched_necessary() checks a download against,
+	 * applied to a concrete name the way lookup() matches one: the exact
+	 * entry, or a wildcard entry whose name is a prefix of it.
+	 *
+	 * @param string $name Cookie name.
+	 * @return bool
+	 */
+	public function bundled_vouches_necessary( $name ) {
+		$name = strtolower( trim( (string) $name ) );
+		if ( '' === $name ) {
+			return false;
+		}
+		$vouched = $this->bundled_necessary_keys();
+		if ( isset( $vouched[ $name . '|0' ] ) ) {
+			return true;
+		}
+		foreach ( $vouched as $key => $unused ) {
+			$key = (string) $key;
+			if ( '|1' !== substr( $key, -2 ) ) {
+				continue;
+			}
+			$prefix = substr( $key, 0, -2 );
+			if ( '' !== $prefix && 0 === strpos( $name, $prefix ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Identity of a definition for the necessary-category comparison.
+	 *
+	 * @param array $entry Valid raw entry.
+	 * @return string Lowercase cookie name plus wildcard flag.
+	 */
+	private static function definition_key( array $entry ) {
+		$wildcard = ! empty( $entry['wildcardMatch'] ) && '0' !== $entry['wildcardMatch'];
+		return strtolower( trim( $entry['cookie'] ) ) . '|' . ( $wildcard ? '1' : '0' );
+	}
+
+	/**
+	 * Whether the downloaded copy in OPTION_KEY is the dataset to use.
+	 *
+	 * It must exist, have been verified when it was stored, and not be older
+	 * than the bundled snapshot.
+	 *
+	 * @return bool
+	 */
+	private function stored_is_active() {
+		$stored = get_option( self::OPTION_KEY, false );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return false;
+		}
+		$meta = get_option( self::META_KEY, array() );
+		if ( ! is_array( $meta ) || ! isset( $meta['verified'] ) || self::VERIFIED_SCHEME !== $meta['verified'] ) {
+			return false;
+		}
+		return ! $this->bundle_supersedes_stored();
 	}
 
 	/** Schedule outbound updates only after the administrator opts in. */
@@ -263,8 +559,7 @@ class Cookie_Definitions {
 	 * @return bool
 	 */
 	public function has_definitions() {
-		$stored = get_option( self::OPTION_KEY, false );
-		if ( is_array( $stored ) && ! empty( $stored ) ) {
+		if ( $this->stored_is_active() ) {
 			return true;
 		}
 
@@ -285,7 +580,7 @@ class Cookie_Definitions {
 		// copy while get_runtime_data() answers from the bundle would put the
 		// wrong date and the wrong source on the one screen an admin consults
 		// to ask how old their definitions are.
-		if ( is_array( $stored ) && ! empty( $stored ) && ! $this->bundle_supersedes_stored() ) {
+		if ( $this->stored_is_active() ) {
 			$meta = get_option( self::META_KEY, array() );
 			// Normalize legacy META_KEY entries that predate the 'source'
 			// field: without this, the UI branch that picks "downloaded"
@@ -466,9 +761,11 @@ class Cookie_Definitions {
 	 * @return array
 	 */
 	private function get_runtime_data() {
-		$stored = get_option( self::OPTION_KEY, array() );
-		if ( is_array( $stored ) && ! empty( $stored ) && ! $this->bundle_supersedes_stored() ) {
-			return $stored;
+		// A copy stored by a version that verified nothing is not used: it may
+		// be exactly what issue #291 describes, and the bundle is a safe answer
+		// until the next verified refresh overwrites it.
+		if ( $this->stored_is_active() ) {
+			return get_option( self::OPTION_KEY, array() );
 		}
 
 		return $this->get_bundled_data();

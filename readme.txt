@@ -97,12 +97,13 @@ In practice that means two banner rows rather than eight: one EU banner holding 
 
 Used to refresh the built-in cookie definitions snapshot for the optional auto-categorize feature.
 
-Triggered when: you click the definitions update action in the Cookies screen, or once a week after explicitly enabling "Update cookie definitions weekly" in Settings. Automatic updates are off by default; disabling the option cancels scheduled downloads. Failed downloads retain the existing database. The bundled snapshot remains available without enabling network updates.
+Triggered when: you click the definitions update action in the Cookies screen, or once a week after explicitly enabling "Update cookie definitions weekly" in Settings. Automatic updates are off by default; disabling the option cancels scheduled downloads. Each download is checked against an Ed25519 signature published next to the file and is refused if the signature is missing or does not match; a download cannot mark a cookie as necessary unless the bundled snapshot already does. Failed downloads retain the existing database. The bundled snapshot remains available without enabling network updates.
 
 Data sent: your server IP address and standard HTTP request headers.
 
 Service URLs:
 * https://raw.githubusercontent.com/fabiodalez-dev/Open-Cookie-Database/master/open-cookie-database.json
+* https://raw.githubusercontent.com/fabiodalez-dev/Open-Cookie-Database/master/open-cookie-database.json.sig
 
 Terms of Service / Privacy Policy:
 * https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

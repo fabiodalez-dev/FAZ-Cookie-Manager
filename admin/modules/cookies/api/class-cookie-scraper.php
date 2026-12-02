@@ -132,7 +132,10 @@ class Cookie_Scraper {
 		if ( ! $result['success'] ) {
 			return new WP_Error(
 				'definitions_update_failed',
-				__( 'Failed to update cookie definitions. Check server logs for details.', 'faz-cookie-manager' ),
+				// The reason, not a pointer to logs that update_definitions()
+				// never writes: a refused signature has to be visible to the
+				// administrator who pressed the button.
+				! empty( $result['message'] ) ? $result['message'] : __( 'Failed to update cookie definitions.', 'faz-cookie-manager' ),
 				array( 'status' => 500 )
 			);
 		}

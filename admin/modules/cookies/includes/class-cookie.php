@@ -207,13 +207,33 @@ class Cookie extends Store {
 	}
 
 	/**
+	 * What the controller answered for the last update(): false when the
+	 * write failed, 0 when no row changed, null before any update.
+	 *
+	 * @var int|false|null
+	 */
+	private $last_update_result = null;
+
+	/**
 	 * Update cookie category data
 	 *
 	 * @param object $object Instance of Cookie.
 	 * @return void
 	 */
 	public function update( $object ) {
-		Cookie_Controller::get_instance()->update_item( $object );
+		$this->last_update_result = Cookie_Controller::get_instance()->update_item( $object );
+	}
+
+	/**
+	 * Whether the last update() was refused by the database.
+	 *
+	 * save() returns the id either way, so this is the only place a caller
+	 * can tell a stored row from one that was not written.
+	 *
+	 * @return bool
+	 */
+	public function update_failed() {
+		return false === $this->last_update_result;
 	}
 
 	/**

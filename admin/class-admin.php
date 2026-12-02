@@ -128,6 +128,7 @@ class Admin {
 		add_action( 'admin_notices', array( $this, 'functional_optout_migration_notice' ) );
 		add_action( 'admin_notices', array( $this, 'sourcebuster_marketing_notice' ) );
 		add_action( 'admin_notices', array( $this, 'incomplete_cookie_policy_notice' ) );
+		add_action( 'admin_notices', array( '\\FazCookie\\Includes\\Necessary_Review', 'render_notice' ) );
 		foreach ( array( 'save_post', 'deleted_post', 'add_option_faz_cookie_policy_data', 'update_option_faz_cookie_policy_data', 'delete_option_faz_cookie_policy_data' ) as $policy_cache_hook ) {
 			add_action( $policy_cache_hook, array( __CLASS__, 'invalidate_incomplete_policy_pages_cache' ), 10, 0 );
 		}

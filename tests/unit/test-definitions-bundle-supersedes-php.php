@@ -73,7 +73,9 @@ $scenario = function ( $downloaded_at, $downloaded_gmt = null ) use ( $seed_bund
 	$seed_bundled_cache();
 	// A non-empty stored dataset, shaped like the real one.
 	$GLOBALS['OPTS']['faz_cookie_definitions'] = array( 'example.com' => array( array( 'cookie' => '_x', 'category' => 'Analytics' ) ) );
-	$meta = array( 'count' => 1, 'source' => Cookie_Definitions::SOURCE_URL );
+	// Stored by a verifying version (#291); an unverified copy is never used,
+	// which test-definitions-signature-php.php covers on its own.
+	$meta = array( 'count' => 1, 'source' => Cookie_Definitions::SOURCE_URL, 'verified' => Cookie_Definitions::VERIFIED_SCHEME );
 	if ( null !== $downloaded_at ) {
 		$meta['updated_at'] = $downloaded_at;
 	}
