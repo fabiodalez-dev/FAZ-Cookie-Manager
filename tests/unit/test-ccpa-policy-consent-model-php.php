@@ -581,10 +581,20 @@ namespace {
 	ccpa_site( 'ccpa' );
 	$plain = ccpa_plain( ccpa_render( 'ccpa-california', 'en' ) );
 	ccpa_ok( false === strpos( $plain, 'unless you have opted in' ), 'en / opt-out: the literal "unless you have opted in" is gone' );
+	ccpa_ok( false !== strpos( $plain, '"Do Not Sell or Share My Personal Information" control in the cookie notice' ), 'en / opt-out: the statement names the Do Not Sell control of the banner' );
 	ccpa_ok( false === strpos( $plain, 'with your consent' ) && false === strpos( $plain, 'only with your opt-in consent' ), 'en / opt-out: purposes no longer claim consent' );
 	ccpa_ok( false === strpos( $plain, 'we share Personal Information with the following service providers' ), 'en: service providers receive a disclosure, not a "share"' );
 	ccpa_ok( false !== strpos( $plain, 'sell or share the Personal Information of consumers under 16' ), 'en: the under-16 rule is about sale and sharing' );
 	ccpa_ok( false === strpos( $plain, 'AG enforcement guidance' ) && false !== strpos( $plain, '11 CCR § 7025' ), 'en: GPC cites 11 CCR § 7025' );
+
+	// A gdpr-law banner may not show the Do Not Sell button (gdpr.json ships it
+	// off), so no text that renders in opt-in mode may send the visitor to it.
+	$button = '/Do Not Sell or Share|Non vendere o condividere|Ne pas vendre ou partager|Verkaufen oder teilen Sie|No vendan ni compartan|Não venda ou compartilhe|Neprodávat ani nesdílet|niet verkopen of delen|Ne prodavaj niti dijeli/u';
+	foreach ( $langs as $lang ) {
+		ccpa_site( 'gdpr' );
+		$plain = ccpa_plain( ccpa_render( 'ccpa-california', $lang ) );
+		ccpa_ok( 1 !== preg_match( $button, $plain ), "{$lang} / opt-in: nothing points to a Do Not Sell button the banner may not show", preg_match( $button, $plain, $m ) ? 'found: ' . $m[0] : '' );
+	}
 
 	// -----------------------------------------------------------------------
 	echo "\n5. Every language, as shipped\n";
@@ -664,6 +674,30 @@ namespace {
 		ccpa_ok( 1 !== preg_match( $footer, $plain ), "{$locale} / opt-out: no footer link in the gettext policy", preg_match( $footer, $plain, $m ) ? 'found: ' . $m[0] : '' );
 		ccpa_ok( false !== strpos( $plain, '11 CCR § 7025' ) && false !== strpos( $plain, '1798.120(c)' ), "{$locale}: the gettext policy carries the corrected citations" );
 		ccpa_ok( false === strpos( $plain, '{{' ) && false === strpos( $plain, 'CCPA_' ), "{$locale}: no unresolved token in the gettext policy" );
+
+		// Each model must pick its own three catalogue entries: a wrong msgid
+		// in ccpa_mode_strings() would fall back to the bundled sentence, which
+		// for most locales reads the same and would go unnoticed. So the
+		// catalogue is given a sentinel per entry, and the render must carry the
+		// three of the model in force and none of the other.
+		$sentinel = $mo;
+		foreach ( $tokens as $token ) {
+			foreach ( array( 'opt-out', 'opt-in' ) as $variant ) {
+				$sentinel[ $labels[ $token ][ $variant ]['en'] ?? "(no msgid {$token})" ] = "SENTINEL-{$token}-{$variant}";
+			}
+		}
+		$GLOBALS['faz_test_state']['mo'] = $sentinel;
+		foreach ( array( 'ccpa' => 'opt-out', 'gdpr' => 'opt-in' ) as $law => $variant ) {
+			$other = 'opt-out' === $variant ? 'opt-in' : 'opt-out';
+			ccpa_site( $law );
+			$plain = ccpa_plain( ccpa_render( 'ccpa-california', $lang ) );
+			$found = 0;
+			foreach ( $tokens as $token ) {
+				$found += substr_count( $plain, "SENTINEL-{$token}-{$variant}" );
+			}
+			ccpa_ok( 3 === $found, "{$locale} / {$variant}: the three sentences come from the catalogue entries of that model", "found {$found} of 3" );
+			ccpa_ok( false === strpos( $plain, "-{$other}" ), "{$locale} / {$variant}: no catalogue entry of the other model is used" );
+		}
 		$GLOBALS['faz_test_state']['locale'] = 'en_US';
 		$GLOBALS['faz_test_state']['mo']     = array();
 	}

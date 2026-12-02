@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: faz-cookie-manager\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/faz-cookie-manager\n"
-"POT-Creation-Date: 2026-12-02T14:38:14+00:00\n"
+"POT-Creation-Date: 2026-12-02T15:04:04+00:00\n"
 "PO-Revision-Date: 2026-03-23\n"
 "Last-Translator: Pascal (contributed by user pascalminator)\n"
 "Language-Team: French\n"
@@ -2676,8 +2676,8 @@ msgstr "Personnaliser la publicité (les cookies publicitaires sont actifs par d
 
 #. translators: California (CCPA/CPRA) cookie policy, statement on the sale or sharing of personal information. Used when the banner is an opt-out notice: analytics and advertising run by default and stop only on an opt-out. "Sale" and "sharing" are the CCPA's defined terms. The quoted "Do Not Sell or Share My Personal Information" is the label of the banner button: use the label your translation of the banner shows.
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:891
-msgid "We use analytics and advertising cookies by default. Some of the resulting disclosures to the recipients listed above may be a \"sale\" or \"sharing\" of Personal Information for cross-context behavioral advertising under the CCPA. They remain active until you opt out. To opt out at any time, use the \"Do Not Sell or Share My Personal Information\" control in the cookie notice, reopen it from the cookie settings icon, or enable Global Privacy Control in your browser."
-msgstr "Nous utilisons par défaut des cookies analytiques et publicitaires. Certaines des divulgations qui en résultent, au profit des destinataires énumérés ci-dessus, peuvent constituer une « vente » ou un « partage » d'informations personnelles à des fins de publicité comportementale intercontextuelle au sens du CCPA. Elles restent actives jusqu'à ce que vous vous y opposiez (opt-out). Pour le faire à tout moment, utilisez la commande « Ne pas vendre ou partager mes informations personnelles » dans le bandeau cookies, rouvrez celui-ci depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur."
+msgid "We use analytics and advertising cookies by default. Some of the resulting disclosures to the recipients listed above may be a \"sale\" or \"sharing\" of Personal Information for cross-context behavioral advertising under the CCPA. These cookies remain active until you opt out. To opt out at any time, use the \"Do Not Sell or Share My Personal Information\" control in the cookie notice, reopen it from the cookie settings icon, or enable Global Privacy Control in your browser."
+msgstr "Nous utilisons par défaut des cookies analytiques et publicitaires. Certaines des divulgations qui en résultent, au profit des destinataires énumérés ci-dessus, peuvent constituer une « vente » ou un « partage » d'informations personnelles à des fins de publicité comportementale intercontextuelle au sens du CCPA. Ces cookies restent actifs jusqu'à ce que vous vous y opposiez (opt-out). Pour le faire à tout moment, utilisez la commande « Ne pas vendre ou partager mes informations personnelles » dans le bandeau cookies, rouvrez celui-ci depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur."
 
 #: admin/modules/cookie-policy-generator/includes/class-renderer.php:972
 #: admin/views/system-status.php:496
@@ -3115,7 +3115,7 @@ msgid ""
 "\n"
 "To exercise the rights to know, delete, correct or port, email **{{COMPANY_EMAIL}}**. Those are verifiable consumer requests, so we will verify your identity before acting (CCPA § 1798.130(a)(2)), and we will respond within **45 days** (extendable to 90 with notice, § 1798.130(a)(2)(B)).\n"
 "\n"
-"To opt out of the sale or sharing of your Personal Information, use the \"Do Not Sell or Share My Personal Information\" control in the cookie notice, which you can reopen at any time from the cookie settings icon, or enable Global Privacy Control in your browser. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.\n"
+"To opt out of the sale or sharing of your Personal Information, use the cookie notice, which you can reopen at any time from the cookie settings icon, or enable Global Privacy Control in your browser. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.\n"
 "\n"
 "You may also designate an authorized agent to submit a request on your behalf (Cal. Civ. Code § 1798.135(c))."
 msgstr ""
@@ -3133,7 +3133,7 @@ msgstr ""
 "\n"
 "Pour exercer les droits de savoir, de suppression, de rectification ou de portabilité, écrivez à **{{COMPANY_EMAIL}}**. Il s'agit de demandes vérifiables de consommateur : nous vérifierons donc votre identité avant d'agir (CCPA § 1798.130(a)(2)) et nous répondrons sous **45 jours** (prorogeables à 90 jours moyennant notification, § 1798.130(a)(2)(B)).\n"
 "\n"
-"Pour vous opposer à la vente ou au partage de vos informations personnelles, utilisez la commande « Ne pas vendre ou partager mes informations personnelles » dans le bandeau cookies, que vous pouvez rouvrir à tout moment depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur. Pour limiter notre utilisation des informations personnelles sensibles, écrivez à **{{COMPANY_EMAIL}}**. Ni une opposition ni une demande de limitation ne constituent une demande vérifiable de consommateur (CPPA Reg. § 7060(b)) : nous donnerons suite aux deux sans vous demander de vérifier votre identité ni de créer un compte.\n"
+"Pour vous opposer à la vente ou au partage de vos informations personnelles, utilisez le bandeau cookies, que vous pouvez rouvrir à tout moment depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur. Pour limiter notre utilisation des informations personnelles sensibles, écrivez à **{{COMPANY_EMAIL}}**. Ni une opposition ni une demande de limitation ne constituent une demande vérifiable de consommateur (CPPA Reg. § 7060(b)) : nous donnerons suite aux deux sans vous demander de vérifier votre identité ni de créer un compte.\n"
 "\n"
 "Vous pouvez également désigner un agent autorisé pour soumettre une demande en votre nom (Cal. Civ. Code § 1798.135(c))."
 

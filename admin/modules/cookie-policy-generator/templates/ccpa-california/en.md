@@ -69,7 +69,7 @@ As a California resident, you have the right to:
 
 To exercise the rights to know, delete, correct or port, email **{{COMPANY_EMAIL}}**. Those are verifiable consumer requests, so we will verify your identity before acting (CCPA § 1798.130(a)(2)), and we will respond within **45 days** (extendable to 90 with notice, § 1798.130(a)(2)(B)).
 
-To opt out of the sale or sharing of your Personal Information, use the "Do Not Sell or Share My Personal Information" control in the cookie notice, which you can reopen at any time from the cookie settings icon, or enable Global Privacy Control in your browser. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.
+To opt out of the sale or sharing of your Personal Information, use the cookie notice, which you can reopen at any time from the cookie settings icon, or enable Global Privacy Control in your browser. To limit our use of Sensitive Personal Information, email **{{COMPANY_EMAIL}}**. Neither an opt-out nor a request to limit is a verifiable consumer request (CPPA Reg. § 7060(b)): we will act on both without asking you to verify your identity or to create an account.
 
 You may also designate an authorized agent to submit a request on your behalf (Cal. Civ. Code § 1798.135(c)).
 
