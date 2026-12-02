@@ -181,6 +181,13 @@ class Cookie_Definitions {
 	private $bundled_data = null;
 
 	/**
+	 * Keys of the bundled definitions that map to necessary.
+	 *
+	 * @var array|null
+	 */
+	private $bundled_necessary = null;
+
+	/**
 	 * Get singleton instance.
 	 *
 	 * @return self
@@ -406,17 +413,7 @@ class Cookie_Definitions {
 	 * @return int Number of entries demoted.
 	 */
 	private function demote_unvouched_necessary( array &$data ) {
-		$vouched = array();
-		foreach ( $this->get_bundled_data() as $entries ) {
-			if ( ! is_array( $entries ) ) {
-				continue;
-			}
-			foreach ( isset( $entries[0] ) ? $entries : array( $entries ) as $entry ) {
-				if ( $this->valid_definition( $entry ) && 'necessary' === $this->map_category( isset( $entry['category'] ) ? $entry['category'] : '' ) ) {
-					$vouched[ self::definition_key( $entry ) ] = true;
-				}
-			}
-		}
+		$vouched = $this->bundled_necessary_keys();
 
 		$demoted = 0;
 		foreach ( $data as $platform => $entries ) {
@@ -439,6 +436,62 @@ class Cookie_Definitions {
 		}
 
 		return $demoted;
+	}
+
+	/**
+	 * Keys of the definitions the bundled snapshot marks necessary.
+	 *
+	 * @return array definition_key() => true.
+	 */
+	private function bundled_necessary_keys() {
+		if ( null !== $this->bundled_necessary ) {
+			return $this->bundled_necessary;
+		}
+		$vouched = array();
+		foreach ( $this->get_bundled_data() as $entries ) {
+			if ( ! is_array( $entries ) ) {
+				continue;
+			}
+			foreach ( isset( $entries[0] ) ? $entries : array( $entries ) as $entry ) {
+				if ( $this->valid_definition( $entry ) && 'necessary' === $this->map_category( isset( $entry['category'] ) ? $entry['category'] : '' ) ) {
+					$vouched[ self::definition_key( $entry ) ] = true;
+				}
+			}
+		}
+		$this->bundled_necessary = $vouched;
+		return $vouched;
+	}
+
+	/**
+	 * Whether the bundled snapshot marks a cookie name necessary.
+	 *
+	 * The same set demote_unvouched_necessary() checks a download against,
+	 * applied to a concrete name the way lookup() matches one: the exact
+	 * entry, or a wildcard entry whose name is a prefix of it.
+	 *
+	 * @param string $name Cookie name.
+	 * @return bool
+	 */
+	public function bundled_vouches_necessary( $name ) {
+		$name = strtolower( trim( (string) $name ) );
+		if ( '' === $name ) {
+			return false;
+		}
+		$vouched = $this->bundled_necessary_keys();
+		if ( isset( $vouched[ $name . '|0' ] ) ) {
+			return true;
+		}
+		foreach ( $vouched as $key => $unused ) {
+			$key = (string) $key;
+			if ( '|1' !== substr( $key, -2 ) ) {
+				continue;
+			}
+			$prefix = substr( $key, 0, -2 );
+			if ( '' !== $prefix && 0 === strpos( $name, $prefix ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

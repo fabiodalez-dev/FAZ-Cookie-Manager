@@ -649,6 +649,20 @@ class Cookies_API extends API_Controller {
 		return $this->add_additional_fields_schema( $schema );
 	}
 	/**
+	 * Update a single cookie, and take it off the necessary-review list.
+	 *
+	 * @param \WP_REST_Request $request Full details about the request.
+	 * @return \WP_Error|\WP_REST_Response
+	 */
+	public function update_item( $request ) {
+		$response = parent::update_item( $request );
+		if ( ! is_wp_error( $response ) ) {
+			\FazCookie\Includes\Necessary_Review::mark_reviewed( array( isset( $request['id'] ) ? absint( $request['id'] ) : 0 ) );
+		}
+		return $response;
+	}
+
+	/**
 	 * Bulk update cookies (e.g., change category for multiple cookies at once).
 	 *
 	 * Iterates the item schema dynamically so every editable property is
@@ -677,7 +691,8 @@ class Cookies_API extends API_Controller {
 			$editable_keys[] = $key;
 		}
 
-		$updated = array();
+		$updated  = array();
+		$reviewed = array();
 		foreach ( $items as $item ) {
 			$id = isset( $item['id'] ) ? absint( $item['id'] ) : 0;
 			if ( ! $id ) {
@@ -714,10 +729,12 @@ class Cookies_API extends API_Controller {
 			}
 
 			$cookie->save();
-			$response  = $this->prepare_item_for_response( $cookie, $request );
-			$updated[] = $this->prepare_response_for_collection( $response );
+			$reviewed[] = $id;
+			$response   = $this->prepare_item_for_response( $cookie, $request );
+			$updated[]  = $this->prepare_response_for_collection( $response );
 		}
 
+		\FazCookie\Includes\Necessary_Review::mark_reviewed( $reviewed );
 		do_action( 'faz_after_update_cookie' );
 
 		return rest_ensure_response( array(
