@@ -17,7 +17,9 @@ import { wpEval } from '../utils/wp-env';
  *     (007f9493). Before, the tags fell back to window.dataLayer and ran
  *     without the default.
  *  3. The plugin's own Ads loader, once released by consent, is not parked
- *     again by the mutation observer; and under Advanced Consent Mode a live
+ *     again by the mutation observer, on the page where Accept All is clicked
+ *     and on the next page view, where the start-up restore inserts a clone
+ *     without data-faz-category; and under Advanced Consent Mode a live
  *     own loader inserted after start (a pjax re-insert) is left running
  *     (9f5ee3e2). Before, "no category" read as "blocked".
  *
@@ -210,6 +212,17 @@ test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name,
       // Give the mutation observer time to see the restored clone.
       await page.waitForTimeout(1_500);
       expect(await liveOwnLoaders(page, 'AW-12345678'), 'the released loader is not parked again').toBeGreaterThan(0);
+      expect(await liveOwnLoaders(page, 'G-TEST1234')).toBeGreaterThan(0);
+
+      // The next page view: the consent cookie is there, so the restore runs
+      // at start-up, and its clone (no data-faz-category) is what the
+      // observer judges. Before 9f5ee3e2 "no category" read as "blocked" and
+      // the Ads loader went straight back into the backup list.
+      requests.length = 0;
+      await page.goto(`/?faz_gtag_e2e_again=${Date.now()}`, { waitUntil: 'domcontentloaded' });
+      await expect.poll(() => requests.some((u) => u.includes('/gtag/js?id=AW-12345678')), { timeout: 10_000 }).toBe(true);
+      await page.waitForTimeout(1_500);
+      expect(await liveOwnLoaders(page, 'AW-12345678'), 'on the next page the restored loader stays live').toBeGreaterThan(0);
       expect(await liveOwnLoaders(page, 'G-TEST1234')).toBeGreaterThan(0);
     } finally {
       await context.close();
