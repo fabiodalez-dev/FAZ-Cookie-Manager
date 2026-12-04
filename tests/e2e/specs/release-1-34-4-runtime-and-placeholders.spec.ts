@@ -93,6 +93,10 @@ add_action( 'wp_print_footer_scripts', $faz_e2e_1344_register, 0 );
   });
 
   test('faz_runtime_fetchpriority returning false removes the hint', async ({ page, wpBaseURL }) => {
+    // The same request without the filter carries the hint, so its absence
+    // below is the filter's doing, not a build that never printed one.
+    setMode('default');
+    expect(runtimeTag(await fazScriptTags(page, wpBaseURL))).toMatch(/\sfetchpriority="high"/i);
     setMode('off');
     const runtime = runtimeTag(await fazScriptTags(page, wpBaseURL));
     expect(runtime).not.toMatch(/fetchpriority=/i);
@@ -104,8 +108,11 @@ add_action( 'wp_print_footer_scripts', $faz_e2e_1344_register, 0 );
     test.skip(major < 6 || (major === 6 && minor < 9), `WordPress ${wpVersion} has no registered script fetchpriority (6.9+)`);
     setMode('low');
     const runtime = runtimeTag(await fazScriptTags(page, wpBaseURL));
-    expect(runtime).not.toMatch(/fetchpriority="high"/i);
-    expect(runtime).toMatch(/\sfetchpriority="low"/i);
+    expect(runtime).not.toMatch(/\sfetchpriority="high"/i);
+    // WordPress prints the registration itself: fetchpriority="low", or, when a
+    // dependent lifts it to auto, no fetchpriority and data-wp-fetchpriority="low".
+    expect(runtime).toMatch(/\s(?:data-wp-)?fetchpriority="low"/i);
+    expect(runtime, 'whatever WordPress printed is left as it is').toMatch(/\sfetchpriority="low"|\sdata-wp-fetchpriority="low"(?![^>]*\sfetchpriority=)/i);
   });
 });
 

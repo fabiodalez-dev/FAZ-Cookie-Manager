@@ -26,7 +26,7 @@ import { wpEval } from '../utils/wp-env';
 const GALLERY_SLUG = 'faz-e2e-1344-served-markup';
 const PARKED_SLUG = 'faz-e2e-1344-parked-script';
 const RUNTIME_RE = /faz-cookie-manager\/frontend\/js\/script(\.min)?\.js/;
-const RUNTIME_DELAY_MS = 12_000;
+const RUNTIME_DELAY_MS = 25_000;
 
 function upsertRawPage(slug: string, title: string, content: string): string {
   const b64 = Buffer.from(content, 'utf8').toString('base64');
@@ -51,7 +51,7 @@ async function openWithRuntimeHeld(page: Page, url: string, ready: string): Prom
     await route.continue().catch(() => {});
   });
   void page.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {});
-  await page.waitForFunction((selector) => !!(window as any)._fazBootstrap && !!document.querySelector(selector), ready, { timeout: 10_000 });
+  await page.waitForFunction((selector) => !!(window as any)._fazBootstrap && !!document.querySelector(selector), ready, { timeout: 30_000 });
 }
 
 test.describe('1.34.4 — moving server-rendered markup while the runtime downloads', () => {

@@ -8,7 +8,9 @@
  *    exceptions still stored (874bb689: the catalogue files them as
  *    necessary and the shipped exceptions used to win over every rule);
  *  - an exception the administrator wrote that is NOT a copy of a shipped
- *    entry (a broader "recaptcha") still lets the CAPTCHA load (874bb689);
+ *    entry (a broader "google.com/recaptcha/") still lets the CAPTCHA load
+ *    (874bb689). A bare word such as "recaptcha" would not do: patterns with
+ *    no dot or slash match id/class tokens only, never a src;
  *  - with Functional hidden, the CAPTCHA is held under a category the banner
  *    actually offers instead of one the visitor can never accept (0794ed21);
  *  - the help text under the switch says both of the above (14fed20f, 404567e8).
@@ -151,11 +153,14 @@ test.describe('1.34.3 — anti-spam switch: hCaptcha/Turnstile, owner exceptions
     const held = await visitorTags(page, url);
     expect(held.recaptcha, 'held by the switch alone').toContain('type="text/plain"');
 
-    // ...and a broader pattern the owner typed is not one of the shipped
-    // entries, so it is honoured and reCAPTCHA loads before consent.
-    await saveAntispam(page, nonce, false, ['recaptcha']);
+    // ...and a broader URL pattern the owner typed is not one of the shipped
+    // entries ("www.google.com/recaptcha/api"), so it is honoured and
+    // reCAPTCHA loads before consent.
+    const OWNER_PATTERN = 'google.com/recaptcha/';
+    await saveAntispam(page, nonce, false, [OWNER_PATTERN]);
     const saved = await getSettings(page, nonce);
-    expect(saved.script_blocking.whitelist_patterns).toContain('recaptcha');
+    expect(saved.script_blocking.whitelist_patterns).toContain(OWNER_PATTERN);
+    expect(SHIPPED_EXCEPTIONS).not.toContain(OWNER_PATTERN);
     const allowed = await visitorTags(page, url);
     expect(allowed.recaptcha, 'the owner exception wins').not.toContain('text/plain');
     expect(allowed.recaptcha).toContain(`src="${RECAPTCHA_SRC}"`);
