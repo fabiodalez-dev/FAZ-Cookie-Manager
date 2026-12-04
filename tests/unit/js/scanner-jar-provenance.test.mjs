@@ -44,9 +44,9 @@ ok(/jar_cookies: jarOnlyRemaining,/.test(src),
 // the reconciliation lives in the import callback. Reading them across that
 // boundary threw a ReferenceError and broke every scan import — and the checks
 // above did not notice, because they match source text rather than run it.
-ok(/done\(collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet\)/.test(src),
+ok(/done\(collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet(?:, collectedStorage)?\)/.test(src),
   'the crawl hands the jar bucket and observed-name set to its callback');
-ok(/function \(collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet\)/.test(src),
+ok(/function \(collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet(?:, collectedStorage)?\)/.test(src),
   'the import callback receives them as parameters instead of reaching out of scope');
 ok(/var jarList = jarOnlyCookies \|\| \[\];/.test(src) && /var observedNames = cookieSet \|\| \{\};/.test(src),
   'a caller that omits them degrades to an empty bucket rather than throwing');

@@ -1810,6 +1810,16 @@ class Controller {
 
 			$logger->log( 'Server-side scan result: scan_id=' . $scan_id . ', total_cookies=' . $total_cookies . ', pages=' . count( $pages ) );
 
+			// The same pre-consent report the browser scan offers, on the first
+			// pages this run reached. A failure here must not turn a saved scan
+			// into a failed one: the inventory above is already persisted.
+			try {
+				$preconsent = new Preconsent_Check( $this );
+				$preconsent->run( array_slice( $pages, 0, Preconsent_Check::MAX_PAGES ) );
+			} catch ( \Throwable $e ) {
+				$logger->log( 'Pre-consent check failed: ' . $e->getMessage() );
+			}
+
 			return $this->get_info();
 		} finally {
 			$logger->finish();
@@ -2244,6 +2254,7 @@ class Controller {
 					'duration'    => $known['duration'],
 					'description' => $known['description'],
 					'category'    => $known['category'],
+					'trigger'     => 'load',
 				);
 				continue;
 			}
@@ -2257,6 +2268,7 @@ class Controller {
 					'duration'    => ! empty( $ocd['duration'] ) ? $ocd['duration'] : 'session',
 					'description' => ! empty( $ocd['description'] ) ? $ocd['description'] : '',
 					'category'    => ! empty( $ocd['category'] ) ? $ocd['category'] : 'uncategorized',
+					'trigger'     => 'load',
 				);
 				continue;
 			}
@@ -2285,6 +2297,9 @@ class Controller {
 				'duration'    => $duration,
 				'description' => '',
 				'category'    => 'uncategorized',
+				// A Set-Cookie on the page response itself: set on load, by
+				// definition. The server pass never interacts with a page.
+				'trigger'     => 'load',
 			);
 		}
 
@@ -3942,6 +3957,133 @@ class Controller {
 	}
 
 	/**
+	 * Map any input onto a known trigger ('load' / 'interaction'), or ''.
+	 *
+	 * Mirrors Cookie::normalize_trigger(). Kept here as well so the scanner's
+	 * REST boundary does not depend on the cookie model being loaded.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function normalize_trigger( $value ) {
+		$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+		return in_array( $value, array( 'load', 'interaction' ), true ) ? $value : '';
+	}
+
+	/**
+	 * Map any input onto 'cookie', 'local' or 'session'. Mirrors
+	 * Cookie::normalize_storage_kind().
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function normalize_storage_kind( $value ) {
+		$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+		if ( 'localstorage' === $value ) {
+			$value = 'local';
+		} elseif ( 'sessionstorage' === $value ) {
+			$value = 'session';
+		}
+		return in_array( $value, array( 'cookie', 'local', 'session' ), true ) ? $value : 'cookie';
+	}
+
+	/**
+	 * Most Web Storage keys one browser import may carry.
+	 */
+	const MAX_STORAGE_OBSERVATIONS = 500;
+
+	/**
+	 * Turn the browser engine's `storage` list into import rows.
+	 *
+	 * The client is not trusted about shape or volume: only local/session
+	 * kinds survive, names are cut to the catalogue column (190), keys this
+	 * plugin or wp-admin keep are dropped again (the engine filters them, a
+	 * stale cached admin bundle might not), and the list is bounded. Durations
+	 * are set here rather than taken from the client: a localStorage key has no
+	 * expiry, a sessionStorage key ends with the tab.
+	 *
+	 * @param mixed $raw Decoded `storage` field of the import body.
+	 * @return array[] Rows in save_scan_result()'s shape, with `storage`.
+	 */
+	public static function sanitize_storage_observations( $raw ) {
+		$rows = array();
+		if ( ! is_array( $raw ) ) {
+			return $rows;
+		}
+		$seen = array();
+		foreach ( $raw as $item ) {
+			if ( count( $rows ) >= self::MAX_STORAGE_OBSERVATIONS ) {
+				break;
+			}
+			if ( ! is_array( $item ) || empty( $item['name'] ) || ! is_scalar( $item['name'] ) ) {
+				continue;
+			}
+			$kind = self::normalize_storage_kind( isset( $item['kind'] ) ? $item['kind'] : '' );
+			if ( 'cookie' === $kind ) {
+				continue;
+			}
+			$name = substr( sanitize_text_field( (string) $item['name'] ), 0, 190 );
+			if ( '' === $name || preg_match( '/^(?:faz[_-]|fazcookie|WP_DATA_USER_|wp-autosave-|wp-saving-post|wp-preferences|wp-notes-)/i', $name ) ) {
+				continue;
+			}
+			if ( isset( $seen[ $kind . ':' . $name ] ) ) {
+				continue;
+			}
+			$seen[ $kind . ':' . $name ] = true;
+			$rows[] = array(
+				'name'        => $name,
+				'domain'      => isset( $item['domain'] ) && is_scalar( $item['domain'] ) ? sanitize_text_field( (string) $item['domain'] ) : '',
+				'duration'    => 'local' === $kind ? 'persistent' : 'session',
+				'description' => '',
+				'category'    => 'uncategorized',
+				'source'      => 'browser-storage',
+				'storage'     => $kind,
+				'trigger'     => isset( $item['trigger'] ) ? self::normalize_trigger( $item['trigger'] ) : '',
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Bring an existing row's scan trigger up to date, and nothing else.
+	 *
+	 * Existing rows are otherwise never touched by a scan (curated category,
+	 * text and attributes win). The trigger is the exception because it is a
+	 * fact about the latest observation: a row first seen only after an
+	 * interaction that a later scan sees on page load is a load-time item, and
+	 * a row that predates the field gets one. It never moves the other way,
+	 * and only when the observation is of the same kind (a localStorage key
+	 * named like a cookie says nothing about the cookie). Not a review: the
+	 * review stamp is left as it is.
+	 *
+	 * @param object|mixed $row         Existing DB row, or true for a row this batch created.
+	 * @param array        $cookie_data Observation.
+	 * @return void
+	 */
+	private function refresh_scan_trigger( $row, $cookie_data ) {
+		if ( ! is_object( $row ) || ! isset( $row->cookie_id ) ) {
+			return;
+		}
+		$trigger = isset( $cookie_data['trigger'] ) ? self::normalize_trigger( $cookie_data['trigger'] ) : '';
+		if ( '' === $trigger ) {
+			return;
+		}
+		$existing = new Cookie( $row );
+		$kind     = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
+		if ( $existing->get_storage() !== $kind ) {
+			return;
+		}
+		$current = $existing->get_trigger();
+		if ( $current === $trigger || ( 'load' === $current && 'interaction' === $trigger ) ) {
+			return;
+		}
+		$existing->set_trigger( $trigger );
+		if ( false === Cookie_Controller::get_instance()->update_item( $existing ) ) {
+			throw new \RuntimeException( 'FAZ: failed to record the scan trigger of "' . (string) $row->name . '".' );
+		}
+	}
+
+	/**
 	 * Save discovered cookies to the database using the Cookie model.
 	 *
 	 * @param array $cookies Cookie data arrays; discovered=false marks an explicit declaration.
@@ -4013,6 +4155,7 @@ class Controller {
 							throw new \RuntimeException( 'FAZ: failed to persist declared cookie "' . $name . '".' );
 						}
 					}
+					$this->refresh_scan_trigger( $existing_names[ $name ], $cookie_data );
 					$logger->log( '  SKIPPED: already exists in DB' );
 					continue; // Don't overwrite existing cookies.
 				}
@@ -4085,6 +4228,14 @@ class Controller {
 				$cookie->set_category( $category_id );
 				$cookie->set_type( 1 );
 				$cookie->set_discovered( ! isset( $cookie_data['discovered'] ) || false !== $cookie_data['discovered'] );
+				// Where the browser keeps it and when the scan saw it. Only the
+				// browser pass knows either; a row without them is a cookie
+				// whose moment is unknown.
+				$storage_kind  = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
+				$trigger_value = isset( $cookie_data['trigger'] ) ? self::normalize_trigger( $cookie_data['trigger'] ) : '';
+				if ( 'cookie' !== $storage_kind || '' !== $trigger_value ) {
+					$cookie->set_scan_provenance( $storage_kind, $trigger_value );
+				}
 
 				$result = Cookie_Controller::get_instance()->create_item( $cookie );
 				if ( false === $result ) {

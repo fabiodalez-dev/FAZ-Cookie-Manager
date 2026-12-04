@@ -673,6 +673,20 @@ class Shortcodes {
 			$table_body .= '<div>' . wp_kses( $description, faz_allowed_html() ) . '</div>';
 			$table_body .= '</li>';
 
+			// A localStorage / sessionStorage key the scan found is declared in
+			// the same list; say what it is rather than letting it read as a
+			// cookie. Cookies (every row that predates the field) add nothing.
+			$storage_value = $this->render_storage_label( $cookie );
+			if ( '' !== $storage_value ) {
+				$switched      = $this->switch_to_banner_locale();
+				$storage_label = esc_html__( 'Type', 'faz-cookie-manager' );
+				$this->restore_banner_locale( $switched );
+				$table_body .= '<li class="faz-audit-storage">';
+				$table_body .= '<div>' . $storage_label . '</div>';
+				$table_body .= '<div>' . $storage_value . '</div>';
+				$table_body .= '</li>';
+			}
+
 			// Third-country (Schrems II) transfer disclosure — appended AFTER the
 			// is_wp_internal_cookie() guard above so a flagged admin-only cookie can
 			// never surface. Renders only when transfer.enabled is set.
@@ -977,6 +991,27 @@ class Shortcodes {
 	}
 
 	/**
+	 * "Local storage" / "Session storage" in the banner language for a Web
+	 * Storage row the scan declared; '' for a cookie (every row that predates
+	 * the field). Already escaped.
+	 *
+	 * @param array $cookie Prepared cookie data (Cookie::get_prepared_data()).
+	 * @return string
+	 */
+	private function render_storage_label( $cookie ) {
+		$kind = isset( $cookie['storage'] ) ? (string) $cookie['storage'] : 'cookie';
+		if ( 'local' !== $kind && 'session' !== $kind ) {
+			return '';
+		}
+		$switched = $this->switch_to_banner_locale();
+		$label    = 'local' === $kind
+			? esc_html__( 'Local storage', 'faz-cookie-manager' )
+			: esc_html__( 'Session storage', 'faz-cookie-manager' );
+		$this->restore_banner_locale( $switched );
+		return $label;
+	}
+
+	/**
 	 * Create audit-table for each category.
 	 *
 	 * @param object $category Category object.
@@ -1019,8 +1054,9 @@ class Shortcodes {
 			}
 
 			$table_body .= '<tr>';
-			$table_body .= '<td>' . esc_html( $cookie['name'] ) . '</td>';
-			$table_body .= '<td>' . esc_html( $duration ) . '</td>';
+			$storage_value = $this->render_storage_label( $cookie );
+			$table_body   .= '<td>' . esc_html( $cookie['name'] ) . ( '' !== $storage_value ? ' <small class="faz-audit-storage">' . $storage_value . '</small>' : '' ) . '</td>';
+			$table_body   .= '<td>' . esc_html( $duration ) . '</td>';
 			$table_body .= '<td>' . $desc_cell . '</td>';
 			$table_body .= '</tr>';
 		}
