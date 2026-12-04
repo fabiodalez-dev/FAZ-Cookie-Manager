@@ -160,7 +160,11 @@ test.describe('brand logo alt text from the Media Library (#404)', () => {
     await loginAsAdmin(page);
     wpEval(`update_option( 'faz_e2e_purge_count', 0, false );`);
     await editAltOnAttachmentScreen(page, otherId, `${OTHER_ALT} ${Date.now()}`);
-    expect(purgeCount()).toBe(0);
+    expect(purgeCount(), 'editing an image no banner shows leaves the page cache alone').toBe(0);
+    // Control in the same session: the purge does happen for the logo, so the
+    // zero above is the image being told apart, not a purge that never runs.
+    await editAltOnAttachmentScreen(page, logoId, `${LOGO_ALT} (control ${Date.now()})`);
+    expect(purgeCount(), 'editing the logo image does purge').toBeGreaterThanOrEqual(1);
   });
 
   test('the logo of a disabled, non-default banner does not count as shown', async ({ page, loginAsAdmin }) => {

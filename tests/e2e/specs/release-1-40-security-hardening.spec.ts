@@ -68,7 +68,7 @@ test.describe('post markup cannot take over the consent runtime', () => {
       const accept = page.locator('.faz-consent-container [data-faz-tag="accept-button"]').first();
       await expect(accept, 'the real banner is shown').toBeVisible({ timeout: 15_000 });
       await expect(page.locator('.faz-consent-container .faz-e2e-forged'), 'the forged markup is not the banner').toHaveCount(0);
-      await expect(page.getByText('Forged banner')).toBeHidden();
+      await expect(page.getByText('Forged banner', { exact: true }), 'the forged text is never shown').toBeHidden();
       await accept.click();
       await expect.poll(() => consentCookie(page), { message: 'Accept records the visitor\'s choice' }).toContain('consent:yes');
     } finally {

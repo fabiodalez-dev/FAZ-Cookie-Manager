@@ -75,9 +75,16 @@ test.describe('WP Maps: the provider of a map is read from its own container', (
     pages.nested = createPage('FAZ E2E WP Maps nested Google map',
       container('leaflet', container('google', canvas(12)) + '<span title="&lt;/div&gt;">Filters</span>' + canvas(13)));
     pages.noscript = createPage('FAZ E2E WP Maps noscript close',
-      container('leaflet', '<noscript><p></div></p></noscript>' + canvas(14)));
+      // The <noscript> sits directly in the container, ahead of the map parent: a
+      // `</div>` counted there would close the container itself, not the parent.
+      '<div class="wpgmp_map_container wpgmp-map-provider-leaflet" data-plugin-version="5.0.3">'
+        + '<noscript><p></div></p></noscript>'
+        + `<div class="wpgmp_map_parent">${canvas(14)}</div></div>`);
     pages.tooltip = createPage('FAZ E2E WP Maps class in an attribute',
-      `<div id="faz-e2e-tooltip" style="height:40px" data-tip='<div class="wpgmp_map">x</div>'>Tooltip text</div>` + container('google', canvas(15)));
+      // The angle brackets are entity-encoded as a theme writes them: a raw '>' inside an
+      // attribute is split by WordPress's own content filters (wptexturize) before FAZ
+      // sees the page, which leaves the attribute unterminated in the served HTML.
+      `<div id="faz-e2e-tooltip" style="height:40px" data-tip='&lt;div class="wpgmp_map"&gt;x&lt;/div&gt;'>Tooltip text</div>` + container('google', canvas(15)));
   });
 
   test.afterAll(() => {
