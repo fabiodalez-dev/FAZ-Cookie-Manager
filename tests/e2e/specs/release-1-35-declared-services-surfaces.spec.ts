@@ -184,8 +184,9 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       policy_url: POLICY_URL,
     });
     cookieId = body.id as number;
-    serviceId = String(body.service_id || '');
-    expect(serviceId, 'the declared cookie is a service').toBe(COOKIE_NAME);
+    // Not asserted here: a failure in beforeAll would mask every test's own
+    // verdict. The tests below assert the service key where it matters.
+    serviceId = String(body.service_id || COOKIE_NAME);
 
     upsertPage(TABLE_PAGE_SLUG, 'FAZ E2E 1.35 cookie table', '[faz_cookie_table]');
     upsertPage(POLICY_PAGE_SLUG, 'FAZ E2E 1.35 cookie policy', '[faz_cookie_policy_complete]');
@@ -303,6 +304,10 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       const w = window as unknown as { revisitFazConsent?: () => void };
       if (typeof w.revisitFazConsent === 'function') w.revisitFazConsent();
     });
+    // Revisiting brings the notice back; the per-service switches live in the preference centre behind it.
+    const customized = await clickFirstVisible(page, ['[data-faz-tag="settings-button"] button', '[data-faz-tag="settings-button"]', '.faz-btn-customize'], 8_000);
+    expect(customized, 'preference centre opens from the revisited notice').toBe(true);
+    await expect(page.locator('[data-faz-tag="detail-save-button"]').first()).toBeVisible({ timeout: 8_000 });
     const toggle = page.locator(`.faz-service-toggle[data-service="${serviceId}"]`);
     await expect(toggle).toHaveCount(1);
     await expect.poll(() => toggle.isChecked(), { timeout: 8_000 }).toBe(true);

@@ -173,25 +173,37 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
     expect(match, 'config file referenced by the page').toBeTruthy();
     const file = (match as RegExpMatchArray)[1];
 
-    const truncated = lastLine(wpEval(`
-      $f = ${assetsDirExpr()} . '${file}';
-      file_put_contents( $f, '' );
-      clearstatcache( true, $f );
-      echo (int) filesize( $f );
-    `));
-    expect(truncated, 'the copy on disk is now empty').toBe('0');
+    const original = lastLine(wpEval(`echo base64_encode( (string) file_get_contents( ${assetsDirExpr()} . '${file}' ) );`));
+    expect(original.length, 'the file had content before the test').toBeGreaterThan(0);
+    try {
+      const truncated = lastLine(wpEval(`
+        $f = ${assetsDirExpr()} . '${file}';
+        file_put_contents( $f, '' );
+        clearstatcache( true, $f );
+        echo (int) filesize( $f );
+      `));
+      expect(truncated, 'the copy on disk is now empty').toBe('0');
 
-    await request.get(`${wpBaseURL}/`);
+      await request.get(`${wpBaseURL}/`);
 
-    const size = Number(lastLine(wpEval(`
-      $f = ${assetsDirExpr()} . '${file}';
-      clearstatcache( true, $f );
-      echo (int) filesize( $f );
-    `)).replace(/\D/g, '') || '0');
-    expect(size, 'the next page view rewrote the file').toBeGreaterThan(0);
+      const size = Number(lastLine(wpEval(`
+        $f = ${assetsDirExpr()} . '${file}';
+        clearstatcache( true, $f );
+        echo (int) filesize( $f );
+      `)).replace(/\D/g, '') || '0');
+      expect(size, 'the next page view rewrote the file').toBeGreaterThan(0);
 
-    const served = await (await request.get(`${wpBaseURL}/wp-content/uploads/faz-cookie-manager/assets/${file}?e2e=${Date.now()}`)).text();
-    expect(served.startsWith('window._fazStaticConfig='), 'and it holds the configuration again').toBe(true);
+      const served = await (await request.get(`${wpBaseURL}/wp-content/uploads/faz-cookie-manager/assets/${file}?e2e=${Date.now()}`)).text();
+      expect(served.startsWith('window._fazStaticConfig='), 'and it holds the configuration again').toBe(true);
+    } finally {
+      // Never leave an empty file behind, whatever the code under test did.
+      wpEval(`
+        $f = ${assetsDirExpr()} . '${file}';
+        clearstatcache( true, $f );
+        if ( 0 === (int) @filesize( $f ) ) { file_put_contents( $f, base64_decode( '${original}' ) ); }
+        echo 'ok';
+      `);
+    }
   });
 
   test('System Status shows the runtime bundle version and that it matches the plugin', async ({ page, wpBaseURL, loginAsAdmin }) => {
