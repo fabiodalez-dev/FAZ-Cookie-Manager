@@ -114,6 +114,12 @@ final class Faz_E2E_PR418_Lab {
 		echo '<img src="https://images.faz418-unknown.example/photo-' . esc_attr( $token ) . '.jpg" width="600" height="400" alt="">' . "\n";
 		// A third-party frame on an unknown host: listed, not called a tracker.
 		echo '<iframe src="https://embed.faz418-unknown.example/frame-' . esc_attr( $token ) . '" title="faz418" width="10" height="10"></iframe>' . "\n";
+		// ?faz418_many=1 adds 55 more third-party scripts, past the report's 50-entry bound.
+		if ( isset( $_GET['faz418_many'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			for ( $i = 0; $i < 55; $i++ ) {
+				echo '<script src="https://cdn' . (int) $i . '.faz418-many.example/s.js" async></script>' . "\n";
+			}
+		}
 		// A first-party script: never listed.
 		echo '<script src="' . esc_url( home_url( '/faz418-first-party-' . $token . '.js' ) ) . '"></script>' . "\n";
 		// An inline Pinterest Tag bootstrap. Whether it stays executable depends on the

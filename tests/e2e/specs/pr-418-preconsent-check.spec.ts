@@ -332,6 +332,17 @@ test.describe('PR #418 — pre-consent check', () => {
     expect(tooMany.status, 'the REST schema refuses more than 50 URLs').toBe(400);
   });
 
+  test('each list in the stored report is cut at 50 entries and the report says it was cut', async ({ page, loginAsAdmin }) => {
+    const nonce = await openCookiesPage(page, loginAsAdmin);
+    const report = await runCheck(page, nonce, [`${pcUrl}${pcUrl.includes('?') ? '&' : '?'}faz418_many=1`]);
+    expect(report.resources, 'at most 50 resources are kept').toHaveLength(50);
+    expect(report.truncated, 'the report states it was truncated').toBe(true);
+    expect(report.resources.filter((r) => r.host.endsWith('.faz418-many.example')).length).toBeGreaterThan(40);
+
+    const plain = await runCheck(page, nonce, [pcUrl]);
+    expect(plain.truncated, 'a page under the bound is not marked truncated').toBe(false);
+  });
+
   test('the Cookies page draws the stored report: cookies with the site\'s category names, trackers, other resources and the limits', async ({ page, loginAsAdmin }) => {
     let nonce = await openCookiesPage(page, loginAsAdmin);
     await seedCatalogue(page, nonce);
