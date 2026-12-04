@@ -67,7 +67,10 @@ const gtmRequested = (requests: string[], id: string) => requests.some((u) => u.
 const pixelRequested = (requests: string[]) => requests.some((u) => u.includes('connect.facebook.net'));
 
 test.describe.serial('1.38.0 GTM snippet bundled with a Meta Pixel (#385 review)', () => {
-  let gcm = '';
+  // null = not snapshotted yet. An empty string is a real snapshot: the
+  // global setup deletes faz_gcm_settings, and an absent option must be
+  // restored as absent, not left with the opt-in switched on.
+  let gcm: string | null = null;
 
   test.beforeAll(() => {
     test.skip(!WP_PATH, 'WP_PATH is required to print the theme snippets');
@@ -91,7 +94,7 @@ add_action( 'wp_head', function () {
 
   test.afterAll(() => {
     if (WP_PATH) fs.rmSync(MU_PLUGIN, { force: true });
-    if (gcm) restoreOption('faz_gcm_settings', gcm);
+    if (gcm !== null) restoreOption('faz_gcm_settings', gcm);
   });
 
   test('before consent: the GTM-only snippet loads, the bundle with the Pixel waits', async ({ browser }) => {
@@ -117,7 +120,12 @@ add_action( 'wp_head', function () {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       const accept = page.locator('[data-faz-tag="notice"] [data-faz-tag="accept-button"]').first();
       await expect(accept).toBeVisible({ timeout: 20_000 });
-      expect(pixelRequested(requests)).toBe(false);
+      // What runs after Accept must be what consent released, not what had
+      // already run: the bundle has done nothing yet, the Pixel is undefined.
+      await page.waitForTimeout(1500);
+      expect(pixelRequested(requests), 'no Pixel request before the click').toBe(false);
+      expect(gtmRequested(requests, BUNDLE_ID), 'the bundled container waited for the click').toBe(false);
+      expect(await page.evaluate(() => typeof (window as any).fbq), 'the Pixel code waited for the click').toBe('undefined');
       await accept.click();
       await expect.poll(() => pixelRequested(requests), { timeout: 15_000, message: 'the Pixel loads once consent is given' }).toBe(true);
       await expect.poll(() => gtmRequested(requests, BUNDLE_ID), { timeout: 15_000 }).toBe(true);
