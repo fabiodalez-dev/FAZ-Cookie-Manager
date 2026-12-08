@@ -48,6 +48,14 @@ test.describe.serial('1.38.0 qTranslate language', () => {
     test.skip(!WP_PATH, 'WP_PATH is required to install the qTranslate stand-in');
     testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
+    // Before the reset: saving a banner drops the copy of languages not selected.
+    contentsSnapshot = wpEval(`
+      global $wpdb;
+      $t   = $wpdb->prefix . 'faz_banners';
+      $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
+      if ( ! $row ) { WP_CLI::error( 'Default banner not read: ' . $wpdb->last_error ); }
+      echo "\\n" . base64_encode( wp_json_encode( $row ) );
+    `).trim().split('\n').pop() as string;
     resetDefaultBannerState();
     adminPage = await browser.newPage();
     await loginAsAdmin(adminPage);
@@ -57,14 +65,7 @@ test.describe.serial('1.38.0 qTranslate language', () => {
     languages = await setSelectedLanguages(adminPage, ['en', 'it'], 'en');
 
     // The bundled Italian copy is what is measured: drop the stored Italian
-    // slot of the default banner for the run, keep the row to put it back.
-    contentsSnapshot = wpEval(`
-      global $wpdb;
-      $t   = $wpdb->prefix . 'faz_banners';
-      $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
-      if ( ! $row ) { WP_CLI::error( 'Default banner not read: ' . $wpdb->last_error ); }
-      echo "\\n" . base64_encode( wp_json_encode( $row ) );
-    `).trim().split('\n').pop() as string;
+    // slot of the default banner for the run.
     wpEval(`
       global $wpdb;
       $t   = $wpdb->prefix . 'faz_banners';
