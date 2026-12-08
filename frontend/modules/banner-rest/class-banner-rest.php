@@ -578,7 +578,8 @@ class Banner_Rest {
 			if ( ! is_object( $item ) ) {
 				continue;
 			}
-			$name = isset( $item->name ) ? sanitize_text_field( (string) $item->name ) : '';
+			$name = isset( $item->name ) ? (string) $item->name : '';
+			$name = isset( $item->storage ) && 'cookie' !== $item->storage ? faz_sanitize_storage_key( $name ) : sanitize_text_field( $name );
 			if ( \FazCookie\Frontend\Frontend::is_declaration_suppressed( $name ) ) {
 				continue;
 			}

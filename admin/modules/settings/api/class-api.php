@@ -18,6 +18,7 @@ use FazCookie\Admin\Modules\Settings\Includes\Controller;
 use FazCookie\Admin\Modules\Settings\Includes\Onboarding;
 use FazCookie\Admin\Modules\Gcm\Includes\Gcm_Settings;
 use FazCookie\Admin\Modules\Cookies\Api\Cookies_API;
+use FazCookie\Admin\Modules\Cookies\Includes\Cookie;
 use FazCookie\Includes\Notice;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -1116,7 +1117,7 @@ class Api extends Rest_Controller {
 				$cookie_meta = array_key_exists( 'meta', $cookie ) ? Cookies_API::sanitize_meta_for_current_user( $cookie['meta'] ) : null;
 				$result      = $wpdb->insert( $table, array( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 					'cookie_id'   => absint( $cookie['cookie_id'] ?? 0 ),
-					'name'        => sanitize_text_field( $cookie['name'] ?? '' ),
+					'name'        => 'cookie' === Cookie::storage_kind_of_row( $cookie ) ? sanitize_text_field( $cookie['name'] ?? '' ) : faz_sanitize_storage_key( $cookie['name'] ?? '' ),
 					'slug'        => sanitize_text_field( $cookie['slug'] ?? '' ),
 					'description' => $this->encode_json_column( $this->sanitize_import_text( $text_column( $cookie['description'] ?? null ) ), '' ),
 					'duration'    => sanitize_text_field( $text_column( $cookie['duration'] ?? '' ) ),

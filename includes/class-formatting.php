@@ -28,6 +28,26 @@ if ( ! function_exists( 'faz_sanitize_text' ) ) {
 	}
 }
 
+if ( ! function_exists( 'faz_sanitize_storage_key' ) ) {
+
+	/**
+	 * Clean a localStorage / sessionStorage key as sanitize_text_field() does,
+	 * but keep its percent signs.
+	 *
+	 * Core takes every percent-encoded character out, and a key that has one
+	 * ("_foo%41") would be declared under the name of another ("_foo"). An
+	 * underscore after each percent sign keeps core from seeing an encoded
+	 * character; it is taken out again afterwards.
+	 *
+	 * @param mixed $key Key as the browser reports it.
+	 * @return string
+	 */
+	function faz_sanitize_storage_key( $key ) {
+		$key = is_scalar( $key ) ? (string) $key : '';
+		return str_replace( '%_', '%', sanitize_text_field( str_replace( '%', '%_', $key ) ) );
+	}
+}
+
 if ( ! function_exists( 'faz_sanitize_bool' ) ) {
 
 	/**

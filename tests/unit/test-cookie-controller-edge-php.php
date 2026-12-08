@@ -141,6 +141,7 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 		$v = is_scalar( $v ) ? (string) $v : '';
 		$v = strip_tags( $v );
 		$v = preg_replace( '/[\r\n\t]+/', ' ', $v );
+		$v = preg_replace( '/%[a-f0-9]{2}/i', '', $v ); // As core does.
 		return trim( preg_replace( '/\s+/', ' ', $v ) );
 	}
 }
@@ -353,6 +354,7 @@ class Faz_Edge_WPDB {
 // ---------------------------------------------------------------------------
 $root = dirname( __DIR__, 2 );
 require_once $root . '/includes/class-cache.php';
+require_once $root . '/includes/class-formatting.php';
 require_once $root . '/includes/class-store.php';
 require_once $root . '/includes/class-base-controller.php';
 require_once $root . '/admin/modules/cookies/includes/class-cookie.php';
@@ -600,6 +602,22 @@ $rows = $prep->invoke(
 );
 assert_eq( array_column( $rows, 'provider', 'cookieID' ), array( 'wide_one' => '', 'js_one' => '', 'widget_one' => 'widget.booking.example' ), 'prepare_frontend_cookies: too-broad patterns reach the client as no provider' );
 assert_eq( $prov->getValue( $instance ), array( 'widget.booking.example' => array( 'functional' ) ), 'prepare_frontend_cookies: only the distinctive pattern enters the category map' );
+
+// 9c. A Web Storage key keeps its percent signs wherever a row is read. Without
+//     them "_foo%41" reads as "_foo", the name of another key or cookie.
+$storage_rows = $prep->invoke(
+	$instance,
+	array(
+		array( 'name' => '_foo%41', 'storage' => 'local', 'url_pattern' => '', 'domain' => '' ),
+		array( 'name' => '_bar%41', 'storage' => 'cookie', 'url_pattern' => '', 'domain' => '' ),
+	),
+	'functional'
+);
+assert_eq( array_column( $storage_rows, 'cookieID' ), array( '_foo%41', '_bar' ), 'prepare_frontend_cookies: a storage key is sent as the browser spells it, a cookie name is cleaned as before' );
+$read_row = static function ( $name, $meta ) {
+	return Cookie_Controller::get_instance()->prepare_item( (object) array( 'cookie_id' => 1, 'name' => $name, 'meta' => $meta ) )->name;
+};
+assert_eq( array( $read_row( '_foo%41', '{"storage":"local"}' ), $read_row( '_foo%41', '' ) ), array( '_foo%41', '_foo' ), 'prepare_item: the same rule on a row read from the database' );
 
 // =========================================================================
 // 10. #365 review: get_declared_service_map() — the ONE answer to "which

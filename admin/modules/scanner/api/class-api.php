@@ -994,9 +994,9 @@ class Api extends Rest_Controller {
 		}
 
 		// localStorage / sessionStorage keys the scanned pages wrote. Appended
-		// AFTER the cookies: save_scan_result() keeps the first row per name, so
-		// a cookie and a storage key that share a name stay one cookie row
-		// rather than the cookie being relabelled as storage.
+		// AFTER the cookies: for a name save_scan_result() has already seen as a
+		// cookie it adds no storage row, so the two stay one cookie row rather
+		// than the cookie being relabelled as storage.
 		$cookies = array_merge(
 			$cookies,
 			Controller::sanitize_storage_observations( isset( $body['storage'] ) ? $body['storage'] : array() )

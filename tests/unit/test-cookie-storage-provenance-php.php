@@ -80,6 +80,7 @@ function sanitize_text_field( $v ) {
 	$v = is_scalar( $v ) ? (string) $v : '';
 	$v = wp_strip_all_tags( $v );
 	$v = preg_replace( '/[\r\n\t]+/', ' ', $v );
+	$v = preg_replace( '/%[a-f0-9]{2}/i', '', $v ); // As core does.
 	return trim( preg_replace( '/\s+/', ' ', $v ) );
 }
 // Array-hostile like WP core: an array cast to string is ''.
@@ -146,6 +147,7 @@ function wp_cache_delete( $key, $group = '' ) { unset( $GLOBALS['_cache'][ $grou
 // Load real plugin classes.
 // ---------------------------------------------------------------------------
 $root = dirname( __DIR__, 2 );
+require_once $root . '/includes/class-formatting.php';
 require_once $root . '/includes/class-store.php';
 require_once $root . '/admin/modules/cookies/includes/class-cookie.php';
 require_once $root . '/frontend/modules/shortcodes/class-shortcodes.php';
@@ -228,6 +230,19 @@ if ( $has ) {
 	assert_eq( array( $row->get_storage(), $row->get_trigger(), $row->get_last_reviewed() ), array( 'session', 'load', '2026-12-02 09:30:00' ), 'the scanner\'s provenance write leaves the review stamp alone' );
 	$row->set_scan_provenance( 'cookie', '' );
 	assert_eq( array( $row->get_storage(), $row->get_trigger() ), array( 'cookie', 'load' ), 'an empty trigger never erases a recorded one' );
+
+	// 2b. A storage key is named as the browser spells it.
+	$encoded = make_cookie( '_foo%41', '', array( 'storage' => 'local' ) );
+	assert_eq( $encoded->get_name(), '_foo%41', 'a storage key is read back with its percent signs' );
+	$encoded->set_name( '<i>_foo%41</i>' );
+	assert_eq( $encoded->get_name(), '_foo%41', 'and saving the row from the dialog keeps them; tags still go' );
+	$plain = make_cookie( '_foo%41', '', array() );
+	$plain->set_name( '_bar%41' );
+	assert_eq( $plain->get_name(), '_bar', 'a cookie name is cleaned as before' );
+	assert_eq( Cookie::storage_kind_of_row( (object) array( 'meta' => '{"storage":"session"}' ) ), 'session', 'a row says its kind from JSON meta' );
+	assert_eq( Cookie::storage_kind_of_row( array( 'meta' => array( 'storage' => 'local' ) ) ), 'local', 'or from decoded meta' );
+	assert_eq( Cookie::storage_kind_of_row( array( 'storage' => 'local' ) ), 'local', 'or from prepared data' );
+	assert_eq( Cookie::storage_kind_of_row( (object) array( 'meta' => null ) ), 'cookie', 'and a row without any is a cookie' );
 
 	// 3. Prepared data.
 	$prepared = $local->get_prepared_data();

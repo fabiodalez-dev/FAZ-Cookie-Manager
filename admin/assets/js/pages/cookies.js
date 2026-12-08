@@ -2352,26 +2352,34 @@
 				// Step 3: Build update queue (serialized to avoid 503 rate limiting).
 				var updateQueue = [];
 				var categorized = 0;
+				var handled = {};
 
 				results.forEach(function (info) {
 					if (!info.found || info.category === 'uncategorized') return;
 					var targetCatId = catMap[info.category];
 					if (!targetCatId) return;
 
-					var cookie = targetCookies.find(function (c) { return c.name === info.name; });
-					if (!cookie) return;
+					// The answer has one entry per row asked about, and a name can
+					// have several rows (both Web Storage areas, two domains).
+					var nameKey = 'n:' + info.name;
+					if (handled[nameKey]) return;
+					handled[nameKey] = true;
 
-					categorized++;
-					var updateData = { category: parseInt(targetCatId, 10) };
-					if (info.description) {
-						var descLang = getCategoryEditorLang();
-						var descObj = (cookie.description && typeof cookie.description === 'object' && !Array.isArray(cookie.description))
-							? Object.assign({}, cookie.description)
-							: {};
-						descObj[descLang] = info.description;
-						updateData.description = descObj;
-					}
-					updateQueue.push({ id: cookie.id || cookie.cookie_id, data: updateData, name: cookie.name });
+					targetCookies.forEach(function (cookie) {
+						if (cookie.name !== info.name) return;
+
+						categorized++;
+						var updateData = { category: parseInt(targetCatId, 10) };
+						if (info.description) {
+							var descLang = getCategoryEditorLang();
+							var descObj = (cookie.description && typeof cookie.description === 'object' && !Array.isArray(cookie.description))
+								? Object.assign({}, cookie.description)
+								: {};
+							descObj[descLang] = info.description;
+							updateData.description = descObj;
+						}
+						updateQueue.push({ id: cookie.id || cookie.cookie_id, data: updateData, name: cookie.name });
+					});
 				});
 
 				if (!updateQueue.length) {
