@@ -1069,7 +1069,7 @@ if ( ! $faz_update_mode ) {
 	// scaffold (and the pt-BR LGPD one) still printed the fallback figure as
 	// the consent-record period, so moving the purge window left the published
 	// period wrong. Distinct values (37 vs 12) make the two sources visible.
-	$faz_retention_render = function ( $jurisdiction, $lang, $consent_months, $declared_months = 12 ) {
+	$faz_retention_render = function ( $jurisdiction, $lang, $consent_months, $declared_months = 12, $rows = null ) {
 		$GLOBALS['faz_test_state']['options']       = array(
 			'faz_cookie_policy_data' => array_merge( faz_fx_company(), array(
 				'jurisdiction'     => $jurisdiction,
@@ -1086,7 +1086,7 @@ if ( ! $faz_update_mode ) {
 		$GLOBALS['faz_test_state']['locale_stack']  = array();
 		$GLOBALS['faz_test_state']['translate']     = false;
 		$GLOBALS['faz_test_state']['is_admin_user'] = true;
-		$GLOBALS['wpdb']->rows           = faz_fx_cookie_rows();
+		$GLOBALS['wpdb']->rows           = null === $rows ? faz_fx_cookie_rows() : $rows;
 		$GLOBALS['wpdb']->tables_present = true;
 		faz_reset_renderer_statics();
 		return Renderer::render( array( 'lang' => $lang ) );
@@ -1107,11 +1107,22 @@ if ( ! $faz_update_mode ) {
 	// <article lang> around the fallback text: the table holds the texts and
 	// durations the administrator has in that language. Only a jurisdiction that
 	// bundles a subset of languages (turkey-kvkk, below) switches as a whole.
+	$faz_sk_rows                            = faz_fx_cookie_rows();
+	$faz_sk_rows[0]['cookie_duration']      = '{"en":"2 years","sk":"dva roky SK"}';
+	$faz_sk_rows[0]['cookie_description']   = '{"en":"Google Analytics visitor id.","sk":"Identifikátor návštevníka SK."}';
+	$faz_sk_rows[0]['category_name']        = '{"en":"Analytics","sk":"Analytické SK"}';
 	foreach ( array( 'gdpr-strict', 'ccpa-california', 'lgpd-brazil' ) as $faz_j ) {
+		$faz_html = $faz_retention_render( $faz_j, 'sk', 37, 12, $faz_sk_rows );
 		assert_true(
-			false !== strpos( $faz_retention_render( $faz_j, 'sk', 37 ), 'lang="sk"' ),
+			false !== strpos( $faz_html, 'lang="sk"' ),
 			"{$faz_j}/sk: the document keeps the requested language when no template is bundled for it"
 		);
+		foreach ( array( 'dva roky SK', 'Identifikátor návštevníka SK.', 'Analytické SK' ) as $faz_text ) {
+			assert_true(
+				false !== strpos( $faz_html, $faz_text ),
+				"{$faz_j}/sk: the cookie table shows the Slovak text \"{$faz_text}\""
+			);
+		}
 	}
 	$faz_html = $faz_retention_render( 'lgpd-brazil', 'pt-BR', 37 );
 	assert_true(

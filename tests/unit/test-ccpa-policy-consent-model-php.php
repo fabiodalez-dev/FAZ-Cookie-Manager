@@ -586,9 +586,10 @@ namespace {
 	ccpa_ok( false !== strpos( $plain, 'the opt-out control in the cookie notice ("Do Not Sell or Share My Personal Information", where shown)' ), 'en / opt-out: the statement names the opt-out control, and the Do Not Sell label only where the banner shows it' );
 	// The quoted label has to be the one the Turkish banner shows, or the
 	// policy sends the visitor to a control that does not exist under that name.
-	$tr_banner = (string) file_get_contents( $faz_root . '/admin/modules/banners/includes/contents/tr.json' );
+	$tr_banner = json_decode( (string) file_get_contents( $faz_root . '/admin/modules/banners/includes/contents/tr.json' ), true );
+	$tr_button = $tr_banner['ccpa']['notice']['elements']['buttons']['elements']['donotSell'] ?? '';
 	ccpa_ok(
-		1 === preg_match( '/"([^"]+)", gösterildiğinde/u', $labels['CCPA_SALE_SHARING_STATEMENT']['opt-out']['tr'] ?? '', $tr_quote ) && false !== strpos( $tr_banner, $tr_quote[1] ),
+		1 === preg_match( '/"([^"]+)", gösterildiğinde/u', $labels['CCPA_SALE_SHARING_STATEMENT']['opt-out']['tr'] ?? '', $tr_quote ) && '' !== $tr_button && $tr_button === $tr_quote[1],
 		'tr / opt-out: the quoted Do Not Sell label is the one of the Turkish banner',
 		'quoted: ' . ( $tr_quote[1] ?? '(none)' )
 	);

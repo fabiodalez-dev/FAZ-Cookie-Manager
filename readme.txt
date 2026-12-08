@@ -510,7 +510,7 @@ and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 
 = 1.41.0 =
-* Please check: a brand logo or revisit-widget image hosted on another domain is no longer shown, because loading it would contact a third party before consent. The banner editor tells you; the faz_banner_image_hosts filter can allow a host. With ipinfo.io enabled, a VPN lookup that cannot be made gives the most-protective rules instead of opt-out ones. A generated California cookie policy changes its text, and so its version, on update.
+* Please check: a brand logo or revisit-widget image hosted on another domain is no longer shown, because loading it would contact a third party before consent. Images of your Media Library still are, also when a CDN serves them. The banner editor tells you; the faz_banner_image_hosts filter can allow another host. With ipinfo.io enabled, a VPN lookup that cannot be made gives the most-protective rules instead of opt-out ones. A generated California cookie policy changes its text, and so its version, on update.
 * Added: KVKK (Türkiye) jurisdiction with setup preset, geo rule set, cookie policy template and a full Turkish admin interface (#413, thanks to gven09).
 * Added: the scanner records localStorage and sessionStorage keys, marks entries that appear only after the page has loaded, reports what a first visit receives before consent, and keeps the date an entry was last reviewed (#418).
 * Added: a Script URL pattern on a declared cookie keeps its script blocked while the visitor has that cookie switched off; the Do Not Sell form works without JavaScript (#412).
