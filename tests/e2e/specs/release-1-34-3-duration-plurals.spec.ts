@@ -13,7 +13,7 @@
  * and the policy settings are restored afterwards.
  */
 import { expect, test } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -114,8 +114,6 @@ test.describe('1.34.3 — a written fraction digit picks the plural of a cookie 
   test.afterAll(async () => {
     await runTeardown([
       ['probe cookies, pages and policy settings', restorePolicySite],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

@@ -20,7 +20,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -100,8 +100,6 @@ add_action( 'wp_head', function () {
     await runTeardown([
       ['snippets mu-plugin', () => { if (WP_PATH) fs.rmSync(MU_PLUGIN, { force: true }); }],
       ['faz_gcm_settings', () => { if (gcm !== null) restoreOption('faz_gcm_settings', gcm); }],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

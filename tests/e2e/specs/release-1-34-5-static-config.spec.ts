@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import type { Page } from '@playwright/test';
 import { wpEval } from '../utils/wp-env';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { runTeardown } from '../utils/teardown';
 
 /**
  * E2E — 1.34.5: the generated static configuration file (#364).
@@ -51,17 +52,14 @@ async function bannerVisible(page: Page): Promise<void> {
 test.describe('1.34.5 — static configuration recovery and diagnostics (#364)', () => {
   test.describe.configure({ mode: 'serial' });
 
-  let lockHeld = false;
-
   test.beforeAll(async ({}, testInfo) => {
     testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
-    lockHeld = true;
   });
 
   test.afterAll(async () => {
-    try {
-      wpEval(`
+    await runTeardown([
+      ['throw-away files', () => wpEval(`
         $dir = ${assetsDirExpr()};
         if ( '' !== $dir ) { @unlink( $dir . '${EMPTY_ASSET}' ); }
         @unlink( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );
@@ -69,13 +67,8 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
         @rmdir( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}' );
         delete_transient( 'faz_system_status_asset_probe' );
         echo 'ok';
-      `);
-    } finally {
-      if (lockHeld) {
-        releaseSharedWordPressLock();
-        lockHeld = false;
-      }
-    }
+      `)],
+    ]);
   });
 
   test.beforeEach(async ({ request, wpBaseURL }) => {

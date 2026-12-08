@@ -21,7 +21,7 @@
  */
 import { test, expect } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, findCategoryId, openCookiesPage } from '../utils/faz-api';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -95,8 +95,6 @@ test.describe('cookie text without slashes (#408)', () => {
         wpEval(`global $wpdb; $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'cookie_id' => ${cookieId} ) );`);
         clearAllFazCookieCaches();
       }],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

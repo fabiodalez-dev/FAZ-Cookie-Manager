@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { runTeardown } from '../utils/teardown';
 import { clickFirstVisible } from '../utils/ui';
 import { upsertPage, wp, wpEval } from '../utils/wp-env';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
 /**
  * E2E — 1.35.0: hand-declared cookies as consent services (#360, #365 review).
@@ -209,8 +209,6 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       }] as const),
       ['caches', bustCaches],
       ['admin page', () => adminPage?.close()],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 
@@ -448,20 +446,28 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
   });
 
   test('a cookie named like a known provider id does not take the provider\'s key', async () => {
-    // Any catalogue id will do, so take one the site has no cookie row for:
-    // a row already declared under it would change the key, and it is not this
+    // Any catalogue id will do, so take one the site has no cookie row for and
+    // whose expected key no row holds, derived or frozen in its meta: a key
+    // taken in another category would get a -2, and the rows are not this
     // spec's to delete.
     const providerId = lastLine(wpEval(`
       global $wpdb;
+      $rows = $wpdb->get_results( "SELECT name, slug, meta FROM {$wpdb->prefix}faz_cookies" );
+      if ( '' !== $wpdb->last_error ) { WP_CLI::error( 'Cookie rows not read: ' . $wpdb->last_error ); }
+      $taken = array();
+      foreach ( $rows as $row ) {
+        $taken[ strtolower( (string) $row->name ) ] = true;
+        $taken[ strtolower( (string) $row->slug ) ] = true;
+        $taken[ \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Cookie::service_id_for_row( $row->slug, $row->name, $row->meta ) ] = true;
+      }
       $ids = array_unique( array_merge( array( 'hotjar' ), array_keys( \\FazCookie\\Includes\\Known_Providers::get_all() ) ) );
       foreach ( $ids as $id ) {
         if ( ! isset( \\FazCookie\\Includes\\Known_Providers::get_all()[ $id ] ) || sanitize_key( sanitize_title( $id ) ) !== $id ) { continue; }
         if ( \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Cookie::is_provider_cookie_name( $id ) ) { continue; }
-        $rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}faz_cookies WHERE name = %s OR slug IN ( %s, %s )", $id, $id, $id . '-cookie' ) );
-        if ( 0 === $rows ) { echo "\\n" . $id; return; }
+        if ( ! isset( $taken[ $id ] ) && ! isset( $taken[ $id . '-cookie' ] ) ) { echo "\\n" . $id; return; }
       }
     `));
-    expect(providerId, 'a Known_Providers id with no cookie row on this site').not.toBe('');
+    expect(providerId, 'a Known_Providers id whose name and key no cookie of this site uses').not.toBe('');
     const body = await createCookie({ name: providerId, domain: new URL(baseURL).hostname, category: functionalId, duration: { en: 'session' }, description: { en: PROVIDER_COOKIE_DESCRIPTION } });
     extraIds.push(body.id as number);
     expect((await getCookie(body.id as number)).service_id).toBe(`${providerId}-cookie`);
