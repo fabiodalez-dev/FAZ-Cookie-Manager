@@ -71,7 +71,7 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
         if ( '' !== $dir ) { $remove_file( $dir . '${EMPTY_ASSET}' ); }
         $remove_file( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );
         ${REMOVE_DUPLICATE_COPY}
-        delete_transient( 'faz_system_status_asset_probe' );
+        $drop_transient( 'faz_system_status_asset_probe' );
       `)],
     ]);
   });
@@ -199,7 +199,7 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
         $f = ${assetsDirExpr()} . '${file}';
         clearstatcache( true, $f );
         if ( 0 === (int) @filesize( $f ) ) { $check( 'configuration file', file_put_contents( $f, base64_decode( '${original}' ) ) ); }
-      `);
+      `, 'configuration file');
     }
   });
 
@@ -231,7 +231,7 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
       await expect(row).toContainText('More than one copy of the plugin is installed.');
       await expect(row).toContainText(`${DUP_PLUGIN_DIR} (0.0.1-e2e)`);
     } finally {
-      restoreSite(REMOVE_DUPLICATE_COPY);
+      restoreSite(REMOVE_DUPLICATE_COPY, 'second copy of the plugin');
     }
   });
 
@@ -249,8 +249,8 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
     } finally {
       restoreSite(`
         $remove_file( ${assetsDirExpr()} . '${EMPTY_ASSET}' );
-        delete_transient( 'faz_system_status_asset_probe' );
-      `);
+        $drop_transient( 'faz_system_status_asset_probe' );
+      `, 'empty generated file');
     }
   });
 
@@ -275,7 +275,7 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
         expect(lists[filter], `${filter}: the inline configuration`).toContain('_fazConfig');
       }
     } finally {
-      restoreSite(`$remove_file( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );`);
+      restoreSite(`$remove_file( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );`, 'Perfmatters probe');
     }
   });
 });

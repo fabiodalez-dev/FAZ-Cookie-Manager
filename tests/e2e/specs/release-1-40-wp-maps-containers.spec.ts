@@ -158,7 +158,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
 
   function restoreSettings(): void {
     if (prevSettings === null) return;
-    restoreSite(`$restore_option( 'faz_settings', base64_decode( '${prevSettings}' ) ); $drop_option( 'faz_banner_template' ); delete_transient( 'faz_cookie_scripts_map' );`);
+    restoreSite(`$restore_option( 'faz_settings', base64_decode( '${prevSettings}' ) ); $drop_option( 'faz_banner_template' ); $drop_transient( 'faz_cookie_scripts_map' );`, 'faz_settings');
   }
 
   test.beforeAll(async ({}, testInfo) => {
@@ -218,7 +218,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(placeholders(page).locator('[data-faz-accept]')).toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
       await close();
-      restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' ); delete_transient( 'faz_cookie_scripts_map' );`);
+      restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' ); $drop_transient( 'faz_cookie_scripts_map' );`, MU);
     }
   });
 });

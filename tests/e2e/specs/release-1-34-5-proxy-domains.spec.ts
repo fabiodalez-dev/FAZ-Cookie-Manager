@@ -53,7 +53,7 @@ function installMuPlugin(file: string, php: string): void {
 }
 
 function removeMuPlugin(file: string): void {
-  restoreSite(`$remove_file( WP_CONTENT_DIR . '/mu-plugins/${file}' );`);
+  restoreSite(`$remove_file( WP_CONTENT_DIR . '/mu-plugins/${file}' );`, file);
 }
 
 function setAlternateDomains(list: string[]): void {
@@ -144,7 +144,7 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
       }],
       ['consent log rows and status probe', () => restoreSite(`
         $check( 'consent log rows', $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_consent_logs WHERE consent_id LIKE %s", '${CONSENT_ID_PREFIX}%' ) ) );
-        delete_transient( 'faz_system_status_asset_probe' );
+        $drop_transient( 'faz_system_status_asset_probe' );
       `)],
       ['throttles', clearFazThrottles],
     ]);

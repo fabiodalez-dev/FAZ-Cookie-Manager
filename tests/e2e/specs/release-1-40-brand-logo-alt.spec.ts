@@ -51,8 +51,9 @@ function restoreBanner(): void {
   restoreSite(`
     $check( 'banner settings', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSettings}' ) ), array( 'banner_default' => 1 ) ) );
     $check( 'disabled banner', $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'slug' => 'faz-e2e-disabled-logo' ) ) );
+    $drop_option( 'faz_banner_template' );
     ${clearBannerCaches}
-  `);
+  `, 'default banner settings and the disabled banner');
 }
 
 /** Shows the default banner's logo with the given URL. */

@@ -37,7 +37,7 @@ function snapshotGcm(): string {
 function restoreGcm(snap: string): void {
   restoreSite(
     `$restore_option('faz_gcm_settings',base64_decode('${snap}'));` +
-      `\\FazCookie\\Admin\\Modules\\Gcm\\Includes\\Gcm_Settings::flush_runtime_cache();delete_option('faz_banner_template');`,
+      `\\FazCookie\\Admin\\Modules\\Gcm\\Includes\\Gcm_Settings::flush_runtime_cache();$drop_option('faz_banner_template');`,
   );
 }
 

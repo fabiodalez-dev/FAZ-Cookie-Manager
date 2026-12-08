@@ -24,11 +24,12 @@ import { wpEval } from '../utils/wp-env';
 
 type Snapshot = { settings: string; layout: string };
 
+const DELETE_CACHED_CSS = `$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '%faz_boosted_css%'")`;
 const FLUSH =
   `\\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();` +
   `delete_option('faz_banner_template');` +
   `if(function_exists('faz_clear_banner_template_cache')){faz_clear_banner_template_cache();}` +
-  `global $wpdb;$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '%faz_boosted_css%'");`;
+  `global $wpdb;${DELETE_CACHED_CSS};`;
 
 function snapshot(): Snapshot {
   const out = wpEval(
@@ -47,6 +48,7 @@ function restore(snap: Snapshot | null): void {
       `$o=get_option('faz_settings',array());if(!is_array($o)){$o=array();}` +
       `if(!isset($o['banner_control'])||!is_array($o['banner_control'])){$o['banner_control']=array();}` +
       `$l=${layout};if(''===$l){unset($o['banner_control']['mobile_layout']);}else{$o['banner_control']['mobile_layout']=$l;}$set_option('faz_settings',$o);` +
+      `$drop_option('faz_banner_template');$check('cached banner CSS',${DELETE_CACHED_CSS});` +
       FLUSH,
   );
 }
