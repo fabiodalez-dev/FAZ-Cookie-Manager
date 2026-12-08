@@ -30,6 +30,7 @@ import { resetDefaultBannerState } from '../utils/seed-defaults';
 const WP_PATH = process.env.WP_PATH || '';
 const FIXTURE = path.join(WP_PATH, 'wp-content', 'mu-plugins', 'faz-e2e-buffer-content-types.php');
 const TRACKER = 'https://connect.facebook.net/en_US/fbevents.js';
+const TRACKER_HOST = new URL(TRACKER).hostname;
 
 const CASES: Record<string, { type: string; body: string }> = {
   // A builder payload: markup carried inside a JSON string.
@@ -55,9 +56,13 @@ function phpCases(): string {
     .join('\n');
 }
 
-/** Whether the tracker URL still sits in an attribute the browser would fetch. */
+/** Whether a script the browser would fetch still points at the tracker's host. */
 function trackerLive(body: string): boolean {
-  return new RegExp(`<(?:[a-z]+:)?script\\b(?![^>]*type="text/plain")[^>]*\\s(?:src|href)=["']${TRACKER.replace(/[.\/]/g, '\\$&')}`, 'i').test(body);
+  return [...body.matchAll(/<(?:[a-z]+:)?script\b([^>]*)>/gi)].some(([, attributes]) => {
+    if (/\stype="text\/plain"/i.test(attributes)) return false;
+    return [...attributes.matchAll(/\s(?:src|href)=["']([^"']*)["']/gi)]
+      .some(([, url]) => new URL(url, 'https://faz-e2e.invalid/').hostname === TRACKER_HOST);
+  });
 }
 
 test.describe.serial('1.38.0 output buffer and response Content-Type (#356)', () => {

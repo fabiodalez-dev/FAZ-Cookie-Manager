@@ -64,7 +64,7 @@ async function visitor(browser: Browser): Promise<{ context: BrowserContext; pag
 }
 
 const gtmRequested = (requests: string[], id: string) => requests.some((u) => u.includes(`/gtm.js?id=${id}`));
-const pixelRequested = (requests: string[]) => requests.some((u) => u.includes('connect.facebook.net'));
+const pixelRequested = (requests: string[]) => requests.some((u) => new URL(u).hostname === 'connect.facebook.net');
 
 test.describe.serial('1.38.0 GTM snippet bundled with a Meta Pixel (#385 review)', () => {
   // null = not snapshotted yet. An empty string is a real snapshot: the
