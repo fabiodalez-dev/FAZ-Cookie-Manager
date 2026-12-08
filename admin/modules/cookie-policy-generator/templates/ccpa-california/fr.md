@@ -49,7 +49,7 @@ Les informations personnelles que nous collectons directement au moyen de cookie
 
 Right to Know, Delete, Correct, Opt-Out, Limit, Non-Discrimination, Portabilité. Pour l'accès, la suppression, la rectification et la portabilité : email à **{{COMPANY_EMAIL}}** — réponse sous 45 jours.
 
-Pour vous opposer à la vente ou au partage (opt-out), utilisez le bandeau cookies, que vous pouvez rouvrir à tout moment depuis l'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur. Aucune vérification d'identité n'est requise pour cela (CPPA Reg. § 7060(b)).
+Pour vous opposer à la vente ou au partage (opt-out), utilisez le bandeau cookies, que vous pouvez rouvrir à tout moment depuis l'icône ou le lien des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur. Aucune vérification d'identité n'est requise pour cela (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 
