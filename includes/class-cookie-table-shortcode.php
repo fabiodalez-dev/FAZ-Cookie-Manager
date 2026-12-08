@@ -457,6 +457,17 @@ class Cookie_Table_Shortcode {
 					// The policy link (#360) sits in the same host cell, after the disclosure.
 					$transfer_html .= $this->render_policy_link( $cookie_obj );
 					$transfer_host = in_array( 'description', $columns, true ) ? 'description' : reset( $columns );
+					// A Web Storage key the scan found, not a cookie. The label sits next
+					// to the name, or in the first column when the operator's column
+					// list has no name: without it the row reads as a cookie.
+					$storage_kind  = $cookie_obj->get_storage();
+					$storage_label = '';
+					if ( 'local' === $storage_kind ) {
+						$storage_label = __( 'Local storage', 'faz-cookie-manager' );
+					} elseif ( 'session' === $storage_kind ) {
+						$storage_label = __( 'Session storage', 'faz-cookie-manager' );
+					}
+					$storage_host = in_array( 'name', $columns, true ) ? 'name' : reset( $columns );
 					?>
 					<tr>
 						<?php foreach ( $columns as $col ) : ?>
@@ -465,13 +476,6 @@ class Cookie_Table_Shortcode {
 							switch ( $col ) {
 								case 'name':
 									echo esc_html( isset( $cookie->name ) ? $cookie->name : '' );
-									// A Web Storage key the scan found, not a cookie.
-									$faz_storage = $cookie_obj->get_storage();
-									if ( 'local' === $faz_storage ) {
-										echo ' <small class="faz-cookie-table-storage">' . esc_html__( 'Local storage', 'faz-cookie-manager' ) . '</small>';
-									} elseif ( 'session' === $faz_storage ) {
-										echo ' <small class="faz-cookie-table-storage">' . esc_html__( 'Session storage', 'faz-cookie-manager' ) . '</small>';
-									}
 									break;
 								case 'domain':
 									echo esc_html( isset( $cookie->domain ) ? $cookie->domain : '' );
@@ -499,6 +503,9 @@ class Cookie_Table_Shortcode {
 								case 'category':
 									echo esc_html( isset( $cat_map[ $cookie->category ] ) ? $cat_map[ $cookie->category ] : '' );
 									break;
+							}
+							if ( '' !== $storage_label && $col === $storage_host ) {
+								echo ' <small class="faz-cookie-table-storage">' . esc_html( $storage_label ) . '</small>';
 							}
 							if ( '' !== $transfer_html && $col === $transfer_host ) {
 								echo $transfer_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- assembled from esc_html()/esc_html__()/wp_kses_post() parts in render_transfer_disclosure().
