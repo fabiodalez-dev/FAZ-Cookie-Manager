@@ -4101,7 +4101,7 @@ class Controller {
 		}
 		$existing->set_trigger( $trigger );
 		if ( false === Cookie_Controller::get_instance()->update_item( $existing ) ) {
-			throw new \RuntimeException( 'FAZ: failed to record the scan trigger of "' . (string) $row->name . '".' );
+			throw new \RuntimeException( 'FAZ: failed to record the scan trigger of cookie row ' . absint( $row->cookie_id ) . '.' );
 		}
 	}
 
