@@ -225,6 +225,14 @@ namespace {
 	ok( false !== strpos( $out, "gtag('set','ads_data_redaction',true)" ), 'ads_data_redaction true reflected' );
 	ok( false !== strpos( $out, "gtag('set','url_passthrough',true)" ), 'url_passthrough true reflected' );
 
+	// The pre-consent check reads the markup this method prints. Its inline
+	// signatures must not take the default that keeps Google tags denied for
+	// a Google tag left running (#418).
+	require_once dirname( __DIR__, 2 ) . '/admin/modules/scanner/includes/class-preconsent-check.php';
+	$analyze = array( \FazCookie\Admin\Modules\Scanner\Includes\Preconsent_Check::class, 'analyze_html' );
+	eq( call_user_func( $analyze, $out, 'https://example.test/', 'example.test' ), array(), 'the pre-consent check does not report the consent default' );
+	eq( count( call_user_func( $analyze, $out . "<script>gtag('js',new Date());gtag('config','G-1');</script>", 'https://example.test/', 'example.test' ) ), 1, 'it still reports a real gtag bootstrap next to it' );
+
 	// Custom dataLayer name resolved + sanitised.
 	$GLOBALS['__faz_dl_name'] = 'my-DL!name';
 	$out = faz_capture_inline( faz_fe_with_gcm( new FazTest_GcmSettings() ) );

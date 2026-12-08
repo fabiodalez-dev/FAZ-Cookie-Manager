@@ -621,6 +621,33 @@ class Cookies_API extends API_Controller {
 						'sanitize_callback' => array( __CLASS__, 'sanitize_policy_url_field' ),
 					),
 				),
+				'storage'        => array(
+					'description' => __( 'Where the browser keeps this item: cookie, local (localStorage) or session (sessionStorage).', 'faz-cookie-manager' ),
+					'type'        => 'string',
+					'enum'        => array( 'cookie', 'local', 'session' ),
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+				'trigger'        => array(
+					'description' => __( 'When the browser scan first saw this item: load (it was there when the page finished loading) or after_load (it appeared later). Empty when unknown.', 'faz-cookie-manager' ),
+					'type'        => 'string',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+				'last_reviewed'  => array(
+					'description' => __( 'When an administrator last saved this item from the edit dialog, as GMT. Empty when it was never reviewed.', 'faz-cookie-manager' ),
+					'type'        => 'string',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+				// Write-only. The cookie dialog sends it; automatic writers (the
+				// scanner, auto-categorise, bulk moves) do not, so the stamp means
+				// a person looked at the row.
+				'reviewed'       => array(
+					'description' => __( 'Set to true to record that an administrator reviewed this item now.', 'faz-cookie-manager' ),
+					'type'        => 'boolean',
+					'context'     => array( 'edit' ),
+				),
 				'opt_in_run_each_load' => array(
 					'description' => __( 'Also run the opt-in script on every page load while the category stays accepted, not only when consent is given.', 'faz-cookie-manager' ),
 					'type'        => 'boolean',
@@ -696,6 +723,11 @@ class Cookies_API extends API_Controller {
 		$editable_keys = array();
 		foreach ( $properties as $key => $property ) {
 			if ( isset( $property['readonly'] ) && true === $property['readonly'] ) {
+				continue;
+			}
+			// A bulk move is not a review of each row it touches: the stamp is
+			// for the single-item dialog only.
+			if ( 'reviewed' === $key ) {
 				continue;
 			}
 			$editable_keys[] = $key;
@@ -1072,6 +1104,9 @@ class Cookies_API extends API_Controller {
 		// public setter it calls. The scripts stay on their setters on purpose,
 		// so the unfiltered_html gate inside them still strips raw JS for a
 		// restorer below that capability.
+		// storage, trigger and last_reviewed are the scan provenance and the
+		// review stamp: REST never reaches their setters (the schema marks them
+		// read-only), but a restore has to give the row back what it had.
 		$restorable = array(
 			'name',
 			'slug',
@@ -1086,6 +1121,9 @@ class Cookies_API extends API_Controller {
 			'policy_url',
 			'opt_in_run_each_load',
 			'service_id',
+			'storage',
+			'trigger',
+			'last_reviewed',
 			'opt_in_script',
 			'opt_out_script',
 		);

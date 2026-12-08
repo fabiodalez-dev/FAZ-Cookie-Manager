@@ -664,6 +664,40 @@ class Admin {
 						/* translators: %s: template name */
 						'allCookiesExist'          => __( 'All cookies from %s already exist', 'faz-cookie-manager' ),
 						'noCookiesFound'           => __( 'No cookies found.', 'faz-cookie-manager' ),
+						// Scan provenance and review state of a catalogue row.
+						'storageLocal'             => __( 'Local storage', 'faz-cookie-manager' ),
+						'storageSession'           => __( 'Session storage', 'faz-cookie-manager' ),
+						'triggerAfterLoad'         => __( 'After page load', 'faz-cookie-manager' ),
+						'triggerAfterLoadTitle'    => __( 'This was not there when the page finished loading; it appeared afterwards, while the scan simulated a visitor moving the pointer, pressing a key or scrolling. It may depend on that interaction, or only on a delay.', 'faz-cookie-manager' ),
+						/* translators: %s: date the entry was last saved from the edit dialog. */
+						'reviewedOn'               => __( 'Reviewed %s', 'faz-cookie-manager' ),
+						'neverReviewed'            => __( 'Never reviewed', 'faz-cookie-manager' ),
+						'allReviewed'              => __( 'Every entry in this view has been reviewed.', 'faz-cookie-manager' ),
+						// Pre-consent report (scans/preconsent).
+						'preconsentTitle'          => __( 'Before consent', 'faz-cookie-manager' ),
+						'preconsentRun'            => __( 'Check what loads before consent', 'faz-cookie-manager' ),
+						'preconsentRunning'        => __( 'Checking…', 'faz-cookie-manager' ),
+						'preconsentFailed'         => __( 'The check could not be completed.', 'faz-cookie-manager' ),
+						'preconsentIntro'          => __( 'Fetches your pages the way a first visit arrives — no cookies, blocking on — and lists cookies set and third-party code left running before the visitor chooses.', 'faz-cookie-manager' ),
+						/* translators: %d: number of pages checked. */
+						'preconsentClean'          => __( 'On %d page(s), nothing that needs consent was set or left running before the visitor chose.', 'faz-cookie-manager' ),
+						/* translators: %d: number of pages the check tried to fetch. */
+						'preconsentNoneFetched'    => __( 'None of the %d page(s) could be fetched completely, so this check cannot say what loads before consent.', 'faz-cookie-manager' ),
+						/* translators: %d: number of pages checked. */
+						'preconsentFound'          => __( 'On %d page(s), these were set or left running before the visitor chose:', 'faz-cookie-manager' ),
+						/* translators: 1: cookie name, 2: cookie category name. */
+						'preconsentCookie'         => __( 'Cookie %1$s (%2$s)', 'faz-cookie-manager' ),
+						'preconsentUnclassified'   => __( 'not classified', 'faz-cookie-manager' ),
+						'preconsentScript'         => __( 'Script', 'faz-cookie-manager' ),
+						'preconsentIframe'         => __( 'Embedded frame', 'faz-cookie-manager' ),
+						'preconsentPixel'          => __( 'Tracking pixel', 'faz-cookie-manager' ),
+						'preconsentInline'         => __( 'Inline tracker code', 'faz-cookie-manager' ),
+						/* translators: %d: number of third-party resources that are not known trackers. */
+						'preconsentOthers'         => __( '%d other third-party resource(s) load before consent; not a known tracker, but they still reach another server.', 'faz-cookie-manager' ),
+						'preconsentLimits'         => __( 'Server-side, markup and headers only: it cannot see what JavaScript stores after the page loads, what loads after an interaction, or what a geo rule changes for visitors in another country.', 'faz-cookie-manager' ),
+						/* translators: %d: number of pages that could not be fetched. */
+						'preconsentPagesFailed'    => __( '%d page(s) could not be fetched.', 'faz-cookie-manager' ),
+						'preconsentTruncated'      => __( 'Only the first 50 entries of each list are shown.', 'faz-cookie-manager' ),
 						'edit'                     => __( 'Edit', 'faz-cookie-manager' ),
 						'delete'                   => __( 'Delete', 'faz-cookie-manager' ),
 						'deleteStale'              => __( 'Delete stale', 'faz-cookie-manager' ),

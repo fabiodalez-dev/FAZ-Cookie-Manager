@@ -92,6 +92,24 @@
 		other: true
 	};
 	// css/link/font/video/audio/track are absent on purpose: they can never execute.
+	// Web Storage keys a scanned page may write that are not the site's own.
+	// The scan iframes are same-origin with this admin page, so they share its
+	// localStorage and sessionStorage: anything the admin screen, the block
+	// editor or this plugin keeps there must never be imported as a discovery.
+	// WordPress core's emoji support flag (wpEmojiSettingsSupports) is NOT in
+	// this list: core writes it for visitors too, and Cookie_Database already
+	// declares it.
+	var STORAGE_IGNORE = [
+		/^faz[_-]/i,
+		/^fazcookie/i,
+		/^WP_DATA_USER_/,
+		/^wp-autosave-/,
+		/^wp-saving-post/,
+		/^wp-preferences/,
+		/^wp-notes-/
+	];
+	// Bound on imported storage keys, like MAX_RESOURCE_URLS for scripts.
+	var MAX_STORAGE_KEYS = 500;
 	var NON_CODE_ASSET_PATH = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|cur|svgz?|tiff?|heic|heif|css|less|sass|scss|woff2?|ttf|otf|eot|mp4|m4v|mov|avi|mkv|webm|ogv|mp3|m4a|wav|flac|aac|oga|ogg|opus|vtt|srt|pdf|zip|gz|tgz|bz2|xz|rar|7z|map)$/;
 
 	/**
@@ -105,7 +123,189 @@
 		if (!first || !second) return false;
 		return first.cookies.length === second.cookies.length
 			&& first.scripts.length === second.scripts.length
-			&& first.jarCookies.length === second.jarCookies.length;
+			&& first.jarCookies.length === second.jarCookies.length
+			&& (first.storage || []).length === (second.storage || []).length;
+	}
+
+	function storageKeyIgnored(key) {
+		for (var i = 0; i < STORAGE_IGNORE.length; i++) {
+			if (STORAGE_IGNORE[i].test(key)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Snapshot localStorage and sessionStorage of this (admin) origin.
+	 *
+	 * Read from the top-level window on purpose: the scanned pages load in
+	 * same-origin iframes (a cross-origin page is rebased onto this origin or
+	 * not observed at all), so their Web Storage IS this window's. Reading it
+	 * here also works when a page script has replaced its own `localStorage`
+	 * global. Either area can throw (blocked site data, private mode); a failed
+	 * read is an empty map, never an exception that aborts the page.
+	 */
+	function readWebStorage() {
+		var snapshot = { local: {}, session: {} };
+		[['local', 'localStorage'], ['session', 'sessionStorage']].forEach(function (pair) {
+			var area;
+			try { area = window[pair[1]]; } catch (_blocked) { return; }
+			if (!area) return;
+			try {
+				for (var i = 0; i < area.length; i++) {
+					var key = area.key(i);
+					if (key === null || key === undefined) continue;
+					snapshot[pair[0]][key] = area.getItem(key);
+				}
+			} catch (_readError) {}
+		});
+		return snapshot;
+	}
+
+	/**
+	 * Keys written or rewritten since `before`, as declarable items.
+	 *
+	 * A key whose value changed counts: a page that refreshes a tracker's
+	 * session record in storage the admin already held is still writing to the
+	 * visitor's device. Removed keys do not count.
+	 */
+	function diffWebStorage(before, after, hostname) {
+		var items = [];
+		before = before || { local: {}, session: {} };
+		['local', 'session'].forEach(function (kind) {
+			var prev = before[kind] || {};
+			var next = (after && after[kind]) || {};
+			Object.keys(next).forEach(function (key) {
+				if (!key || storageKeyIgnored(key)) return;
+				if (Object.prototype.hasOwnProperty.call(prev, key) && prev[key] === next[key]) return;
+				items.push({
+					name: key,
+					kind: kind,
+					domain: hostname,
+					duration: kind === 'local' ? 'persistent' : 'session',
+					description: '',
+					category: 'uncategorized',
+					source: 'browser',
+				});
+			});
+		});
+		return items;
+	}
+
+	function storageItemKey(item) {
+		return item.kind + ':' + item.name;
+	}
+
+	/**
+	 * Works out WHEN each item a page reported appeared: 'load' when the read
+	 * taken on the iframe's load event already had it, 'after_load' when only
+	 * the final read does.
+	 *
+	 * 'after_load' is what is measured, not a cause. The synthetic pointer, key
+	 * and scroll events are sent right after the load read, so an item that
+	 * shows up later may depend on them, or on a timer or a request that was
+	 * going to finish anyway.
+	 *
+	 * CONCURRENCY pages run at once and share one cookie jar and one Web
+	 * Storage, so what a page sees may be another page's doing. A moment is
+	 * recorded only when every page that could have made the write gives the
+	 * same answer. A write that falls between two pages' load events was made
+	 * either by the one still loading or by the one already loaded; nothing in
+	 * the browser tells which, and neither page gets to claim it. No trigger
+	 * says so, which is also what a page without a load read reports.
+	 */
+	function createTriggerTracker() {
+		var inFlight = [];
+
+		// The browser's shared state, plus the cookie names only `read`'s page can
+		// see (a cookie whose path does not cover wp-admin).
+		function currentState(read) {
+			var storage = readWebStorage();
+			var names = parseBrowserCookies();
+			(read.cookies || []).concat(read.jarCookies || []).forEach(function (c) { names[c.name] = true; });
+			return { cookie: names, local: storage.local, session: storage.session };
+		}
+		// Whether `state` already held what the browser holds `now`. A cookie is
+		// compared by name, as everywhere in this file; a storage key by value,
+		// because a rewrite is an observation too (see diffWebStorage()).
+		function held(state, kind, name, now) {
+			if (!Object.prototype.hasOwnProperty.call(state[kind], name)) return false;
+			return kind === 'cookie' || state[kind][name] === now[kind][name];
+		}
+		function eachItem(read, visit) {
+			(read.cookies || []).forEach(function (c) { visit(c, 'cookie'); });
+			(read.storage || []).forEach(function (item) { visit(item, item.kind); });
+		}
+		// A page that has finished without seeing the item did not write it.
+		function ruledOut(peer, kind, name, now) {
+			return !!peer.atEnd && !held(peer.atEnd, kind, name, now);
+		}
+
+		return {
+			/** Call before the page starts loading, with the state as it stands. */
+			open: function (cookiesBefore, storageBefore) {
+				var page = {
+					before: { cookie: cookiesBefore, local: storageBefore.local, session: storageBefore.session },
+					atLoad: null,
+					atEnd: null,
+					onLoad: {},    // kind:name -> 'load', or '' when a loaded peer may have written it.
+					contested: {}, // kind:name seen on load by a peer, after this page's own load.
+					peers: inFlight.slice()
+				};
+				inFlight.forEach(function (peer) { peer.peers.push(page); });
+				inFlight.push(page);
+
+				return {
+					/** Call on the load event, before the synthetic interaction. */
+					loaded: function (read) {
+						var now = currentState(read);
+						eachItem(read, function (item, kind) {
+							var key = kind + ':' + item.name;
+							page.onLoad[key] = 'load';
+							page.peers.forEach(function (peer) {
+								if (!peer.atLoad || held(peer.atLoad, kind, item.name, now) || ruledOut(peer, kind, item.name, now)) return;
+								page.onLoad[key] = '';
+								peer.contested[key] = true;
+							});
+						});
+						page.atLoad = now;
+					},
+					/** Call when the page is done: sets `trigger` on the items it reports. */
+					close: function (result) {
+						var now = currentState(result);
+						if (page.atLoad) {
+							eachItem(result, function (item, kind) {
+								var key = kind + ':' + item.name;
+								var trigger;
+								if (Object.prototype.hasOwnProperty.call(page.onLoad, key)) {
+									trigger = page.onLoad[key];
+								} else {
+									trigger = page.contested[key] || page.peers.some(function (peer) {
+										return !peer.atLoad && !held(peer.before, kind, item.name, now) && !ruledOut(peer, kind, item.name, now);
+									}) ? '' : 'after_load';
+								}
+								if (trigger) item.trigger = trigger;
+							});
+						}
+						page.atEnd = now;
+						// Peers still running keep this page; it must not keep them, or
+						// the whole crawl's snapshots stay reachable as one chain.
+						page.peers = [];
+						inFlight.splice(inFlight.indexOf(page), 1);
+					}
+				};
+			}
+		};
+	}
+
+	/**
+	 * Keep the earliest trigger seen across pages: an item one page sets on
+	 * load is a load-time item, even if another page set it only later. A page
+	 * that could not tell says nothing either way.
+	 */
+	function mergeTrigger(existing, incoming) {
+		if (existing && incoming && incoming.trigger && (!existing.trigger || incoming.trigger === 'load')) {
+			existing.trigger = incoming.trigger;
+		}
 	}
 
 	function isRuntimeCodeResource(entry, base) {
@@ -507,7 +707,8 @@
 
 				var scanStart = Date.now();
 
-				scanUrlsConcurrent(urls, function (collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet) {
+				scanUrlsConcurrent(urls, function (collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet, collectedStorage) {
+					collectedStorage = collectedStorage || [];
 					scanMetrics.scanMs = Date.now() - scanStart;
 					scanMetrics.cookiesFound = collectedCookies.length;
 					scanMetrics.scriptsFound = collectedScripts.length;
@@ -628,6 +829,11 @@
 						var importPayload = {
 							scan_id: scanId,
 							cookies: collectedCookies,
+							// localStorage / sessionStorage keys the pages wrote.
+							// A separate list, not folded into `cookies`: the
+							// server stores the kind with each row, and a key
+							// must never be mistaken for a cookie name.
+							storage: collectedStorage,
 							jar_cookies: jarOnlyRemaining,
 							pages_scanned: scanMetrics.pagesScanned,
 							scanned_urls: scanMetrics.scannedUrls,
@@ -671,6 +877,7 @@
 								total: res.total_cookies || collectedCookies.length,
 								pagesScanned: scanMetrics.pagesScanned,
 								cookies: collectedCookies,
+								storage: collectedStorage,
 								jarCookies: jarOnlyRemaining,
 								scripts: collectedScripts,
 								diagnostics: diagnostics,
@@ -784,7 +991,11 @@
 			totalIssues: 0,
 		};
 		var cookieSet = {};    // O(1) dedup for cookie names.
+		var cookieIndex = {};  // name -> collected item, to merge triggers.
 		var scriptSet = {};    // O(1) dedup for script URLs.
+		var collectedStorage = [];
+		var storageIndex = {}; // kind:name -> collected item.
+		var triggers = createTriggerTracker();
 		// Names seen only as already-present in the scanning browser's jar. The
 		// scan runs in the administrator's browser, so this bucket is where
 		// wp-admin-only cookies land instead of the public declaration.
@@ -858,7 +1069,7 @@
 			}
 			// Clean up any orphaned iframes.
 			try { document.getElementById('faz-scan-frame').textContent = ''; } catch (e) {}
-			done(collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet);
+			done(collectedCookies, collectedScripts, diagnostics, jarOnlyCookies, cookieSet, collectedStorage);
 		}
 
 		// A cancel that lands while every worker is between pages (or before the
@@ -868,9 +1079,12 @@
 
 		function scanOne(idx) {
 			var cookiesBefore = parseBrowserCookies();
+			var storageBefore = readWebStorage();
 			var pageStart = Date.now();
+			var moments = triggers.open(cookiesBefore, storageBefore);
 
 			scanSingleUrl(urls[idx], function (pageResult) {
+				moments.close(pageResult);
 				active--;
 				completed++;
 				metrics.scannedUrls.push(urls[idx]);
@@ -890,7 +1104,32 @@
 				// Add page-detected cookies.
 				var pageCookies = pageResult.cookies || [];
 				for (var i = 0; i < pageCookies.length; i++) {
-					addUnique(cookieSet, collectedCookies, pageCookies[i].name, pageCookies[i]);
+					if (addUnique(cookieSet, collectedCookies, pageCookies[i].name, pageCookies[i])) {
+						cookieIndex[pageCookies[i].name] = pageCookies[i];
+					} else {
+						mergeTrigger(cookieIndex[pageCookies[i].name], pageCookies[i]);
+					}
+				}
+
+				// Web Storage keys this page wrote (see readWebStorage()).
+				var pageStorage = pageResult.storage || [];
+				for (var si = 0; si < pageStorage.length; si++) {
+					var storageKey = storageItemKey(pageStorage[si]);
+					if (storageIndex[storageKey]) {
+						mergeTrigger(storageIndex[storageKey], pageStorage[si]);
+						continue;
+					}
+					if (collectedStorage.length >= MAX_STORAGE_KEYS) {
+						if (diagnostics.resourceLimit === 0) {
+							diagnostics.resourceLimit++;
+							diagnostics.totalIssues++;
+						}
+						// Not `break`: a key already collected may follow, and its
+						// trigger still has to be merged.
+						continue;
+					}
+					storageIndex[storageKey] = pageStorage[si];
+					collectedStorage.push(pageStorage[si]);
 				}
 
 				// Cookies that were already in the jar when this page started
@@ -908,7 +1147,9 @@
 				// Diff cookies: find new ones set during this page load.
 				var newCookies = diffCookies(cookiesBefore, parseBrowserCookies());
 				for (var j = 0; j < newCookies.length; j++) {
-					addUnique(cookieSet, collectedCookies, newCookies[j].name, newCookies[j]);
+					if (addUnique(cookieSet, collectedCookies, newCookies[j].name, newCookies[j])) {
+						cookieIndex[newCookies[j].name] = newCookies[j];
+					}
 				}
 
 				// Collect scripts.
@@ -933,6 +1174,8 @@
 				settleTimeoutMs: settleTimeoutMs,
 				scanId: scanId,
 				jarBaseline: cookiesBefore,
+				storageBaseline: storageBefore,
+				onLoadRead: moments.loaded,
 			});
 		}
 
@@ -953,9 +1196,11 @@
 		// The cookie jar as it stood immediately before this page loaded. Names
 		// already in it cannot be attributed to this page — see readIframe().
 		var jarBaseline = options.jarBaseline || null;
+		// Web Storage as it stood before this page loaded; see readWebStorage().
+		var storageBaseline = options.storageBaseline || null;
 
 		function emptyResult(issue, originRebased) {
-			return { cookies: [], jarCookies: [], scripts: [], issue: issue || '', originRebased: !!originRebased };
+			return { cookies: [], jarCookies: [], scripts: [], storage: [], issue: issue || '', originRebased: !!originRebased };
 		}
 		var hadAccessError = false;
 
@@ -1014,7 +1259,7 @@
 		var lastRead = null;
 
 		function readIframe() {
-			var result = { cookies: [], jarCookies: [], scripts: [], issue: '', originRebased: originRebased };
+			var result = { cookies: [], jarCookies: [], scripts: [], storage: [], issue: '', originRebased: originRebased };
 			try {
 				var doc = iframe.contentDocument || iframe.contentWindow.document;
 
@@ -1077,6 +1322,10 @@
 						if (isRuntimeCodeResource(entry, parsedUrl.href)) { result.scripts.push(entry.name); }
 					});
 				} catch (_performanceError) {}
+
+				if (storageBaseline) {
+					result.storage = diffWebStorage(storageBaseline, readWebStorage(), parsedUrl.hostname);
+				}
 			} catch (e) { hadAccessError = true; }
 			var canonicalScripts = [];
 			var canonicalSeen = {};
@@ -1149,6 +1398,8 @@
 
 			var firstRead = readIframe();
 			lastRead = firstRead;
+			// Before the synthetic interaction: see createTriggerTracker().
+			if (typeof options.onLoadRead === 'function') options.onLoadRead(firstRead);
 			// Stays BEFORE the first checkpoint: the delayed-loader activation is
 			// the coverage win this settle budget was widened for, and a fast path
 			// that ran before it would simply observe the un-activated page.

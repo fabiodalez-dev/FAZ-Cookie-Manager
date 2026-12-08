@@ -1000,6 +1000,13 @@ class Renderer {
 			$transfer_to_fmt  = esc_html__( 'Transfers personal data to: %s', 'faz-cookie-manager' );
 			$transfer_outside = self::transfer_outside_label( $jurisdiction, true );
 			$policy_link_lbl  = esc_html__( 'Read the provider\'s privacy policy', 'faz-cookie-manager' );
+			// Web Storage rows (localStorage / sessionStorage keys the scan
+			// found) are declared in the same table, labelled so the policy
+			// does not present a storage key as a cookie.
+			$storage_lbls     = array(
+				'local'   => esc_html__( 'Local storage', 'faz-cookie-manager' ),
+				'session' => esc_html__( 'Session storage', 'faz-cookie-manager' ),
+			);
 			self::restore_policy_locale( $switched );
 
 			$parts = array();
@@ -1055,7 +1062,9 @@ class Renderer {
 					$duration = self::decode_cookie_i18n_text( $row['cookie_duration'] ?? '', $lang, $name, 'duration', $domain );
 					$desc     = self::decode_cookie_i18n_text( $row['cookie_description'] ?? '', $lang, $name, 'description', $domain );
 					$parts[]  = '<tr>';
-					$parts[]  = '<td data-label="' . $col_cookie . '"><code>' . esc_html( $name ) . '</code></td>';
+					$storage  = self::decode_storage_meta( $row['cookie_meta'] ?? '' );
+					$kind_lbl = isset( $storage_lbls[ $storage ] ) ? ' <small class="faz-cookie-policy-storage">' . $storage_lbls[ $storage ] . '</small>' : '';
+					$parts[]  = '<td data-label="' . $col_cookie . '"><code>' . esc_html( $name ) . '</code>' . $kind_lbl . '</td>';
 					$parts[]  = '<td data-label="' . $col_domain . '">' . ( '' !== $domain ? esc_html( $domain ) : '&mdash;' ) . '</td>';
 					$parts[]  = '<td data-label="' . $col_duration . '">' . ( '' !== $duration ? esc_html( $duration ) : '&mdash;' ) . '</td>';
 					// Cookie description may contain HTML inside the JSON value.
@@ -1259,6 +1268,25 @@ class Renderer {
 			'countries' => ( isset( $transfer['countries'] ) && is_array( $transfer['countries'] ) ) ? $transfer['countries'] : array(),
 			'safeguard' => ( isset( $transfer['safeguard'] ) && is_array( $transfer['safeguard'] ) ) ? $transfer['safeguard'] : array(),
 		);
+	}
+
+	/**
+	 * Storage kind of a cookie row from its raw `meta` column: 'local' or
+	 * 'session' for a Web Storage key the scan found, 'cookie' otherwise.
+	 *
+	 * @param mixed $raw_meta The cookie's raw `meta` column (JSON string / array).
+	 * @return string
+	 */
+	private static function decode_storage_meta( $raw_meta ) {
+		if ( is_array( $raw_meta ) ) {
+			$meta = $raw_meta;
+		} elseif ( is_string( $raw_meta ) && '' !== $raw_meta ) {
+			$meta = json_decode( $raw_meta, true );
+		} else {
+			$meta = null;
+		}
+		$kind = is_array( $meta ) && isset( $meta['storage'] ) && is_string( $meta['storage'] ) ? strtolower( trim( $meta['storage'] ) ) : '';
+		return in_array( $kind, array( 'local', 'session' ), true ) ? $kind : 'cookie';
 	}
 
 	/**

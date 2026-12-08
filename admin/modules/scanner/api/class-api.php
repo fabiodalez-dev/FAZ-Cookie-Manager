@@ -13,6 +13,7 @@ use stdClass;
 use FazCookie\Includes\Rest_Controller;
 use FazCookie\Admin\Modules\Scanner\Includes\Scanner_Logger;
 use FazCookie\Admin\Modules\Scanner\Includes\Controller;
+use FazCookie\Admin\Modules\Scanner\Includes\Preconsent_Check;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
@@ -266,6 +267,33 @@ class Api extends Rest_Controller {
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'clear_debug_log' ),
 					'permission_callback' => array( $this, 'create_item_permissions_check' ),
+				),
+			)
+		);
+
+		// What a first visit receives before any consent choice: GET reads the
+		// latest report, POST runs a new check (see Preconsent_Check).
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/preconsent',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_preconsent_report' ),
+					'permission_callback' => array( $this, 'get_items_permissions_check' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'run_preconsent_check' ),
+					'permission_callback' => array( $this, 'create_item_permissions_check' ),
+					'args'                => array(
+						'urls' => array(
+							'type'              => 'array',
+							'default'           => array(),
+							'items'             => array( 'type' => 'string' ),
+							'maxItems'          => 50,
+						),
+					),
 				),
 			)
 		);
@@ -732,8 +760,10 @@ class Api extends Rest_Controller {
 				$name  = trim( $parts[0] );
 				if ( $name ) {
 					$cookies[] = array(
-						'name'   => $name,
-						'domain' => $site_domain,
+						'name'    => $name,
+						'domain'  => $site_domain,
+						// Set by the page response itself, so on load.
+						'trigger' => 'load',
 					);
 				}
 			}
@@ -780,6 +810,30 @@ class Api extends Rest_Controller {
 			$logger->finish();
 		}
 	}
+
+	/**
+	 * Latest pre-consent report, or null when no check has run.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function get_preconsent_report() {
+		return rest_ensure_response( array( 'report' => Preconsent_Check::latest() ) );
+	}
+
+	/**
+	 * Run the pre-consent check on the given pages (bounded server-side) and
+	 * return the stored report.
+	 *
+	 * @param \WP_REST_Request $request Full details about the request.
+	 * @return \WP_REST_Response
+	 */
+	public function run_preconsent_check( $request ) {
+		$urls = $request->get_param( 'urls' );
+		$urls = is_array( $urls ) ? array_values( array_filter( array_map( 'esc_url_raw', array_filter( $urls, 'is_string' ) ) ) ) : array();
+		$check = new Preconsent_Check( $this->controller );
+		return rest_ensure_response( array( 'report' => $check->run( $urls ) ) );
+	}
+
 	public function import_cookies( $request ) {
 		$body = $request->get_json_params();
 
@@ -932,8 +986,21 @@ class Api extends Rest_Controller {
 				'description' => isset( $c['description'] ) ? sanitize_text_field( $c['description'] ) : '',
 				'category'    => isset( $c['category'] ) ? sanitize_text_field( $c['category'] ) : 'uncategorized',
 				'source'      => isset( $c['source'] ) ? sanitize_text_field( $c['source'] ) : 'browser',
+				// When the browser pass first saw it (load / after_load); ''
+				// for server-captured and request-cookie observations, whose
+				// moment the scan cannot tell.
+				'trigger'     => isset( $c['trigger'] ) ? Controller::normalize_trigger( $c['trigger'] ) : '',
 			);
 		}
+
+		// localStorage / sessionStorage keys the scanned pages wrote. Appended
+		// AFTER the cookies: save_scan_result() keeps the first row per name, so
+		// a cookie and a storage key that share a name stay one cookie row
+		// rather than the cookie being relabelled as storage.
+		$cookies = array_merge(
+			$cookies,
+			Controller::sanitize_storage_observations( isset( $body['storage'] ) ? $body['storage'] : array() )
+		);
 
 		// Sanitize script URLs.
 		$clean_scripts = array();

@@ -29,6 +29,21 @@ require_once dirname( __DIR__, 4 ) . '/includes/class-cookie-content-i18n.php';
 class Cookie extends Store {
 
 	/**
+	 * Where a catalogued item lives in the browser. 'cookie' is the default and
+	 * is never written to meta, so every row that predates the field reads as a
+	 * cookie.
+	 */
+	const STORAGE_KINDS = array( 'cookie', 'local', 'session' );
+
+	/**
+	 * When the browser scan first observed an item: already there when the page
+	 * finished loading, or only afterwards. The second says nothing about the
+	 * cause: the scan simulates an interaction at that point, but a timer or a
+	 * slow request ends there too.
+	 */
+	const TRIGGERS = array( 'load', 'after_load' );
+
+	/**
 	 * Cached result of get_meta() to avoid repeated json_decode calls.
 	 *
 	 * @var array|null
@@ -185,6 +200,11 @@ class Cookie extends Store {
 			'service_id'    => $this->get_exposed_service_id(),
 			'policy_url'    => $this->get_policy_url(),
 			'opt_in_run_each_load' => $this->get_opt_in_run_each_load(),
+			// Scan provenance and review state. Read-only through REST except
+			// the review stamp, which only the `reviewed` flag writes.
+			'storage'       => $this->get_storage(),
+			'trigger'       => $this->get_trigger(),
+			'last_reviewed' => $this->get_last_reviewed(),
 			'date_created'  => $this->get_date_created(),
 			'date_modified' => $this->get_date_modified(),
 		);
@@ -840,6 +860,174 @@ class Cookie extends Store {
 		$meta                         = $this->get_meta();
 		$meta['opt_in_run_each_load'] = self::sanitize_bool_value( $flag );
 		$this->set_meta( $meta );
+	}
+
+	/**
+	 * Where the browser keeps this item: a cookie, or a Web Storage key.
+	 *
+	 * The catalogue began as a list of cookies, but what ePrivacy art. 5(3)
+	 * regulates is storing or reading information on the visitor's device, and
+	 * localStorage / sessionStorage keys written by a third-party script are
+	 * that just as much as a cookie is. The browser scan imports them into the
+	 * same table so they are categorised, declared and consented to like a
+	 * cookie; this field is what lets every surface say "Local storage"
+	 * instead of presenting the key as a cookie. Rows without it are cookies.
+	 *
+	 * @return string One of self::STORAGE_KINDS.
+	 */
+	public function get_storage() {
+		$meta = $this->get_meta();
+		return self::normalize_storage_kind( isset( $meta['storage'] ) ? $meta['storage'] : '' );
+	}
+
+	/**
+	 * When the scan first saw this item: there when the page had loaded, or
+	 * only afterwards (see TRIGGERS). '' when unknown: rows declared by hand or
+	 * inferred from a script URL, and items the scan could not time because two
+	 * pages were running at once.
+	 *
+	 * @return string 'load', 'after_load' or ''.
+	 */
+	public function get_trigger() {
+		$meta = $this->get_meta();
+		return self::normalize_trigger( isset( $meta['trigger'] ) ? $meta['trigger'] : '' );
+	}
+
+	/**
+	 * When an administrator last saved this row from the edit dialog, as a
+	 * UTC 'Y-m-d H:i:s' string; '' when nobody ever has. Scanner writes,
+	 * automatic categorisation and bulk moves never touch it: the point is to
+	 * tell a reviewed declaration from one nobody has looked at.
+	 *
+	 * @return string
+	 */
+	public function get_last_reviewed() {
+		$meta = $this->get_meta();
+		return self::normalize_reviewed_at( isset( $meta['last_reviewed'] ) ? $meta['last_reviewed'] : '' );
+	}
+
+	/**
+	 * Record that an administrator reviewed this row now.
+	 *
+	 * Reached only through the REST `reviewed` flag, which the cookie dialog
+	 * sends and nothing automatic does. Written through set_object_data(), not
+	 * set_meta(), for the reason documented on save(): a timestamp must never
+	 * cost a row the scripts an administrator gave it.
+	 *
+	 * @param mixed $flag Truthy to stamp; anything else is a no-op.
+	 * @return void
+	 */
+	public function set_reviewed( $flag ) {
+		if ( true !== self::sanitize_bool_value( $flag ) ) {
+			return;
+		}
+		$this->write_plain_meta( 'last_reviewed', function_exists( 'current_time' ) ? current_time( 'mysql', true ) : gmdate( 'Y-m-d H:i:s' ) );
+	}
+
+	/**
+	 * Store the storage kind on a row ('cookie' removes the key).
+	 *
+	 * Written directly, not through set_meta(): the scanner runs without a
+	 * user, and the recycle-bin restore must put back what the row had.
+	 *
+	 * @param mixed $storage Storage kind.
+	 * @return void
+	 */
+	public function set_storage( $storage ) {
+		$this->write_plain_meta( 'storage', 'cookie' === self::normalize_storage_kind( $storage ) ? '' : self::normalize_storage_kind( $storage ) );
+	}
+
+	/**
+	 * Store the scan trigger on a row ('' removes the key).
+	 *
+	 * @param mixed $trigger 'load', 'after_load' or ''.
+	 * @return void
+	 */
+	public function set_trigger( $trigger ) {
+		$this->write_plain_meta( 'trigger', self::normalize_trigger( $trigger ) );
+	}
+
+	/**
+	 * Put back a review timestamp exactly as it was (recycle-bin restore).
+	 *
+	 * Not reachable from REST: the schema marks last_reviewed read-only.
+	 *
+	 * @param mixed $value 'Y-m-d H:i:s' or ''.
+	 * @return void
+	 */
+	public function set_last_reviewed( $value ) {
+		$this->write_plain_meta( 'last_reviewed', self::normalize_reviewed_at( $value ) );
+	}
+
+	/**
+	 * Store the scan provenance (storage kind and trigger) on a row.
+	 *
+	 * @param string $storage One of self::STORAGE_KINDS.
+	 * @param string $trigger 'load', 'after_load' or '' to leave it unchanged.
+	 * @return void
+	 */
+	public function set_scan_provenance( $storage, $trigger ) {
+		$this->set_storage( $storage );
+		if ( '' !== self::normalize_trigger( $trigger ) ) {
+			$this->set_trigger( $trigger );
+		}
+	}
+
+	/**
+	 * Write one scalar meta key without set_meta()'s per-user gate; an empty
+	 * value removes the key.
+	 *
+	 * @param string $key   Meta key.
+	 * @param string $value Already-normalised value.
+	 * @return void
+	 */
+	private function write_plain_meta( $key, $value ) {
+		$meta = $this->get_meta();
+		if ( '' === $value ) {
+			unset( $meta[ $key ] );
+		} else {
+			$meta[ $key ] = $value;
+		}
+		$this->set_object_data( 'meta', $meta );
+		$this->decoded_meta = null;
+	}
+
+	/**
+	 * Map any input onto a known storage kind; unknown values are cookies.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function normalize_storage_kind( $value ) {
+		$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+		if ( 'localstorage' === $value ) {
+			$value = 'local';
+		} elseif ( 'sessionstorage' === $value ) {
+			$value = 'session';
+		}
+		return in_array( $value, self::STORAGE_KINDS, true ) ? $value : 'cookie';
+	}
+
+	/**
+	 * Map any input onto a known trigger, or ''.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function normalize_trigger( $value ) {
+		$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+		return in_array( $value, self::TRIGGERS, true ) ? $value : '';
+	}
+
+	/**
+	 * Keep a 'Y-m-d H:i:s' timestamp, or ''.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function normalize_reviewed_at( $value ) {
+		$value = is_string( $value ) ? trim( $value ) : '';
+		return preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $value ) ? $value : '';
 	}
 
 	/**

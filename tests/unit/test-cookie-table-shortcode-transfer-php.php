@@ -192,6 +192,24 @@ namespace {
 	assert_not_contains( $html_xss, '<script', 'safeguard markup is filtered before output' );
 	assert_contains( $html_xss, 'SCCs', 'the safe part of the safeguard text survives the filter' );
 
+	// 8. A Web Storage row says what it is whatever the column list: beside the
+	//    name by default, in the first column when the name is left out.
+	$GLOBALS['faz_cts_cookies'] = array(
+		faz_cts_cookie( 5, 'chat_state', 3, array( 'storage' => 'session' ) ),
+		faz_cts_cookie( 6, '_hj_user', 3, array( 'storage' => 'local' ) ),
+		faz_cts_cookie( 7, '_gid', 3, array() ),
+	);
+	$label = static function ( $text ) { return '<small class="faz-cookie-table-storage">' . $text . '</small>'; };
+	$html_default = ( new Cookie_Table_Shortcode() )->render( array() );
+	assert_contains( (string) faz_cts_cell( $html_default, 'chat_state', 'Cookie' ), $label( 'Session storage' ), 'default columns: a sessionStorage key is labelled beside its name' );
+	assert_contains( (string) faz_cts_cell( $html_default, '_hj_user', 'Cookie' ), $label( 'Local storage' ), 'default columns: a localStorage key is labelled beside its name' );
+	assert_true( 2 === substr_count( $html_default, 'faz-cookie-table-storage' ), 'default columns: one label per storage row, none on the cookie' );
+	$html_noname = ( new Cookie_Table_Shortcode() )->render( array( 'columns' => 'duration,description' ) );
+	assert_not_contains( $html_noname, 'data-label="Cookie"', 'control: the name column is really absent' );
+	assert_true( 2 === substr_count( $html_noname, 'faz-cookie-table-storage' ), 'without a name column each storage row still carries one label' );
+	assert_contains( (string) faz_cts_cell( $html_noname, 'Description of chat_state', 'Duration' ), $label( 'Session storage' ), 'without a name column the label sits in the first one' );
+	assert_not_contains( (string) faz_cts_cell( $html_noname, 'Description of _gid', 'Duration' ), 'faz-cookie-table-storage', 'a cookie row stays unlabelled' );
+
 	echo "\n--\nTests:  $tests_run\nPassed: $tests_passed\nFailed: $tests_failed\n\n";
 	if ( $tests_failed > 0 ) { echo "\033[31mFAIL\033[0m\n"; exit( 1 ); }
 	echo "\033[32mPASS\033[0m\n";

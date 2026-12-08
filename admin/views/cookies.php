@@ -167,6 +167,20 @@ defined( 'ABSPATH' ) || exit;
 						// decision is offered here rather than guessed.
 						?>
 						<div id="faz-set-aside-bar" style="display:none" class="faz-stale-bar" role="status" aria-live="polite" aria-atomic="true"></div>
+						<?php
+						// What a first visit receives before any consent choice,
+						// fetched server-side with blocking on (the crawl above
+						// runs with blocking off, because it exists to discover).
+						// Filled by cookies.js from scans/preconsent.
+						?>
+						<div id="faz-preconsent-bar" style="display:none" class="faz-stale-bar" role="status" aria-live="polite"></div>
+						<p style="margin:8px 0;font-size:12px;">
+							<label>
+								<input type="checkbox" id="faz-unreviewed-only">
+								<?php esc_html_e( 'Show only entries never reviewed', 'faz-cookie-manager' ); ?>
+								<span id="faz-unreviewed-count"></span>
+							</label>
+						</p>
 						<div class="faz-table-wrap">
 						<table class="faz-table" id="faz-cookies-table">
 							<thead>
