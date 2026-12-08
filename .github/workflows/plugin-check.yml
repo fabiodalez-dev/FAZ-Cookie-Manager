@@ -56,7 +56,7 @@ jobs:
           mkdir -p /tmp/faz-plugin-check-results
           cat > .wp-env.json <<'JSON'
           {
-            "core": "WordPress/WordPress#7.1",
+            "core": "WordPress/WordPress#7.2",
             "port": 8880,
             "testsPort": 8881,
             "testsEnvironment": false,
@@ -71,7 +71,7 @@ jobs:
           }
           JSON
           # Pin both WordPress and @wordpress/env so the CI environment is
-          # reproducible. WordPress 7.1 is the current final release and the
+          # reproducible. WordPress 7.2 is the current final release and the
           # mirror tag is verified before this pin is advanced. Leaving core at
           # null can make an unrelated upstream tag/update change break the gate.
           # An unpinned @wordpress/env can introduce a boot regression (see #579)

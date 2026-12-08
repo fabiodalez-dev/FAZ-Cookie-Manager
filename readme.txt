@@ -3,7 +3,7 @@ Contributors: fabiodalez
 Donate link: https://buymeacoffee.com/fabiodalez
 Tags: cookie, gdpr, ccpa, consent, privacy
 Requires at least: 5.0
-Tested up to: 7.1
+Tested up to: 7.2
 Stable tag: 1.41.0
 Requires PHP: 7.4
 License: GPL-3.0-or-later
@@ -519,7 +519,7 @@ https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 * Fixed: the California cookie policy said "we do not sell or share" also where the banner is an opt-out notice. The text now follows the banner (#419).
 * Fixed: with Google Consent Mode off, the built-in Google tag loaded without a denied default; on cached pages it ignored a visitor who had switched the service off (#412).
 * Fixed: Accept and Reject have the same width in Box + Pushdown on desktop, and Do Not Sell requests are never refused for frequency (#412).
-* Changed: the admin menu shows a cookie instead of a fork and knife (#414).
+* Changed: the admin menu shows a cookie instead of a fork and knife (#414). Tested up to WordPress 7.2.
 
 = 1.40.0 =
 * Security: closes the 20 leads and 50 of the hardening notes of a full security audit of 1.39.0 (#401, #403): the banner and placeholder Accept buttons can no longer be forged from post content, restored style/background/object values must be signed by the server, scripts cannot be planted by users without unfiltered_html, multisite settings and tables stay per site, and the ipinfo, Do-Not-Sell and DSAR limits are tighter (IPv6 counted per /64). On multisite the scanner requires the site host to resolve to public addresses; single sites can opt in with the faz_scanner_require_public_site_ip filter.

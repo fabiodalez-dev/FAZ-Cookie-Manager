@@ -41,6 +41,7 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 
 ### Changed
 - The admin menu shows a cookie instead of a fork and knife (#414, suggested on wordpress.org).
+- Tested up to WordPress 7.2.
 
 ## [1.40.0] - 2026-11-21
 
