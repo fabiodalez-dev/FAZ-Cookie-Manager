@@ -50,9 +50,11 @@ function restoreBanner(): void {
   if (!bannerSettings) return;
   wpEval(`
     global $wpdb;
-    $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSettings}' ) ), array( 'banner_default' => 1 ) );
+    $restored = $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSettings}' ) ), array( 'banner_default' => 1 ) );
+    $error = $wpdb->last_error;
     $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'slug' => 'faz-e2e-disabled-logo' ) );
     ${clearBannerCaches}
+    if ( false === $restored ) { WP_CLI::error( 'Banner settings not restored: ' . $error ); }
   `);
 }
 
