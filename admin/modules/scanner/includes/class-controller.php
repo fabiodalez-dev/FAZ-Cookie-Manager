@@ -4055,7 +4055,11 @@ class Controller {
 			if ( 'cookie' === $kind ) {
 				continue;
 			}
-			$name = substr( sanitize_text_field( (string) $item['name'] ), 0, 190 );
+			// Characters, as the column counts them: a cut in the middle of a
+			// multibyte character is a string the database refuses, and one
+			// refused row fails the whole import. WordPress supplies mb_substr()
+			// where the extension is missing.
+			$name = mb_substr( sanitize_text_field( (string) $item['name'] ), 0, 190, 'UTF-8' );
 			if ( '' === $name || preg_match( '/^(?:faz[_-]|fazcookie|WP_DATA_USER_|wp-autosave-|wp-saving-post|wp-preferences|wp-notes-)/i', $name ) ) {
 				continue;
 			}
