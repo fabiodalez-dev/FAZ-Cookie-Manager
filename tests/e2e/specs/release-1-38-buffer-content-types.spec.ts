@@ -87,6 +87,7 @@ ${phpCases()}
 		if ( ! isset( $cases[ $key ] ) ) {
 			return;
 		}
+		header( 'X-Faz-E2E-Case: ' . $key );
 		header( 'Content-Type: ' . $cases[ $key ][0] );
 		echo $cases[ $key ][1]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed fixture body.
 		exit;
@@ -106,7 +107,9 @@ ${phpCases()}
 
   async function fetchCase(request: import('@playwright/test').APIRequestContext, wpBaseURL: string, key: string): Promise<string> {
     const res = await request.get(`${wpBaseURL}/?faz_e2e_ct=${key}`);
-    expect(res.status(), `${key}: fixture answered`).toBe(200);
+    expect(res.status()).toBe(200);
+    // Any other page of the site also has no live tracker in it.
+    expect(res.headers()['x-faz-e2e-case'], `${key}: the fixture answered`).toBe(key);
     return res.text();
   }
 

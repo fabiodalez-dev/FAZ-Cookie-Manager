@@ -188,7 +188,7 @@ test.describe('brand logo alt text from the Media Library (#404)', () => {
     // A second banner, switched off and not the default, whose logo is the
     // other image. It is never rendered, so editing that image's alt must not
     // empty the page cache.
-    wpEval(`
+    const inserted = lastLine(wpEval(`
       global $wpdb;
       $t = $wpdb->prefix . 'faz_banners';
       $row = $wpdb->get_row( "SELECT * FROM {$t} WHERE banner_default = 1", ARRAY_A );
@@ -201,9 +201,11 @@ test.describe('brand logo alt text from the Media Library (#404)', () => {
       $row['slug'] = 'faz-e2e-disabled-logo';
       $row['status'] = 0;
       $row['banner_default'] = 0;
-      $wpdb->insert( $t, $row );
+      $inserted = $wpdb->insert( $t, $row );
       ${clearBannerCaches}
-    `);
+      echo "\\n" . (int) $inserted;
+    `));
+    expect(inserted, 'the disabled banner is on the site').toBe('1');
     await loginAsAdmin(page);
     wpEval(`update_option( 'faz_e2e_purge_count', 0, false );`);
     await editAltOnAttachmentScreen(page, otherId, `${OTHER_ALT} ${Date.now()}`);

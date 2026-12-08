@@ -145,6 +145,10 @@ test.describe('1.34.3 — anti-spam switch: hCaptcha/Turnstile, owner exceptions
 
   test('switched off, hCaptcha and Turnstile are held under Functional too, with the shipped exceptions still stored', async ({ page, loginAsAdmin }) => {
     test.skip(functionalVisibility === null, 'this site has no Functional category');
+    // A site may hide Functional, and then the switch holds the CAPTCHAs
+    // elsewhere (the hidden case has its own test below).
+    setFunctionalVisibility(1);
+    clearAllFazCookieCaches();
     const nonce = await openSettingsPage(page, loginAsAdmin);
     await saveAntispam(page, nonce, false);
     const tags = await visitorTags(page, url);

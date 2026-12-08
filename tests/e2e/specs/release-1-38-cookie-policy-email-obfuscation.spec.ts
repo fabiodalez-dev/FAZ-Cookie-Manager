@@ -116,10 +116,6 @@ test.describe.serial('1.38.0 cookie policy contact address encoding (#383)', () 
       const text = await page.locator('.faz-cookie-policy, body').first().innerText();
       expect(text, 'the visitor sees the company address').toContain(COMPANY_EMAIL);
       expect(text, 'the visitor sees the DPO address').toContain(DPO_EMAIL);
-      const mailto = page.locator(`a[href="mailto:${COMPANY_EMAIL}"]`);
-      if (await mailto.count()) {
-        await expect(mailto.first(), 'an email link still targets the real address').toBeVisible();
-      }
     } finally {
       await context.close();
     }

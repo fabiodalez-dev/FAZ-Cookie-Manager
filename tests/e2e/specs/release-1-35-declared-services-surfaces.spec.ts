@@ -299,6 +299,7 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
     const page = await context.newPage();
     await page.goto(wpBaseURL, { waitUntil: 'domcontentloaded' });
     await fazInit(page);
+    expect((await context.cookies()).some((c) => c.name === COOKIE_NAME), 'the cookie is kept while its service is granted').toBe(true);
     await page.evaluate((key) => { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }, OPT_OUT_KEY);
     await page.evaluate(() => {
       const w = window as unknown as { revisitFazConsent?: () => void };
@@ -352,6 +353,8 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       await revokeOnlyTheService(context, wpBaseURL);
       await expect.poll(async () => (await context.cookies()).some((c) => c.name === COOKIE_NAME), { timeout: 10_000 })
         .toBe(false);
+      const consent = (await context.cookies()).find((c) => c.name === 'fazcookie-consent');
+      expect(decodeURIComponent(consent?.value ?? ''), 'removed for the service: its category is still granted').toContain('functional:yes');
     } finally {
       await context.close();
       await setPerServiceConsent(was);

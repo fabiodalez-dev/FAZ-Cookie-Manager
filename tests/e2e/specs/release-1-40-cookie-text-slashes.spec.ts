@@ -156,17 +156,29 @@ test.describe('cookie text without slashes (#408)', () => {
     const nonce = await openCookiesPage(page, loginAsAdmin);
     const ready = await fazApiGet<any>(page, nonce, 'settings/export');
     expect(ready.status).toBe(200);
+    // The file differs from the site in one setting: importing the site's own
+    // settings would leave them unchanged even if the import had written them.
+    const control = ready.data.settings.banner_control ?? {};
+    const file = { ...ready.data, settings: { ...ready.data.settings, banner_control: { ...control, gtm_datalayer: !control.gtm_datalayer } } };
     const settingsBefore = settingsHash();
+    const settingsSnapshot = lastLine(wpEval(`echo "\\n" . base64_encode( maybe_serialize( get_option( 'faz_settings' ) ) );`));
 
-    await whileMigrationPending(async () => {
-      const imported = await page.request.post(`${WP_BASE}/?rest_route=/faz/v1/settings/import`, {
-        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
-        data: ready.data,
-        timeout: 60_000,
+    try {
+      await whileMigrationPending(async () => {
+        const imported = await page.request.post(`${WP_BASE}/?rest_route=/faz/v1/settings/import`, {
+          headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
+          data: file,
+          timeout: 60_000,
+        });
+        expect(imported.status(), 'the import is refused').toBe(503);
+        expect((await imported.json()).code).toBe('faz_text_migration_pending');
+        expect(settingsHash(), 'nothing was written').toBe(settingsBefore);
       });
-      expect(imported.status(), 'the import is refused').toBe(503);
-      expect((await imported.json()).code).toBe('faz_text_migration_pending');
-      expect(settingsHash(), 'nothing was written').toBe(settingsBefore);
-    });
+    } finally {
+      // Only an import that wrongly wrote has anything to undo.
+      if (settingsHash() !== settingsBefore) {
+        wpEval(`update_option( 'faz_settings', maybe_unserialize( base64_decode( '${settingsSnapshot}' ) ) ); delete_option( 'faz_banner_template' );`);
+      }
+    }
   });
 });

@@ -70,8 +70,17 @@ async function visitText(browser: Browser, url: string, selector: string): Promi
   }
 }
 
-function lastUpdatedLine(text: string): string {
-  return text.split('\n').find((l) => l.includes('Last updated')) ?? '';
+/**
+ * The date in the policy's header line, "Last updated: January 15, 2026", or ''.
+ * The colon matters: the policy body also mentions its own "Last updated" date.
+ */
+function lastUpdatedDate(text: string): string {
+  return text.match(/Last updated:\s*([A-Z][a-z]+ \d{1,2}, \d{4})/)?.[1] ?? '';
+}
+
+/** Today on the site's clock, written as the English policy writes a date. */
+function siteToday(): string {
+  return lastLine(wpEval(`echo "\\n" . gmdate( 'F j, Y', strtotime( current_time( 'mysql' ) ) );`));
 }
 
 test.describe('cookie policy "Last updated" moves only when the policy changes', () => {
@@ -115,7 +124,7 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
 
   test('the date is the day the policy text first appeared, and moves to today when the text changes', async ({ browser }) => {
     const first = await visitText(browser, policyPage!.url, 'article.faz-cookie-policy');
-    expect(lastUpdatedLine(first), 'the policy prints a "Last updated" line').not.toBe('');
+    expect(lastUpdatedDate(first), 'the policy header prints a "Last updated" date').not.toBe('');
 
     // The policy has been served unchanged since 15 January 2026.
     wpEval(`
@@ -127,13 +136,15 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
       }
     `);
     const unchanged = await visitText(browser, policyPage!.url, 'article.faz-cookie-policy');
-    expect(lastUpdatedLine(unchanged), 'an unchanged policy keeps its date').toContain('January 15, 2026');
+    expect(lastUpdatedDate(unchanged), 'an unchanged policy keeps its date').toBe('January 15, 2026');
 
     // A new cookie in the declaration is a new policy text.
     added.push(insertCookie(`faz_e2e_policy_${Date.now()}`, 'analytics'));
     clearAllFazCookieCaches();
+    const before = siteToday();
     const changed = await visitText(browser, policyPage!.url, 'article.faz-cookie-policy');
-    expect(lastUpdatedLine(changed), 'a changed policy is dated anew').not.toContain('January 15, 2026');
+    // Two readings of the clock, in case the visit crosses midnight.
+    expect([before, siteToday()], 'a changed policy carries the date of the change').toContain(lastUpdatedDate(changed));
   });
 });
 

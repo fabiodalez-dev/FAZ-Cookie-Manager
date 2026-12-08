@@ -50,13 +50,16 @@ async function owlClone(page: Page, itemSelector: string) {
     const target = document.createDocumentFragment();
     parsed.forEach((node) => target.appendChild(node));
     stage.appendChild(target);
-    const clone = stage.children[stage.children.length - 1] as HTMLElement;
-    clone.setAttribute('data-faz-e2e-clone', '1');
+    // When the insertion was held the last child is still an original slide:
+    // mark a clone only if one really landed.
+    const added = stage.children.length - before;
+    const clone = added === 1 ? stage.lastElementChild as HTMLElement : null;
+    clone?.setAttribute('data-faz-e2e-clone', '1');
     return {
       runtimeArrived: document.documentElement.classList.contains('faz-ready'),
       parsed: parsed.length,
-      added: stage.children.length - before,
-      cloneHasImage: !!clone.querySelector('img'),
+      added,
+      cloneHasImage: !!clone?.querySelector('img'),
     };
   }, itemSelector);
 }
@@ -123,6 +126,7 @@ test.describe('Owl Carousel loop clones while the runtime downloads', () => {
       const result = await owlClone(page, '#faz-e2e-cdn');
       expect(result.runtimeArrived).toBe(false);
       expect(result.parsed).toBe(1);
+      expect(result.added, 'the clone is in the stage, so what is read below is the clone').toBe(1);
       // Let the bootstrap's observer look at the inserted clone.
       await page.waitForTimeout(500);
       const img = page.locator('[data-faz-e2e-clone] img').first();

@@ -72,7 +72,7 @@ async function firstButtonMargin(browser: Browser, width: number) {
   try {
     await page.goto(`/?faz_margin_e2e=${Date.now()}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.faz-consent-container .faz-notice-btn-wrapper .faz-btn', { state: 'visible', timeout: 20_000 });
-    return await page.evaluate(() => {
+    const result = await page.evaluate(() => {
       const container = document.querySelector('#faz-consent');
       const buttons = [...document.querySelectorAll('.faz-consent-container .faz-notice-btn-wrapper .faz-btn')].filter(
         (el) => (el as HTMLElement).offsetParent !== null,
@@ -84,6 +84,9 @@ async function firstButtonMargin(browser: Browser, width: number) {
         marginTop: first ? getComputedStyle(first).marginTop : '',
       };
     });
+    // Two cases below expect "not 16px", which a missing button would satisfy.
+    expect(result.marginTop, `a first button was measured at ${width}px`).toMatch(/px$/);
+    return result;
   } finally {
     await context.close();
   }
