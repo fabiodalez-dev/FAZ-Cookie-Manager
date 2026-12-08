@@ -1173,7 +1173,9 @@
 			BR: fazI18n('banner.new.regionBr', 'Brazil (LGPD)'),
 			AU: fazI18n('banner.new.regionAu', 'Australia'),
 			JP: fazI18n('banner.new.regionJp', 'Japan'),
-			CH: fazI18n('banner.new.regionCh', 'Switzerland (nFADP)')
+			CH: fazI18n('banner.new.regionCh', 'Switzerland (nFADP)'),
+			ZA: fazI18n('banner.new.regionZa', 'South Africa (POPIA)'),
+			TR: fazI18n('banner.new.regionTr', 'Türkiye (KVKK)')
 		};
 		Object.keys(REGION_PRESETS).forEach(function (key) {
 			var lbl = document.createElement('label');
@@ -1344,7 +1346,9 @@
 		BR: ['BR'],
 		AU: ['AU'],
 		JP: ['JP'],
-		CH: ['CH']
+		CH: ['CH'],
+		ZA: ['ZA'],
+		TR: ['TR']
 	};
 
 	function normaliseCountryCodes(input) {

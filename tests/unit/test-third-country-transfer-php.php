@@ -645,6 +645,23 @@ assert_eq( count( $faz_list_keys() ), count( Generator::JURISDICTIONS ), 'cache:
 Renderer::clear_cookie_declaration_cache();
 assert_eq( $faz_list_keys(), array(), 'cache: clear_cookie_declaration_cache() removes the jurisdiction-keyed cookie-table entries' );
 
+// A policy with no translation for the site language is rendered in the
+// jurisdiction's native language, so its table is cached under a language the
+// site never selected (this harness selects `en` only; lgpd-brazil falls back
+// to pt-BR). Those entries have to go as well, or a hidden cookie stays in the
+// fallback render for the lifetime of the cache entry.
+$GLOBALS['_cache'] = array();
+$reset_renderer();
+foreach ( array_unique( array_values( Generator::NATIVE_LANG ) ) as $faz_native ) {
+	foreach ( Generator::JURISDICTIONS as $faz_j ) {
+		$cookie_list->invoke( null, $faz_native, $faz_j );
+	}
+}
+assert_eq( in_array( 'pt-BR', Generator::NATIVE_LANG, true ) && ! in_array( 'pt-BR', faz_selected_languages(), true ), true, 'cache: a native fallback language is not among the selected ones (premise)' );
+assert_eq( count( $faz_list_keys() ) > count( Generator::JURISDICTIONS ), true, 'cache: fallback-language cookie-table entries were stored (premise)' );
+Renderer::clear_cookie_declaration_cache();
+assert_eq( $faz_list_keys(), array(), 'cache: clear_cookie_declaration_cache() also removes the entries keyed by a native fallback language' );
+
 // Restore a flagged `_ga` inventory for the shared-query check below.
 $wpdb->cookies_rows = array(
 	array(

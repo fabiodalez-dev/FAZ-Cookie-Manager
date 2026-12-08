@@ -81,7 +81,19 @@ class Template_Translations {
 		// CCPA/LGPD scaffolds. They cannot be combined positionally, but a fully
 		// translated gettext policy is still safe to use. Partial catalogues keep
 		// the intact bundled document until every source section is translated.
-		if ( count( $local_sections ) !== $count ) {
+		//
+		// The same all-or-nothing rule applies when the bundled scaffold is not
+		// in the requested language at all: a jurisdiction that ships fewer
+		// scaffolds than Generator::LANGUAGES (turkey-kvkk: en and tr) hands every
+		// other language its fallback scaffold. Merging section by section is safe
+		// only because an untranslated section falls back to reviewed text in the
+		// SAME language; on a borrowed scaffold a partial catalogue, which is what
+		// a language pack normally is, would interleave two languages in one legal
+		// notice. There the catalogue is used once it is complete and ignored
+		// until then, so the caller can tell the two outcomes apart and keep the
+		// date line, the cookie table and <article lang> in the language of the
+		// text.
+		if ( count( $local_sections ) !== $count || self::is_borrowed_scaffold( $jurisdiction, $lang, $doc ) ) {
 			$complete = array();
 			for ( $index = 0; $index < $count; $index++ ) {
 				$candidate = is_string( $translated[ $index ] ) ? $translated[ $index ] : '';
@@ -120,6 +132,26 @@ class Template_Translations {
 			return $bundled_scaffold;
 		}
 		return implode( "\n\n", array_map( 'trim', $effective ) ) . "\n";
+	}
+
+	/**
+	 * Whether the scaffold bundled for a language is written in another one.
+	 *
+	 * True when the jurisdiction has no Markdown file for the requested
+	 * language and Generator::resolve_template_path() fell back to the native
+	 * or English scaffold.
+	 *
+	 * @param string               $jurisdiction Jurisdiction template key.
+	 * @param string               $lang         Requested policy language.
+	 * @param Document_Config|null $doc          Optional document being rendered.
+	 * @return bool
+	 */
+	private static function is_borrowed_scaffold( $jurisdiction, $lang, ?Document_Config $doc = null ) {
+		$path = Generator::resolve_template_path( $jurisdiction, $lang, $doc );
+		if ( ! is_string( $path ) || '' === $path ) {
+			return false;
+		}
+		return self::normalize_policy_lang( basename( $path, '.md' ) ) !== self::normalize_policy_lang( $lang );
 	}
 
 	/**

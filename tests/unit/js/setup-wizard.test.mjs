@@ -1,5 +1,5 @@
 /**
- * Guided setup wizard (jsdom) — 62 behavioural regression checks.
+ * Guided setup wizard (jsdom) — 66 behavioural regression checks.
  *
  * Loads the real admin/assets/js/pages/setup.js and exercises navigation,
  * review rendering, the exact onboarding payload, duplicate-submit protection,
@@ -54,13 +54,18 @@ function markup() {
           <span class="faz-setup-law-effect">Opt-in</span>
         </label>
         <label class="faz-setup-law-card">
+          <input type="radio" name="faz-setup-law" value="kvkk" data-expiry="180 days" data-buttons="Equal Accept and Reject">
+          <span class="faz-setup-law-title">KVKK</span>
+          <span class="faz-setup-law-effect">Opt-in</span>
+        </label>
+        <label class="faz-setup-law-card">
           <input type="radio" name="faz-setup-law" value="both" data-expiry="180 days" data-buttons="Equal buttons plus US opt-out">
           <span class="faz-setup-law-title">Both</span>
           <span class="faz-setup-law-effect">Opt-in plus Do Not Sell</span>
         </label>
       </section>
       <section class="faz-wizard-step" data-step="2" hidden>
-        <select id="faz-setup-lang"><option value="en" data-policy-laws="gdpr ccpa popia both" selected>English</option><option value="it" data-policy-laws="gdpr ccpa popia both">Italian</option><option value="cy" data-policy-laws="">Welsh</option></select>
+        <select id="faz-setup-lang"><option value="en" data-policy-laws="gdpr ccpa popia kvkk both" selected>English</option><option value="it" data-policy-laws="gdpr ccpa popia both">Italian</option><option value="cy" data-policy-laws="">Welsh</option></select>
       </section>
       <section class="faz-wizard-step" data-step="3" hidden>
         <label class="faz-setup-toggle-row">
@@ -86,6 +91,7 @@ function markup() {
         <label class="faz-setup-region-chip"><input type="checkbox" name="faz-setup-geo-region" value="uk" checked>UK</label>
         <label class="faz-setup-region-chip"><input type="checkbox" name="faz-setup-geo-region" value="us">US</label>
         <label class="faz-setup-region-chip"><input type="checkbox" name="faz-setup-geo-region" value="za">South Africa</label>
+        <label class="faz-setup-region-chip"><input type="checkbox" name="faz-setup-geo-region" value="tr">Türkiye</label>
         <select id="faz-setup-geo-behavior"><option value="show_banner" selected>Show</option><option value="no_banner">Hide</option></select>
       </section>
       <section class="faz-wizard-step" data-step="7" hidden>
@@ -184,7 +190,7 @@ async function flush() {
   await Promise.resolve();
 }
 
-console.log('guided setup wizard (62 checks)');
+console.log('guided setup wizard (66 checks)');
 
 // Navigation, selection, and review rendering (14 checks).
 {
@@ -297,6 +303,31 @@ console.log('guided setup wizard (62 checks)');
 	check('ticked box requests the cookie page in the selected language', payload.create_cookie_page === true && payload.language === 'it');
 }
 
+// KVKK ships an English policy template (en.md), so selecting KVKK must keep
+// the cookie-page option usable and send law=kvkk with the English page
+// (3 checks).
+{
+	const app = boot();
+	const { document, window } = app;
+	const change = (el) => el.dispatchEvent(new window.Event('change', { bubbles: true }));
+	const kvkk = document.querySelector('input[name="faz-setup-law"][value="kvkk"]');
+	kvkk.checked = true;
+	change(kvkk);
+	clickNext(document, 7);
+	const box = document.getElementById('faz-setup-create-cookie-page');
+	check('KVKK keeps the English cookie-policy template available', !box.disabled
+		&& document.getElementById('faz-setup-policy-unavailable').hidden);
+	box.checked = true;
+	change(box);
+	check('ticking the KVKK box shows the English language note',
+		!document.getElementById('faz-setup-policy-language').hidden
+		&& document.getElementById('faz-setup-policy-language').textContent.includes('English'));
+	document.getElementById('faz-setup-finish').click();
+	const payload = app.calls.post[0]?.payload || {};
+	check('Finish sends law=kvkk with the English cookie page', payload.law === 'kvkk'
+		&& payload.create_cookie_page === true && payload.language === 'en');
+}
+
 // F001: a policy-page failure comes back as an advisory warning on a
 // successful save. It is shown as a warning, never an error, and the redirect
 // waits long enough for the toast to be read (2 checks).
@@ -379,6 +410,9 @@ console.log('guided setup wizard (62 checks)');
   check('31 CCPA selection defaults geo targeting to the US', JSON.stringify(selectedRegions()) === JSON.stringify(['us']));
   chooseLaw('popia');
   check('32 POPIA selection defaults geo targeting to South Africa', JSON.stringify(selectedRegions()) === JSON.stringify(['za']));
+  chooseLaw('kvkk');
+  check('32b KVKK selection defaults geo targeting to Türkiye', JSON.stringify(selectedRegions()) === JSON.stringify(['tr']));
+  chooseLaw('popia');
 
   const uk = document.querySelector('input[name="faz-setup-geo-region"][value="uk"]');
   uk.checked = true;
@@ -545,4 +579,4 @@ console.log('guided setup wizard (62 checks)');
 }
 
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
-process.exit(failed === 0 && passed === 62 ? 0 : 1);
+process.exit(failed === 0 && passed === 66 ? 0 : 1);

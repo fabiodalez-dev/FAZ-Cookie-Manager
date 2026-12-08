@@ -3,7 +3,7 @@
 namespace FazCookie\Admin\Modules\Languages\Includes {
 	class Controller {
 		public static function get_instance() { return new self(); }
-		public function get_languages() { return array( 'English' => 'en', 'Italian' => 'it', 'French' => 'fr', 'Welsh' => 'cy' ); }
+		public function get_languages() { return array( 'English' => 'en', 'Italian' => 'it', 'French' => 'fr', 'Welsh' => 'cy', 'Turkish' => 'tr' ); }
 	}
 }
 // Minimal banner store for the wizard's advisory banner-link step: the active
@@ -199,6 +199,29 @@ namespace {
 	$popia = Policy_Page::apply_to_setup( array( 'success' => true, 'warning' => '' ), 'en', 'popia' );
 	check( 'draft' === ( $popia['cookie_page']['status'] ?? '' ), 'controller gate (POPIA): name and email alone still park the page as a draft' );
 	check( false !== stripos( (string) $popia['warning'], 'Information Officer' ) && false !== stripos( (string) $popia['warning'], 'address' ) && false !== stripos( (string) $popia['warning'], 'privacy policy' ), 'controller gate (POPIA): the warning names the address, the Information Officer and the privacy policy URL it still needs' );
+	// The wizard sends law=kvkk with the English page: the page must render the
+	// turkey-kvkk English template, not a GDPR one.
+	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
+	check( Policy_Page::has_template( 'en', 'kvkk' ), 'KVKK has an English cookie-policy template' );
+	$kvkk_en = Policy_Page::ensure( 'en', 'kvkk' );
+	check( 'en' === $kvkk_en['language'] && false !== strpos( get_post( $kvkk_en['id'] )->post_content, 'lang="en" jurisdiction="turkey-kvkk"' ), 'law=kvkk in English creates a page with jurisdiction turkey-kvkk' );
+	// KVKK (Law 6698, m.10) likewise parks on a longer floor than the two-field
+	// one: the aydınlatma needs the controller's postal address as well, and the
+	// warning must say so rather than re-ask for the name and email already set.
+	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
+	$GLOBALS['policy_data'] = array( 'company' => array( 'name' => 'ACME', 'email' => 'privacy@acme.test' ) );
+	$GLOBALS['banner_store'] = array( 'en' => array( 'notice' => array( 'elements' => array( 'privacyLink' => '' ) ) ) );
+	$kvkk = Policy_Page::apply_to_setup( array( 'success' => true, 'warning' => '' ), 'tr', 'kvkk' );
+	check( 'draft' === ( $kvkk['cookie_page']['status'] ?? '' ), 'controller gate (KVKK): name and email alone still park the page as a draft' );
+	check( false !== stripos( (string) $kvkk['warning'], 'postal address' ) && false !== stripos( (string) $kvkk['warning'], '6698' ), 'controller gate (KVKK): the warning names the postal address and the law it comes from' );
+	// The other side of the gate: with the address as well, the KVKK page is
+	// published and the banner is pointed at it. Without this case a gate that
+	// parked every KVKK page would pass the two checks above.
+	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
+	$GLOBALS['policy_data'] = array( 'company' => array( 'name' => 'ACME', 'address' => 'Istiklal Cd. 1, Istanbul', 'email' => 'privacy@acme.test' ) );
+	$GLOBALS['banner_store'] = array( 'tr' => array( 'notice' => array( 'elements' => array( 'privacyLink' => '' ) ) ) );
+	$kvkk_complete = Policy_Page::apply_to_setup( array( 'success' => true, 'warning' => '' ), 'tr', 'kvkk' );
+	check( 'publish' === ( $kvkk_complete['cookie_page']['status'] ?? '' ) && 'publish' === get_post( $kvkk_complete['cookie_page']['id'] )->post_status && $banner_link( 'tr' ) === $kvkk_complete['cookie_page']['url'] && '' === $kvkk_complete['warning'], 'controller gate (KVKK): with name, postal address and email the page is published and linked, with no warning' );
 	$GLOBALS['policy_data'] = array();
 	$GLOBALS['options'] = $GLOBALS['posts'] = $GLOBALS['post_meta'] = array();
 	$GLOBALS['banner_store'] = array( 'it' => array( 'notice' => array( 'elements' => array( 'privacyLink' => '' ) ) ) );

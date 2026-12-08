@@ -247,8 +247,9 @@ assert_true(
 
 // ---------- Constants ----------
 
-assert_eq( count( Generator::JURISDICTIONS ), 4, '4 jurisdictions in scope (gdpr, ccpa, lgpd + popia added for wp.org review request)' );
-assert_eq( count( Generator::LANGUAGES ), 10, '10 languages in scope (en, it, fr, de, es, pt-BR, bg, cs + nl, hr)' );
+assert_eq( count( Generator::JURISDICTIONS ), 5, '5 jurisdictions in scope (gdpr, ccpa, lgpd, popia + turkey-kvkk for the Kurum cookie guidance)' );
+// LANGUAGES: en, it, fr, de, es, pt-BR, bg, cs, nl, hr + tr bundled for Türkiye.
+assert_eq( count( Generator::LANGUAGES ), 11, '11 languages in scope (en, it, fr, de, es, pt-BR, bg, cs, nl, hr + tr)' );
 assert_eq( Generator::normalize_language_code( 'pt_br' ), 'pt-BR', 'Policy language canonicalises locale-style region codes' );
 assert_eq( Generator::normalize_language_code( 'sr-latn' ), 'sr-Latn', 'Policy language canonicalises script subtags' );
 assert_eq( Generator::normalize_language_code( 'sk' ), 'sk', 'Slovak is a valid administrator-authored policy language' );
@@ -258,6 +259,28 @@ assert_eq( Generator::NATIVE_LANG['lgpd-brazil'], 'pt-BR', 'LGPD native lang is 
 assert_eq( Generator::NATIVE_LANG['gdpr-strict'], 'en', 'GDPR native lang is en' );
 assert_eq( Generator::NATIVE_LANG['ccpa-california'], 'en', 'CCPA native lang is en' );
 assert_eq( Generator::NATIVE_LANG['popia-southafrica'], 'en', 'POPIA native lang is en' );
+assert_eq( Generator::NATIVE_LANG['turkey-kvkk'], 'en', 'KVKK native fallback lang is en for non-Turkish locales' );
+// The Türkiye jurisdiction contributes two shipped scaffolds: the native
+// Turkish aydınlatma metni reviewed against the Kurum's 2025 cookie guide
+// and Board Decision 2026/347, plus the English fallback other jurisdictions
+// already carry.
+foreach ( array( 'tr', 'en' ) as $kvkk_lang ) {
+	$kvkk_path       = Generator::resolve_template_path( 'turkey-kvkk', $kvkk_lang );
+	$normalized_kvkk = is_string( $kvkk_path ) ? str_replace( '\\', '/', $kvkk_path ) : '';
+	assert_true(
+		'' !== $normalized_kvkk && false !== strpos( $normalized_kvkk, '/turkey-kvkk/' . $kvkk_lang . '.md' ),
+		"KVKK template resolves for lang '{$kvkk_lang}'"
+	);
+}
+$kvkk_body = (string) file_get_contents( Generator::resolve_template_path( 'turkey-kvkk', 'tr' ) );
+assert_true(
+	false !== strpos( $kvkk_body, '{{COMPANY_NAME}}' )
+		&& false !== strpos( $kvkk_body, '{{COMPANY_ADDRESS}}' )
+		&& false !== strpos( $kvkk_body, '{{COMPANY_EMAIL}}' )
+		&& false !== strpos( $kvkk_body, '{{COOKIE_CATEGORIES}}' )
+		&& false !== strpos( $kvkk_body, '{{OFFICIAL_RESOURCES_URL}}' ),
+	"KVKK 'tr' template has the identity, inventory, and Board-link placeholders"
+);
 
 // ---------- POPIA templates (added for the wp.org South-Africa request) ----------
 
@@ -356,6 +379,26 @@ foreach ( array( 'gdpr-strict', 'ccpa-california', 'lgpd-brazil' ) as $faz_gated
 		"{$faz_gated}: a whitespace-only name counts as missing"
 	);
 }
+
+// KVKK (Law 6698, m.10) demands the controller's name, postal address and
+// contact email in the aydınlatma before any cookie data is processed, so the
+// same three-field floor applies — no DPO requirement (Turkish law does not
+// mandate one for everyone).
+assert_eq(
+	Generator::missing_required_settings( 'turkey-kvkk', array() ),
+	array( 'company.name', 'company.address', 'company.email' ),
+	'turkey-kvkk: controller name, postal address and contact email are required server-side'
+);
+assert_eq(
+	Generator::missing_required_settings( 'turkey-kvkk', array( 'company' => array( 'name' => 'ACME', 'address' => 'İstanbul', 'email' => 'privacy@acme.test' ) ) ),
+	array(),
+	'turkey-kvkk: name + postal address + valid email satisfy the gate (no POPIA-only fields demanded)'
+);
+assert_eq(
+	Generator::missing_required_settings( 'turkey-kvkk', array( 'company' => array( 'name' => 'ACME', 'email' => 'not-an-email' ) ) ),
+	array( 'company.address', 'company.email' ),
+	'turkey-kvkk: a malformed contact email is reported, not published'
+);
 
 // ---------- Generator::policy_version_hash ----------
 
@@ -497,6 +540,19 @@ sort( $faz_expect_j );
 sort( $faz_expect_l );
 assert_true( count( $faz_expect_j ) > 0 && count( $faz_expect_l ) > 0, 'generator declares jurisdictions and languages' );
 
+// A jurisdiction may bundle fewer scaffolds than LANGUAGES on purpose: KVKK
+// ships English and Turkish only, and every other locale resolves to its
+// native (Turkish) template. Assert that each such declaration is sane.
+foreach ( Generator::JURISDICTION_LANGUAGES as $faz_j => $faz_langs ) {
+	assert_true(
+		in_array( $faz_j, Generator::JURISDICTIONS, true )
+			&& array() === array_diff( $faz_langs, Generator::LANGUAGES )
+			&& in_array( 'en', $faz_langs, true )
+			&& in_array( Generator::NATIVE_LANG[ $faz_j ] ?? 'en', $faz_langs, true ),
+		"restricted bundle for {$faz_j} is a subset of LANGUAGES and includes English and its native language"
+	);
+}
+
 $faz_tokens = static function ( $text ) {
 	preg_match_all( '/\{\{[A-Z_]+\}\}/', (string) $text, $m );
 	sort( $m[0] );
@@ -528,7 +584,7 @@ foreach ( $faz_expect_j as $faz_j ) {
 	if ( ! is_string( $faz_en ) ) {
 		$faz_unread[] = $faz_j . '/en';
 	}
-	foreach ( $faz_expect_l as $faz_l ) {
+	foreach ( Generator::template_languages( $faz_j ) as $faz_l ) {
 		$faz_path = $faz_dir . '/' . $faz_l . '.md';
 		if ( ! file_exists( $faz_path ) ) {
 			$faz_missing[] = $faz_j . '/' . $faz_l;
@@ -557,7 +613,7 @@ foreach ( $faz_expect_j as $faz_j ) {
 	}
 }
 assert_eq( $faz_no_dir, array(), 'every declared jurisdiction has a template directory' );
-assert_eq( $faz_missing, array(), 'every declared language ships for every jurisdiction' );
+assert_eq( $faz_missing, array(), 'every declared language ships for every jurisdiction (per-jurisdiction bundles included)' );
 assert_eq( $faz_unread, array(), 'every shipped template is readable, as resolve_template_path() requires' );
 assert_eq( $faz_lost, array(), 'no localized template drops a placeholder the English source has' );
 assert_eq( $faz_drifted, array(), 'faithful translations keep the English section count and placeholder multiset' );
