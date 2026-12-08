@@ -1,6 +1,6 @@
 import type { Browser } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -104,8 +104,6 @@ test.describe.serial('1.36.0 — first notice button margin on phones (#368, #36
   test.afterAll(async () => {
     await runTeardown([
       ['site state', () => restore(snap)],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

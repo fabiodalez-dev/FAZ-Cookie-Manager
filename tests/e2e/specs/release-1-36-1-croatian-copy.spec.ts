@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -107,8 +107,6 @@ test.describe.serial('1.36.1 — Croatian banner copy and stored English default
   test.afterAll(async () => {
     await runTeardown([
       ['site state', () => restore(snap)],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

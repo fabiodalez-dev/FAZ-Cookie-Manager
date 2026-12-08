@@ -25,7 +25,7 @@ import path from 'node:path';
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { WP_PATH, clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -115,8 +115,6 @@ if ( 1 === preg_match( '/^[A-Z]{2}$/', $faz_e2e_slot_cc ) ) {
         `);
       }],
       ['cookie caches', clearAllFazCookieCaches],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

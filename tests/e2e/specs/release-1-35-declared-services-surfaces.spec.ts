@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { runTeardown } from '../utils/teardown';
 import { clickFirstVisible } from '../utils/ui';
 import { upsertPage, wp, wpEval } from '../utils/wp-env';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
 /**
  * E2E — 1.35.0: hand-declared cookies as consent services (#360, #365 review).
@@ -209,8 +209,6 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       }] as const),
       ['caches', bustCaches],
       ['admin page', () => adminPage?.close()],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

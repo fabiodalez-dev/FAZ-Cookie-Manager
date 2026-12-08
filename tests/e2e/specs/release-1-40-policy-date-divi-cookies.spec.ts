@@ -19,7 +19,7 @@
  */
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -117,8 +117,6 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
           wp_cache_flush();
         `);
       }],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

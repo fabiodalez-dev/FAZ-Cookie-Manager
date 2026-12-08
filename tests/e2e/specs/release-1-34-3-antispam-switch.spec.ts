@@ -22,7 +22,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, openSettingsPage } from '../utils/faz-api';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -138,8 +138,6 @@ test.describe('1.34.3 — anti-spam switch: hCaptcha/Turnstile, owner exceptions
       }],
       ['probe page', () => wpEval(`$p = get_page_by_path( '${SLUG}', OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`)],
       ['cookie caches', clearAllFazCookieCaches],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 
