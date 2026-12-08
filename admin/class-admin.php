@@ -667,6 +667,8 @@ class Admin {
 						'preconsentIntro'          => __( 'Fetches your pages the way a first visit arrives — no cookies, blocking on — and lists cookies set and third-party code left running before the visitor chooses.', 'faz-cookie-manager' ),
 						/* translators: %d: number of pages checked. */
 						'preconsentClean'          => __( 'On %d page(s), nothing that needs consent was set or left running before the visitor chose.', 'faz-cookie-manager' ),
+						/* translators: %d: number of pages the check tried to fetch. */
+						'preconsentNoneFetched'    => __( 'None of the %d page(s) could be fetched completely, so this check cannot say what loads before consent.', 'faz-cookie-manager' ),
 						/* translators: %d: number of pages checked. */
 						'preconsentFound'          => __( 'On %d page(s), these were set or left running before the visitor chose:', 'faz-cookie-manager' ),
 						/* translators: 1: cookie name, 2: cookie category name. */

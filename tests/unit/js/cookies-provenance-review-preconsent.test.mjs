@@ -44,7 +44,7 @@ const ROWS = [
   { id: 3, name: '_ga', domain: 'example.test', duration: { en: '2 years' }, description: { en: 'GA' }, storage: 'cookie', trigger: '', last_reviewed: '' },
 ];
 
-function boot({ engineRuns = [], preconsent = null } = {}) {
+function boot({ engineRuns = [], preconsent = null, rows = ROWS, locale = 'en', getPreconsent = null, postPreconsent = null } = {}) {
   const dom = new JSDOM(`<!doctype html><html><body>
     <div><button id="faz-scan-btn">Scan Site</button><div id="faz-scan-dropdown"></div></div>
     <div id="faz-stale-bar"></div>
@@ -72,16 +72,16 @@ function boot({ engineRuns = [], preconsent = null } = {}) {
     ready() {},
     btnLoading() {},
     notify() {},
-    locale() { return 'en'; },
+    locale() { return locale; },
     modal(opts) { const m = { opts, close() {} }; modals.push(m); window.document.body.appendChild(opts.body); window.document.body.appendChild(opts.footer); return m; },
     get(endpoint) {
-      if (endpoint === 'cookies') return Promise.resolve(ROWS.map((r) => Object.assign({}, r)));
-      if (endpoint === 'scans/preconsent') return Promise.resolve({ report: preconsent });
+      if (endpoint === 'cookies') return Promise.resolve(rows.map((r) => Object.assign({}, r)));
+      if (endpoint === 'scans/preconsent') return getPreconsent ? getPreconsent() : Promise.resolve({ report: preconsent });
       return Promise.resolve([]);
     },
     post(endpoint, payload) {
       posts.push({ endpoint, payload });
-      if (endpoint === 'scans/preconsent') return Promise.resolve({ report: preconsent });
+      if (endpoint === 'scans/preconsent') return postPreconsent ? postPreconsent() : Promise.resolve({ report: preconsent });
       return Promise.resolve({});
     },
     put(endpoint, payload) { puts.push({ endpoint, payload }); return Promise.resolve({}); },
@@ -126,6 +126,34 @@ console.log('cookies page: storage kind, trigger, review state, pre-consent repo
 }
 
 {
+  // The view empties (a category without entries, the last rows deleted).
+  const rows = ROWS.slice();
+  const app = boot({ rows });
+  app.window.__t.loadCookies();
+  await flush();
+  const count = app.document.getElementById('faz-unreviewed-count');
+  check('09a control: the count starts at two', count.textContent === '(2)');
+  rows.length = 0;
+  app.window.__t.loadCookies();
+  await flush();
+  check('09b an empty view has nothing left to review', count.textContent === '(0)');
+}
+
+{
+  // The admin language decides how the date is written, not the browser.
+  const shown = async (locale) => {
+    const app = boot({ locale });
+    app.window.__t.loadCookies();
+    await flush();
+    return rowFor(app.document, 'chat_state').querySelector('.faz-cookie-review-state').textContent;
+  };
+  const stamp = new Date('2026-11-30T08:00:00Z');
+  check('09c the review date follows the admin locale',
+    await shown('de') === `Reviewed ${stamp.toLocaleDateString('de')}` && await shown('ja') === `Reviewed ${stamp.toLocaleDateString('ja')}`);
+  check('09d a locale Intl refuses falls back to the stored date', await shown('not_a_locale') === 'Reviewed 2026-11-30');
+}
+
+{
   const app = boot();
   app.window.__t.loadCookies();
   await flush();
@@ -161,12 +189,13 @@ console.log('cookies page: storage kind, trigger, review state, pre-consent repo
   check('12 after a scan the page asks for the pre-consent report on the pages just scanned',
     !!asked && JSON.stringify(asked.payload.urls) === JSON.stringify(['https://example.test/', 'https://example.test/a/']));
   const bar = app.document.getElementById('faz-preconsent-bar');
-  check('13 the report is shown', bar.style.display !== 'none' && bar.textContent.includes('googletagmanager.com'));
+  const items = (root) => Array.from(root.querySelectorAll('li')).map((li) => li.textContent);
+  check('13 the report is shown', bar.style.display !== 'none' && items(bar).indexOf('Script: https://www.googletagmanager.com/gtag/js') !== -1);
   check('14 a cookie name from the site is shown as text, never as markup',
     bar.querySelector('img') === null && bar.textContent.includes('<img src=x onerror=alert(1)>'));
   check('15 an unknown cookie is described as not classified', bar.textContent.includes('not classified'));
   check('16 inline tracker code is named', bar.textContent.includes('Inline tracker code: Meta Pixel'));
-  check('17 a third party that is not a known tracker sits in a collapsed list', !!bar.querySelector('details') && bar.querySelector('details').textContent.includes('cdnjs.cloudflare.com'));
+  check('17 a third party that is not a known tracker sits in a collapsed list', !!bar.querySelector('details') && JSON.stringify(items(bar.querySelector('details'))) === JSON.stringify(['Script: https://cdnjs.cloudflare.com/lib.js']));
   check('18 the report states what it cannot see', bar.textContent.includes('cannot see'));
 }
 
@@ -180,6 +209,86 @@ console.log('cookies page: storage kind, trigger, review state, pre-consent repo
   if (run) run.click();
   await flush();
   check('20 the button runs the check on the server', app.posts.some((p) => p.endpoint === 'scans/preconsent'));
+}
+
+/* ── A check that fails, in part or altogether ──────────────────────────── */
+
+const report = (over) => Object.assign({
+  date: '2026-12-02 10:00:00',
+  pages: ['https://example.test/', 'https://example.test/a/'],
+  pages_failed: 0,
+  cookies: [],
+  resources: [],
+  truncated: false,
+}, over);
+const barOf = (app) => app.document.getElementById('faz-preconsent-bar');
+const buttonOf = (app) => barOf(app).querySelector('button');
+const shownReport = async (preconsent) => {
+  const app = boot({ preconsent });
+  app.window.__t.loadPreconsentReport();
+  await flush();
+  return barOf(app).textContent;
+};
+
+{
+  const clean = await shownReport(report({}));
+  check('21 pages fetched without findings are a clean result', clean.includes('On 2 page(s), nothing that needs consent'));
+  const partial = await shownReport(report({ pages_failed: 1 }));
+  check('22 a partial check claims only the pages it retrieved',
+    partial.includes('On 1 page(s), nothing that needs consent') && partial.includes('1 page(s) could not be fetched.'));
+  const none = await shownReport(report({ pages_failed: 2 }));
+  check('23 a check that retrieved no page is never a clean result',
+    !none.includes('nothing that needs consent') && none.includes('None of the 2 page(s) could be fetched completely'));
+  const hop = await shownReport(report({ pages_failed: 2, cookies: [{ name: '_ga', category: 'analytics', pages: 1 }] }));
+  check('24 a cookie a failing redirect set is listed all the same',
+    hop.includes('None of the 2 page(s)') && hop.includes('Cookie _ga (analytics)'));
+}
+
+{
+  let attempts = 0;
+  const app = boot({
+    preconsent: null,
+    postPreconsent: () => { attempts += 1; return attempts === 1 ? Promise.reject(new Error('504')) : Promise.resolve({ report: report({}) }); },
+  });
+  app.window.__t.loadPreconsentReport();
+  await flush();
+  buttonOf(app).click();
+  check('25 the button is disabled while the check runs', buttonOf(app).disabled === true);
+  await flush();
+  check('26 a check that fails says so', barOf(app).textContent.includes('The check could not be completed.'));
+  check('27 and gives the button back', buttonOf(app).disabled === false);
+  buttonOf(app).click();
+  await flush();
+  check('28 a second click sends a second request', app.posts.filter((p) => p.endpoint === 'scans/preconsent').length === 2);
+  check('29 whose report is shown', barOf(app).textContent.includes('On 2 page(s), nothing that needs consent'));
+}
+
+// The read on page open answers after a check that was started meanwhile.
+for (const late of ['answers', 'fails']) {
+  let settleGet;
+  let settlePost;
+  const app = boot({
+    getPreconsent: () => new Promise((ok, no) => { settleGet = () => (late === 'answers' ? ok({ report: report({ cookies: [{ name: 'old_cookie', category: '', pages: 1 }] }) }) : no(new Error('500'))); }),
+    postPreconsent: () => new Promise((ok) => { settlePost = () => ok({ report: report({ cookies: [{ name: 'new_cookie', category: '', pages: 1 }] }) }); }),
+    engineRuns: [() => Promise.resolve({ total: 0, pagesScanned: 1, cookies: [], diagnostics: { totalIssues: 0 }, incremental: false, importResult: {}, metrics: { scannedUrls: ['https://example.test/'] } })],
+  });
+  app.window.__t.loadPreconsentReport();
+  app.window.__t.startScan(10);
+  await flush();
+  await flush();
+  if (late === 'answers') {
+    settleGet();
+    await flush();
+    check('30 a late read does not end the running state of a newer check', buttonOf(app).disabled === true && !barOf(app).textContent.includes('old_cookie'));
+    settlePost();
+    await flush();
+  } else {
+    settlePost();
+    await flush();
+    settleGet();
+    await flush();
+  }
+  check(`31 the newer report stays when the first read ${late} late`, barOf(app).textContent.includes('new_cookie') && !barOf(app).textContent.includes('old_cookie'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

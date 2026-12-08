@@ -397,7 +397,10 @@ test.describe('PR #418 — pre-consent check', () => {
     expect(pages[0]).toBe(HOME);
     expect(pages.length).toBeLessThanOrEqual(10);
 
-    await expect(bar).toContainText(new RegExp(`On ${pages.length} page\\(s\\)`), { timeout: 15_000 });
+    // The sentence counts the pages that were retrieved, not the ones tried.
+    const retrieved = pages.length - Number(body.report.pages_failed ?? 0);
+    expect(retrieved, 'at least the home page was retrieved').toBeGreaterThan(0);
+    await expect(bar).toContainText(new RegExp(`On ${retrieved} page\\(s\\)`), { timeout: 15_000 });
     await expect(bar.getByRole('button', { name: 'Check what loads before consent' })).toBeEnabled();
     const after = wpEval(`$r = get_option( '${PRECONSENT_OPTION}' ); echo is_array( $r ) ? $r['date'] : '';`).trim();
     expect(after, 'a new report was stored').not.toBe(before);

@@ -1084,12 +1084,13 @@
 		cell.appendChild(review);
 	}
 
-	// last_reviewed is stored as GMT 'Y-m-d H:i:s'; show the local date.
+	// last_reviewed is stored as GMT 'Y-m-d H:i:s'; show the local date, written
+	// the way the admin language writes it rather than the browser's.
 	function formatReviewDate(gmt) {
 		var parsed = new Date(String(gmt).replace(' ', 'T') + 'Z');
 		if (isNaN(parsed.getTime())) { return String(gmt); }
 		try {
-			return parsed.toLocaleDateString();
+			return parsed.toLocaleDateString((window.FAZ && FAZ.locale) ? FAZ.locale() : undefined);
 		} catch (_e) {
 			return String(gmt).split(' ')[0];
 		}
@@ -1105,12 +1106,19 @@
 	/* ── Pre-consent report ─────────────────────────────────────────────── */
 
 	var preconsentRunning = false;
+	// Number of the latest request. The read on page open can answer after a
+	// check the administrator started meanwhile: it would put the old report
+	// back, or the idle button while the check is still running.
+	var preconsentRequestId = 0;
 
 	function loadPreconsentReport() {
 		if (!document.getElementById('faz-preconsent-bar')) { return; }
+		var requestId = ++preconsentRequestId;
 		FAZ.get('scans/preconsent').then(function (res) {
+			if (requestId !== preconsentRequestId) { return; }
 			renderPreconsentReport(res && res.report ? res.report : null);
 		}).catch(function () {
+			if (requestId !== preconsentRequestId) { return; }
 			renderPreconsentReport(null);
 		});
 	}
@@ -1119,6 +1127,7 @@
 		var bar = document.getElementById('faz-preconsent-bar');
 		if (!bar || preconsentRunning) { return; }
 		preconsentRunning = true;
+		++preconsentRequestId;
 		renderPreconsentReport(null, true);
 		FAZ.post('scans/preconsent', { urls: Array.isArray(urls) ? urls : [] }).then(function (res) {
 			preconsentRunning = false;
@@ -1194,11 +1203,18 @@
 		var resources = Array.isArray(report.resources) ? report.resources : [];
 		var trackers = resources.filter(function (r) { return r && r.tracker; });
 		var others = resources.filter(function (r) { return r && !r.tracker; });
-		var pages = Array.isArray(report.pages) ? report.pages.length : 0;
+		var attempted = Array.isArray(report.pages) ? report.pages.length : 0;
+		// Only the pages that were retrieved were checked. With none, empty
+		// lists mean nothing was seen, not that nothing is there.
+		var pages = Math.max(0, attempted - (parseInt(report.pages_failed, 10) || 0));
 
-		note.textContent = (!cookieRows.length && !trackers.length)
-			? fazI18n('cookies.preconsentClean', 'On %d page(s), nothing that needs consent was set or left running before the visitor chose.').replace('%d', function () { return String(pages); })
-			: fazI18n('cookies.preconsentFound', 'On %d page(s), these were set or left running before the visitor chose:').replace('%d', function () { return String(pages); });
+		if (!pages) {
+			note.textContent = fazI18n('cookies.preconsentNoneFetched', 'None of the %d page(s) could be fetched completely, so this check cannot say what loads before consent.').replace('%d', function () { return String(attempted); });
+		} else {
+			note.textContent = (!cookieRows.length && !trackers.length)
+				? fazI18n('cookies.preconsentClean', 'On %d page(s), nothing that needs consent was set or left running before the visitor chose.').replace('%d', function () { return String(pages); })
+				: fazI18n('cookies.preconsentFound', 'On %d page(s), these were set or left running before the visitor chose:').replace('%d', function () { return String(pages); });
+		}
 		bar.appendChild(note);
 
 		var list = document.createElement('ul');
@@ -1259,6 +1275,8 @@
 		var selectAll = document.getElementById('faz-select-all-cookies');
 		if (selectAll) selectAll.checked = false;
 		updateBulkBar();
+		// Before the empty-view return: a view with no rows has none to review.
+		updateUnreviewedCount();
 
 		if (!cookies.length) {
 			var tr = document.createElement('tr');
@@ -1275,7 +1293,6 @@
 		}
 
 		var unreviewedOnly = !!(document.getElementById('faz-unreviewed-only') || {}).checked;
-		updateUnreviewedCount();
 
 		cookies.forEach(function (cookie) {
 			if (unreviewedOnly && cookie.last_reviewed) { return; }
