@@ -291,5 +291,48 @@ for (const late of ['answers', 'fails']) {
   check(`31 the newer report stays when the first read ${late} late`, barOf(app).textContent.includes('new_cookie') && !barOf(app).textContent.includes('old_cookie'));
 }
 
+// A scan finishes while a check started by hand is running: the pages just
+// scanned wait for their turn instead of being dropped.
+for (const manual of ['succeeds', 'fails']) {
+  const scan = (...urls) => () => Promise.resolve({ total: 0, pagesScanned: urls.length, cookies: [], diagnostics: { totalIssues: 0 }, incremental: false, importResult: {}, metrics: { scannedUrls: urls } });
+  const pending = [];
+  const app = boot({
+    preconsent: null,
+    postPreconsent: () => new Promise((ok, no) => { pending.push({ ok: (name) => ok({ report: report({ cookies: [{ name, category: '', pages: 1 }] }) }), no }); }),
+    engineRuns: [scan('https://example.test/first/'), scan('https://example.test/second/')],
+  });
+  const asked = () => app.posts.filter((p) => p.endpoint === 'scans/preconsent').map((p) => p.payload.urls.join());
+  app.window.__t.loadPreconsentReport();
+  await flush();
+  buttonOf(app).click();
+  for (let i = 0; i < 2; i += 1) {
+    app.window.__t.startScan(10);
+    await flush();
+    await flush();
+  }
+  check(`32 checks do not overlap (the manual one ${manual})`, JSON.stringify(asked()) === JSON.stringify(['']));
+  if (manual === 'succeeds') pending[0].ok('manual_cookie'); else pending[0].no(new Error('504'));
+  await flush();
+  check(`33 when the manual check ${manual}, the pages of the latest scan are checked`, JSON.stringify(asked()) === JSON.stringify(['', 'https://example.test/second/']));
+  check('34 and the panel stays in its running state until then', buttonOf(app).disabled === true && !barOf(app).textContent.includes('could not be completed'));
+  if (pending[1]) pending[1].ok('scanned_cookie');
+  await flush();
+  check('35 the report of the scanned pages is the one shown', barOf(app).textContent.includes('scanned_cookie') && buttonOf(app).disabled === false);
+  check('36 nothing is left waiting', asked().length === 2);
+}
+
+{
+  let settle;
+  const app = boot({ preconsent: null, postPreconsent: () => new Promise((ok) => { settle = () => ok({ report: report({}) }); }) });
+  app.window.__t.loadPreconsentReport();
+  await flush();
+  const button = buttonOf(app);
+  button.click();
+  button.click(); // The old button node, as in a double click.
+  settle();
+  await flush();
+  check('37 a double click still runs one check', app.posts.filter((p) => p.endpoint === 'scans/preconsent').length === 1);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

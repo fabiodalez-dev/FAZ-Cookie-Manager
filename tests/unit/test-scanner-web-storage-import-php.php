@@ -27,10 +27,10 @@ namespace FazCookie\Includes {
 	}
 	class Cookie_Definitions {
 		public static function get_instance() { return new self(); }
-		public function lookup( $name ) { return false; }
+		public function lookup( $name ) { return 0 === strpos( $name, 'ocd_' ) || 0 === strpos( $name, 'kp_' ) ? array( 'category' => 'uncategorized', 'duration' => '1 year', 'description' => 'From the Open Cookie Database' ) : false; }
 	}
 	class Known_Providers {
-		public static function get_cookie_map() { return array(); }
+		public static function get_cookie_map() { return array( 'kp_cookie' => 'uncategorized', 'kp_key' => 'uncategorized' ); }
 	}
 }
 
@@ -42,7 +42,7 @@ namespace FazCookie\Admin\Modules\Scanner\Includes {
 		public function finish() {}
 	}
 	class Cookie_Database {
-		public static function lookup( $name ) { return null; }
+		public static function lookup( $name ) { return 0 === strpos( $name, 'db_' ) ? array( 'category' => 'uncategorized', 'duration' => '2 years', 'description' => 'From the built-in database' ) : null; }
 		public static function lookup_scripts( $urls, $domain = '' ) { return array(); }
 	}
 }
@@ -51,33 +51,25 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 	class Cookie {
 		public $data = array();
 		public $provenance = null;
-		public $meta = array();
-		public function __construct( $row = null ) {
-			$this->data = (array) $row;
-			if ( is_object( $row ) && isset( $row->meta ) ) {
-				$decoded    = json_decode( (string) $row->meta, true );
-				$this->meta = is_array( $decoded ) ? $decoded : array();
-			}
-		}
-		public function get_storage() { return isset( $this->meta['storage'] ) ? $this->meta['storage'] : 'cookie'; }
-		public function get_trigger() { return isset( $this->meta['trigger'] ) ? $this->meta['trigger'] : ''; }
-		public function set_trigger( $t ) { $this->meta['trigger'] = $t; }
+		public function __construct( $row = null ) { $this->data = (array) $row; }
 		public function set_scan_provenance( $storage, $trigger ) { $this->provenance = array( $storage, $trigger ); }
 		public function __call( $name, $arguments ) { $this->data[ substr( $name, 4 ) ] = isset( $arguments[0] ) ? $arguments[0] : null; }
 	}
 	class Cookie_Controller {
 		public static $rows = array();
 		public static $created = array();
-		public static $updated = array();
-		public static $fail_update_of = '';
+		/** Trigger writes asked for: row id => array( kind, trigger ). */
+		public static $advanced = array();
+		public static $fail_trigger_of = 0;
 		public static $flushes = 0;
 		public static function get_instance() { return new self(); }
 		public function get_item_from_db() { return self::$rows; }
-		public function update_item( $cookie ) {
-			if ( '' !== self::$fail_update_of && self::$fail_update_of === $cookie->data['name'] ) {
+		// What it does with the row is covered by test-scan-trigger-concurrency-php.php.
+		public function advance_scan_trigger( $id, $kind, $trigger ) {
+			if ( self::$fail_trigger_of === $id ) {
 				return false;
 			}
-			self::$updated[] = $cookie;
+			self::$advanced[ $id ] = array( $kind, $trigger );
 			return 1;
 		}
 		public function create_item( $cookie ) { self::$created[] = $cookie; }
@@ -178,44 +170,81 @@ namespace {
 	storage_ok( isset( $by_name['_ga_live'] ) && array( 'cookie', 'load' ) === $by_name['_ga_live']->provenance, 'a cookie with a trigger records the trigger and stays a cookie' );
 	storage_ok( isset( $by_name['plain_cookie'] ) && null === $by_name['plain_cookie']->provenance, 'a row with neither writes no provenance at all' );
 
+	echo "\n== a storage key keeps the lifetime of its storage ==\n";
+	Cookie_Controller::$rows    = array();
+	Cookie_Controller::$created = array();
+	$observed = array();
+	foreach ( array( 'db', 'kp', 'ocd' ) as $source ) {
+		$observed[] = array( 'name' => $source . '_cookie', 'duration' => 'session' );
+	}
+	$controller->save_cookies(
+		array_merge(
+			$observed,
+			Controller::sanitize_storage_observations(
+				array(
+					array( 'name' => 'db_key', 'kind' => 'session' ),
+					array( 'name' => 'kp_key', 'kind' => 'session' ),
+					array( 'name' => 'ocd_key', 'kind' => 'session' ),
+					array( 'name' => 'db_local', 'kind' => 'local' ),
+				)
+			)
+		)
+	);
+	$saved = array();
+	foreach ( Cookie_Controller::$created as $created ) {
+		$saved[ $created->data['name'] ] = array( $created->data['duration']['en'], $created->data['description']['en'] );
+	}
+	foreach ( array( 'db' => array( '2 years', 'From the built-in database' ), 'kp' => array( '1 year', 'From the Open Cookie Database' ), 'ocd' => array( '1 year', 'From the Open Cookie Database' ) ) as $source => $known ) {
+		storage_ok( $known === $saved[ $source . '_cookie' ], "a session cookie still gets the known lifetime ({$source})" );
+		storage_ok( array( 'session', $known[1] ) === $saved[ $source . '_key' ], "a sessionStorage key of a known name stays \"session\" and still gets the description ({$source})" );
+	}
+	storage_ok( 'persistent' === $saved['db_local'][0], 'a localStorage key stays persistent' );
+
 	echo "\n== existing rows: the trigger only moves towards load ==\n";
+	// As Cookie_Controller::get_item_from_db() returns a row: prepare_item() has
+	// already decoded the meta (to null when the column holds no JSON).
 	$existing = static function ( $id, $name, $meta ) {
-		return (object) array( 'cookie_id' => $id, 'name' => $name, 'discovered' => 1, 'meta' => json_encode( $meta ) );
+		return (object) array( 'cookie_id' => $id, 'name' => $name, 'discovered' => 1, 'meta' => $meta );
 	};
 	Cookie_Controller::$rows    = array(
 		$existing( 1, 'later_seen_on_load', array( 'trigger' => 'after_load' ) ),
 		$existing( 2, 'already_load', array( 'trigger' => 'load' ) ),
 		$existing( 3, 'no_trigger_yet', array() ),
 		$existing( 4, 'cookie_named_like_key', array( 'trigger' => 'after_load' ) ),
+		$existing( 5, 'stored_key', array( 'storage' => 'local', 'trigger' => 'after_load' ) ),
+		$existing( 6, 'unreadable_meta', null ),
+		$existing( 7, 'meta_still_json', '{"trigger":"load"}' ),
 	);
-	Cookie_Controller::$created = array();
-	Cookie_Controller::$updated = array();
+	Cookie_Controller::$created  = array();
+	Cookie_Controller::$advanced = array();
 	$controller->save_cookies(
 		array(
 			array( 'name' => 'later_seen_on_load', 'trigger' => 'load' ),
 			array( 'name' => 'already_load', 'trigger' => 'after_load' ),
 			array( 'name' => 'no_trigger_yet', 'trigger' => 'after_load' ),
 			array( 'name' => 'cookie_named_like_key', 'trigger' => 'load', 'storage' => 'local' ),
+			array( 'name' => 'stored_key', 'trigger' => 'load', 'storage' => 'local' ),
+			array( 'name' => 'unreadable_meta', 'trigger' => 'load' ),
+			array( 'name' => 'meta_still_json', 'trigger' => 'after_load' ),
 		)
 	);
-	$updated = array();
-	foreach ( Cookie_Controller::$updated as $row ) {
-		$updated[ $row->data['name'] ] = $row->meta;
-	}
-	storage_ok( isset( $updated['later_seen_on_load'] ) && 'load' === $updated['later_seen_on_load']['trigger'], 'an after_load row seen on load becomes a load-time row' );
-	storage_ok( ! isset( $updated['already_load'] ), 'a load-time row is never demoted to after_load' );
-	storage_ok( isset( $updated['no_trigger_yet'] ) && 'after_load' === $updated['no_trigger_yet']['trigger'], 'a row that predates the field gets its first trigger' );
-	storage_ok( ! isset( $updated['cookie_named_like_key'] ), 'a storage observation says nothing about a cookie of the same name' );
+	$advanced = Cookie_Controller::$advanced;
+	storage_ok( isset( $advanced[1] ) && array( 'cookie', 'load' ) === $advanced[1], 'an after_load row seen on load becomes a load-time row' );
+	storage_ok( ! isset( $advanced[2] ), 'a load-time row is never demoted to after_load' );
+	storage_ok( isset( $advanced[3] ) && array( 'cookie', 'after_load' ) === $advanced[3], 'a row that predates the field gets its first trigger' );
+	storage_ok( ! isset( $advanced[4] ), 'a storage observation says nothing about a cookie of the same name' );
+	storage_ok( isset( $advanced[5] ) && array( 'local', 'load' ) === $advanced[5], 'it does say something about a key of its own kind' );
+	storage_ok( isset( $advanced[6] ) && ! isset( $advanced[7] ), 'a row without meta counts as a cookie with no trigger, and JSON meta reads like decoded meta' );
 	storage_ok( array() === Cookie_Controller::$created, 'existing rows are not duplicated' );
 
 	echo "\n== a trigger that cannot be stored fails the import ==\n";
-	Cookie_Controller::$rows           = array(
+	Cookie_Controller::$rows            = array(
 		$existing( 1, 'refused_by_db', array( 'trigger' => 'after_load' ) ),
 	);
-	Cookie_Controller::$created        = array();
-	Cookie_Controller::$updated        = array();
-	Cookie_Controller::$flushes        = 0;
-	Cookie_Controller::$fail_update_of = 'refused_by_db';
+	Cookie_Controller::$created         = array();
+	Cookie_Controller::$advanced        = array();
+	Cookie_Controller::$flushes         = 0;
+	Cookie_Controller::$fail_trigger_of = 1;
 	$message = '';
 	try {
 		$controller->save_cookies(
@@ -228,7 +257,7 @@ namespace {
 	} catch ( \RuntimeException $e ) {
 		$message = $e->getMessage();
 	}
-	Cookie_Controller::$fail_update_of = '';
+	Cookie_Controller::$fail_trigger_of = 0;
 	storage_ok( false !== strpos( $message, 'cookie row 1.' ), 'the failed update is raised, naming the row by its id' );
 	storage_ok( 1 === count( Cookie_Controller::$created ) && 'written_first' === Cookie_Controller::$created[0]->data['name'], 'control: one row was written before the failure, none after' );
 	storage_ok( false === \FazCookie\Includes\Base_Controller::$suspended, 'cache invalidation is switched back on' );
@@ -237,8 +266,7 @@ namespace {
 	echo "\n== a silent scan does not make a storage key stale ==\n";
 	Cookie_Controller::$rows = array(
 		$existing( 1, 'anonymous_id', array( 'storage' => 'local' ) ),
-		// prepare_item() hands the meta over already decoded.
-		(object) array( 'cookie_id' => 2, 'name' => 'tab_state', 'discovered' => 1, 'meta' => array( 'storage' => 'session' ) ),
+		$existing( 2, 'tab_state', array( 'storage' => 'session' ) ),
 		$existing( 3, '_gone_cookie', array( 'trigger' => 'load' ) ),
 		$existing( 4, '_no_meta', null ),
 	);
