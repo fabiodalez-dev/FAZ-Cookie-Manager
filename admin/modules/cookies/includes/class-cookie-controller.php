@@ -552,6 +552,82 @@ class Cookie_Controller extends Base_Controller {
 	}
 
 	/**
+	 * How many times advance_scan_trigger() starts over when the row changes
+	 * under it, before it leaves the row alone.
+	 */
+	const SCAN_TRIGGER_ATTEMPTS = 3;
+
+	/**
+	 * Record a scan's trigger on an existing row without touching anything else.
+	 *
+	 * update_item() writes every column from the object it is given. An import
+	 * holds the rows it read when it started, so going through it would put back
+	 * the category, texts and review stamp an administrator changed meanwhile.
+	 * This reads the meta column as it is now and writes it back, with only the
+	 * trigger changed, on the condition that it still holds what was read: an
+	 * edit that lands in between makes the write match nothing, and the rule is
+	 * applied again to the new value. No other column but date_modified is
+	 * written. JSON functions would do it in one statement, but the databases
+	 * this plugin supports do not all have them.
+	 *
+	 * The trigger is written only when the row is of the observed kind, and
+	 * never replaces 'load', including a 'load' another import has just written.
+	 *
+	 * @param int    $id      Cookie row id.
+	 * @param string $kind    Observed storage kind (Cookie::STORAGE_KINDS).
+	 * @param string $trigger Observed trigger (Cookie::TRIGGERS).
+	 * @return int|false 1 when written; 0 when there was nothing to write, the
+	 *                   row is gone or it kept changing; false on a database error.
+	 */
+	public function advance_scan_trigger( $id, $kind, $trigger ) {
+		global $wpdb;
+		$id      = absint( $id );
+		$trigger = Cookie::normalize_trigger( $trigger );
+		if ( ! $id || '' === $trigger ) {
+			return 0;
+		}
+		for ( $attempt = 0; $attempt < self::SCAN_TRIGGER_ATTEMPTS; $attempt++ ) {
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT `meta` FROM `{$wpdb->prefix}faz_cookies` WHERE `cookie_id` = %d", $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( ! is_object( $row ) ) {
+				// get_row() answers null for a failed query too.
+				return '' === (string) $wpdb->last_error ? 0 : false;
+			}
+			$stored = $row->meta;
+			$meta   = null === $stored || '' === $stored ? array() : json_decode( $stored, true );
+			if ( ! is_array( $meta ) ) {
+				return 0; // Unreadable: rewriting it would drop whatever it holds.
+			}
+			$current = Cookie::normalize_trigger( isset( $meta['trigger'] ) ? $meta['trigger'] : '' );
+			if ( $current === $trigger || 'load' === $current
+				|| Cookie::normalize_storage_kind( isset( $meta['storage'] ) ? $meta['storage'] : '' ) !== $kind ) {
+				return 0;
+			}
+			$meta['trigger'] = $trigger;
+			$updated         = wp_json_encode( $meta );
+			if ( false === $updated ) {
+				return 0;
+			}
+			// NULL equals nothing, itself included. The other comparison is binary:
+			// under the column's collation "= %s" also matches a value that differs
+			// only in case, accents or trailing spaces.
+			if ( null === $stored ) {
+				$written = $wpdb->query( $wpdb->prepare( "UPDATE `{$wpdb->prefix}faz_cookies` SET `meta` = %s, `date_modified` = %s WHERE `cookie_id` = %d AND `meta` IS NULL", $updated, current_time( 'mysql' ), $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			} else {
+				$written = $wpdb->query( $wpdb->prepare( "UPDATE `{$wpdb->prefix}faz_cookies` SET `meta` = %s, `date_modified` = %s WHERE `cookie_id` = %d AND CAST(`meta` AS BINARY) = CAST(%s AS BINARY)", $updated, current_time( 'mysql' ), $id, $stored ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
+			if ( false === $written ) {
+				return false;
+			}
+			if ( $written > 0 ) {
+				$this->delete_cache();
+				do_action( 'faz_after_update_cookie' );
+				return 1;
+			}
+		}
+		return 0;
+	}
+
+	/**
 	 * Delete a cookie from the database.
 	 *
 	 * @param object $object Cookie object.
