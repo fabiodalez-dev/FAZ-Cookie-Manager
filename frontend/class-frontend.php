@@ -304,7 +304,7 @@ class Frontend {
 	private $declared_services_cache = null;
 	/**
 	 * Per-cookie-name memo for the Open Cookie Database tier, mirrored into the
-	 * faz_server_cookie_definition_map transient. Misses are memoized too — an
+	 * faz_server_cookie_definition_map_v2 transient. Misses are memoized too — an
 	 * unknown name is the common case and re-answering it costs a full rebuild.
 	 *
 	 * @var array<string,string>|null
@@ -14948,7 +14948,7 @@ class Frontend {
 	 */
 	private function lookup_definition_category( $name ) {
 		if ( null === $this->definition_category_memo ) {
-			$cached                         = get_transient( 'faz_server_cookie_definition_map' );
+			$cached                         = get_transient( 'faz_server_cookie_definition_map_v2' );
 			$this->definition_category_memo = is_array( $cached ) ? $cached : array();
 		}
 		// array_key_exists, not isset: a memoized miss is stored as '' and must
@@ -14987,7 +14987,7 @@ class Frontend {
 			return;
 		}
 		$this->definition_category_memo_dirty = false;
-		set_transient( 'faz_server_cookie_definition_map', $this->definition_category_memo, HOUR_IN_SECONDS );
+		set_transient( 'faz_server_cookie_definition_map_v2', $this->definition_category_memo, HOUR_IN_SECONDS );
 	}
 
 	/**

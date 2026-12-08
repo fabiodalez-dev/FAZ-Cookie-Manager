@@ -69,6 +69,11 @@ namespace {
 		if ( 'faz_cookie_text_unslashed_done' === $name && ! array_key_exists( $name, $GLOBALS['faz_geo_options'] ) ) {
 			return 1;
 		}
+		// And the necessary-review listing, driven for real by
+		// test-necessary-review-php.php.
+		if ( 'faz_necessary_review_done' === $name && ! array_key_exists( $name, $GLOBALS['faz_geo_options'] ) ) {
+			return 1;
+		}
 		return array_key_exists( $name, $GLOBALS['faz_geo_options'] )
 			? $GLOBALS['faz_geo_options'][ $name ]
 			: $default;
@@ -168,6 +173,7 @@ namespace {
 	require_once dirname( __DIR__, 2 ) . '/includes/class-store.php';
 	require_once dirname( __DIR__, 2 ) . '/admin/modules/settings/includes/class-settings.php';
 	require_once dirname( __DIR__, 2 ) . '/includes/class-activator.php';
+	require_once dirname( __DIR__, 2 ) . '/includes/class-necessary-review.php';
 
 	use FazCookie\Admin\Modules\Settings\Includes\Settings;
 	use FazCookie\Includes\Activator;

@@ -144,7 +144,7 @@ class Activator {
 	/**
 	 * Bump this only when adding/changing a migration in the sequence below.
 	 */
-	const MIGRATIONS_VERSION = '2026.11.26.1';
+	const MIGRATIONS_VERSION = '2026.12.02.1';
 
 	/**
 	 * Revision of refresh_necessary_disclosure_text(): the value its
@@ -262,6 +262,8 @@ class Activator {
 			self::refresh_cookie_translation_caches();
 			self::remove_dead_site_settings();
 			self::preserve_geo_enforcement_on_upgrade();
+			// Reads the catalogue and stores a list; changes no row.
+			$all_complete = Necessary_Review::migrate() && $all_complete;
 		} catch ( \Throwable $e ) {
 			// Do not mark migrations complete — retry on next admin load.
 			return;

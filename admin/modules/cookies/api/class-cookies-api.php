@@ -654,6 +654,25 @@ class Cookies_API extends API_Controller {
 		return $this->add_additional_fields_schema( $schema );
 	}
 	/**
+	 * Update a single cookie, and take it off the necessary-review list.
+	 *
+	 * @param \WP_REST_Request $request Full details about the request.
+	 * @return \WP_Error|\WP_REST_Response
+	 */
+	public function update_item( $request ) {
+		$object = $this->may_be_create( $request, false );
+		if ( is_wp_error( $object ) ) {
+			return $object;
+		}
+		// Only a row that was written counts as looked at.
+		if ( $object instanceof Cookie && ! $object->update_failed() ) {
+			\FazCookie\Includes\Necessary_Review::mark_reviewed( array( $object->get_id() ) );
+		}
+		$data = $this->prepare_item_for_response( $object, $request );
+		return rest_ensure_response( $data );
+	}
+
+	/**
 	 * Bulk update cookies (e.g., change category for multiple cookies at once).
 	 *
 	 * Iterates the item schema dynamically so every editable property is
@@ -698,7 +717,8 @@ class Cookies_API extends API_Controller {
 			}
 		}
 
-		$updated = array();
+		$updated  = array();
+		$reviewed = array();
 		foreach ( $items as $item ) {
 			$id = isset( $item['id'] ) ? absint( $item['id'] ) : 0;
 			if ( ! $id ) {
@@ -723,6 +743,8 @@ class Cookies_API extends API_Controller {
 				if ( 'opt_in_script' === $key || 'opt_out_script' === $key ) {
 					$sanitised = self::sanitize_script_field( $value, $request, $key );
 					if ( is_wp_error( $sanitised ) ) {
+						// The items before this one are already saved.
+						\FazCookie\Includes\Necessary_Review::mark_reviewed( $reviewed );
 						return $sanitised;
 					}
 					$value = $sanitised;
@@ -735,10 +757,14 @@ class Cookies_API extends API_Controller {
 			}
 
 			$cookie->save();
-			$response  = $this->prepare_item_for_response( $cookie, $request );
-			$updated[] = $this->prepare_response_for_collection( $response );
+			if ( ! $cookie->update_failed() ) {
+				$reviewed[] = $id;
+			}
+			$response   = $this->prepare_item_for_response( $cookie, $request );
+			$updated[]  = $this->prepare_response_for_collection( $response );
 		}
 
+		\FazCookie\Includes\Necessary_Review::mark_reviewed( $reviewed );
 		do_action( 'faz_after_update_cookie' );
 
 		return rest_ensure_response( array(

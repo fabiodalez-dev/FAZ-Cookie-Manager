@@ -118,10 +118,13 @@ test.describe(`${EXPECTED_VERSION || 'unknown version'} release acceptance`, () 
     const restoreMeta = await snapshotOption('faz_cookie_definitions_meta');
     try {
       // Reproduce the reported install: pressed "Update definitions" in July,
-      // then never again, while newer bundles shipped past it unused.
+      // then never again, while newer bundles shipped past it unused. The copy
+      // is seeded as a verified one (#291): an unverified copy is never used
+      // whatever its date, so without the marker the assertions below would
+      // pass, or fail, on the verification rule instead of the staleness one.
       wpEval(`
         update_option("faz_cookie_definitions", array("stale.example"=>array(array("cookie"=>"zzq9137probe","category"=>"Analytics"))), false);
-        update_option("faz_cookie_definitions_meta", array("updated_at"=>"2026-07-01 10:00:00","count"=>1,"source"=>"stale"), false);
+        update_option("faz_cookie_definitions_meta", array("updated_at"=>"2026-07-01 10:00:00","count"=>1,"source"=>"stale","verified"=>FazCookie\\Includes\\Cookie_Definitions::VERIFIED_SCHEME), false);
       `);
 
       const meta = JSON.parse(
@@ -140,7 +143,7 @@ test.describe(`${EXPECTED_VERSION || 'unknown version'} release acceptance`, () 
 
       // The opposite direction must survive too, or the fix would be throwing
       // away genuinely fresher data.
-      wpEval('update_option("faz_cookie_definitions_meta", array("updated_at"=>"2099-01-01 00:00:00","count"=>1,"source"=>"stale"), false);');
+      wpEval('update_option("faz_cookie_definitions_meta", array("updated_at"=>"2099-01-01 00:00:00","count"=>1,"source"=>"stale","verified"=>FazCookie\\Includes\\Cookie_Definitions::VERIFIED_SCHEME), false);');
       const newer = JSON.parse(
         wpEval('$d = new FazCookie\\Includes\\Cookie_Definitions(); echo wp_json_encode( $d->get_meta() );')
       );
@@ -177,7 +180,7 @@ test.describe(`${EXPECTED_VERSION || 'unknown version'} release acceptance`, () 
     try {
       wpEval(`
         update_option("faz_cookie_definitions", array("stale.example"=>array(array("cookie"=>"zzq9137probe","category"=>"Analytics"))), false);
-        update_option("faz_cookie_definitions_meta", array("updated_at"=>"2026-07-01 10:00:00","count"=>1,"source"=>"stale"), false);
+        update_option("faz_cookie_definitions_meta", array("updated_at"=>"2026-07-01 10:00:00","count"=>1,"source"=>"stale","verified"=>FazCookie\\Includes\\Cookie_Definitions::VERIFIED_SCHEME), false);
       `);
       await loginAsAdmin(page);
       await page.goto(`${wpBaseURL}/wp-admin/admin.php?page=faz-cookie-manager-system-status`, {

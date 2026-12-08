@@ -176,6 +176,8 @@ if ( $faz_force_remove_all || faz_should_remove_on_uninstall() || is_multisite()
 				'faz_previous_version',
 				'faz_geo_enforcement_preserved',
 				'faz_geo_enforcement_notice',
+				'faz_necessary_review',
+				'faz_necessary_review_done',
 				'faz_brand_logo_path_fixed',
 				'faz_banner_gdpr_defaults_fixed',
 				'faz_uncategorized_consent_fixed',

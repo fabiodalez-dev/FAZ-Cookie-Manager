@@ -79,6 +79,11 @@ namespace {
 		if ( 'faz_necessary_disclosure_text_done' === $name && ! array_key_exists( $name, $GLOBALS['faz_mig_options'] ) ) {
 			return \FazCookie\Includes\Activator::DISCLOSURE_TEXT_REVISION;
 		}
+		// Likewise the necessary-review listing, driven for real by
+		// test-necessary-review-php.php.
+		if ( 'faz_necessary_review_done' === $name && ! array_key_exists( $name, $GLOBALS['faz_mig_options'] ) ) {
+			return 1;
+		}
 		return array_key_exists( $name, $GLOBALS['faz_mig_options'] )
 			? $GLOBALS['faz_mig_options'][ $name ]
 			: $default;
@@ -173,6 +178,7 @@ namespace {
 	$GLOBALS['wpdb'] = new Faz_Mig_Wpdb();
 
 	require_once dirname( __DIR__, 2 ) . '/includes/class-activator.php';
+	require_once dirname( __DIR__, 2 ) . '/includes/class-necessary-review.php';
 	require_once dirname( __DIR__, 2 ) . '/frontend/class-frontend.php';
 
 	use FazCookie\Includes\Activator;
