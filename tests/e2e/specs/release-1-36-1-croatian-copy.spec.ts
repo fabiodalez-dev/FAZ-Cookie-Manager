@@ -57,6 +57,7 @@ function restore(snap: Snapshot | null): void {
       `$l=base64_decode('${snap.languages}');if('__none__'===$l){unset($o['languages']);}else{$o['languages']=json_decode($l,true);}$set_option('faz_settings',$o);` +
       `if(''!=='${snap.contents}'){$check('banner contents',$wpdb->update($wpdb->prefix.'faz_banners',array('contents'=>base64_decode('${snap.contents}')),array('banner_default'=>1)));}` +
       `if(''!=='${snap.necessary}'){$check('category name',$wpdb->update($wpdb->prefix.'faz_cookie_categories',array('name'=>base64_decode('${snap.necessary}')),array('slug'=>'necessary')));}` +
+      `$drop_option('faz_banner_template');` +
       FLUSH,
   );
 }

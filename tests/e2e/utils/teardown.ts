@@ -24,24 +24,27 @@ import { wpEval } from './wp-env';
  */
 export type TeardownStep = readonly [label: string, run: () => unknown];
 
+const LOCK_GONE = 'this worker no longer holds the shared WordPress lock and another run may be using the site';
+
 export async function runTeardown(steps: readonly TeardownStep[]): Promise<void> {
-  const state = sharedWordPressLockState();
-  if (state === 'lost') {
-    releaseSharedWordPressLock();
-    throw new Error(
-      'This worker lost the shared WordPress lock while its spec was running, so the teardown did not touch the site: another run may be using it. ' +
-      `Left as the spec made it: ${steps.map(([label]) => label).join(', ')}.`,
-    );
-  }
-  if (state === 'none') return;
+  if (sharedWordPressLockState() === 'none') return;
   const failures: string[] = [];
-  const allSteps: readonly TeardownStep[] = [...steps, ['shared WordPress lock', releaseSharedWordPressLock]];
-  for (const [label, run] of allSteps) {
+  for (const [index, [label, run]] of steps.entries()) {
+    // Again before each step: the lock can be lost while an earlier one waits.
+    if (sharedWordPressLockState() !== 'held') {
+      failures.push(`Not run, because ${LOCK_GONE}: ${steps.slice(index).map(([name]) => name).join(', ')}.`);
+      break;
+    }
     try {
       await run();
     } catch (error) {
       failures.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+  try {
+    releaseSharedWordPressLock();
+  } catch (error) {
+    failures.push(`shared WordPress lock: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (failures.length > 0) {
     throw new Error(`Teardown steps failed:\n${failures.join('\n')}`);
@@ -70,6 +73,9 @@ const RESTORE_HELPERS = `
   $drop_option = static function ( $name ) use ( $check ) {
     if ( ! delete_option( $name ) ) { $check( 'option ' . $name, null === get_option( $name, null ) ); }
   };
+  $drop_transient = static function ( $name ) use ( $check ) {
+    if ( ! delete_transient( $name ) ) { $check( 'transient ' . $name, false === get_transient( $name ) ); }
+  };
   // A snapshot taken with maybe_serialize( get_option() ): false or '' is an absent option.
   $restore_option = static function ( $name, $snapshot ) use ( $set_option, $drop_option ) {
     $value = maybe_unserialize( $snapshot );
@@ -91,11 +97,18 @@ const RESTORE_HELPERS = `
  * Runs PHP that puts the site back, and throws if any of its writes failed.
  *
  * The body uses the helpers above ($check, $set_option, $drop_option,
- * $restore_option, $delete_post, $delete_page, $remove_file), does all its
- * writes and then clears the caches. The failures are reported after the body
- * has finished, so one of them never keeps the rest from being restored. The
- * body must not return early: the report would be skipped.
+ * $drop_transient, $restore_option, $delete_post, $delete_page, $remove_file),
+ * does all its writes and then clears the caches. The failures are reported
+ * after the body has finished, so one of them never keeps the rest from being
+ * restored. The body must not return early: the report would be skipped.
+ *
+ * It writes only while this worker holds the shared lock. `what` names the
+ * restore in the error when it does not; a runTeardown() step has its label for
+ * that, so only a call made from a test needs it.
  */
-export function restoreSite(body: string): void {
+export function restoreSite(body: string, what = ''): void {
+  if (sharedWordPressLockState() !== 'held') {
+    throw new Error(`Not restored${what ? ` (${what})` : ''}: ${LOCK_GONE}.`);
+  }
   wpEval(`${RESTORE_HELPERS}\n${body}\n;if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }`);
 }

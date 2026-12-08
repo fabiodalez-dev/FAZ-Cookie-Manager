@@ -170,7 +170,7 @@ test.describe('consent log: server-only statuses', () => {
     } finally {
       await close();
       if (consentId) {
-        restoreSite(`$check( 'consent log row', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) ) );`);
+        restoreSite(`$check( 'consent log row', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) ) );`, 'consent log row');
       }
     }
   });

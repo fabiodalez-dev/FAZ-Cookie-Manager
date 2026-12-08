@@ -47,7 +47,7 @@ function purgeProbeCookie(): void {
     $check( 'probe cookie', $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE name = %s", '${COOKIE_NAME}' ) ) );
     do_action( 'faz_after_delete_cookie' );
     if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
-  `);
+  `, 'probe cookie');
 }
 
 test.describe.serial('1.38.0 Turkish banner and durations', () => {
@@ -55,6 +55,14 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
     baseURL = wpBaseURL;
     testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
+    // Before the reset: saving a banner drops the copy of languages not selected.
+    contentsSnapshot = wpEval(`
+      global $wpdb;
+      $t   = $wpdb->prefix . 'faz_banners';
+      $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
+      if ( ! $row ) { WP_CLI::error( 'Default banner not read: ' . $wpdb->last_error ); }
+      echo "\\n" . base64_encode( wp_json_encode( $row ) );
+    `).trim().split('\n').pop() as string;
     resetDefaultBannerState();
     adminPage = await browser.newPage();
     await loginAsAdmin(adminPage);
@@ -63,14 +71,7 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
     expect(nonce.length, 'admin nonce').toBeGreaterThan(0);
     languages = await setSelectedLanguages(adminPage, ['en', 'tr'], 'en');
 
-    // Drop the stored Turkish slot of the default banner; keep the row to restore it.
-    contentsSnapshot = wpEval(`
-      global $wpdb;
-      $t   = $wpdb->prefix . 'faz_banners';
-      $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
-      if ( ! $row ) { WP_CLI::error( 'Default banner not read: ' . $wpdb->last_error ); }
-      echo "\\n" . base64_encode( wp_json_encode( $row ) );
-    `).trim().split('\n').pop() as string;
+    // Drop the stored Turkish slot of the default banner.
     wpEval(`
       global $wpdb;
       $t   = $wpdb->prefix . 'faz_banners';

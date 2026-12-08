@@ -62,13 +62,18 @@ async function whileMigrationPending(fn: () => Promise<void>): Promise<void> {
   } finally {
     restoreSite(`
       $row = json_decode( base64_decode( '${snapshot}' ), true );
-      $check( 'migration lock', $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslash_lock' ) ) );
-      $check( 'migration flag', is_array( $row )
+      $written = is_array( $row )
         ? $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s, autoload = %s WHERE option_name = %s", $row['option_value'], $row['autoload'], 'faz_cookie_text_unslashed_done' ) )
-        : $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslashed_done' ) ) );
+        : $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslashed_done' ) );
+      $stored = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'faz_cookie_text_unslashed_done' ) );
+      $back   = false !== $written && '' === $wpdb->last_error && $stored === ( is_array( $row ) ? $row['option_value'] : null );
+      $check( 'migration flag', $back );
+      // Last, and only once the flag is back: with the flag pending and no lock,
+      // any request would run the migration again over clean text.
+      if ( $back ) { $check( 'migration lock', $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslash_lock' ) ) ); }
       wp_cache_delete( 'faz_cookie_text_unslashed_done', 'options' );
       wp_cache_delete( 'alloptions', 'options' );
-    `);
+    `, 'text migration flag and lock');
   }
 }
 
@@ -174,7 +179,7 @@ test.describe('cookie text without slashes (#408)', () => {
     } finally {
       // Only an import that wrongly wrote has anything to undo.
       if (settingsHash() !== settingsBefore) {
-        restoreSite(`$restore_option( 'faz_settings', base64_decode( '${settingsSnapshot}' ) ); $drop_option( 'faz_banner_template' );`);
+        restoreSite(`$restore_option( 'faz_settings', base64_decode( '${settingsSnapshot}' ) ); $drop_option( 'faz_banner_template' );`, 'faz_settings');
       }
     }
   });

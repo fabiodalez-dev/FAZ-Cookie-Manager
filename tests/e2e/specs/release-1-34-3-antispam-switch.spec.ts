@@ -103,7 +103,7 @@ async function visitorTags(page: Page, url: string): Promise<Record<'recaptcha' 
 }
 
 function setFunctionalVisibility(visibility: number): void {
-  restoreSite(`$check( 'Functional visibility', $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${visibility} ), array( 'slug' => 'functional' ) ) );`);
+  restoreSite(`$check( 'Functional visibility', $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${visibility} ), array( 'slug' => 'functional' ) ) );`, 'Functional visibility');
 }
 
 function categoryOf(tag: string): string {
