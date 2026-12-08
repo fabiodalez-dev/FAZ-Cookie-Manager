@@ -257,7 +257,7 @@ Integrates the [Open Cookie Database](https://github.com/fabiodalez-dev/Open-Coo
 Generate a jurisdiction-aware Cookie Policy page directly from your admin — no copy-pasting templates from a privacy-lawyer blog, no paying $10/month for "policy creation" as a premium feature.
 
 - **Jurisdiction-aware templates**: GDPR (EU/EEA/UK), CCPA/CPRA (California), LGPD (Brazil), POPIA (South Africa), KVKK (Türkiye). Each shipped with its own template scaffold, legal references, and required sections for that framework. The KVKK template follows the Kurum's Cookie Applications Guide (Temmuz 2025) and Kurul Principle Decision 2026/347: layered notice, separate explicit consent, and an m.9 cross-border section naming the recipient country and transfer mechanism for every third party.
-- **Multilingual out of the box**: en, it, fr, de, es, pt-BR, bg, cs, nl, hr, tr. Override per render with `[faz_cookie_policy_complete lang="it"]` or let the visitor's browser language drive the choice. The scaffolds ship as reviewed per-language templates (4 legacy jurisdictions × 8 languages in the generator's first release, grown with nl/hr/tr and the 11-section Turkish KVKK scaffold for Türkiye), and the finished templates are additionally exposed section-by-section through the plugin POT/PO catalogues, with a safe bundled translation the fallback when an entry is missing or drops a required placeholder.
+- **Multilingual out of the box**: en, it, fr, de, es, pt-BR, bg, cs, nl, hr, tr. Override per render with `[faz_cookie_policy_complete lang="it"]` or let the visitor's browser language drive the choice. The scaffolds ship as reviewed per-language templates (the KVKK one in Turkish and English), and are additionally exposed section-by-section through the plugin POT/PO catalogues, with a safe bundled translation the fallback when an entry is missing or drops a required placeholder.
 - **Editable section text, per jurisdiction and language**: open **Policy text** in the Cookie Policy admin screen and replace only the sections that need your wording. The shipped text stays in each empty textarea as a placeholder, so plugin updates can still improve anything you did not deliberately replace. Placeholders such as `{{COMPANY_NAME}}` keep working. You can author a policy in any language from the site-wide catalogue — for example Slovak (`sk`) — even when no Markdown template ships for it; the reviewed jurisdiction scaffold remains the visible fallback for untouched sections.
 - **Auto-populated cookie inventory**: pulls live from `wp_faz_cookies`, so anything the scanner adds is reflected at the next render with its category, duration, and description.
 - **Filled with your company data**: name, address, DPO email, third-party services, retention period. Configured once via the admin form, stored in `faz_cookie_policy_data`. Never seeded from `admin_email` or `blogname` (PII protection — operator must explicitly fill the form).
@@ -714,14 +714,19 @@ add_filter( 'faz_load_shortcode_assets_everywhere', function ( $everywhere, $ass
 
 ## Changelog
 
-### Unreleased
-
-- **Türkçe.** The full admin interface is translated into Turkish and ships as a complete locale: Turkish joins the banner language list everywhere it is selectable, with bundled GDPR and CCPA banner catalogues, cookie-category catalogues and Turkish date/month names.
-- **KVKK (Law 6698, Türkiye) jurisdiction.** A "KVKK (Türkiye)" setup-wizard law option with an opt-in preset built on the Kurum's cookie guidance (2025) and Kurul Principle Decision 2026/347, a Türkiye (TR) region in the wizard chips, Settings → Geolocation and the multi-banner Geo Targeting presets, a `turkey-kvkk` geo rule set (v2.0.0), and the same strict-refuse handling POPIA banners already had.
-- **Cookie Policy generator: Türkiye.** A `turkey-kvkk` jurisdiction generates a Turkish çerez aydınlatma metni per the 2025 Cookie Guide and Decision 2026/347 (layered notice, separate explicit consent, an m.9 cross-border section, m.11 rights with the 30-day deadline), requires the company's name, postal address and privacy contact email before publishing, and Turkish templates for the other four jurisdictions are included too. Expanded Turkish/Italian locale catalogues kept in sync with the 28 new or reworded source strings.
-
-
 Only the most recent release is listed here. The complete history is in [CHANGELOG.md](CHANGELOG.md) (Keep-a-Changelog format) and on the [GitHub Releases page](https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases).
+
+### 1.41.0 — 2026-12-08
+
+**Before you update:** a brand logo or revisit-widget image hosted on another domain is no longer shown (loading it would contact a third party before consent); see the banner editor, or allow the host with `faz_banner_image_hosts`.
+
+- **KVKK (Türkiye)** jurisdiction, with setup preset, geo rule set, Cookie Policy template and a complete Turkish admin interface (#413, contributed by gven09).
+- **Scanner**: finds localStorage and sessionStorage keys, says whether an entry appears on load or later, reports what a first visit receives before consent, and records when an entry was last reviewed (#418).
+- **Signed cookie definitions**: Open Cookie Database downloads are refused unless their Ed25519 signature matches, and cannot add a "necessary" cookie the bundled copy does not confirm (#291, #417).
+- **California cookie policy** describes the consent model the banner really applies, in eleven languages (#419).
+- **Compliance review** of the changes since 1.34.2: Consent Mode defaults for the built-in Google tag, per-service choices on cached pages, a Script URL pattern for declared cookies, Do Not Sell without JavaScript, and more (#412).
+- The pageview URL no longer repeats the path on translated pages and subdirectory installs (#415).
+- The admin menu shows a cookie instead of a fork and knife (#414).
 
 ### 1.40.0 — 2026-11-21
 
