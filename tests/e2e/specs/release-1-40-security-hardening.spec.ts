@@ -168,10 +168,10 @@ test.describe('consent log: server-only statuses', () => {
       `)));
       expect(stored, 'no such row was written').toBe(0);
     } finally {
-      await close();
       if (consentId) {
         await restoreInTest('consent log row', () => restoreSite(`$check( 'consent log row', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) ) );`));
       }
+      await close();
     }
   });
 });

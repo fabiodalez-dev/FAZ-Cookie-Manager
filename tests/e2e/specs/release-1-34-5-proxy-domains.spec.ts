@@ -300,8 +300,8 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
       await page.waitForFunction(() => !!(window as unknown as { fazcookie?: { _fazInitDone?: boolean } }).fazcookie?._fazInitDone, { timeout: 15_000 });
       await expect(page.locator('[data-faz-tag="notice"]'), 'the banner does not come back on the next page').toBeHidden();
     } finally {
-      await context.close();
       await restoreInTest(MU_COOKIE_DOMAIN, () => removeMuPlugin(MU_COOKIE_DOMAIN));
+      await context.close();
     }
   });
 });

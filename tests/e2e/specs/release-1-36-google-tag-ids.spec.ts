@@ -45,8 +45,11 @@ function setGcm(patch: Record<string, unknown>): void {
   const json = Buffer.from(JSON.stringify(patch), 'utf8').toString('base64');
   wpEval(
     `$g=new \\FazCookie\\Admin\\Modules\\Gcm\\Includes\\Gcm_Settings();$d=$g->get();` +
-      `foreach(json_decode(base64_decode('${json}'),true) as $k=>$v){$d[$k]=$v;}` +
-      `$g->update($d);\\FazCookie\\Admin\\Modules\\Gcm\\Includes\\Gcm_Settings::flush_runtime_cache();`,
+      `$patch=json_decode(base64_decode('${json}'),true);foreach($patch as $k=>$v){$d[$k]=$v;}` +
+      `$g->update($d);\\FazCookie\\Admin\\Modules\\Gcm\\Includes\\Gcm_Settings::flush_runtime_cache();` +
+      // update() does not say whether the write went through. Switches only: the text fields are normalised.
+      `$saved=(array)get_option('faz_gcm_settings');` +
+      `foreach($patch as $k=>$v){if(is_bool($v)&&$v!==!empty($saved[$k])){WP_CLI::error('faz_gcm_settings not saved: '.$k);}}`,
   );
 }
 
@@ -205,9 +208,11 @@ test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name,
       expect(await configIds(page, '1abc'), 'the tag configures into the same array').toEqual(['G-TEST1234']);
       expect(await configIds(page, 'dataLayer'), 'nothing is configured into a second array without a default').toEqual([]);
     } finally {
+      await restoreInTest('faz_gcm_settings', () => {
+        fs.rmSync(file, { force: true });
+        setGcm({ advanced_mode: false });
+      });
       await context.close();
-      fs.rmSync(file, { force: true });
-      await restoreInTest('faz_gcm_settings', () => setGcm({ advanced_mode: false }));
     }
   });
 
@@ -261,8 +266,8 @@ test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name,
       expect(state.type).not.toBe('text/plain');
       expect(state.type).not.toBe('javascript/blocked');
     } finally {
-      await context.close();
       await restoreInTest('faz_gcm_settings', () => setGcm({ advanced_mode: false }));
+      await context.close();
     }
   });
 });
