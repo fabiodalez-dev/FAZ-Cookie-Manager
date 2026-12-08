@@ -21,8 +21,9 @@
 
 namespace FazCookie\Includes {
 	class Base_Controller {
-		public static function suspend_cache_invalidation() {}
-		public static function resume_cache_invalidation() {}
+		public static $suspended = false;
+		public static function suspend_cache_invalidation() { self::$suspended = true; }
+		public static function resume_cache_invalidation() { self::$suspended = false; }
 	}
 	class Cookie_Definitions {
 		public static function get_instance() { return new self(); }
@@ -68,11 +69,19 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 		public static $rows = array();
 		public static $created = array();
 		public static $updated = array();
+		public static $fail_update_of = '';
+		public static $flushes = 0;
 		public static function get_instance() { return new self(); }
 		public function get_item_from_db() { return self::$rows; }
-		public function update_item( $cookie ) { self::$updated[] = $cookie; return 1; }
+		public function update_item( $cookie ) {
+			if ( '' !== self::$fail_update_of && self::$fail_update_of === $cookie->data['name'] ) {
+				return false;
+			}
+			self::$updated[] = $cookie;
+			return 1;
+		}
 		public function create_item( $cookie ) { self::$created[] = $cookie; }
-		public function delete_cache() {}
+		public function delete_cache() { ++self::$flushes; }
 	}
 	class Category_Controller {
 		public static function get_instance() { return new self(); }
@@ -89,8 +98,9 @@ namespace {
 	function sanitize_text_field( $value ) { return trim( strip_tags( (string) $value ) ); }
 	function sanitize_title( $value ) { return strtolower( preg_replace( '/[^a-z0-9_-]+/i', '-', (string) $value ) ); }
 	function wp_parse_args( $args, $defaults = array() ) { return array_merge( $defaults, (array) $args ); }
-	function get_option( $k, $d = false ) { return $d; }
-	function update_option( $k, $v, $a = null ) { return true; }
+	$GLOBALS['opts'] = array();
+	function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['opts'] ) ? $GLOBALS['opts'][ $k ] : $d; }
+	function update_option( $k, $v, $a = null ) { $GLOBALS['opts'][ $k ] = $v; return true; }
 	function absint( $v ) { return abs( (int) $v ); }
 	function do_action( $hook ) {}
 
@@ -197,6 +207,50 @@ namespace {
 	storage_ok( isset( $updated['no_trigger_yet'] ) && 'interaction' === $updated['no_trigger_yet']['trigger'], 'a row that predates the field gets its first trigger' );
 	storage_ok( ! isset( $updated['cookie_named_like_key'] ), 'a storage observation says nothing about a cookie of the same name' );
 	storage_ok( array() === Cookie_Controller::$created, 'existing rows are not duplicated' );
+
+	echo "\n== a trigger that cannot be stored fails the import ==\n";
+	Cookie_Controller::$rows           = array(
+		$existing( 1, 'refused_by_db', array( 'trigger' => 'interaction' ) ),
+	);
+	Cookie_Controller::$created        = array();
+	Cookie_Controller::$updated        = array();
+	Cookie_Controller::$flushes        = 0;
+	Cookie_Controller::$fail_update_of = 'refused_by_db';
+	$message = '';
+	try {
+		$controller->save_cookies(
+			array(
+				array( 'name' => 'written_first', 'trigger' => 'load' ),
+				array( 'name' => 'refused_by_db', 'trigger' => 'load' ),
+				array( 'name' => 'never_reached', 'trigger' => 'load' ),
+			)
+		);
+	} catch ( \RuntimeException $e ) {
+		$message = $e->getMessage();
+	}
+	Cookie_Controller::$fail_update_of = '';
+	storage_ok( false !== strpos( $message, 'refused_by_db' ), 'the failed update is raised, naming the row' );
+	storage_ok( 1 === count( Cookie_Controller::$created ) && 'written_first' === Cookie_Controller::$created[0]->data['name'], 'control: one row was written before the failure, none after' );
+	storage_ok( false === \FazCookie\Includes\Base_Controller::$suspended, 'cache invalidation is switched back on' );
+	storage_ok( 1 === Cookie_Controller::$flushes, 'and the row already written is flushed into view' );
+
+	echo "\n== a silent scan does not make a storage key stale ==\n";
+	Cookie_Controller::$rows = array(
+		$existing( 1, 'anonymous_id', array( 'storage' => 'local' ) ),
+		// prepare_item() hands the meta over already decoded.
+		(object) array( 'cookie_id' => 2, 'name' => 'tab_state', 'discovered' => 1, 'meta' => array( 'storage' => 'session' ) ),
+		$existing( 3, '_gone_cookie', array( 'trigger' => 'load' ) ),
+		$existing( 4, '_no_meta', null ),
+	);
+	$GLOBALS['opts'] = array();
+	for ( $i = 0; $i < Controller::MISSED_SCANS_THRESHOLD + 1; $i++ ) {
+		// Complete scans in a browser that already holds both keys unchanged:
+		// the engine reports neither.
+		$controller->record_scan_observations( array(), true );
+	}
+	$stale = $controller->deletable_stale_keys();
+	storage_ok( array() === preg_grep( '/^(?:anonymous_id|tab_state)/', $stale ), 'a Web Storage key is never offered for deletion by a scan that did not report it' );
+	storage_ok( 2 === count( preg_grep( '/^(?:_gone_cookie|_no_meta)/', $stale ) ), 'control: cookies missing from the same scans still are' );
 
 	echo "\n== REST import and PHP scanner wiring ==\n";
 	$root = dirname( __DIR__, 2 );

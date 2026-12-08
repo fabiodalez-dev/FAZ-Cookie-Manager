@@ -2923,6 +2923,14 @@ class Controller {
 			if ( empty( $cookie->name ) || empty( $cookie->discovered ) ) {
 				continue; // Hand-added cookies are never judged by a scan.
 			}
+			if ( 'cookie' !== self::row_storage_kind( $cookie ) ) {
+				// A Web Storage key is observed when a page writes a new value.
+				// One the scanning browser already holds unchanged (a write-once
+				// visitor id, a feature flag) is not reported again although the
+				// site still writes it for every new visitor, so a scan's silence
+				// about it is not evidence that it is gone.
+				continue;
+			}
 			$key = self::canonical_key( $cookie->name, isset( $cookie->domain ) ? $cookie->domain : '' );
 			if ( '' === $key ) {
 				continue;
@@ -3985,6 +3993,20 @@ class Controller {
 			$value = 'session';
 		}
 		return in_array( $value, array( 'cookie', 'local', 'session' ), true ) ? $value : 'cookie';
+	}
+
+	/**
+	 * Storage kind of a catalogue row, read from its `meta` (decoded or JSON).
+	 *
+	 * @param object $row Row as Cookie_Controller::get_item_from_db() returns it.
+	 * @return string 'cookie', 'local' or 'session'.
+	 */
+	private static function row_storage_kind( $row ) {
+		$meta = isset( $row->meta ) ? $row->meta : '';
+		if ( is_string( $meta ) ) {
+			$meta = json_decode( $meta, true );
+		}
+		return self::normalize_storage_kind( is_array( $meta ) && isset( $meta['storage'] ) ? $meta['storage'] : '' );
 	}
 
 	/**
