@@ -229,7 +229,7 @@ namespace {
 		$message = $e->getMessage();
 	}
 	Cookie_Controller::$fail_update_of = '';
-	storage_ok( false !== strpos( $message, 'refused_by_db' ), 'the failed update is raised, naming the row' );
+	storage_ok( false !== strpos( $message, 'cookie row 1.' ), 'the failed update is raised, naming the row by its id' );
 	storage_ok( 1 === count( Cookie_Controller::$created ) && 'written_first' === Cookie_Controller::$created[0]->data['name'], 'control: one row was written before the failure, none after' );
 	storage_ok( false === \FazCookie\Includes\Base_Controller::$suspended, 'cache invalidation is switched back on' );
 	storage_ok( 1 === Cookie_Controller::$flushes, 'and the row already written is flushed into view' );
