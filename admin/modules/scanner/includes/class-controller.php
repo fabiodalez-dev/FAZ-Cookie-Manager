@@ -3996,17 +3996,28 @@ class Controller {
 	}
 
 	/**
-	 * Storage kind of a catalogue row, read from its `meta` (decoded or JSON).
+	 * A catalogue row's `meta` as an array, whether it arrives decoded or as JSON.
+	 *
+	 * @param object $row Row as Cookie_Controller::get_item_from_db() returns it.
+	 * @return array
+	 */
+	private static function row_meta( $row ) {
+		$meta = isset( $row->meta ) ? $row->meta : '';
+		if ( is_string( $meta ) ) {
+			$meta = json_decode( $meta, true );
+		}
+		return is_array( $meta ) ? $meta : array();
+	}
+
+	/**
+	 * Storage kind of a catalogue row, read from its `meta`.
 	 *
 	 * @param object $row Row as Cookie_Controller::get_item_from_db() returns it.
 	 * @return string 'cookie', 'local' or 'session'.
 	 */
 	private static function row_storage_kind( $row ) {
-		$meta = isset( $row->meta ) ? $row->meta : '';
-		if ( is_string( $meta ) ) {
-			$meta = json_decode( $meta, true );
-		}
-		return self::normalize_storage_kind( is_array( $meta ) && isset( $meta['storage'] ) ? $meta['storage'] : '' );
+		$meta = self::row_meta( $row );
+		return self::normalize_storage_kind( isset( $meta['storage'] ) ? $meta['storage'] : '' );
 	}
 
 	/**
@@ -4078,6 +4089,10 @@ class Controller {
 	 * named like a cookie says nothing about the cookie). Not a review: the
 	 * review stamp is left as it is.
 	 *
+	 * The row is the one read when the import started. It only decides whether
+	 * a write is worth attempting; what is written is settled against the row as
+	 * it is now, in Cookie_Controller::advance_scan_trigger().
+	 *
 	 * @param object|mixed $row         Existing DB row, or true for a row this batch created.
 	 * @param array        $cookie_data Observation.
 	 * @return void
@@ -4090,17 +4105,16 @@ class Controller {
 		if ( '' === $trigger ) {
 			return;
 		}
-		$existing = new Cookie( $row );
-		$kind     = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
-		if ( $existing->get_storage() !== $kind ) {
+		$kind = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
+		if ( self::row_storage_kind( $row ) !== $kind ) {
 			return;
 		}
-		$current = $existing->get_trigger();
-		if ( $current === $trigger || ( 'load' === $current && 'after_load' === $trigger ) ) {
+		$meta    = self::row_meta( $row );
+		$current = self::normalize_trigger( isset( $meta['trigger'] ) ? $meta['trigger'] : '' );
+		if ( $current === $trigger || 'load' === $current ) {
 			return;
 		}
-		$existing->set_trigger( $trigger );
-		if ( false === Cookie_Controller::get_instance()->update_item( $existing ) ) {
+		if ( false === Cookie_Controller::get_instance()->advance_scan_trigger( $row->cookie_id, $kind, $trigger ) ) {
 			throw new \RuntimeException( 'FAZ: failed to record the scan trigger of cookie row ' . absint( $row->cookie_id ) . '.' );
 		}
 	}
@@ -4182,6 +4196,17 @@ class Controller {
 					continue; // Don't overwrite existing cookies.
 				}
 
+				// Where the browser keeps it and when the scan saw it. Only the
+				// browser pass knows either; a row without them is a cookie
+				// whose moment is unknown.
+				$storage_kind  = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
+				$trigger_value = isset( $cookie_data['trigger'] ) ? self::normalize_trigger( $cookie_data['trigger'] ) : '';
+				// A cookie's lifetime is taken from the databases when the scan only
+				// knows "session", which is also what it says when it cannot read
+				// one. A storage key's lifetime is set by where it is kept, whatever
+				// the cookie of the same name does.
+				$fill_duration = 'cookie' === $storage_kind && ( empty( $cookie_data['duration'] ) || 'session' === $cookie_data['duration'] );
+
 				// Try known cookies database first (handles WP admin cookies, etc.).
 				$known = Cookie_Database::lookup( $name );
 				if ( $known ) {
@@ -4190,7 +4215,7 @@ class Controller {
 					if ( ! empty( $known['description'] ) && empty( $cookie_data['description'] ) ) {
 						$cookie_data['description'] = $known['description'];
 					}
-					if ( ! empty( $known['duration'] ) && ( empty( $cookie_data['duration'] ) || 'session' === $cookie_data['duration'] ) ) {
+					if ( ! empty( $known['duration'] ) && $fill_duration ) {
 						$cookie_data['duration'] = $known['duration'];
 					}
 				} else {
@@ -4201,14 +4226,14 @@ class Controller {
 						$cat_slug = $provider_cat;
 						$logger->log( '  Known_Providers match: FOUND → category=' . $provider_cat );
 						// Known Providers only gives category — try OCD for description/duration.
-						if ( empty( $cookie_data['description'] ) || empty( $cookie_data['duration'] ) || 'session' === $cookie_data['duration'] ) {
+						if ( empty( $cookie_data['description'] ) || $fill_duration ) {
 							$ocd_extra = Cookie_Definitions::get_instance()->lookup( $name );
 							if ( $ocd_extra ) {
 								$logger->log( '  OCD lookup (for description/duration): FOUND' );
 								if ( ! empty( $ocd_extra['description'] ) && empty( $cookie_data['description'] ) ) {
 									$cookie_data['description'] = $ocd_extra['description'];
 								}
-								if ( ! empty( $ocd_extra['duration'] ) && ( empty( $cookie_data['duration'] ) || 'session' === $cookie_data['duration'] ) ) {
+								if ( ! empty( $ocd_extra['duration'] ) && $fill_duration ) {
 									$cookie_data['duration'] = $ocd_extra['duration'];
 								}
 							} else {
@@ -4225,7 +4250,7 @@ class Controller {
 							if ( ! empty( $ocd['description'] ) && empty( $cookie_data['description'] ) ) {
 								$cookie_data['description'] = $ocd['description'];
 							}
-							if ( ! empty( $ocd['duration'] ) && ( empty( $cookie_data['duration'] ) || 'session' === $cookie_data['duration'] ) ) {
+							if ( ! empty( $ocd['duration'] ) && $fill_duration ) {
 								$cookie_data['duration'] = $ocd['duration'];
 							}
 						} else {
@@ -4250,11 +4275,6 @@ class Controller {
 				$cookie->set_category( $category_id );
 				$cookie->set_type( 1 );
 				$cookie->set_discovered( ! isset( $cookie_data['discovered'] ) || false !== $cookie_data['discovered'] );
-				// Where the browser keeps it and when the scan saw it. Only the
-				// browser pass knows either; a row without them is a cookie
-				// whose moment is unknown.
-				$storage_kind  = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
-				$trigger_value = isset( $cookie_data['trigger'] ) ? self::normalize_trigger( $cookie_data['trigger'] ) : '';
 				if ( 'cookie' !== $storage_kind || '' !== $trigger_value ) {
 					$cookie->set_scan_provenance( $storage_kind, $trigger_value );
 				}

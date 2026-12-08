@@ -1110,6 +1110,8 @@
 	// check the administrator started meanwhile: it would put the old report
 	// back, or the idle button while the check is still running.
 	var preconsentRequestId = 0;
+	// Pages of a check a finished scan asked for while another one was running.
+	var preconsentQueued = null;
 
 	function loadPreconsentReport() {
 		if (!document.getElementById('faz-preconsent-bar')) { return; }
@@ -1123,18 +1125,38 @@
 		});
 	}
 
-	function runPreconsentCheck(urls) {
+	/**
+	 * Run a check, one at a time. While one is running, a second click is
+	 * ignored, but the check that follows a scan waits for its turn (`afterScan`):
+	 * the running one may not cover the pages just scanned. Only the latest scan
+	 * is kept.
+	 */
+	function runPreconsentCheck(urls, afterScan) {
 		var bar = document.getElementById('faz-preconsent-bar');
-		if (!bar || preconsentRunning) { return; }
+		if (!bar) { return; }
+		urls = Array.isArray(urls) ? urls : [];
+		if (preconsentRunning) {
+			if (afterScan) { preconsentQueued = urls; }
+			return;
+		}
 		preconsentRunning = true;
 		++preconsentRequestId;
 		renderPreconsentReport(null, true);
-		FAZ.post('scans/preconsent', { urls: Array.isArray(urls) ? urls : [] }).then(function (res) {
+
+		function finished(report, failed) {
 			preconsentRunning = false;
-			renderPreconsentReport(res && res.report ? res.report : null);
-		}).catch(function () {
-			preconsentRunning = false;
-			renderPreconsentReport(null, false, true);
+			if (preconsentQueued) {
+				var next = preconsentQueued;
+				preconsentQueued = null;
+				runPreconsentCheck(next);
+				return;
+			}
+			renderPreconsentReport(report, false, failed);
+		}
+		FAZ.post('scans/preconsent', { urls: urls }).then(function (res) {
+			finished(res && res.report ? res.report : null, false);
+		}, function () {
+			finished(null, true);
 		});
 	}
 
@@ -2139,7 +2161,7 @@
 				// discover). What a first visit receives WITH blocking on is a
 				// separate, server-side question; ask it on the pages just
 				// scanned. Not awaited: the scan is already saved.
-				runPreconsentCheck(res.metrics && Array.isArray(res.metrics.scannedUrls) ? res.metrics.scannedUrls.slice(0, 10) : []);
+				runPreconsentCheck(res.metrics && Array.isArray(res.metrics.scannedUrls) ? res.metrics.scannedUrls.slice(0, 10) : [], true);
 			}
 
 			function terminalFailure(err) {
