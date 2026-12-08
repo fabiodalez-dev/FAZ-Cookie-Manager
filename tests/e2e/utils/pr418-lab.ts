@@ -116,11 +116,18 @@ export async function importIntoCatalogue(
   return imported.data;
 }
 
-/** The option names a browser or local scan writes besides the catalogue. */
+/**
+ * The option names a browser or local scan writes besides the catalogue. An
+ * import also replaces the set-aside list and opens a visitor-check ledger.
+ */
 export const SCAN_STATE_OPTIONS = [
   'faz_scan_history',
   'faz_scan_details',
   'faz_scan_counter',
   'faz_scanner_debug_log',
+  'faz_scan_set_aside_cookies',
+  'faz_scan_visitor_check',
+  'faz_httponly_scan_target',
+  'faz_httponly_scan_urls',
   PRECONSENT_OPTION,
 ];

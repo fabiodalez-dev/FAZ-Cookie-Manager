@@ -60,6 +60,7 @@ $GLOBALS['faz_catalogue']    = array(
 		'None declared.'                => 'Nessuno dichiarato.',
 		'Transfers personal data to: %s' => 'Trasferisce dati personali verso: %s',
 		'Local storage'                 => 'Archiviazione locale',
+		'Session storage'               => 'Archiviazione di sessione',
 	),
 );
 
@@ -361,14 +362,36 @@ $wpdb->cookies_rows[] = array(
 	'category_description' => '',
 	'category_slug'        => 'analytics',
 );
+$faz_storage_row = end( $wpdb->cookies_rows );
+foreach (
+	array(
+		'chat_state'       => wp_json_encode( array( 'storage' => 'session' ) ),
+		'decoded_meta'     => array( 'storage' => 'session' ),
+		'no_meta'          => null,
+		'empty_meta'       => '',
+		'malformed_meta'   => '{"storage":"local"',
+		'scalar_meta'      => '"local"',
+		'unknown_kind'     => wp_json_encode( array( 'storage' => 'indexeddb' ) ),
+		'kind_not_a_string' => wp_json_encode( array( 'storage' => array( 'local' ) ) ),
+	) as $faz_name => $faz_meta
+) {
+	$wpdb->cookies_rows[] = array_merge( $faz_storage_row, array( 'cookie_name' => $faz_name, 'cookie_meta' => $faz_meta ) );
+}
 $reset();
 $GLOBALS['faz_locale'] = 'en_US';
 $faz_html = $cookie_list->invoke( null, 'en', 'gdpr-strict' );
+foreach ( array( 'chat_state', 'decoded_meta' ) as $faz_name ) {
+	assert_contains( $faz_html, '<code>' . $faz_name . '</code> <small class="faz-cookie-policy-storage">Session storage</small>', "a sessionStorage key is labelled \"Session storage\" ({$faz_name})" );
+}
+foreach ( array( 'no_meta', 'empty_meta', 'malformed_meta', 'scalar_meta', 'unknown_kind', 'kind_not_a_string' ) as $faz_name ) {
+	assert_contains( $faz_html, '<code>' . $faz_name . '</code></td>', "a row without a readable storage kind is declared as a cookie, with no label ({$faz_name})" );
+}
 assert_contains( $faz_html, '<code>_hjSessionUser_1</code> <small class="faz-cookie-policy-storage">Local storage</small>', 'a localStorage key is labelled "Local storage" in the policy table' );
 assert_contains( $faz_html, '<code>_ga</code></td>', 'a cookie row carries no storage label' );
 $reset();
 $faz_html_it = $cookie_list->invoke( null, 'it', 'gdpr-strict' );
-assert_true( 1 === preg_match( '#_hjSessionUser_1</code> <small class="faz-cookie-policy-storage">([^<]+)</small>#', $faz_html_it, $faz_m ) && 'Local storage' !== $faz_m[1], 'the storage label follows the policy language (got ' . ( $faz_m[1] ?? 'nothing' ) . ')' );
+assert_contains( $faz_html_it, '<code>_hjSessionUser_1</code> <small class="faz-cookie-policy-storage">Archiviazione locale</small>', 'the localStorage label follows the policy language' );
+assert_contains( $faz_html_it, '<code>chat_state</code> <small class="faz-cookie-policy-storage">Archiviazione di sessione</small>', 'and so does the sessionStorage one' );
 $wpdb->cookies_rows = $faz_rows_saved;
 $reset();
 

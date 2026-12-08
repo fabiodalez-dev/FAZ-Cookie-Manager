@@ -10,8 +10,8 @@
  * scan provenance (storage, trigger) and the review stamp back.
  *
  * State: every row this file creates carries the `_faz418_rv_` prefix and is
- * deleted in afterAll; the recycle bin option is snapshotted and restored
- * byte-for-byte.
+ * deleted in afterAll; the recycle bin and the options a scan import writes
+ * (the restore test runs one) are snapshotted and restored byte-for-byte.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
@@ -28,6 +28,7 @@ import {
   makeToken,
   purgeLabCookies,
   restoreOptions,
+  SCAN_STATE_OPTIONS,
   snapshotOptions,
   type OptionSnapshot,
 } from '../utils/pr418-lab';
@@ -91,7 +92,7 @@ test.describe('PR #418 — review state on the Cookies page', () => {
   let snapshot: OptionSnapshot = {};
 
   test.beforeAll(() => {
-    snapshot = snapshotOptions([BIN_OPTION]);
+    snapshot = snapshotOptions([BIN_OPTION, ...SCAN_STATE_OPTIONS]);
     purgeLabCookies();
   });
 
@@ -229,7 +230,7 @@ test.describe('PR #418 — review state on the Cookies page', () => {
   test('a recycle-bin restore gives the row back its storage kind, trigger and review stamp', async ({ page, loginAsAdmin }) => {
     const nonce = await openCookiesPage(page, loginAsAdmin);
     const name = `_faz418_rv_bin_${makeToken('rvr')}`;
-    await importIntoCatalogue(page, nonce, { storage: [{ name, kind: 'session', trigger: 'interaction' }] });
+    await importIntoCatalogue(page, nonce, { storage: [{ name, kind: 'session', trigger: 'after_load' }] });
     let rows = (await listCookies(page, nonce)) as Row[];
     const id = idOf(rows.find((r) => r.name === name));
     expect(id, 'the storage key was imported').toBeGreaterThan(0);
@@ -237,7 +238,7 @@ test.describe('PR #418 — review state on the Cookies page', () => {
     expect((await fazApiPut(page, nonce, `cookies/${id}`, { reviewed: true })).status).toBe(200);
     const before = await readRow(page, nonce, id);
     expect(before.storage).toBe('session');
-    expect(before.trigger).toBe('interaction');
+    expect(before.trigger).toBe('after_load');
     expect(String(before.last_reviewed)).toMatch(STAMP);
 
     const del = await fazApiPost<{ deleted: number; restorable: number }>(page, nonce, 'cookies/bulk-delete', { ids: [id] });
@@ -254,7 +255,7 @@ test.describe('PR #418 — review state on the Cookies page', () => {
     const back = rows.find((r) => r.name === name);
     expect(back, 'the row is back').toBeTruthy();
     expect(back?.storage, 'storage kind restored').toBe('session');
-    expect(back?.trigger, 'scan trigger restored').toBe('interaction');
+    expect(back?.trigger, 'scan trigger restored').toBe('after_load');
     expect(back?.last_reviewed, 'review stamp restored exactly').toBe(before.last_reviewed);
   });
 });

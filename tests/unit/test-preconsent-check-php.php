@@ -213,7 +213,8 @@ HTML;
 	$inline = static function ( $attrs, $body ) {
 		return array_column( Preconsent_Check::analyze_html( '<script' . $attrs . '>' . $body . '</script>', 'https://example.test/', 'example.test' ), 'label' );
 	};
-	// Byte for byte what Frontend::print_gcm_default_inline() prints.
+	// The shape Frontend::print_gcm_default_inline() prints; its real output is
+	// checked in test-gcm-advanced-php.php.
 	$gcm_default = 'window["dataLayer"]=window["dataLayer"]||[];function gtag(){window["dataLayer"].push(arguments);}'
 		. 'gtag(\'consent\',\'default\',{"ad_storage":"denied","analytics_storage":"denied","security_storage":"granted"});'
 		. "gtag('set',{npa:1});gtag('set','ads_data_redaction',true);gtag('set','url_passthrough',false);";
