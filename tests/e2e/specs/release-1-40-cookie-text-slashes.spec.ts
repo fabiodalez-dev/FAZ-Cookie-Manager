@@ -21,6 +21,8 @@
  */
 import { test, expect } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, findCategoryId, openCookiesPage } from '../utils/faz-api';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const WP_BASE = process.env.WP_BASE_URL ?? 'http://127.0.0.1:9998';
@@ -76,19 +78,26 @@ let pageUrl = '';
 let cookieId = 0;
 
 test.describe('cookie text without slashes (#408)', () => {
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     pageId = Number(lastLine(wpEval(
       `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E cookie table slashes','post_content'=>'[faz_cookie_table]'));`,
     )));
     pageUrl = lastLine(wpEval(`echo get_permalink(${pageId});`));
   });
 
-  test.afterAll(() => {
-    if (pageId) wpEval(`wp_delete_post(${pageId}, true);`);
-    if (cookieId) {
-      wpEval(`global $wpdb; $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'cookie_id' => ${cookieId} ) );`);
-      clearAllFazCookieCaches();
-    }
+  test.afterAll(async () => {
+    await runTeardown([
+      ['cookie table page', () => { if (pageId) wpEval(`wp_delete_post(${pageId}, true);`); }],
+      ['cookie', () => {
+        if (!cookieId) return;
+        wpEval(`global $wpdb; $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'cookie_id' => ${cookieId} ) );`);
+        clearAllFazCookieCaches();
+      }],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   test('an apostrophe and a backslash typed in a cookie reach the public cookie table as typed', async ({ page, browser, loginAsAdmin }) => {

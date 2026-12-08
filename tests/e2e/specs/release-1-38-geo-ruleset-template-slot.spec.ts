@@ -25,6 +25,7 @@ import path from 'node:path';
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { WP_PATH, clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -52,8 +53,10 @@ async function customizeShownTo(browser: Browser, wpBaseURL: string, country: st
 }
 
 test.describe.serial('1.38.0 geo ruleset template slots', () => {
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
     test.skip(!WP_PATH, 'WP_PATH is required for the geo fixture');
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     // Whole rows: the reset below also clears target_countries and priority, and
     // saving a banner rewrites its contents for the selected languages only.
     snapshot = wpEval(`
@@ -112,6 +115,8 @@ if ( 1 === preg_match( '/^[A-Z]{2}$/', $faz_e2e_slot_cc ) ) {
         `);
       }],
       ['cookie caches', clearAllFazCookieCaches],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

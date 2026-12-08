@@ -22,6 +22,7 @@
  */
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -156,7 +157,9 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
     wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');delete_transient('faz_cookie_scripts_map');`);
   }
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     googlePage = createPage('FAZ E2E WP Maps handle rule', container('google', canvas(21)));
     prevSettings = lastLine(wpEval(`echo "\\n".base64_encode(maybe_serialize(get_option('faz_settings')));`));
   });
@@ -166,6 +169,8 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       ['map page', () => { if (googlePage) wpEval(`wp_delete_post(${googlePage.id}, true);`); }],
       ['rule-order mu-plugin', () => wpEval(`@unlink( WPMU_PLUGIN_DIR . '/${MU}' );`)],
       ['faz_settings', restoreSettings],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

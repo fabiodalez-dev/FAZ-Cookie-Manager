@@ -17,6 +17,7 @@
  */
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wp, wpEval } from '../utils/wp-env';
 
@@ -111,7 +112,9 @@ test.describe('consent log: server-only statuses', () => {
   // null = not snapshotted: afterAll then leaves faz_settings alone.
   let prevSettings: string | null = null;
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     prevSettings = lastLine(wpEval(`echo "\\n".base64_encode(maybe_serialize(get_option('faz_settings')));`));
     wpEval(`
       $s = get_option( 'faz_settings' ); if ( ! is_array( $s ) ) { $s = array(); }
@@ -130,6 +133,8 @@ test.describe('consent log: server-only statuses', () => {
         wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');`);
       }],
       ['throttles', clearFazThrottles],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

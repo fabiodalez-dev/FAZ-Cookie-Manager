@@ -20,6 +20,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -73,8 +74,10 @@ test.describe.serial('1.38.0 GTM snippet bundled with a Meta Pixel (#385 review)
   // restored as absent, not left with the opt-in switched on.
   let gcm: string | null = null;
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
     test.skip(!WP_PATH, 'WP_PATH is required to print the theme snippets');
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     resetDefaultBannerState();
     gcm = snapshotOption('faz_gcm_settings');
     fs.mkdirSync(path.dirname(MU_PLUGIN), { recursive: true });
@@ -97,6 +100,8 @@ add_action( 'wp_head', function () {
     await runTeardown([
       ['snippets mu-plugin', () => { if (WP_PATH) fs.rmSync(MU_PLUGIN, { force: true }); }],
       ['faz_gcm_settings', () => { if (gcm !== null) restoreOption('faz_gcm_settings', gcm); }],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

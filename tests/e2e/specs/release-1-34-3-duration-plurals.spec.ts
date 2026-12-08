@@ -13,6 +13,8 @@
  * and the policy settings are restored afterwards.
  */
 import { expect, test } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 const PROBES = [
@@ -38,7 +40,10 @@ test.describe('1.34.3 — a written fraction digit picks the plural of a cookie 
   const urls: Record<string, string> = {};
   let available = false;
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    // The cookie policy specs share faz_cookie_policy_data: serialise with them.
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     available = wpEval(`echo class_exists( '${RENDERER}' ) ? '1' : '0';`).trim() === '1';
     if (!available) return;
     savedPolicyData = wpEval(`
@@ -86,7 +91,7 @@ test.describe('1.34.3 — a written fraction digit picks the plural of a cookie 
     Object.assign(urls, JSON.parse(out));
   });
 
-  test.afterAll(() => {
+  function restorePolicySite(): void {
     if (savedPolicyData === null) return;
     const names = Buffer.from(JSON.stringify(PROBES.map((p) => p.name)), 'utf8').toString('base64');
     const pages = Buffer.from(JSON.stringify(Object.values(PAGES)), 'utf8').toString('base64');
@@ -104,6 +109,14 @@ test.describe('1.34.3 — a written fraction digit picks the plural of a cookie 
       \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Cookie_Controller::get_instance()->delete_cache();
       wp_cache_flush();
     `);
+  }
+
+  test.afterAll(async () => {
+    await runTeardown([
+      ['probe cookies, pages and policy settings', restorePolicySite],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   test.beforeEach(() => {

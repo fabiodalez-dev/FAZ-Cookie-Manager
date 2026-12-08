@@ -26,14 +26,19 @@
  */
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { wpEval } from '../utils/wp-env';
 
 const RUNTIME = /faz-cookie-manager\/frontend\/js\/script(\.min)?\.js/;
 
 test.describe('1.38.0 consent bootstrap', () => {
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     resetDefaultBannerState();
   });
+
+  test.afterAll(releaseSharedWordPressLock);
 
   test('#391: a sheet built rule by rule keeps its indexes while a fetching rule is held, and gets the rule once the runtime arrives', async ({ browser, wpBaseURL }) => {
     const context = await browser.newContext();

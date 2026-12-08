@@ -23,6 +23,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
@@ -43,8 +44,10 @@ let languages: LanguagesSnapshot | null = null;
 let contentsSnapshot = '';
 
 test.describe.serial('1.38.0 qTranslate language', () => {
-  test.beforeAll(async ({ browser, wpBaseURL, loginAsAdmin }) => {
+  test.beforeAll(async ({ browser, wpBaseURL, loginAsAdmin }, testInfo) => {
     test.skip(!WP_PATH, 'WP_PATH is required to install the qTranslate stand-in');
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     resetDefaultBannerState();
     adminPage = await browser.newPage();
     await loginAsAdmin(adminPage);
@@ -117,6 +120,8 @@ if ( isset( $_GET['faz_e2e_qt'] ) && in_array( $_GET['faz_e2e_qt'], array( 'en',
       }],
       ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],
       ['admin page', () => adminPage?.close()],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

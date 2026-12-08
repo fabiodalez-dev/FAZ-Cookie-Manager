@@ -19,6 +19,7 @@
  */
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -79,7 +80,10 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
   let snapshot: string | null = null;
   const added: number[] = [];
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    // The cookie policy specs change the text whose date is read here: serialise with them.
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     snapshot = lastLine(wpEval(`
       global $wpdb;
       $rows = $wpdb->get_results( "SELECT option_name, option_value, autoload FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'", ARRAY_A );
@@ -104,6 +108,8 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
           wp_cache_flush();
         `);
       }],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

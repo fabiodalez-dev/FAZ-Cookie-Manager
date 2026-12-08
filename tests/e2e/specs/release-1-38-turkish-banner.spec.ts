@@ -19,6 +19,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
@@ -52,8 +53,10 @@ function purgeProbeCookie(): void {
 }
 
 test.describe.serial('1.38.0 Turkish banner and durations', () => {
-  test.beforeAll(async ({ browser, wpBaseURL, loginAsAdmin }) => {
+  test.beforeAll(async ({ browser, wpBaseURL, loginAsAdmin }, testInfo) => {
     baseURL = wpBaseURL;
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     resetDefaultBannerState();
     adminPage = await browser.newPage();
     await loginAsAdmin(adminPage);
@@ -122,6 +125,8 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
       }],
       ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],
       ['admin page', () => adminPage?.close()],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

@@ -66,7 +66,7 @@ async function setObfuscation(page: Page, on: boolean): Promise<void> {
 test.describe.serial('1.38.0 cookie policy contact address encoding (#383)', () => {
   test.beforeAll(async ({}, testInfo) => {
     // The cookie policy specs share faz_cookie_policy_data: serialise with them.
-    testInfo.setTimeout(30 * 60_000);
+    testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
     lockHeld = true;
     snapshot = wpEval(`

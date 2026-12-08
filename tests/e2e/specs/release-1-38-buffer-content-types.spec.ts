@@ -26,6 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { runTeardown } from '../utils/teardown';
 
 const WP_PATH = process.env.WP_PATH || '';
 const FIXTURE = path.join(WP_PATH, 'wp-content', 'mu-plugins', 'faz-e2e-buffer-content-types.php');
@@ -66,8 +68,10 @@ function trackerLive(body: string): boolean {
 }
 
 test.describe.serial('1.38.0 output buffer and response Content-Type (#356)', () => {
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
     test.skip(!WP_PATH, 'WP_PATH is required to install the response fixture');
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     resetDefaultBannerState();
     fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
     fs.writeFileSync(
@@ -92,8 +96,12 @@ ${phpCases()}
     );
   });
 
-  test.afterAll(() => {
-    if (WP_PATH) fs.rmSync(FIXTURE, { force: true });
+  test.afterAll(async () => {
+    await runTeardown([
+      ['response fixture', () => { if (WP_PATH) fs.rmSync(FIXTURE, { force: true }); }],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   async function fetchCase(request: import('@playwright/test').APIRequestContext, wpBaseURL: string, key: string): Promise<string> {

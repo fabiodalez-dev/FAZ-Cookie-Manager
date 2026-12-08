@@ -1,5 +1,7 @@
 import type { Browser } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 /**
@@ -90,12 +92,18 @@ async function firstButtonMargin(browser: Browser, width: number) {
 test.describe.serial('1.36.0 — first notice button margin on phones (#368, #369 review)', () => {
   let snap: Snapshot | null = null;
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     snap = snapshot();
   });
 
-  test.afterAll(() => {
-    restore(snap);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['site state', () => restore(snap)],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   test('Box on a 390px phone keeps the 16px above the first button', async ({ browser }) => {

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 /**
@@ -96,12 +98,18 @@ test.describe.serial('1.36.1 — Croatian banner copy and stored English default
   test.skip(!process.env.WP_PATH, 'WP_PATH is required to seed the Croatian site state');
   let snap: Snapshot | null = null;
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     snap = snapshot();
   });
 
-  test.afterAll(() => {
-    restore(snap);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['site state', () => restore(snap)],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   test('English defaults saved in the hr slot are shown in Croatian, categories too', async ({ browser }) => {

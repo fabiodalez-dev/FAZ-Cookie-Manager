@@ -18,6 +18,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetBaseline } from '../utils/seed-defaults';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wp, wpEval } from '../utils/wp-env';
 
@@ -106,7 +107,9 @@ async function editAltOnAttachmentScreen(page: Page, id: number, alt: string) {
 }
 
 test.describe('brand logo alt text from the Media Library (#404)', () => {
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     resetBaseline();
     bannerSettings = lastLine(wpEval(`
       global $wpdb;
@@ -136,6 +139,8 @@ test.describe('brand logo alt text from the Media Library (#404)', () => {
       ['images', () => wpEval(`
         foreach ( array( ${logoId}, ${otherId} ) as $id ) { if ( $id > 0 ) { wp_delete_attachment( $id, true ); } }
       `)],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 
