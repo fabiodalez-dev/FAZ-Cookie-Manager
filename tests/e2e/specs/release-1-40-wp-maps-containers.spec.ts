@@ -196,8 +196,8 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(page.locator('#map21')).toBeHidden();
       await expect(placeholders(page).locator('[data-faz-accept]'), 'the notice asks for Marketing').toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
-      await close();
       await restoreInTest('faz_settings', restoreSettings);
+      await close();
     }
   });
 
@@ -217,8 +217,8 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(page.locator('#map21')).toHaveAttribute('data-faz-category', 'marketing');
       await expect(placeholders(page).locator('[data-faz-accept]')).toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
-      await close();
       await restoreInTest(MU, () => restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' ); $drop_transient( 'faz_cookie_scripts_map' );`));
+      await close();
     }
   });
 });

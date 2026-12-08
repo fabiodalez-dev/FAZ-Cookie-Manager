@@ -117,11 +117,15 @@ export function restoreSite(body: string, what = ''): void {
 /**
  * Puts something back in the `finally` of a test. An error thrown there replaces
  * the one the test failed with, and the report loses the cause. This one is
- * reported next to it, and fails a test that had passed.
+ * reported next to it, and fails a test that had passed. It never throws, so
+ * what comes after it in the block (closing the browser context) still runs.
+ *
+ * Without the shared lock nothing is put back, through WP-CLI or REST alike.
  */
 export async function restoreInTest(what: string, run: () => unknown): Promise<void> {
   let failure = '';
   try {
+    if (sharedWordPressLockState() !== 'held') throw new Error(`Not run, because ${LOCK_GONE}.`);
     await run();
   } catch (error) {
     failure = (error instanceof Error ? error.message : String(error)) || 'failed';

@@ -264,16 +264,18 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       await expect(row).toHaveCount(1);
       await expect(row.locator('a.faz-audit-policy-link'), 'no link for a URL without a host').toHaveCount(0);
     } finally {
+      await restoreInTest('policy URL', async () => {
+        const res = await rest('POST', `/faz/v1/cookies/${cookieId}`, { policy_url: POLICY_URL });
+        expect(res.status()).toBe(200);
+        bustCaches();
+      });
       await context.close();
-      const res = await rest('POST', `/faz/v1/cookies/${cookieId}`, { policy_url: POLICY_URL });
-      expect(res.status()).toBe(200);
-      bustCaches();
     }
   });
 
   test('with per-service consent on, the declared cookie gets its own toggle in the preference centre', async ({ browser, wpBaseURL }) => {
-    const was = await setPerServiceConsent(true);
     const context = await browser.newContext();
+    const was = await setPerServiceConsent(true);
     try {
       const page = await context.newPage();
       await page.goto(wpBaseURL, { waitUntil: 'domcontentloaded' });
@@ -285,8 +287,8 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       await expect(toggle).toHaveAttribute('data-category', 'functional');
       await expect(toggle, 'unticked before consent (opt-in)').not.toBeChecked();
     } finally {
-      await context.close();
       await restoreInTest('per-service consent', () => setPerServiceConsent(was));
+      await context.close();
     }
   });
 
@@ -325,8 +327,8 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
   }
 
   test('revoking only the owning service runs the cookie\'s opt-out script', async ({ browser, wpBaseURL }) => {
-    const was = await setPerServiceConsent(true);
     const context = await browser.newContext();
+    const was = await setPerServiceConsent(true);
     try {
       const page = await revokeOnlyTheService(context, wpBaseURL);
       await expect.poll(async () => {
@@ -339,14 +341,14 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       expect(decoded, 'the service is stored as denied').toContain(`svc.${serviceId}:no`);
       expect(decoded, 'the category stays granted').toContain('functional:yes');
     } finally {
-      await context.close();
       await restoreInTest('per-service consent', () => setPerServiceConsent(was));
+      await context.close();
     }
   });
 
   test('revoking only the owning service removes its cookie (shredder)', async ({ browser, wpBaseURL }) => {
-    const was = await setPerServiceConsent(true);
     const context = await browser.newContext();
+    const was = await setPerServiceConsent(true);
     try {
       await revokeOnlyTheService(context, wpBaseURL);
       await expect.poll(async () => (await context.cookies()).some((c) => c.name === COOKIE_NAME), { timeout: 10_000 })
@@ -354,8 +356,8 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       const consent = (await context.cookies()).find((c) => c.name === 'fazcookie-consent');
       expect(decodeURIComponent(consent?.value ?? ''), 'removed for the service: its category is still granted').toContain('functional:yes');
     } finally {
-      await context.close();
       await restoreInTest('per-service consent', () => setPerServiceConsent(was));
+      await context.close();
     }
   });
 
@@ -499,8 +501,10 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       expect(saved.service_id, 'and the read-only id is unchanged').toBe(COOKIE_NAME);
       expect(saved.policy_url).toBe(POLICY_URL);
     } finally {
-      const res = await rest('POST', `/faz/v1/cookies/${cookieId}`, { opt_in_run_each_load: true });
-      expect(res.status()).toBe(200);
+      await restoreInTest('run-each-load flag', async () => {
+        const res = await rest('POST', `/faz/v1/cookies/${cookieId}`, { opt_in_run_each_load: true });
+        expect(res.status()).toBe(200);
+      });
     }
   });
 });
