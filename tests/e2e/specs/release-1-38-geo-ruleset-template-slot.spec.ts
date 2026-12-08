@@ -25,7 +25,7 @@ import path from 'node:path';
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { WP_PATH, clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -62,6 +62,8 @@ test.describe.serial('1.38.0 geo ruleset template slots', () => {
     snapshot = wpEval(`
       global $wpdb;
       $rows = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}faz_banners", ARRAY_A );
+      // A failed read also answers with no rows: stop before anything is changed.
+      if ( '' !== $wpdb->last_error || empty( $rows ) ) { WP_CLI::error( 'Banner rows not read: ' . $wpdb->last_error ); }
       echo "\\n" . base64_encode( wp_json_encode( $rows ) );
     `).trim().split('\n').pop() as string;
     resetDefaultBannerState();
@@ -105,18 +107,19 @@ if ( 1 === preg_match( '/^[A-Z]{2}$/', $faz_e2e_slot_cc ) ) {
         wpEval(`
           global $wpdb;
           $rows = json_decode( base64_decode( '${snapshot}' ), true );
+          $failed = array();
           foreach ( (array) $rows as $row ) {
             $id = (int) $row['banner_id'];
             unset( $row['banner_id'] );
-            $wpdb->update( $wpdb->prefix . 'faz_banners', $row, array( 'banner_id' => $id ) );
+            // 0 is a row that was already as saved; only false is a failure.
+            if ( false === $wpdb->update( $wpdb->prefix . 'faz_banners', $row, array( 'banner_id' => $id ) ) ) { $failed[] = "banner {$id}: {$wpdb->last_error}"; }
           }
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
+          if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }
         `);
       }],
       ['cookie caches', clearAllFazCookieCaches],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

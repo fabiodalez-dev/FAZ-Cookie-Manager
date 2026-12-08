@@ -113,6 +113,11 @@ export async function acquireSharedWordPressLock(timeoutMs = 40 * 60_000): Promi
   }
 }
 
+/** Whether this worker holds the lock, and so may change the shared site. */
+export function holdsSharedWordPressLock(): boolean {
+  return heldToken !== null;
+}
+
 export function releaseSharedWordPressLock(): void {
   if (heartbeat) clearInterval(heartbeat);
   heartbeat = null;
