@@ -555,8 +555,10 @@ if ( isset( $_COOKIE['faz_e2e_matrix_geo'] ) && '1' === $_COOKIE['faz_e2e_matrix
 
       await accept.click();
       await expect.poll(() => visitor.providerRequests(), { timeout: 10_000 }).toBeGreaterThan(0);
-      const ran = await page.evaluate(() => (window as any).__fazMatrixProviderRan === true);
-      expect(ran, 'provider executed after accept').toBe(true);
+      // The request counts when it leaves; the script runs once it is answered.
+      await expect
+        .poll(() => page.evaluate(() => (window as any).__fazMatrixProviderRan === true), { message: 'provider executed after accept', timeout: 10_000 })
+        .toBe(true);
       const fazErrors = errors.filter((e) => /faz/i.test(e) && !/favicon/i.test(e));
       expect(fazErrors, 'no FAZ runtime errors in the console').toEqual([]);
     } finally {

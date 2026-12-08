@@ -23,7 +23,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { restoreSite, runTeardown } from '../utils/teardown';
+import { restoreInTest, restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -158,7 +158,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
 
   function restoreSettings(): void {
     if (prevSettings === null) return;
-    restoreSite(`$restore_option( 'faz_settings', base64_decode( '${prevSettings}' ) ); $drop_option( 'faz_banner_template' ); $drop_transient( 'faz_cookie_scripts_map' );`, 'faz_settings');
+    restoreSite(`$restore_option( 'faz_settings', base64_decode( '${prevSettings}' ) ); $drop_option( 'faz_banner_template' ); $drop_transient( 'faz_cookie_scripts_map' );`);
   }
 
   test.beforeAll(async ({}, testInfo) => {
@@ -197,7 +197,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(placeholders(page).locator('[data-faz-accept]'), 'the notice asks for Marketing').toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
       await close();
-      restoreSettings();
+      await restoreInTest('faz_settings', restoreSettings);
     }
   });
 
@@ -218,7 +218,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(placeholders(page).locator('[data-faz-accept]')).toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
       await close();
-      restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' ); $drop_transient( 'faz_cookie_scripts_map' );`, MU);
+      await restoreInTest(MU, () => restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' ); $drop_transient( 'faz_cookie_scripts_map' );`));
     }
   });
 });

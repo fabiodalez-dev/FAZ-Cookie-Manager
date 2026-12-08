@@ -22,7 +22,7 @@
 import { test, expect } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, findCategoryId, openCookiesPage } from '../utils/faz-api';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { restoreSite, runTeardown } from '../utils/teardown';
+import { restoreInTest, restoreSite, runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const WP_BASE = process.env.WP_BASE_URL ?? 'http://127.0.0.1:9998';
@@ -60,7 +60,7 @@ async function whileMigrationPending(fn: () => Promise<void>): Promise<void> {
     `);
     await fn();
   } finally {
-    restoreSite(`
+    await restoreInTest('text migration flag and lock', () => restoreSite(`
       $row = json_decode( base64_decode( '${snapshot}' ), true );
       $written = is_array( $row )
         ? $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s, autoload = %s WHERE option_name = %s", $row['option_value'], $row['autoload'], 'faz_cookie_text_unslashed_done' ) )
@@ -73,7 +73,7 @@ async function whileMigrationPending(fn: () => Promise<void>): Promise<void> {
       if ( $back ) { $check( 'migration lock', $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslash_lock' ) ) ); }
       wp_cache_delete( 'faz_cookie_text_unslashed_done', 'options' );
       wp_cache_delete( 'alloptions', 'options' );
-    `, 'text migration flag and lock');
+    `));
   }
 }
 
@@ -177,10 +177,11 @@ test.describe('cookie text without slashes (#408)', () => {
         expect(settingsHash(), 'nothing was written').toBe(settingsBefore);
       });
     } finally {
-      // Only an import that wrongly wrote has anything to undo.
-      if (settingsHash() !== settingsBefore) {
-        restoreSite(`$restore_option( 'faz_settings', base64_decode( '${settingsSnapshot}' ) ); $drop_option( 'faz_banner_template' );`, 'faz_settings');
-      }
+      await restoreInTest('faz_settings', () => {
+        // Only an import that wrongly wrote has anything to undo.
+        if (settingsHash() === settingsBefore) return;
+        restoreSite(`$restore_option( 'faz_settings', base64_decode( '${settingsSnapshot}' ) ); $drop_option( 'faz_banner_template' );`);
+      });
     }
   });
 });

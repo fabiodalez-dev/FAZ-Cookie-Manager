@@ -18,7 +18,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { restoreSite, runTeardown } from '../utils/teardown';
+import { restoreInTest, restoreSite, runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wp, wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -170,7 +170,7 @@ test.describe('consent log: server-only statuses', () => {
     } finally {
       await close();
       if (consentId) {
-        restoreSite(`$check( 'consent log row', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) ) );`, 'consent log row');
+        await restoreInTest('consent log row', () => restoreSite(`$check( 'consent log row', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) ) );`));
       }
     }
   });
