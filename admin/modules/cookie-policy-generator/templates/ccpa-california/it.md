@@ -49,7 +49,7 @@ Le informazioni personali raccolte direttamente da noi tramite cookie sono conse
 
 Right to Know, Delete, Correct, Opt-Out di Sale/Sharing, Limit Use of Sensitive PI, Non-Discrimination, Portabilità. Per conoscere, cancellare, correggere o ricevere i dati: email a **{{COMPANY_EMAIL}}** — risposta entro 45 giorni.
 
-Per l'opt-out dalla vendita o dalla condivisione usa l'avviso sui cookie, che puoi riaprire in qualsiasi momento dall'icona o dal link delle impostazioni dei cookie, oppure attiva il Global Privacy Control nel tuo browser. Per questo non è richiesta alcuna verifica dell'identità (CPPA Reg. § 7060(b)).
+Per l'opt-out dalla vendita o dalla condivisione usa l'avviso sui cookie, che puoi riaprire in qualsiasi momento dall'icona delle impostazioni dei cookie, oppure attiva il Global Privacy Control nel tuo browser. Per questo non è richiesta alcuna verifica dell'identità (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 

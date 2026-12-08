@@ -71,7 +71,7 @@ Jako obyvatel Kalifornie máte tato práva:
 
 Chcete-li uplatnit právo na informace, výmaz, opravu nebo přenositelnost, napište na adresu **{{COMPANY_EMAIL}}**. Jde o ověřitelné žádosti spotřebitele, proto před jejich vyřízením ověříme vaši totožnost (CCPA § 1798.130(a)(2)) a odpovíme do **45 dnů** (s možností prodloužení na 90 dnů s předchozím oznámením, § 1798.130(a)(2)(B)).
 
-Chcete-li odmítnout prodej nebo sdílení svých osobních údajů, použijte lištu souhlasu, kterou můžete kdykoli znovu otevřít ikonou nebo odkazem nastavení cookies, nebo ve svém prohlížeči zapněte signál Global Privacy Control. Chcete-li omezit naše využití citlivých osobních údajů, napište na adresu **{{COMPANY_EMAIL}}**. Odmítnutí ani žádost o omezení nejsou ověřitelnými žádostmi spotřebitele (CPPA Reg. § 7060(b)): obě vyřídíme, aniž bychom po vás požadovali ověření totožnosti nebo vytvoření účtu.
+Chcete-li odmítnout prodej nebo sdílení svých osobních údajů, použijte lištu souhlasu, kterou můžete kdykoli znovu otevřít ikonou nastavení cookies, nebo ve svém prohlížeči zapněte signál Global Privacy Control. Chcete-li omezit naše využití citlivých osobních údajů, napište na adresu **{{COMPANY_EMAIL}}**. Odmítnutí ani žádost o omezení nejsou ověřitelnými žádostmi spotřebitele (CPPA Reg. § 7060(b)): obě vyřídíme, aniž bychom po vás požadovali ověření totožnosti nebo vytvoření účtu.
 
 Ke správci žádosti můžete rovněž zmocnit oprávněného zástupce (Cal. Civ. Code § 1798.135(c)).
 

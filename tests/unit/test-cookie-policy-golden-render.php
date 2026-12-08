@@ -1103,16 +1103,6 @@ if ( ! $faz_update_mode ) {
 			"gdpr-strict/{$faz_l}: consent-record period follows the consent-log purge setting ({$faz_period})"
 		);
 	}
-	// A language no jurisdiction bundles (Slovak) keeps its own cookie table and
-	// <article lang> around the fallback text: the table holds the texts and
-	// durations the administrator has in that language. Only a jurisdiction that
-	// bundles a subset of languages (turkey-kvkk, below) switches as a whole.
-	foreach ( array( 'gdpr-strict', 'ccpa-california', 'lgpd-brazil' ) as $faz_j ) {
-		assert_true(
-			false !== strpos( $faz_retention_render( $faz_j, 'sk', 37 ), 'lang="sk"' ),
-			"{$faz_j}/sk: the document keeps the requested language when no template is bundled for it"
-		);
-	}
 	$faz_html = $faz_retention_render( 'lgpd-brazil', 'pt-BR', 37 );
 	assert_true(
 		false !== strpos( $faz_html, '37 meses' ),

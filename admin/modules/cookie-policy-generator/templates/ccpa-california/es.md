@@ -65,7 +65,7 @@ Como residente de California usted tiene derecho a:
 
 Para ejercer los derechos a saber, eliminar, corregir o a la portabilidad, escriba a **{{COMPANY_EMAIL}}**. Son solicitudes verificables del consumidor, por lo que verificaremos su identidad antes de actuar (CCPA § 1798.130(a)(2)) y responderemos dentro de **45 días** (extensibles a 90 con aviso, § 1798.130(a)(2)(B)).
 
-Para optar por la exclusión de la venta o de que se comparta su Información Personal, utilice el aviso de cookies, que puede volver a abrir en cualquier momento desde el icono o el enlace de configuración de cookies, o active Global Privacy Control en su navegador. Para limitar nuestro uso de la Información Personal Sensible, escriba a **{{COMPANY_EMAIL}}**. Ni la exclusión ni la solicitud de limitación son solicitudes verificables del consumidor (CPPA Reg. § 7060(b)): atenderemos ambas sin pedirle que verifique su identidad ni que cree una cuenta.
+Para optar por la exclusión de la venta o de que se comparta su Información Personal, utilice el aviso de cookies, que puede volver a abrir en cualquier momento desde el icono de configuración de cookies, o active Global Privacy Control en su navegador. Para limitar nuestro uso de la Información Personal Sensible, escriba a **{{COMPANY_EMAIL}}**. Ni la exclusión ni la solicitud de limitación son solicitudes verificables del consumidor (CPPA Reg. § 7060(b)): atenderemos ambas sin pedirle que verifique su identidad ni que cree una cuenta.
 
 ## Global Privacy Control (GPC)
 

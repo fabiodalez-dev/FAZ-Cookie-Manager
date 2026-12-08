@@ -20,9 +20,9 @@ CCPA § 1798.140(v) kapsamında tanımlanan şu Kişisel Bilgi kategorilerini to
 - **Coğrafi konum verileri** — IP'den türetilen yaklaşık konum (yalnızca ülke/bölge; kesin GPS konumu değil)
 - **Çıkarımlar** — etkileşimlerinizden çıkarılan tercihler ve özellikler; site analitiği için kullanılır
 
-Açık katılım onayınız olmadan Hassas Kişisel Bilgileri (Cal. Civ. Code § 1798.140(ae)) bilerek **toplamayız**.
-
-16 yaş altı tüketicilerin Kişisel Bilgilerini olumlu katılım onayı olmadan bilerek **satmayız veya paylaşmayız**: 13-15 yaş arasında tüketicinin kendi onayı, 13 yaş altında ebeveyn veya vasinin onayı gerekir (Cal. Civ. Code § 1798.120(c)).
+Şunları bilerek **toplamayız**:
+- Hassas Kişisel Bilgiler (Cal. Civ. Code § 1798.140(ae)) — açık katılım onayınız olmadan
+- 16 yaş altı tüketicilerin Kişisel Bilgileri — olumlu katılım onayları olmadan (13 yaş altı çocuklar için ebeveyn onayı gerekir)
 
 ## Kişisel Bilgilerin kaynakları
 
@@ -36,8 +36,8 @@ Açık katılım onayınız olmadan Hassas Kişisel Bilgileri (Cal. Civ. Code §
 - Siteyle etkileşimleri denetlemek
 - Kişisel Bilgilerin kısa süreli, geçici kullanımı
 - Hizmetimizin kalite ve güvenliğini sürdürmek ve iyileştirmek
-- {{CCPA_ANALYTICS_PURPOSE}}
-- {{CCPA_ADVERTISING_PURPOSE}}
+- Analitik yürütmek — varsayılan olarak etkindir; çekildiğinizde veya tarayıcınız bir Global Privacy Control sinyali gönderdiğinde durur
+- Reklamları kişiselleştirmek — varsayılan olarak etkindir; **çekildiğinizde** veya tarayıcınız bir Global Privacy Control sinyali gönderdiğinde durur
 
 ## Kullanılan çerezler
 
@@ -45,11 +45,11 @@ Açık katılım onayınız olmadan Hassas Kişisel Bilgileri (Cal. Civ. Code §
 
 ## Üçüncü taraf alıcılar
 
-Kişisel Bilgileri şu alıcılara, hizmet sağlayıcı veya yüklenici olarak (CCPA § 1798.140(j) ve (ag)) ya da açıklamanın bir satış veya paylaşım olduğu durumlarda üçüncü taraf olarak açıklarız:
+Çekilme hakkınızı kullanmadığınız durumlarda, Kişisel Bilgileri şu hizmet sağlayıcıları ve yüklenicilerle paylaşırız (CCPA § 1798.140(j) ve (ag)):
 
 {{THIRD_PARTY_SERVICES}}
 
-{{CCPA_SALE_SHARING_STATEMENT}}
+Bağlamlar arası davranışsal reklamcılık amacıyla **Kişisel Bilgilerinizi satabilir veya paylaşabiliriz**. Bu satış veya paylaşım, siz **çekilmediğiniz** sürece etkin kalır. Dilediğiniz zaman çekilmek için çerez bildirimindeki "Kişisel Bilgilerimin Satılmasını veya Paylaşılmasını İstemiyorum" seçeneğini kullanın; bildirimi çerez ayarları simgesinden yeniden açabilirsiniz. Çekildiğinizde, Kişisel Bilgileriniz bu amaçlarla satılmaz veya paylaşılmaz. 16 yaşın altında olduğunu bildiğimiz tüketicilerin Kişisel Bilgilerini, olumlu katılım onayları olmadan satmayız veya paylaşmayız (13 yaş altı çocuklar için ebeveyn onayı gerekir; Cal. Civ. Code § 1798.120(c)).
 
 ## Saklama
 
@@ -69,13 +69,13 @@ Kaliforniya'da ikamet eden biri olarak şu haklara sahipsiniz:
 
 Bilgi alma, silme, düzeltme veya taşıma haklarını kullanmak için **{{COMPANY_EMAIL}}** adresine e-posta gönderin. Bunlar doğrulanabilir tüketici talepleridir; bu nedenle harekete geçmeden önce kimliğinizi doğrularız (CCPA § 1798.130(a)(2)) ve **45 gün** içinde yanıtlarız (bildirimle 90 güne uzatılabilir, § 1798.130(a)(2)(B)).
 
-Kişisel Bilgilerinizin satışından veya paylaşımından çekilmek için, çerez ayarları simgesinden veya bağlantısından dilediğiniz zaman yeniden açabileceğiniz çerez bildirimini kullanın ya da tarayıcınızda Global Privacy Control'ü etkinleştirin. Hassas Kişisel Bilgilerinizin kullanımını sınırlamak için **{{COMPANY_EMAIL}}** adresine e-posta gönderin. Ne bir çekilme ne de bir sınırlama talebi doğrulanabilir bir tüketici talebidir (CPPA Reg. § 7060(b)): kimliğinizi doğrulamanızı veya hesap oluşturmanızı istemeden her ikisini de gerçekleştiririz.
+Kişisel Bilgilerinizin satışından veya paylaşımından çekilmek için web sitesi alt bilgisindeki "Satmayın veya Paylaşmayın" ve "Tercihleri Yönet" bağlantılarını kullanın. Hassas Kişisel Bilgilerinizin kullanımını sınırlamak için **{{COMPANY_EMAIL}}** adresine e-posta gönderin. Ne bir çekilme ne de bir sınırlama talebi doğrulanabilir bir tüketici talebidir (CPPA Reg. § 7060(b)): kimliğinizi doğrulamanızı veya hesap oluşturmanızı istemeden her ikisini de gerçekleştiririz.
 
 Ayrıca, adınıza bir talep göndermek üzere yetkili bir temsilci atayabilirsiniz (Cal. Civ. Code § 1798.135(c)).
 
 ## Global Privacy Control (GPC)
 
-Cal. Civ. Code § 1798.135 ve 11 CCR § 7025 gereğince, [Global Privacy Control](https://globalprivacycontrol.org/) sinyalini satış/paylaşımdan geçerli bir çekilme talebi olarak kabul ederiz.
+Kaliforniya Başsavcılığı'nın uygulama rehberi uyarınca, [Global Privacy Control](https://globalprivacycontrol.org/) sinyalini satış/paylaşımdan geçerli bir çekilme talebi olarak kabul ederiz.
 
 ## Denetim makamı
 

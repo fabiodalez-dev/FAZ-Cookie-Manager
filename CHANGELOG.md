@@ -2,45 +2,13 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
-## [1.41.0] - 2026-12-08
-
-### Before you update
-- The brand logo and a custom revisit-widget image now load only from the site itself: the home and site URL hosts, the uploads host, an offload CDN that serves a Media Library attachment, or a host allowed through the `faz_banner_image_hosts` filter. An image hosted elsewhere is no longer shown, because loading it would contact a third party before consent. The banner editor says so next to the field, the front end does not: check the banner after updating if its logo is served from another domain.
-- With ipinfo.io enabled, a VPN lookup that cannot be made (hourly ceiling reached, service unreachable, key refused) leaves the visitor's VPN state unknown, and a visitor who would have received an opt-out rule set now gets the most-protective one. Geo-routing → Pipeline status shows the lookups used and when the ceiling was last reached.
-- Generated California policies change their text, so their version changes and the Version Ledger reports it.
+## [Unreleased]
 
 ### Added
-- **KVKK (Law 6698, Türkiye)** as a jurisdiction (#413, contributed by gven09). The setup wizard offers an opt-in preset that follows the Turkish authority's 2025 cookie guide: non-essential cookies stay blocked until consent, nothing is pre-ticked, Accept and Reject carry equal weight. Türkiye is available as a region in the wizard, in Settings → Geolocation and in the banner's Geo Targeting tab, with a `turkey-kvkk` rule set.
-- **Cookie Policy generator: Türkiye** (#413). The `turkey-kvkk` template covers the identity of the data controller, purposes and legal bases, cross-border transfers by recipient country, the rights of the data subject with the 30-day term, and states that the notice is separate from the consent. The company name, postal address and privacy email are required before a page is published. The other four jurisdictions have a Turkish template too.
-- **Turkish admin interface** (`tr_TR`, #413).
-- **Scanner: Web Storage** (#418). The browser scan records the localStorage and sessionStorage keys a page writes, and files them in the cookie catalogue with the same categories and consent. The admin list, the preference centre, the cookie tables and the generated policy label them "Local storage" or "Session storage".
-- **Scanner: when an entry appears** (#418). Each entry found by the browser scan records whether it was there when the page loaded or only later, and the list marks the later ones.
-- **Cookies: what a first visit receives before consent** (#418). A report fetches up to ten pages of the site the way a first visitor gets them, with blocking on, and lists non-necessary cookies set by the server and third-party scripts, iframes and pixels still active in the markup. It runs after a scan or from a button. It reads headers and markup only, so it does not see what JavaScript does afterwards.
-- **Cookies: last reviewed** (#418). Saving an entry from its dialog records the date, the list shows it, and a filter shows the entries nobody has reviewed.
-- **Script URL pattern** on a declared cookie (#412). Scripts whose URL contains it stay blocked while the visitor has that cookie's toggle off. Patterns too generic to identify a script are refused.
-- The Do Not Sell form works without JavaScript (#412).
-
-### Security
-- Downloads of the Open Cookie Database are verified against an Ed25519 signature before they are read (#291, #417). A missing or wrong signature refuses the refresh, keeps the last good copy and shows the reason. A downloaded row can be "necessary", and so never blocked, only if the copy bundled with the plugin says so too. Copies downloaded by earlier versions are no longer used until the next verified refresh. Catalogue entries already filed as necessary that nothing confirms are listed in a notice on the Cookies page, and are not changed.
-
-### Fixed
-- The pageview URL repeated the path on translated pages and subdirectory installs (`/ca/ca/page`), so statistics named pages that do not exist and Google reported 404s (#415, #416).
-- The California cookie policy said "we do not sell or share" on sites whose banner is an opt-out notice, where analytics and advertising run by default (#419). The text now follows the consent model of the banner, in all eleven languages, and the under-16 rule, the Global Privacy Control citation, the recipients and the way to opt out are corrected. The `faz_cookie_policy_ccpa_consent_model` filter can state the model.
-- Compliance review of the changes from 1.34.2 to 1.40.0 (#412):
-  - With Google Consent Mode off, the built-in Google tag loaded without a consent default, which Google reads as consent. It now starts denied and gets one update with the visitor's choice.
-  - On cached pages (Cache Compatibility Mode) the built-in Google tag ignored a visitor who had switched that service off.
-  - Switching off a declared cookie's toggle deleted the cookie but kept loading its script (see Script URL pattern above).
-  - Box + Pushdown showed Accept and Reject with different widths on desktop.
-  - Advanced Consent Mode no longer lets a script through when the same script also contains another tracker.
-  - A Do Not Sell request is never refused for frequency: the limits apply only to the log row and the admin email, and unlogged requests are counted in System Status.
-  - The plugin answers WP Maps' consent gate only when WP Maps draws Google maps.
-  - Per-cookie decisions on cookie names with unusual characters are kept in the consent log, and a retention purge that hits its limit continues instead of waiting a day.
-  - URLs in the unread tail of a very long CSS string are held until consent.
-  - The opt-in version of a CCPA banner no longer shows an X next to Reject.
-  - The Turkish text of the Necessary category mentions the consent identifier.
-
-### Changed
-- The admin menu shows a cookie instead of a fork and knife (#414, suggested on wordpress.org).
+- **Türkçe.** The full admin interface is translated into Turkish and ships as a complete locale (`tr_TR`): every Settings, Banner, Cookies, Consent Mode, Data Requests, Geolocation, Cookie Policy and Setup screen renders in Turkish, with the admin date formats and the policy template month names localised. Turkish is selectable as a banner language everywhere the languages list is shown (banner editor language slots, Settings → Languages, the setup wizard language step and each Cookie Policy language dropdown), and it carries the same bundled content the other complete locales have: GDPR and CCPA banner catalogues (`banner contents tr.json`), per-category cookie catalogues and a Turkish cookie-category terms file, so a Turkish-language banner is not an English fallback behind a translated interface.
+- **KVKK (Law 6698, Türkiye) as a self-contained jurisdiction.** The setup wizard offers a "KVKK (Türkiye)" law option backed by an opt-in preset shaped after the Kurum's cookie guidance (KVK Yayın No: 69, Temmuz 2025): non-essential cookies stay blocked until the visitor opts in, nothing is pre-ticked, Accept and Reject carry equal weight, and consent is remembered for up to 180 days. The wizard region chips, Settings → Geolocation and the multi-banner Geo Targeting tab each add Türkiye (TR), the shared region→country table gains a `tr` bucket so Frontend and AMP agree on it, and the geo-routing layer ships a `turkey-kvkk` rule set (v2.0.0) built on the 2025 Cookie Guide and Kurul Principle Decision 2026/347 of 18.02.2026 (Official Gazette 24.03.2026). Turkish banners get the same strict-refuse handling POPIA banners already had, so a KVKK visitor is never served a banner whose refusal is quieter than its accept.
+- **Cookie Policy generator: Türkiye.** A new `turkey-kvkk` jurisdiction generates a Turkish çerez aydınlatma metni laid out per the 2025 Cookie Guide and Decision 2026/347: the rule-1 identity block (data controller, address, contact email), purposes and legal bases, the m.5(2) explicit-consent basis for non-essential cookies, an m.9 cross-border section naming every recipient country and the transfer mechanism relied on, the m.11 rights with the 30-day deadline and the ways to apply to or complain to the Board, and a dedicated section stating that the notice is information only and consent is collected separately through the banner. The policy folios that keep stored pages in sync apply to `turkey-kvkk`, and the policy page, onboarding and banner screens name the three company fields KVKK requires (name, postal address, privacy contact email) before a generated page publishes, mirroring the POPIA gate. Turkish source-language templates for the four other jurisdictions in place (`gdpr-strict`, `ccpa-california`, `lgpd-brazil`, `popia-southafrica`) are also included, so a Turkish-speaking administrator can generate a native-language policy with any jurisdiction.
+- The four shipped Cookie Policy rule-set indexes, the generator's default jurisdictions list and its gettext template catalogue are updated for the new jurisdiction, and the six already-shipped source locales (cs, de, fr, hr, it, nl) receive the 28 new or reworded source strings so their translation files stay mergeable.
 
 ## [1.40.0] - 2026-11-21
 

@@ -64,9 +64,6 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 		public function save() {
 			self::$saved[] = array( 'id' => $this->id ) + $this->data;
 		}
-		public function update_failed() {
-			return false;
-		}
 	}
 
 	class Cookie_Controller {}
@@ -74,12 +71,6 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 
 namespace FazCookie\Admin\Modules\Scanner\Includes {
 	class Controller {}
-}
-
-namespace FazCookie\Includes {
-	class Necessary_Review {
-		public static function mark_reviewed( $ids ) {}
-	}
 }
 
 namespace {

@@ -4,7 +4,7 @@ Donate link: https://buymeacoffee.com/fabiodalez
 Tags: cookie, gdpr, ccpa, consent, privacy
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.41.0
+Stable tag: 1.40.0
 Requires PHP: 7.4
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -446,7 +446,7 @@ The plugin moves the provider rules into a small content-hashed file, `wp-conten
 6. **IAB TCF v2.3 Global Vendor List** -- Browse the Global Vendor List (downloaded from IAB Europe when you switch TCF on, and refreshed weekly), filter by purpose, and select which vendors your site works with. Full Transparency and Consent Framework v2.3 API and UI, no cloud required. Note: broadcasting valid TC strings to vendors requires your own registered IAB Europe CMP ID; until one is configured the TCF layer stays inactive by design.
 7. **Consent logs** -- Local, tamper-resistant audit trail of every visitor consent: status, categories, hashed IP, URL and timestamp. Filter, search and export to CSV for DPIA / audits.
 8. **Google Consent Mode v2** -- Default vs. granted state for `ad_storage`, `analytics_storage`, `ad_user_data`, `ad_personalization`, `functionality_storage`, `personalization_storage` and `security_storage`. Works with GTM and gtag.
-9. **Languages** -- Manage active languages and the default banner language. Works alongside WPML / Polylang. The admin interface ships translated into Italian, Dutch, German, French, Czech, Croatian and Turkish; banner and cookie-category text ships in those plus Spanish, Finnish, Hungarian, Polish, Portuguese, Brazilian Portuguese, Russian and Ukrainian.
+9. **Languages** -- Manage active languages and the default banner language. Works alongside WPML / Polylang. The admin interface ships translated into Turkish as well as Italian, Dutch, German, French, Czech and Croatian; banner and cookie-category text ships in those plus Turkish (GDPR and CCPA), Spanish, Finnish, Hungarian, Polish, Portuguese, Brazilian Portuguese, Russian and Ukrainian.
 10. **Settings** -- Global controls: enable/disable the banner, exclude specific pages, cross-domain consent forwarding, hide from bots, GTM dataLayer events, consent log retention and scanner limits.
 
 == Cache Plugin Compatibility ==
@@ -508,18 +508,6 @@ The full changelog (every release back to 1.0.0) lives at:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/blob/main/CHANGELOG.md
 and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
-
-= 1.41.0 =
-* Please check: a brand logo or revisit-widget image hosted on another domain is no longer shown, because loading it would contact a third party before consent. The banner editor tells you; the faz_banner_image_hosts filter can allow a host.
-* Added: KVKK (Türkiye) jurisdiction with setup preset, geo rule set, cookie policy template and a full Turkish admin interface (#413, thanks to gven09).
-* Added: the scanner records localStorage and sessionStorage keys, marks entries that appear only after the page has loaded, reports what a first visit receives before consent, and keeps the date an entry was last reviewed (#418).
-* Added: a Script URL pattern on a declared cookie keeps its script blocked while the visitor has that cookie switched off; the Do Not Sell form works without JavaScript (#412).
-* Security: cookie definitions downloaded from the Open Cookie Database must carry a valid Ed25519 signature, and cannot mark a cookie as necessary unless the bundled copy does (#417).
-* Fixed: the pageview URL repeated the path on translated pages and subdirectory installs, for example /ca/ca/page (#415).
-* Fixed: the California cookie policy said "we do not sell or share" also where the banner is an opt-out notice. The text now follows the banner (#419).
-* Fixed: with Google Consent Mode off, the built-in Google tag loaded without a denied default; on cached pages it ignored a visitor who had switched the service off (#412).
-* Fixed: Accept and Reject have the same width in Box + Pushdown on desktop, Do Not Sell requests are never refused for frequency, and when an ipinfo VPN lookup cannot be made the visitor gets the most protective rules instead of opt-out ones (#412).
-* Changed: the admin menu shows a cookie instead of a fork and knife (#414).
 
 = 1.40.0 =
 * Security: closes the 20 leads and 50 of the hardening notes of a full security audit of 1.39.0 (#401, #403): the banner and placeholder Accept buttons can no longer be forged from post content, restored style/background/object values must be signed by the server, scripts cannot be planted by users without unfiltered_html, multisite settings and tables stay per site, and the ipinfo, Do-Not-Sell and DSAR limits are tighter (IPv6 counted per /64). On multisite the scanner requires the site host to resolve to public addresses; single sites can opt in with the faz_scanner_require_public_site_ip filter.

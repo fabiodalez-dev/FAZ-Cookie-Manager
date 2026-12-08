@@ -49,7 +49,7 @@ Von uns unmittelbar über Cookies erhobene personenbezogene Informationen werden
 
 Right to Know, Delete, Correct, Opt-Out, Limit, Non-Discrimination, Portabilität. Für Auskunft, Löschung, Berichtigung und Portabilität: E-Mail an **{{COMPANY_EMAIL}}** — Antwort innerhalb von 45 Tagen.
 
-Für das Opt-out von Verkauf oder Teilen verwenden Sie den Cookie-Hinweis, den Sie jederzeit über das Symbol oder den Link für die Cookie-Einstellungen erneut öffnen können, oder aktivieren Sie Global Privacy Control in Ihrem Browser. Eine Identitätsprüfung ist dafür nicht erforderlich (CPPA Reg. § 7060(b)).
+Für das Opt-out von Verkauf oder Teilen verwenden Sie den Cookie-Hinweis, den Sie jederzeit über das Symbol für die Cookie-Einstellungen erneut öffnen können, oder aktivieren Sie Global Privacy Control in Ihrem Browser. Eine Identitätsprüfung ist dafür nicht erforderlich (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 

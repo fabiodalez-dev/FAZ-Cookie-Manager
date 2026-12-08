@@ -69,7 +69,7 @@ Als inwoner van Californië hebt u het recht op:
 
 Stuur voor de rechten op inzage, verwijdering, correctie of overdraagbaarheid een e-mail naar **{{COMPANY_EMAIL}}**. Dat zijn verifieerbare consumentenverzoeken, dus wij verifiëren uw identiteit voordat wij handelen (CCPA § 1798.130(a)(2)) en reageren binnen **45 dagen** (met kennisgeving verlengbaar tot 90 dagen, § 1798.130(a)(2)(B)).
 
-Om u af te melden voor de verkoop of het delen van uw Personal Information gebruikt u de cookiemelding, die u op elk moment opnieuw kunt openen via het pictogram of de link voor cookie-instellingen, of schakelt u Global Privacy Control in uw browser in. Stuur voor het beperken van ons gebruik van Sensitive Personal Information een e-mail naar **{{COMPANY_EMAIL}}**. Een afmelding en een beperkingsverzoek zijn **geen** verifieerbare consumentenverzoeken (CPPA Reg. § 7060(b)): wij voeren beide uit zonder u te vragen uw identiteit te verifiëren of een account aan te maken.
+Om u af te melden voor de verkoop of het delen van uw Personal Information gebruikt u de cookiemelding, die u op elk moment opnieuw kunt openen via het pictogram voor cookie-instellingen, of schakelt u Global Privacy Control in uw browser in. Stuur voor het beperken van ons gebruik van Sensitive Personal Information een e-mail naar **{{COMPANY_EMAIL}}**. Een afmelding en een beperkingsverzoek zijn **geen** verifieerbare consumentenverzoeken (CPPA Reg. § 7060(b)): wij voeren beide uit zonder u te vragen uw identiteit te verifiëren of een account aan te maken.
 
 U kunt ook een gemachtigde aanwijzen om namens u een verzoek in te dienen (Cal. Civ. Code § 1798.135(c)).
 
