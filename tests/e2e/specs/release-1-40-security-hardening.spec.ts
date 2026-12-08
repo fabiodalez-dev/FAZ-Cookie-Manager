@@ -18,7 +18,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wp, wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -51,7 +51,9 @@ async function consentCookie(page: Page): Promise<string> {
 test.describe('post markup cannot take over the consent runtime', () => {
   const pages: Record<string, { id: string; url: string }> = {};
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     pages.template = createPage('FAZ E2E forged banner template',
       '<div id="fazBannerTemplate" hidden><div class="faz-e2e-forged"><p>Forged banner</p><button type="button">Reject</button></div></div><p>Post text</p>');
     pages.accept = createPage('FAZ E2E forged accept button',
@@ -60,8 +62,10 @@ test.describe('post markup cannot take over the consent runtime', () => {
       '<p><a id="fazcookie" href="#one">one</a> <a id="fazcookie" name="_fazInitDone" href="#two">two</a></p>');
   });
 
-  test.afterAll(() => {
-    for (const p of Object.values(pages)) wp(['post', 'delete', p.id, '--force'], { allowRetry: false });
+  test.afterAll(async () => {
+    await runTeardown([
+      ['forged markup pages', () => restoreSite(Object.values(pages).map((p) => `$delete_post( ${p.id} );`).join('\n'))],
+    ]);
   });
 
   test('an element with id="fazBannerTemplate" in a post does not replace the consent banner', async ({ browser }) => {
@@ -130,7 +134,7 @@ test.describe('consent log: server-only statuses', () => {
     await runTeardown([
       ['faz_settings', () => {
         if (prevSettings === null) return;
-        wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');`);
+        restoreSite(`$restore_option( 'faz_settings', base64_decode( '${prevSettings}' ) ); $drop_option( 'faz_banner_template' );`);
       }],
       ['throttles', clearFazThrottles],
     ]);
@@ -166,7 +170,7 @@ test.describe('consent log: server-only statuses', () => {
     } finally {
       await close();
       if (consentId) {
-        wpEval(`global $wpdb; $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) );`);
+        restoreSite(`$check( 'consent log row', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => ${JSON.stringify(consentId)} ) ) );`);
       }
     }
   });

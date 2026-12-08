@@ -20,7 +20,7 @@
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -53,8 +53,7 @@ function insertCookie(name: string, categorySlug: string): number {
 
 function deleteCookies(ids: number[]): void {
   const list = ids.filter((id) => id > 0).join(',');
-  if (list) wpEval(`global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE cookie_id IN (${list})" );`);
-  clearAllFazCookieCaches();
+  if (list) restoreSite(`$check( 'declared cookies', $wpdb->query( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE cookie_id IN (${list})" ) );`);
 }
 
 async function visitText(browser: Browser, url: string, selector: string): Promise<string> {
@@ -105,22 +104,20 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
 
   test.afterAll(async () => {
     await runTeardown([
-      ['policy page', () => { if (policyPage) wpEval(`wp_delete_post(${policyPage.id}, true);`); }],
+      ['policy page', () => { if (policyPage) restoreSite(`$delete_post( ${policyPage.id} );`); }],
       ['declared cookies', () => deleteCookies(added)],
+      ['cookie caches', clearAllFazCookieCaches],
       ['recorded policy dates', () => {
         if (snapshot === null) return;
-        wpEval(`
-          global $wpdb;
+        restoreSite(`
           $rows = json_decode( base64_decode( '${snapshot}' ), true );
-          if ( ! is_array( $rows ) ) { return; }
-          $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'" );
-          $failed = array();
-          foreach ( $rows as $row ) {
-            if ( false === $wpdb->insert( $wpdb->options, $row ) ) { $failed[] = $row['option_name'] . ': ' . $wpdb->last_error; }
+          $check( 'policy dates snapshot', is_array( $rows ) );
+          if ( is_array( $rows ) ) {
+            $check( 'dates recorded by the test', $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'" ) );
+            foreach ( $rows as $row ) { $check( $row['option_name'], $wpdb->insert( $wpdb->options, $row ) ); }
           }
           wp_cache_delete( 'alloptions', 'options' );
           wp_cache_flush();
-          if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }
         `);
       }],
     ]);
@@ -158,16 +155,21 @@ test.describe('Divi editor cookies never reach the public declaration', () => {
   const DIVI = 'et-editing-post-4242-fb';
   const CONTROL = `faz_e2e_divi_control_${Date.now()}`;
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     tablePage = createPage('FAZ E2E Divi editor cookies', '[faz_cookie_table]');
     added.push(insertCookie(DIVI, 'analytics'));
     added.push(insertCookie(CONTROL, 'analytics'));
     clearAllFazCookieCaches();
   });
 
-  test.afterAll(() => {
-    if (tablePage) wpEval(`wp_delete_post(${tablePage.id}, true);`);
-    deleteCookies(added);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['cookie table page', () => { if (tablePage) restoreSite(`$delete_post( ${tablePage.id} );`); }],
+      ['declared cookies', () => deleteCookies(added)],
+      ['cookie caches', clearAllFazCookieCaches],
+    ]);
   });
 
   test('a stored et-editing-post-* cookie is left out of the cookie table and the banner, an ordinary one is listed', async ({ browser }) => {

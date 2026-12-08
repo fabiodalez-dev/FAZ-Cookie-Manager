@@ -16,7 +16,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { wpEval, upsertPage } from '../utils/wp-env';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { restoreSite, runTeardown } from '../utils/teardown';
 
 const ADMIN_PAGE = '/wp-admin/admin.php?page=faz-cookie-manager-cookie-policy';
 const SLUG = 'faz-e2e-email-obfuscation';
@@ -33,7 +34,6 @@ const DATA = {
 };
 
 let snapshot = '';
-let lockHeld = false;
 
 /** Runs of HTML character references long enough to be an encoded address. */
 const encodedRuns = (html: string): string[] => html.match(/(?:&#x?[0-9a-f]+;){8,}/gi) ?? [];
@@ -68,7 +68,6 @@ test.describe.serial('1.38.0 cookie policy contact address encoding (#383)', () 
     // The cookie policy specs share faz_cookie_policy_data: serialise with them.
     testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
-    lockHeld = true;
     snapshot = wpEval(`
       $sentinel = new stdClass();
       $value = get_option( 'faz_cookie_policy_data', $sentinel );
@@ -80,24 +79,21 @@ test.describe.serial('1.38.0 cookie policy contact address encoding (#383)', () 
   });
 
   test.afterAll(async () => {
-    try {
-      if (!lockHeld) return;
-      wpEval(`
-        $ids = get_posts( array( 'name' => '${SLUG}', 'post_type' => 'page', 'fields' => 'ids', 'numberposts' => 1, 'post_status' => 'any' ) );
-        if ( ! empty( $ids ) ) { wp_delete_post( (int) $ids[0], true ); }
-        $snap = json_decode( base64_decode( '${snapshot}' ), true );
-        if ( is_array( $snap ) && ! empty( $snap['exists'] ) ) {
-          update_option( 'faz_cookie_policy_data', $snap['value'] );
-        } elseif ( is_array( $snap ) ) {
-          delete_option( 'faz_cookie_policy_data' );
-        }
-      `);
-    } finally {
-      if (lockHeld) {
-        releaseSharedWordPressLock();
-        lockHeld = false;
-      }
-    }
+    await runTeardown([
+      ['policy page', () => restoreSite(`$delete_page( '${SLUG}' );`)],
+      ['policy settings', () => {
+        if (!snapshot) return;
+        restoreSite(`
+          $snap = json_decode( base64_decode( '${snapshot}' ), true );
+          $check( 'policy settings snapshot', is_array( $snap ) );
+          if ( is_array( $snap ) && ! empty( $snap['exists'] ) ) {
+            $set_option( 'faz_cookie_policy_data', $snap['value'] );
+          } elseif ( is_array( $snap ) ) {
+            $drop_option( 'faz_cookie_policy_data' );
+          }
+        `);
+      }],
+    ]);
   });
 
   test('by default the addresses are not in the page source, and a visitor still reads them', async ({ browser, wpBaseURL }) => {

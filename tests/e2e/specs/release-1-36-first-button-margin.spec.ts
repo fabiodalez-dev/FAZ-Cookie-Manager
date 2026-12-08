@@ -1,7 +1,7 @@
 import type { Browser } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 /**
@@ -42,13 +42,12 @@ function snapshot(): Snapshot {
 function restore(snap: Snapshot | null): void {
   if (!snap) return;
   const layout = JSON.stringify(snap.layout || '');
-  wpEval(
-    `global $wpdb;$failed='';if(''!=='${snap.settings}'&&false===$wpdb->update($wpdb->prefix.'faz_banners',array('settings'=>base64_decode('${snap.settings}')),array('banner_default'=>1))){$failed='banner settings: '.$wpdb->last_error;}` +
+  restoreSite(
+    `if(''!=='${snap.settings}'){$check('banner settings',$wpdb->update($wpdb->prefix.'faz_banners',array('settings'=>base64_decode('${snap.settings}')),array('banner_default'=>1)));}` +
       `$o=get_option('faz_settings',array());if(!is_array($o)){$o=array();}` +
       `if(!isset($o['banner_control'])||!is_array($o['banner_control'])){$o['banner_control']=array();}` +
-      `$l=${layout};if(''===$l){unset($o['banner_control']['mobile_layout']);}else{$o['banner_control']['mobile_layout']=$l;}update_option('faz_settings',$o);` +
-      FLUSH +
-      `if(''!==$failed){WP_CLI::error('Not restored: '.$failed);}`,
+      `$l=${layout};if(''===$l){unset($o['banner_control']['mobile_layout']);}else{$o['banner_control']['mobile_layout']=$l;}$set_option('faz_settings',$o);` +
+      FLUSH,
   );
 }
 
@@ -104,7 +103,7 @@ test.describe.serial('1.36.0 — first notice button margin on phones (#368, #36
 
   test.afterAll(async () => {
     await runTeardown([
-      ['site state', () => restore(snap)],
+      ['banner settings and mobile layout', () => restore(snap)],
     ]);
   });
 

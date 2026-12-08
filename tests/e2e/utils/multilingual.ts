@@ -70,12 +70,13 @@ export async function setSelectedLanguages(
  */
 export async function restoreLanguages(page: Page, snapshot: LanguagesSnapshot): Promise<void> {
   const nonce = await getAdminNonce(page);
-  await fazApiPost(page, nonce, 'settings/', {
+  const { status } = await fazApiPost(page, nonce, 'settings/', {
     languages: {
       default: snapshot.default,
       selected: snapshot.selected,
     },
   });
+  if (status !== 200) throw new Error(`The selected languages were not restored: the settings API answered ${status}.`);
 }
 
 /**

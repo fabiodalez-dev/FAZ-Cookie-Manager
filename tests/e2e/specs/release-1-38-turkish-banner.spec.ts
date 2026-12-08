@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
   emulateNavigatorLanguages,
@@ -43,12 +43,10 @@ let contentsSnapshot = '';
 let cookieId = 0;
 
 function purgeProbeCookie(): void {
-  wpEval(`
-    global $wpdb;
-    $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE name = %s", '${COOKIE_NAME}' ) );
+  restoreSite(`
+    $check( 'probe cookie', $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE name = %s", '${COOKIE_NAME}' ) ) );
     do_action( 'faz_after_delete_cookie' );
     if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
-    echo 'ok';
   `);
 }
 
@@ -106,24 +104,22 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
     await runTeardown([
       ['probe cookie (REST)', async () => {
         if (cookieId > 0 && adminPage) {
-          await adminPage.request.post(`${baseURL}/?rest_route=/faz/v1/cookies/${cookieId}`, {
+          const res = await adminPage.request.post(`${baseURL}/?rest_route=/faz/v1/cookies/${cookieId}`, {
             headers: { 'X-WP-Nonce': nonce, 'X-HTTP-Method-Override': 'DELETE' },
           });
+          expect(res.status(), 'probe cookie deleted').toBe(200);
         }
       }],
       ['probe cookie (row)', purgeProbeCookie],
       ['banner contents', () => {
         if (!contentsSnapshot) return;
-        wpEval(`
-          global $wpdb;
+        restoreSite(`
           $row = json_decode( base64_decode( '${contentsSnapshot}' ), true );
-          $restored = is_array( $row ) && ! empty( $row['banner_id'] )
+          $check( 'banner contents', is_array( $row ) && ! empty( $row['banner_id'] )
             ? $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => $row['contents'] ), array( 'banner_id' => (int) $row['banner_id'] ) )
-            : false;
-          $error = $wpdb->last_error;
+            : false );
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
-          if ( false === $restored ) { WP_CLI::error( 'Banner contents not restored: ' . $error ); }
         `);
       }],
       ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],
