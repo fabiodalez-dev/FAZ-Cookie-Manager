@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sharedWordPressLockState } from './shared-wordpress-lock';
 
 // WP_PATH must be supplied explicitly by the caller. We deliberately do
 // NOT fall back to a developer-machine path: a wrong fallback would let
@@ -148,6 +149,11 @@ export type WpOptions = {
 
 export function wp(args: string[], options: WpOptions = {}): string {
   assertWpPath();
+  // A worker that had the shared lock and lost it stops here: another run may be
+  // using the site, and what this one changed now could not be put back.
+  if (sharedWordPressLockState() === 'lost') {
+    throw new Error(`WP-CLI not run, because this worker lost the shared WordPress lock: wp ${args[0] ?? ''}`);
+  }
   const command = formatWpCommand(args);
   const allowRetry = options.allowRetry !== false;
   const maxAttempts = allowRetry ? 2 : 1; // 1 retry on transient error (read paths); fail-fast on opted-out mutations.

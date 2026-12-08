@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import { releaseSharedWordPressLock, sharedWordPressLockState } from './shared-wordpress-lock';
 import { wpEval } from './wp-env';
 
@@ -103,12 +104,27 @@ const RESTORE_HELPERS = `
  * restored. The body must not return early: the report would be skipped.
  *
  * It writes only while this worker holds the shared lock. `what` names the
- * restore in the error when it does not; a runTeardown() step has its label for
- * that, so only a call made from a test needs it.
+ * restore in the error when it does not; a runTeardown() step and
+ * restoreInTest() have their label for that.
  */
 export function restoreSite(body: string, what = ''): void {
   if (sharedWordPressLockState() !== 'held') {
     throw new Error(`Not restored${what ? ` (${what})` : ''}: ${LOCK_GONE}.`);
   }
   wpEval(`${RESTORE_HELPERS}\n${body}\n;if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }`);
+}
+
+/**
+ * Puts something back in the `finally` of a test. An error thrown there replaces
+ * the one the test failed with, and the report loses the cause. This one is
+ * reported next to it, and fails a test that had passed.
+ */
+export async function restoreInTest(what: string, run: () => unknown): Promise<void> {
+  let failure = '';
+  try {
+    await run();
+  } catch (error) {
+    failure = (error instanceof Error ? error.message : String(error)) || 'failed';
+  }
+  expect.soft(failure, `${what}: put back after the test`).toBe('');
 }

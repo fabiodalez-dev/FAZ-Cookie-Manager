@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import type { BrowserContext, Page } from '@playwright/test';
-import { runTeardown } from '../utils/teardown';
+import { restoreInTest, runTeardown } from '../utils/teardown';
 import { clickFirstVisible } from '../utils/ui';
 import { upsertPage, wp, wpEval } from '../utils/wp-env';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
@@ -286,7 +286,7 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       await expect(toggle, 'unticked before consent (opt-in)').not.toBeChecked();
     } finally {
       await context.close();
-      await setPerServiceConsent(was);
+      await restoreInTest('per-service consent', () => setPerServiceConsent(was));
     }
   });
 
@@ -340,7 +340,7 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       expect(decoded, 'the category stays granted').toContain('functional:yes');
     } finally {
       await context.close();
-      await setPerServiceConsent(was);
+      await restoreInTest('per-service consent', () => setPerServiceConsent(was));
     }
   });
 
@@ -355,7 +355,7 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
       expect(decodeURIComponent(consent?.value ?? ''), 'removed for the service: its category is still granted').toContain('functional:yes');
     } finally {
       await context.close();
-      await setPerServiceConsent(was);
+      await restoreInTest('per-service consent', () => setPerServiceConsent(was));
     }
   });
 

@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { restoreSite, runTeardown } from '../utils/teardown';
+import { restoreInTest, restoreSite, runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wpEval } from '../utils/wp-env';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
@@ -270,7 +270,7 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
       expect(res.status(), 'a consent from the translated domain is accepted').toBe(200);
       expect(loggedRows(id)).toBe(1);
     } finally {
-      removeMuPlugin(MU_GTRANSLATE);
+      await restoreInTest(MU_GTRANSLATE, () => removeMuPlugin(MU_GTRANSLATE));
     }
   });
 
@@ -301,7 +301,7 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
       await expect(page.locator('[data-faz-tag="notice"]'), 'the banner does not come back on the next page').toBeHidden();
     } finally {
       await context.close();
-      removeMuPlugin(MU_COOKIE_DOMAIN);
+      await restoreInTest(MU_COOKIE_DOMAIN, () => removeMuPlugin(MU_COOKIE_DOMAIN));
     }
   });
 });

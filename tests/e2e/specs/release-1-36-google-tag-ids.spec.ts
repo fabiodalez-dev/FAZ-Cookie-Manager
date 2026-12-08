@@ -4,7 +4,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { restoreSite, runTeardown } from '../utils/teardown';
+import { restoreInTest, restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 /**
@@ -207,7 +207,7 @@ test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name,
     } finally {
       await context.close();
       fs.rmSync(file, { force: true });
-      setGcm({ advanced_mode: false });
+      await restoreInTest('faz_gcm_settings', () => setGcm({ advanced_mode: false }));
     }
   });
 
@@ -262,7 +262,7 @@ test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name,
       expect(state.type).not.toBe('javascript/blocked');
     } finally {
       await context.close();
-      setGcm({ advanced_mode: false });
+      await restoreInTest('faz_gcm_settings', () => setGcm({ advanced_mode: false }));
     }
   });
 });
