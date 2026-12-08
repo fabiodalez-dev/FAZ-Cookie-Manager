@@ -174,6 +174,7 @@ namespace {
 
 	$root = dirname( __DIR__, 2 );
 	require_once $root . '/includes/class-cache.php';
+	require_once $root . '/includes/class-formatting.php';
 	require_once $root . '/includes/class-store.php';
 	require_once $root . '/includes/class-base-controller.php';
 	require_once $root . '/admin/modules/cookies/includes/class-cookie.php';

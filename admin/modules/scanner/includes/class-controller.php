@@ -3807,20 +3807,22 @@ class Controller {
 			$logger->log( 'Received ' . count( $cookies ) . ' cookies, ' . count( $scripts ) . ' scripts from client' );
 			$logger->log( 'Pages scanned: ' . $pages_scanned );
 
-			// Deduplicate cookies by name (single pass, also used for merge check).
+			// Deduplicate by name and kind (single pass, also used for merge
+			// check). $seen: name => storage kinds seen under it.
 			$unique = array();
 			$seen   = array();
 			foreach ( $cookies as $c ) {
 				if ( ! is_array( $c ) || empty( $c['name'] ) ) {
 					continue;
 				}
-				$name = sanitize_text_field( $c['name'] );
-				if ( isset( $seen[ $name ] ) ) {
+				$name = self::observation_name( $c );
+				$kind = self::normalize_storage_kind( isset( $c['storage'] ) ? $c['storage'] : '' );
+				if ( isset( $seen[ $name ] ) && '' !== self::covering_kind( $seen[ $name ], $kind ) ) {
 					continue;
 				}
-				$seen[ $name ] = true;
-				$c['name']     = $name;
-				$unique[]      = $c;
+				$seen[ $name ][ $kind ] = true;
+				$c['name']              = $name;
+				$unique[]               = $c;
 			}
 			$logger->log( 'Deduplicating: ' . count( $unique ) . ' unique cookies from client data' );
 
@@ -3848,9 +3850,9 @@ class Controller {
 					}
 					$inf_cat = isset( $inf['category'] ) ? $inf['category'] : 'unknown';
 					$logger->log( '  Script-inferred: "' . $name . '" → category=' . $inf_cat );
-					$inf['name']  = $name;
-					$seen[ $name ] = true;
-					$unique[]      = $inf;
+					$inf['name']             = $name;
+					$seen[ $name ]['cookie'] = true;
+					$unique[]                = $inf;
 				}
 
 				// Also infer cookies from Known Providers based on detected scripts.
@@ -3865,8 +3867,8 @@ class Controller {
 					}
 					$kp_cat = isset( $inf['category'] ) ? $inf['category'] : 'unknown';
 					$logger->log( '  KP-inferred: "' . $name . '" → category=' . $kp_cat );
-					$seen[ $name ] = true;
-					$unique[]      = $inf;
+					$seen[ $name ]['cookie'] = true;
+					$unique[]                = $inf;
 				}
 			}
 
@@ -3876,7 +3878,7 @@ class Controller {
 			$cookie_names = array();
 			foreach ( $unique as $item ) {
 				if ( isset( $item['name'] ) && '' !== $item['name'] ) {
-					$cookie_names[] = sanitize_text_field( $item['name'] );
+					$cookie_names[] = self::observation_name( $item );
 				}
 			}
 
@@ -4021,6 +4023,40 @@ class Controller {
 	}
 
 	/**
+	 * Name under which an observation is catalogued. A Web Storage key is not
+	 * cleaned like a cookie name, see faz_sanitize_storage_key().
+	 *
+	 * @param array $item Observation with a `name` and, for a storage key, `storage`.
+	 * @return string
+	 */
+	private static function observation_name( $item ) {
+		$kind = self::normalize_storage_kind( isset( $item['storage'] ) ? $item['storage'] : '' );
+		return 'cookie' === $kind ? sanitize_text_field( $item['name'] ) : faz_sanitize_storage_key( $item['name'] );
+	}
+
+	/**
+	 * Which of the entries one name already has stands for an observation.
+	 *
+	 * localStorage and sessionStorage are separate places with their own
+	 * lifetimes, so a key found in both is two entries. A cookie stands for a
+	 * storage key of its name, and a name known only as storage gets no cookie
+	 * entry: the cookie may be no more than a guess from a script URL.
+	 *
+	 * @param array  $entries Storage kind => anything, for one name.
+	 * @param string $kind    Kind of the observation.
+	 * @return string A key of $entries, or '' when the observation is new.
+	 */
+	private static function covering_kind( $entries, $kind ) {
+		if ( isset( $entries[ $kind ] ) ) {
+			return $kind;
+		}
+		if ( isset( $entries['cookie'] ) ) {
+			return 'cookie';
+		}
+		return 'cookie' === $kind && $entries ? (string) key( $entries ) : '';
+	}
+
+	/**
 	 * Most Web Storage keys one browser import may carry.
 	 */
 	const MAX_STORAGE_OBSERVATIONS = 500;
@@ -4059,7 +4095,7 @@ class Controller {
 			// multibyte character is a string the database refuses, and one
 			// refused row fails the whole import. WordPress supplies mb_substr()
 			// where the extension is missing.
-			$name = mb_substr( sanitize_text_field( (string) $item['name'] ), 0, 190, 'UTF-8' );
+			$name = mb_substr( faz_sanitize_storage_key( $item['name'] ), 0, 190, 'UTF-8' );
 			if ( '' === $name || preg_match( '/^(?:faz[_-]|fazcookie|WP_DATA_USER_|wp-autosave-|wp-saving-post|wp-preferences|wp-notes-)/i', $name ) ) {
 				continue;
 			}
@@ -4143,12 +4179,13 @@ class Controller {
 
 		$logger->log( 'Category map', $category_map );
 
-		// Get existing cookies to avoid duplicates (hash map for O(1) lookup).
+		// Get existing cookies to avoid duplicates (hash map for O(1) lookup):
+		// name => storage kind => row.
 		$existing_cookies = Cookie_Controller::get_instance()->get_item_from_db();
 		$existing_names   = array();
 		if ( ! empty( $existing_cookies ) && is_array( $existing_cookies ) ) {
 			foreach ( $existing_cookies as $ec ) {
-				$existing_names[ $ec->name ] = $ec;
+				$existing_names[ $ec->name ][ self::row_storage_kind( $ec ) ] = $ec;
 			}
 		}
 
@@ -4180,30 +4217,32 @@ class Controller {
 						'category'    => '',
 					)
 				);
-				$name        = sanitize_text_field( $cookie_data['name'] );
+				$name        = self::observation_name( $cookie_data );
+				// Where the browser keeps it. Only the browser pass knows; a row
+				// without it is a cookie.
+				$storage_kind  = self::normalize_storage_kind( isset( $cookie_data['storage'] ) ? $cookie_data['storage'] : '' );
+				$existing_kind = isset( $existing_names[ $name ] ) ? self::covering_kind( $existing_names[ $name ], $storage_kind ) : '';
 
 				$logger->log( 'Processing: "' . $name . '"' );
 
-				if ( isset( $existing_names[ $name ] ) ) {
+				if ( '' !== $existing_kind ) {
+					$existing_row = $existing_names[ $name ][ $existing_kind ];
 					// A deliberate declaration promotes an existing discovery without
 					// overwriting its category, translations or measured attributes.
 					if ( isset( $cookie_data['discovered'] ) && false === $cookie_data['discovered']
-						&& ! empty( $existing_names[ $name ]->discovered ) ) {
-						$declared_cookie = new Cookie( $existing_names[ $name ] );
+						&& ! empty( $existing_row->discovered ) ) {
+						$declared_cookie = new Cookie( $existing_row );
 						$declared_cookie->set_discovered( false );
 						if ( false === Cookie_Controller::get_instance()->update_item( $declared_cookie ) ) {
 							throw new \RuntimeException( 'FAZ: failed to persist declared cookie "' . $name . '".' );
 						}
 					}
-					$this->refresh_scan_trigger( $existing_names[ $name ], $cookie_data );
+					$this->refresh_scan_trigger( $existing_row, $cookie_data );
 					$logger->log( '  SKIPPED: already exists in DB' );
 					continue; // Don't overwrite existing cookies.
 				}
 
-				// Where the browser keeps it and when the scan saw it. Only the
-				// browser pass knows either; a row without them is a cookie
-				// whose moment is unknown.
-				$storage_kind  = isset( $cookie_data['storage'] ) ? self::normalize_storage_kind( $cookie_data['storage'] ) : 'cookie';
+				// When the scan saw it; '' is a moment that is not known.
 				$trigger_value = isset( $cookie_data['trigger'] ) ? self::normalize_trigger( $cookie_data['trigger'] ) : '';
 				// A cookie's lifetime is taken from the databases when the scan only
 				// knows "session", which is also what it says when it cannot read
@@ -4271,6 +4310,10 @@ class Controller {
 				$logger->log( '  Duration: ' . $cookie_data['duration'] );
 
 				$cookie = new Cookie();
+				// Before the name, which is cleaned by the kind of the row.
+				if ( 'cookie' !== $storage_kind || '' !== $trigger_value ) {
+					$cookie->set_scan_provenance( $storage_kind, $trigger_value );
+				}
 				$cookie->set_name( $name );
 				$cookie->set_slug( sanitize_title( $name ) );
 				$cookie->set_description( array( $default_lang => sanitize_text_field( $cookie_data['description'] ) ) );
@@ -4279,9 +4322,6 @@ class Controller {
 				$cookie->set_category( $category_id );
 				$cookie->set_type( 1 );
 				$cookie->set_discovered( ! isset( $cookie_data['discovered'] ) || false !== $cookie_data['discovered'] );
-				if ( 'cookie' !== $storage_kind || '' !== $trigger_value ) {
-					$cookie->set_scan_provenance( $storage_kind, $trigger_value );
-				}
 
 				$result = Cookie_Controller::get_instance()->create_item( $cookie );
 				if ( false === $result ) {
@@ -4291,7 +4331,7 @@ class Controller {
 					throw new \RuntimeException( 'FAZ: failed to persist scanned cookie "' . $name . '".' );
 				}
 				$logger->log( '  CREATED: "' . $name . '"' );
-				$existing_names[ $name ] = true;
+				$existing_names[ $name ][ $storage_kind ] = true;
 				++$created;
 			}
 		} finally {

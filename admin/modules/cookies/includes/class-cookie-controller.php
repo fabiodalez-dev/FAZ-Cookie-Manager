@@ -172,7 +172,7 @@ class Cookie_Controller extends Base_Controller {
 			if ( '' === $service_id ) {
 				continue;
 			}
-			$clean_name = sanitize_text_field( $name );
+			$clean_name = 'cookie' === $cookie->get_storage() ? sanitize_text_field( $name ) : faz_sanitize_storage_key( $name );
 			if ( isset( $services[ $service_id ] ) ) {
 				if ( $services[ $service_id ]['category'] !== $cat_slug ) {
 					// A clash survives only on rows that have not been saved since it
@@ -680,7 +680,8 @@ class Cookie_Controller extends Base_Controller {
 		}
 		$object                = new stdClass();
 		$object->cookie_id     = isset( $item->cookie_id ) ? absint( $item->cookie_id ) : 0;
-		$object->name          = isset( $item->name ) ? sanitize_text_field( $item->name ) : '';
+		$object->name          = isset( $item->name ) ? $item->name : '';
+		$object->name          = 'cookie' === Cookie::storage_kind_of_row( $item ) ? sanitize_text_field( $object->name ) : faz_sanitize_storage_key( $object->name );
 		$object->slug          = isset( $item->slug ) ? sanitize_text_field( $item->slug ) : '';
 		$object->description   = isset( $item->description ) ? $this->prepare_json( $item->description ) : array();
 		$object->duration      = isset( $item->duration ) ? $this->prepare_json( $item->duration ) : array();

@@ -34,6 +34,15 @@ namespace FazCookie\Includes {
 	}
 }
 
+namespace FazCookie\Admin\Modules\Cookies\Api {
+	/** The capability gate on the script keys has its own tests; this meta has none. */
+	class Cookies_API {
+		public static function sanitize_meta_for_current_user( $meta ) {
+			return $meta;
+		}
+	}
+}
+
 namespace {
 	if ( ! defined( 'ABSPATH' ) ) {
 		define( 'ABSPATH', __DIR__ . '/' );
@@ -45,7 +54,8 @@ namespace {
 		return preg_replace( '#\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|\S+)#i', '', $v );
 	}
 	function sanitize_text_field( $v ) {
-		return is_scalar( $v ) ? trim( strip_tags( (string) $v ) ) : '';
+		// Like core, which also takes percent-encoded characters out.
+		return is_scalar( $v ) ? trim( preg_replace( '/%[a-f0-9]{2}/i', '', strip_tags( (string) $v ) ) ) : '';
 	}
 	function absint( $v ) {
 		return abs( (int) $v );
@@ -94,6 +104,8 @@ namespace {
 	}
 	$GLOBALS['wpdb'] = new Faz_Import_Wpdb();
 
+	require_once dirname( __DIR__, 2 ) . '/includes/class-formatting.php';
+	require_once dirname( __DIR__, 2 ) . '/admin/modules/cookies/includes/class-cookie.php';
 	require_once dirname( __DIR__, 2 ) . '/admin/modules/settings/api/class-api.php';
 
 	use FazCookie\Admin\Modules\Settings\Api\Api;
@@ -144,6 +156,8 @@ namespace {
 						'category'    => 1,
 						'description' => json_encode( array( 'en' => $xss, 'it' => 'Statistiche' ) ),
 					),
+					array( 'cookie_id' => 2, 'name' => '_foo%41', 'category' => 1, 'meta' => '{"storage":"local"}' ),
+					array( 'cookie_id' => 3, 'name' => '_foo%41', 'category' => 1, 'meta' => '{"trigger":"load"}' ),
 				),
 				'banners'    => array(
 					array(
@@ -169,6 +183,8 @@ namespace {
 	$kdesc  = peel( $cookie['description'] ?? '' );
 	check( 'Necessary' === ( $kdesc['en'] ?? null ), 'cookie description: script removed' );
 	check( 'Statistiche' === ( $kdesc['it'] ?? null ), 'cookie description: other languages kept' );
+
+	check( array( '_ga', '_foo%41', '_foo' ) === array_column( $rows['wp_faz_cookies'] ?? array(), 'name' ), 'a storage key keeps its percent signs, a cookie name is cleaned as before' );
 
 	$banner   = $rows['wp_faz_banners'][0] ?? array();
 	$contents = peel( $banner['contents'] ?? '' );

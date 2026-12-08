@@ -119,6 +119,14 @@ class Cookie extends Store {
 	public function set_data( $data ) {
 		$this->decoded_meta = null;
 		if ( isset( $data->cookie_id ) ) {
+			// The stored meta is loaded as it is, not through set_meta(): that
+			// setter strips the script keys for a user without unfiltered_html,
+			// and doing so on READ removed an administrator's opt-in/opt-out
+			// scripts from memory, so any later save by that user (a
+			// description edit, a bulk category move) persisted the loss. What
+			// the user writes is still gated, in set_meta(). It comes first
+			// because set_name() cleans a name by the kind of the row.
+			$this->set_object_data( 'meta', $data->meta );
 			$this->set_multi_item_data(
 				array(
 					'name'          => $data->name,
@@ -134,13 +142,6 @@ class Cookie extends Store {
 					'date_modified' => $data->date_modified,
 				)
 			);
-			// The stored meta is loaded as it is, not through set_meta(): that
-			// setter strips the script keys for a user without unfiltered_html,
-			// and doing so on READ removed an administrator's opt-in/opt-out
-			// scripts from memory, so any later save by that user (a
-			// description edit, a bulk category move) persisted the loss. What
-			// the user writes is still gated, in set_meta().
-			$this->set_object_data( 'meta', $data->meta );
 			$this->decoded_meta = null;
 			$this->set_loaded( true );
 		}
@@ -818,6 +819,41 @@ class Cookie extends Store {
 	 */
 	public function set_last_reviewed( $value ) {
 		$this->write_plain_meta( 'last_reviewed', self::normalize_reviewed_at( $value ) );
+	}
+
+	/**
+	 * Set the name. A Web Storage key keeps its percent signs, so the kind of
+	 * a new row has to be set before its name.
+	 *
+	 * @param string $name Cookie name or storage key.
+	 * @return void
+	 */
+	public function set_name( $name ) {
+		if ( 'cookie' === $this->get_storage() ) {
+			parent::set_name( $name );
+			return;
+		}
+		$this->set_object_data( 'name', faz_sanitize_storage_key( $name ) );
+	}
+
+	/**
+	 * Storage kind of a catalogue row that is not a Cookie object: a database
+	 * row (`meta` as JSON or decoded) or get_prepared_data() (`storage`).
+	 *
+	 * @param object|array $row Row.
+	 * @return string One of self::STORAGE_KINDS.
+	 */
+	public static function storage_kind_of_row( $row ) {
+		$row = (array) $row;
+		if ( isset( $row['storage'] ) ) {
+			return self::normalize_storage_kind( $row['storage'] );
+		}
+		$meta = isset( $row['meta'] ) ? $row['meta'] : '';
+		if ( is_string( $meta ) ) {
+			$meta = json_decode( $meta, true );
+		}
+		$meta = (array) $meta;
+		return self::normalize_storage_kind( isset( $meta['storage'] ) ? $meta['storage'] : '' );
 	}
 
 	/**

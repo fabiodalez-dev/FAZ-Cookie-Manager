@@ -256,6 +256,9 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       autosave: `wp-autosave-418${t}`,
       dup: `_faz418_imp_dup_${t}`,
       shared: `_faz418_imp_shared_${t}`,
+      both: `_faz418_imp_both_${t}`,
+      plain: `_faz418_imp_pct_${t}`,
+      encoded: `_faz418_imp_pct_${t}%41`,
       long: `_faz418_imp_long_${t}_${'a'.repeat(260)}`,
       ckTrig: `_faz418_imp_cktrig_${t}`,
       ckBogus: `_faz418_imp_ckbogus_${t}`,
@@ -280,6 +283,10 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
           { name: n.dup, kind: 'local' },
           { name: n.shared, kind: 'local', trigger: 'load' },
           { name: n.long, kind: 'local' },
+          { name: n.both, kind: 'local' },
+          { name: n.both, kind: 'session' },
+          { name: n.plain, kind: 'local' },
+          { name: n.encoded, kind: 'local' },
         ],
       });
 
@@ -301,6 +308,15 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       expect(shared, 'a cookie and a storage key with one name stay one row').toHaveLength(1);
       expect(shared[0].storage, 'that row is the cookie, not relabelled as storage').toBe('cookie');
       expect(shared[0].trigger).toBe('after_load');
+
+      const both = rows.filter((row) => row.name === n.both);
+      expect(both.map((row) => row.storage).sort(), 'a key in both storage areas is two rows').toEqual(['local', 'session']);
+
+      expect(rowNamed(rows, n.plain)?.storage).toBe('local');
+      const encoded = rowNamed(rows, n.encoded);
+      expect(encoded?.storage, 'a percent-encoded character is part of the key').toBe('local');
+      const saved = await fazApiPut<CatalogueRow>(page, nonce, `cookies/${rowId(encoded)}`, { name: n.encoded, reviewed: true });
+      expect(saved.data.name, 'and saving the row keeps it').toBe(n.encoded);
 
       const long = rows.find((row) => String(row.name).startsWith(`_faz418_imp_long_${t}_`));
       expect(long, 'an over-long key is kept, cut to the catalogue column').toBeTruthy();

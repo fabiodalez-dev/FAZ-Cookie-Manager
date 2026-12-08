@@ -30,6 +30,7 @@ namespace FazCookie\Includes {
 		public function lookup( $name ) { return 0 === strpos( $name, 'ocd_' ) || 0 === strpos( $name, 'kp_' ) ? array( 'category' => 'uncategorized', 'duration' => '1 year', 'description' => 'From the Open Cookie Database' ) : false; }
 	}
 	class Known_Providers {
+		public static function get_all() { return array(); }
 		public static function get_cookie_map() { return array( 'kp_cookie' => 'uncategorized', 'kp_key' => 'uncategorized' ); }
 	}
 }
@@ -43,7 +44,7 @@ namespace FazCookie\Admin\Modules\Scanner\Includes {
 	}
 	class Cookie_Database {
 		public static function lookup( $name ) { return 0 === strpos( $name, 'db_' ) ? array( 'category' => 'uncategorized', 'duration' => '2 years', 'description' => 'From the built-in database' ) : null; }
-		public static function lookup_scripts( $urls, $domain = '' ) { return array(); }
+		public static function lookup_scripts( $urls, $domain = '' ) { return array( array( 'name' => 'inferred_or_stored', 'category' => 'uncategorized' ) ); }
 	}
 }
 
@@ -51,8 +52,14 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 	class Cookie {
 		public $data = array();
 		public $provenance = null;
+		/** Kind the row had when it was named: set_name() cleans a name by it. */
+		public $named_as = '';
 		public function __construct( $row = null ) { $this->data = (array) $row; }
 		public function set_scan_provenance( $storage, $trigger ) { $this->provenance = array( $storage, $trigger ); }
+		public function set_name( $name ) {
+			$this->data['name'] = $name;
+			$this->named_as     = null === $this->provenance ? 'cookie' : $this->provenance[0];
+		}
 		public function __call( $name, $arguments ) { $this->data[ substr( $name, 4 ) ] = isset( $arguments[0] ) ? $arguments[0] : null; }
 	}
 	class Cookie_Controller {
@@ -87,7 +94,17 @@ namespace {
 		define( 'ABSPATH', __DIR__ . '/' );
 	}
 	function faz_default_language() { return 'en'; }
-	function sanitize_text_field( $value ) { return trim( strip_tags( (string) $value ) ); }
+	// Like core, which also takes percent-encoded characters out.
+	function sanitize_text_field( $value ) { return trim( preg_replace( '/%[a-f0-9]{2}/i', '', strip_tags( (string) $value ) ) ); }
+	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+	function current_time( $type ) { return '2026-12-09 10:00:00'; }
+	// WordPress supplies it where the mbstring extension is missing; this file runs without WordPress.
+	if ( ! function_exists( 'mb_substr' ) ) {
+		function mb_substr( $string, $start, $length = null, $encoding = null ) {
+			preg_match_all( '/./us', (string) $string, $characters );
+			return implode( '', array_slice( $characters[0], $start, $length ) );
+		}
+	}
 	function sanitize_title( $value ) { return strtolower( preg_replace( '/[^a-z0-9_-]+/i', '-', (string) $value ) ); }
 	function wp_parse_args( $args, $defaults = array() ) { return array_merge( $defaults, (array) $args ); }
 	$GLOBALS['opts'] = array();
@@ -96,6 +113,7 @@ namespace {
 	function absint( $v ) { return abs( (int) $v ); }
 	function do_action( $hook ) {}
 
+	require_once dirname( __DIR__, 2 ) . '/includes/class-formatting.php';
 	require_once dirname( __DIR__, 2 ) . '/admin/modules/scanner/includes/class-controller.php';
 
 	use FazCookie\Admin\Modules\Cookies\Includes\Cookie_Controller;
@@ -154,6 +172,19 @@ namespace {
 	storage_ok( str_repeat( 'é', 100 ) === $cut( str_repeat( 'é', 100 ) ) && str_repeat( '€', 64 ) === $cut( str_repeat( '€', 64 ) ), 'a name of up to 190 characters is kept whole, however many bytes it takes' );
 	storage_ok( str_repeat( '€', 190 ) === $cut( str_repeat( '€', 300 ) ), 'a longer one is cut between characters, so it is still valid UTF-8' );
 
+	$kept = array_column(
+		Controller::sanitize_storage_observations(
+			array(
+				array( 'name' => '_foo', 'kind' => 'local' ),
+				array( 'name' => '_foo%41', 'kind' => 'local' ),
+				array( 'name' => 'a%_b%', 'kind' => 'local' ),
+				array( 'name' => '<b>x</b>%20y', 'kind' => 'local' ),
+			)
+		),
+		'name'
+	);
+	storage_ok( array( '_foo', '_foo%41', 'a%_b%', 'x%20y' ) === $kept, 'percent signs are part of a key and stay, so "_foo" and "_foo%41" are two keys; tags still go' );
+
 	echo "\n== new rows carry kind and trigger ==\n";
 	$controller = new Controller();
 	Cookie_Controller::$rows    = array();
@@ -175,6 +206,59 @@ namespace {
 	storage_ok( isset( $by_name['chat_state'] ) && array( 'session', 'after_load' ) === $by_name['chat_state']->provenance, 'a sessionStorage key is saved with kind=session and the after_load trigger' );
 	storage_ok( isset( $by_name['_ga_live'] ) && array( 'cookie', 'load' ) === $by_name['_ga_live']->provenance, 'a cookie with a trigger records the trigger and stays a cookie' );
 	storage_ok( isset( $by_name['plain_cookie'] ) && null === $by_name['plain_cookie']->provenance, 'a row with neither writes no provenance at all' );
+
+	echo "\n== one row per kind of storage, and the cookie wins over both ==\n";
+	$controller_rows = static function () {
+		return array_map(
+			static function ( $created ) {
+				return array( $created->data['name'], null === $created->provenance ? 'cookie' : $created->provenance[0], $created->data['duration']['en'] );
+			},
+			Cookie_Controller::$created
+		);
+	};
+	$both = static function ( $name, $trigger = '' ) {
+		return Controller::sanitize_storage_observations(
+			array(
+				array( 'name' => $name, 'kind' => 'local', 'trigger' => $trigger ),
+				array( 'name' => $name, 'kind' => 'session', 'trigger' => $trigger ),
+			)
+		);
+	};
+	Cookie_Controller::$rows    = array();
+	Cookie_Controller::$created = array();
+	$result = $controller->save_scan_result( $both( 'shared_key' ), 1 );
+	storage_ok( array( array( 'shared_key', 'local', 'persistent' ), array( 'shared_key', 'session', 'session' ) ) === $controller_rows(), 'a key in both localStorage and sessionStorage is declared twice, each with its own lifetime' );
+	storage_ok( 2 === $result['total_cookies'] && array( 'shared_key' ) === $result['cookie_names'], 'and counted twice under one name' );
+	Cookie_Controller::$created = array();
+	$controller->save_scan_result( array_merge( array( array( 'name' => 'shared_key' ) ), $both( 'shared_key' ) ), 1 );
+	storage_ok( array( array( 'shared_key', 'cookie', 'session' ) ) === $controller_rows(), 'a cookie of the same name is still the only row' );
+	Cookie_Controller::$created = array();
+	$controller->save_scan_result( $both( '_foo%41' ), 1 );
+	storage_ok( array( array( '_foo%41', 'local', 'persistent' ), array( '_foo%41', 'session', 'session' ) ) === $controller_rows(), 'the key reaches the catalogue as the browser spells it' );
+	storage_ok( array( 'local', 'session' ) === array_column( Cookie_Controller::$created, 'named_as' ), 'and the row knows its kind before it is named' );
+	Cookie_Controller::$created = array();
+	$controller->save_scan_result( $both( 'inferred_or_stored' ), 1, array( 'https://cdn.example.test/a.js' ) );
+	storage_ok( 2 === count( Cookie_Controller::$created ), 'a cookie guessed from a script adds nothing to a key that was seen' );
+
+	$stored_row = static function ( $id, $name, $meta ) {
+		return (object) array( 'cookie_id' => $id, 'name' => $name, 'discovered' => 1, 'meta' => $meta );
+	};
+	Cookie_Controller::$rows     = array( $stored_row( 1, 'shared_key', array( 'storage' => 'local', 'trigger' => 'after_load' ) ) );
+	Cookie_Controller::$created  = array();
+	Cookie_Controller::$advanced = array();
+	$controller->save_cookies( $both( 'shared_key', 'load' ) );
+	storage_ok( array( array( 'shared_key', 'session', 'session' ) ) === $controller_rows(), 'a later scan adds the kind the catalogue does not have yet' );
+	storage_ok( array( 1 => array( 'local', 'load' ) ) === Cookie_Controller::$advanced, 'and refreshes the one it has' );
+	Cookie_Controller::$rows     = array(
+		$stored_row( 1, 'shared_key', array( 'storage' => 'local', 'trigger' => 'after_load' ) ),
+		$stored_row( 2, 'shared_key', array( 'storage' => 'session', 'trigger' => 'after_load' ) ),
+	);
+	Cookie_Controller::$created  = array();
+	Cookie_Controller::$advanced = array();
+	$controller->save_cookies( $both( 'shared_key', 'load' ) );
+	storage_ok( array() === Cookie_Controller::$created && array( 1 => array( 'local', 'load' ), 2 => array( 'session', 'load' ) ) === Cookie_Controller::$advanced, 'with both rows there, each observation finds its own and adds none' );
+	$controller->save_cookies( array( array( 'name' => 'shared_key' ) ) );
+	storage_ok( array() === Cookie_Controller::$created, 'a name the catalogue has only as storage gets no cookie row, as before' );
 
 	echo "\n== a storage key keeps the lifetime of its storage ==\n";
 	Cookie_Controller::$rows    = array();

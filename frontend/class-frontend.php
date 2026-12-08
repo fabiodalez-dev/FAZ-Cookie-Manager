@@ -11461,7 +11461,8 @@ class Frontend {
 			if ( ! is_object( $item ) ) {
 				continue;
 			}
-			$name = isset( $item->name ) ? sanitize_text_field( (string) $item->name ) : '';
+			$name = isset( $item->name ) ? (string) $item->name : '';
+			$name = isset( $item->storage ) && 'cookie' !== $item->storage ? faz_sanitize_storage_key( $name ) : sanitize_text_field( $name );
 			if ( self::is_declaration_suppressed( $name ) ) {
 				continue;
 			}
@@ -11508,7 +11509,7 @@ class Frontend {
 				continue;
 			}
 			$cookies[] = array(
-				'cookieID'    => sanitize_text_field( $cookie->get_name() ),
+				'cookieID'    => 'cookie' === $cookie->get_storage() ? sanitize_text_field( $cookie->get_name() ) : faz_sanitize_storage_key( $cookie->get_name() ),
 				'neverDelete' => self::is_wp_internal_cookie( $cookie->get_name() ),
 				'domain'      => sanitize_text_field( $cookie->get_domain() ),
 				'provider'    => sanitize_text_field( $cookie->get_url_pattern() ),

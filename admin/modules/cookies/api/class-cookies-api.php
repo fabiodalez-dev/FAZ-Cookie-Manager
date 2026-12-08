@@ -1042,7 +1042,7 @@ class Cookies_API extends API_Controller {
 					isset( $current->domain ) ? (string) $current->domain : ''
 				);
 				if ( '' !== $faz_key ) {
-					$current_keys[ $faz_key ] = true;
+					$current_keys[ $faz_key . '|' . Cookie::storage_kind_of_row( $current ) ] = true;
 				}
 			}
 		}
@@ -1060,7 +1060,9 @@ class Cookies_API extends API_Controller {
 		// storage, trigger and last_reviewed are the scan provenance and the
 		// review stamp: REST never reaches their setters (the schema marks them
 		// read-only), but a restore has to give the row back what it had.
+		// The storage kind goes first: set_name() cleans a name by it.
 		$restorable = array(
+			'storage',
 			'name',
 			'slug',
 			'description',
@@ -1074,7 +1076,6 @@ class Cookies_API extends API_Controller {
 			'policy_url',
 			'opt_in_run_each_load',
 			'service_id',
-			'storage',
 			'trigger',
 			'last_reviewed',
 			'opt_in_script',
@@ -1089,11 +1090,12 @@ class Cookies_API extends API_Controller {
 			// lookup on the controller, so the current set is read once above
 			// and consulted here — on name+domain, so a same-named cookie on a
 			// DIFFERENT domain is a different cookie and still gets restored.
+			// So is the same key in the other Web Storage area.
 			$faz_snapshot_key = Scanner_Controller::canonical_key(
 				(string) $data['name'],
 				isset( $data['domain'] ) ? (string) $data['domain'] : ''
 			);
-			if ( '' !== $faz_snapshot_key && isset( $current_keys[ $faz_snapshot_key ] ) ) {
+			if ( '' !== $faz_snapshot_key && isset( $current_keys[ $faz_snapshot_key . '|' . Cookie::storage_kind_of_row( $data ) ] ) ) {
 				++$skipped;
 				continue;
 			}

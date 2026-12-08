@@ -65,7 +65,7 @@ function boot({ engineRuns = [], preconsent = null, rows = ROWS, locale = 'en', 
     'FAZ.ready(function () {',
     // typeof guards: against a build without the report the suite must FAIL
     // its checks, not throw a ReferenceError before the first one.
-    'window.__t = { startScan: startScan, loadCookies: loadCookies, renderCookies: renderCookies, openCookieModal: openCookieModal, loadPreconsentReport: typeof loadPreconsentReport === "function" ? loadPreconsentReport : function () {} }; FAZ.ready(function () {'
+    'window.__t = { startScan: startScan, loadCookies: loadCookies, renderCookies: renderCookies, openCookieModal: openCookieModal, loadCategories: loadCategories, autoCategorize: autoCategorize, loadPreconsentReport: typeof loadPreconsentReport === "function" ? loadPreconsentReport : function () {} }; FAZ.ready(function () {'
   );
   window.fazConfig = { i18n: {}, languages: { default: 'en' } };
   window.FAZ = {
@@ -332,6 +332,30 @@ for (const manual of ['succeeds', 'fails']) {
   settle();
   await flush();
   check('37 a double click still runs one check', app.posts.filter((p) => p.endpoint === 'scans/preconsent').length === 1);
+}
+
+{
+  // One name can have several rows: localStorage and sessionStorage, or two domains.
+  const rows = [
+    { id: 11, name: 'shared_key', domain: 'example.test', category: 7, storage: 'local', description: { en: '' } },
+    { id: 12, name: 'shared_key', domain: 'example.test', category: 7, storage: 'session', description: { en: '' } },
+    { id: 13, name: 'other_key', domain: 'example.test', category: 7, storage: 'local', description: { en: '' } },
+  ];
+  const app = boot({ rows });
+  const { get, post } = app.window.FAZ;
+  app.window.FAZ.get = (endpoint) => (endpoint === 'cookies/categories'
+    ? Promise.resolve([{ id: 7, slug: 'uncategorized', name: { en: 'Uncategorized' } }, { id: 3, slug: 'analytics', name: { en: 'Analytics' } }])
+    : get(endpoint));
+  app.window.FAZ.post = (endpoint, payload) => (endpoint === 'cookies/scrape'
+    ? Promise.resolve(payload.names.map((name) => ({ name, found: name === 'shared_key', category: 'analytics', description: 'Known' })))
+    : post(endpoint, payload));
+  app.window.__t.loadCategories();
+  await flush();
+  app.window.__t.autoCategorize('uncategorized');
+  await flush();
+  await flush();
+  check('38 auto-categorise updates every row of a name, once each',
+    JSON.stringify(app.puts.map((p) => [p.endpoint, p.payload.category])) === JSON.stringify([['cookies/11', 3], ['cookies/12', 3]]));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

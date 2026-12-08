@@ -78,6 +78,15 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 	 * future rename shows up in the log instead of fataling.
 	 */
 	class Cookie {
+		/** As the real model: the kind of a row in any of its shapes. */
+		public static function storage_kind_of_row( $row ) {
+			$row  = (array) $row;
+			$meta = isset( $row['meta'] ) ? $row['meta'] : array();
+			$kind = isset( $row['storage'] ) ? $row['storage'] : ( isset( $meta['storage'] ) ? $meta['storage'] : '' );
+			return in_array( $kind, array( 'local', 'session' ), true ) ? $kind : 'cookie';
+		}
+		public function set_storage( $value ) {
+			self::$calls[] = 'set_storage'; }
 		/** @var string[] Setter names invoked across the whole run. */
 		public static $calls = array();
 		/** @var int[] Value of get_id() at each save() call. */
@@ -389,6 +398,28 @@ namespace {
 
 	rb_ok( is_array( $response ) && 1 === $response['restored'], 'a snapshot is restored despite a same-named cookie living on another domain' );
 	rb_ok( 0 === $response['skipped'], 'and it is not counted as a skip' );
+	Cookie_Controller::$current = array();
+
+	echo "== The same key in the other storage is a different row ==\n";
+	$local_batch = array(
+		'deleted_at' => 1700000000,
+		'cookies'    => array( array_merge( $snapshot, array( 'storage' => 'local' ) ) ),
+	);
+	$GLOBALS['faz_options']     = array( $bin_option => array( $local_batch ) );
+	Cookie_Controller::$current = array( (object) array( 'name' => '_ga', 'domain' => 'example.com', 'meta' => array( 'storage' => 'session' ) ) );
+	Cookie::reset( 7 );
+	$response = $api->restore_deleted( null );
+	rb_ok( is_array( $response ) && 1 === $response['restored'], 'a localStorage row comes back although sessionStorage has a key of that name' );
+	rb_ok(
+		in_array( 'set_storage', Cookie::$calls, true )
+			&& array_search( 'set_storage', Cookie::$calls, true ) < array_search( 'set_name', Cookie::$calls, true ),
+		'its kind is set before its name, which is cleaned by kind'
+	);
+	$GLOBALS['faz_options']     = array( $bin_option => array( $local_batch ) );
+	Cookie_Controller::$current = array( (object) array( 'name' => '_ga', 'domain' => 'example.com', 'meta' => array( 'storage' => 'local' ) ) );
+	Cookie::reset( 7 );
+	$response = $api->restore_deleted( null );
+	rb_ok( is_array( $response ) && 1 === $response['skipped'], 'one that is live again in the same storage is skipped' );
 	Cookie_Controller::$current = array();
 
 	echo "== An empty recycle bin is refused, not silently reported as a restore ==\n";

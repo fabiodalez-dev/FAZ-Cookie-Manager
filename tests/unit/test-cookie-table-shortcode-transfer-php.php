@@ -85,6 +85,7 @@ namespace {
 	function faz_read_json_file( $path ) { return is_file( $path ) ? json_decode( (string) file_get_contents( $path ), true ) : array(); }
 
 	$root = dirname( __DIR__, 2 );
+	require_once $root . '/includes/class-formatting.php';
 	require_once $root . '/includes/class-store.php';
 	require_once $root . '/admin/modules/cookies/includes/class-cookie.php';
 	require_once $root . '/admin/modules/cookies/includes/class-cookie-categories.php';
