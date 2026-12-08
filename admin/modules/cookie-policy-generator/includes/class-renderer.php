@@ -415,14 +415,21 @@ class Renderer {
 		}
 		// Apply gettext and admin overrides using the requested language first so
 		// languages without a bundled .md file still receive installed .mo
-		// translations and matching override anchors. If neither gettext nor
-		// overrides changed the fallback template, switch $lang to the resolved
-		// template's language so the date line, cookie table, disclaimer and
-		// <article lang> match the text visitors actually read.
+		// translations and matching override anchors.
+		//
+		// A jurisdiction that deliberately bundles only some languages (KVKK:
+		// Turkish and English) renders as one document: if neither gettext nor
+		// overrides changed the fallback template, $lang becomes the language of
+		// that template, so the date line, cookie table, disclaimer and
+		// <article lang> match the text visitors actually read. The other
+		// jurisdictions keep the requested language, as before 1.41.0: there the
+		// cookie table carries the descriptions, categories and durations the
+		// administrator has in that language (Slovak, #332), and an update must
+		// not turn a published table into English.
 		$scaffold = Template_Translations::apply( $jurisdiction, $lang, $raw_scaffold, $doc );
 		$scaffold = Section_Overrides::apply( $jurisdiction, $lang, $scaffold, $settings );
 		$resolved_lang = basename( $template_path, '.md' );
-		if ( '' !== $resolved_lang && $resolved_lang !== $lang && $scaffold === $raw_scaffold ) {
+		if ( isset( Generator::JURISDICTION_LANGUAGES[ $jurisdiction ] ) && '' !== $resolved_lang && $resolved_lang !== $lang && $scaffold === $raw_scaffold ) {
 			$lang = $resolved_lang;
 		}
 
