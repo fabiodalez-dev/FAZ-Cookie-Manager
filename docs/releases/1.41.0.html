@@ -1,0 +1,45 @@
+<p>FAZ Cookie Manager 1.41.0 nasce da una domanda scomoda: il plugin fa davvero quello che dice? Nelle ultime versioni ho aggiunto parecchio, dal tag di Google integrato ai cookie dichiarati a mano, e prima di aggiungere altro ho voluto rileggere tutto con gli occhi di chi deve controllare la conformità. Ne sono uscite sedici correzioni. Insieme a quelle arrivano uno scanner che guarda più lontano, il supporto alla legge turca e una firma digitale sui dati che il plugin scarica.</p>
+
+<h2>Prima di aggiornare, guarda il logo</h2>
+
+<p>C'è un cambiamento che su qualche sito si vedrà. Se il logo del banner, o l'immagine del pulsante che riapre le preferenze, è ospitato su un altro dominio, da questa versione non viene più mostrato.</p>
+
+<p>Il motivo è semplice, e un po' imbarazzante per un plugin di questo tipo: quell'immagine si carica insieme al banner, quindi prima di qualunque scelta, e il server che la ospita riceve l'indirizzo IP del visitatore proprio mentre gli viene chiesto il permesso. L'editor del banner avvisa accanto al campo e basta scegliere di nuovo l'immagine dalla Libreria media. Le immagini servite da una CDN collegata alla Libreria continuano a funzionare, e chi ha un dominio proprio da autorizzare può farlo con il filtro <code>faz_banner_image_hosts</code>.</p>
+
+<h2>Sedici modi di non mantenere una promessa</h2>
+
+<p>Il caso più istruttivo riguarda il tag di Google. Quando Google Consent Mode è spento, il plugin caricava il tag integrato dopo il consenso, com'è giusto, ma senza dichiarare uno stato iniziale. Per Google, un tag che parte senza quella dichiarazione è un tag con tutti i consensi concessi. Adesso lo stato iniziale è sempre «negato», e viene aggiornato con la scelta del visitatore.</p>
+
+<p>Un altro: dalla 1.35.0 ogni cookie dichiarato a mano ha il suo interruttore. Spegnendolo, il cookie veniva cancellato, ma lo script che lo crea continuava a caricarsi. Ora si può indicare un pezzo dell'indirizzo dello script, e finché l'interruttore è spento quello script resta fermo. Il campo rifiuta i valori troppo generici: scrivere «js» avrebbe bloccato quasi ogni script del sito.</p>
+
+<p>Poi una serie di dettagli che presi uno per uno sembrano piccoli. La richiesta di non vendere i propri dati funziona anche senza JavaScript e non viene più respinta se arriva troppo vicina a un'altra. Sulle pagine in cache la scelta su un singolo servizio di Google viene rispettata. «Accetta» e «Rifiuta» hanno la stessa larghezza anche nel banner a riquadro che si espande. Nessuna di queste cose fa rumore, ma è di queste cose che è fatta la differenza fra un banner e un consenso.</p>
+
+<h2>Una policy che diceva il contrario del banner</h2>
+
+<p>Il generatore di cookie policy ha un modello per la California, e quel modello diceva: «non vendiamo e non condividiamo le tue informazioni personali, a meno che tu non abbia acconsentito». Il banner che il plugin abbina a quel modello funziona però al contrario: analisi e pubblicità sono attive, e il visitatore può opporsi. Il sito dichiarava una cosa e ne faceva un'altra, e in California su una frase simile si sono già pagate multe.</p>
+
+<p>Ora la policy legge quale banner è attivo e descrive il modello che si applica davvero. Se non riesce a stabilirlo, sceglie la versione più prudente: dichiarare una vendita che non c'è è un eccesso di cautela, negare una vendita che c'è è una falsa dichiarazione. Ho approfittato dell'occasione per correggere anche le altre frasi sbagliate, in undici lingue.</p>
+
+<h2>Uno scanner che guarda oltre i cookie</h2>
+
+<p>I tracker non usano solo i cookie. Molti scrivono nella memoria locale del browser, che per la normativa europea è la stessa cosa: è comunque un'informazione salvata sul dispositivo di qualcuno. Lo scanner ora rileva anche quelle voci, le classifica e le dichiara come fa con i cookie. Segnala anche ciò che compare solo dopo il caricamento della pagina, e tiene traccia di quando un amministratore ha controllato una voce per l'ultima volta.</p>
+
+<p>La novità che preferisco è un'altra. Nella pagina dei cookie c'è un controllo che scarica fino a dieci pagine del sito come le riceve chi arriva per la prima volta, con il blocco attivo, e mostra cosa è passato prima del consenso. È la domanda che ogni gestore dovrebbe farsi, e finora bisognava rispondere a mano con gli strumenti per sviluppatori. Ha un limite che il pannello dichiara: legge intestazioni e codice della pagina, non vede quello che JavaScript fa in seguito.</p>
+
+<h2>Fidarsi, ma con una firma</h2>
+
+<p>Il plugin può aggiornare l'elenco dei cookie conosciuti scaricandolo da un archivio pubblico. Fino a ieri ne controllava la dimensione e il formato, non la provenienza. Se qualcuno l'avesse alterato per far passare un tracker come «necessario», il plugin avrebbe smesso di bloccarlo, perché i cookie necessari non si bloccano mai.</p>
+
+<p>Adesso ogni download deve portare una firma digitale valida, altrimenti viene scartato e resta in uso la copia precedente. E un cookie può diventare «necessario» solo se lo dice anche l'elenco distribuito insieme al plugin. Le voci già presenti che nessuno conferma non vengono toccate: compare un avviso che le elenca, perché fra quelle può esserci il cookie del carrello che il gestore ha classificato di proposito.</p>
+
+<h2>Il turco, e la KVKK</h2>
+
+<p>gven09, che aveva già tradotto il banner in turco, ha portato un contributo molto più grande: l'interfaccia di amministrazione completa in turco e il supporto alla KVKK, la legge turca sulla protezione dei dati. C'è una configurazione guidata che parte dal consenso preventivo, una regola geografica per la Turchia e un modello di cookie policy costruito sulle indicazioni dell'autorità. Grazie davvero: è il genere di lavoro che da solo non avrei potuto fare.</p>
+
+<h2>Cosa ho incontrato lungo la strada</h2>
+
+<p>La segnalazione più curiosa è arrivata da un sito in catalano. Le statistiche del plugin registravano pagine come <code>/ca/ca/pagina</code>, con la lingua ripetuta due volte, e Google, trovando quegli indirizzi nel codice, segnalava errori 404 per pagine mai esistite. Il plugin univa l'indirizzo del sito e quello della richiesta, e su un sito multilingua entrambi contengono già il prefisso.</p>
+
+<p>Poi i test. La suite completa, più di mille prove in un browser vero, si è presentata una sera con venti errori tutti uguali: l'editor del banner si apriva senza il nome. Rifatte da sole, quelle prove passavano. Ho cercato nel codice del plugin e non c'era niente. La causa era un'altra prova, che modificava il banner e ne rimetteva a posto solo una parte: di solito una prova successiva ripuliva tutto, ma quella mattina avevo interrotto l'esecuzione proprio in mezzo alle due. Il danno era rimasto lì, in attesa dell'esecuzione dopo. Ora la prova rimette a posto tutto quello che tocca, che è poi la stessa cosa che chiedo al plugin.</p>
+
+<p>E infine l'icona. Su wordpress.org qualcuno ha fatto notare che nel menu di amministrazione il plugin dei cookie era rappresentato da una forchetta e un coltello. Fra le icone standard di WordPress non c'è un biscotto, e quella era la più vicina al cibo. Adesso il biscotto c'è, con il suo morso.</p>

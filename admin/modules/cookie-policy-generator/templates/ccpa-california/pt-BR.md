@@ -49,7 +49,7 @@ As informações pessoais coletadas diretamente por nós por meio de cookies sã
 
 Direito de saber, eliminar, corrigir, optar pela exclusão da venda/compartilhamento, limitar o uso de Informações Pessoais Sensíveis, não discriminação, portabilidade. Para saber, eliminar, corrigir ou receber seus dados: e-mail para **{{COMPANY_EMAIL}}** — resposta em 45 dias.
 
-Para optar pela exclusão da venda ou do compartilhamento, use o aviso de cookies, que você pode reabrir a qualquer momento pelo ícone de configurações de cookies, ou ative o Global Privacy Control no seu navegador. Isso não exige verificação de identidade (CPPA Reg. § 7060(b)).
+Para optar pela exclusão da venda ou do compartilhamento, use o aviso de cookies, que você pode reabrir a qualquer momento pelo ícone ou pelo link de configurações de cookies, ou ative o Global Privacy Control no seu navegador. Isso não exige verificação de identidade (CPPA Reg. § 7060(b)).
 
 ## Global Privacy Control
 

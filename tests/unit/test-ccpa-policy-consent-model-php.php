@@ -194,6 +194,7 @@ namespace {
 			'cs'    => 'cs_CZ',
 			'bg'    => 'bg_BG',
 			'hr'    => 'hr',
+			'tr'    => 'tr_TR',
 		);
 		$key = strtolower( (string) $lang );
 		return isset( $map[ $key ] ) ? $map[ $key ] : '';
@@ -385,7 +386,7 @@ namespace {
 	$renderer  = 'FazCookie\\Admin\\Modules\\Cookie_Policy_Generator\\Includes\\Renderer';
 	$has_model = method_exists( $renderer, 'ccpa_consent_model' );
 	$labels    = defined( $renderer . '::CCPA_MODE_LABELS' ) ? constant( $renderer . '::CCPA_MODE_LABELS' ) : array();
-	$langs     = array( 'en', 'it', 'fr', 'de', 'es', 'pt-BR', 'bg', 'cs', 'nl', 'hr' );
+	$langs     = array( 'en', 'it', 'fr', 'de', 'es', 'pt-BR', 'bg', 'cs', 'nl', 'hr', 'tr' );
 	$tokens    = array( 'CCPA_ANALYTICS_PURPOSE', 'CCPA_ADVERTISING_PURPOSE', 'CCPA_SALE_SHARING_STATEMENT' );
 
 	// -----------------------------------------------------------------------
@@ -537,7 +538,7 @@ namespace {
 	// -----------------------------------------------------------------------
 	echo "\n4. Every language, as rendered\n";
 	// -----------------------------------------------------------------------
-	$footer = '/footer|fußzeile|pied de page|pi[eè] di pagina|pie del sitio|rodap[eé]|voettekst|podnožj|zápatí|patičc|колонтитул/iu';
+	$footer = '/footer|fußzeile|pied de page|pi[eè] di pagina|pie del sitio|rodap[eé]|voettekst|podnožj|zápatí|patičc|колонтитул|alt bilgi/iu';
 	// The "we do not sell or share … for advertising" claim, as each language
 	// words it, in the bundled scaffold and (it/de/fr) in the catalogue. Spelled
 	// out here rather than read from the label table, so the assertion does not
@@ -553,6 +554,7 @@ namespace {
 		'cs'    => '/neprodáváme ani nesdílíme\*{0,2} za účelem/u',
 		'nl'    => '/verkopen of delen geen (Personal Information|persoonsgegevens) voor/u',
 		'hr'    => '/Ne prodajemo niti dijelimo (Personal Information|osobne podatke) za/u',
+		'tr'    => '/Kişisel Bilgileri satmayız veya paylaşmayız\. Bu seçimi/u',
 	);
 	foreach ( $langs as $lang ) {
 		$optin_label  = $labels['CCPA_SALE_SHARING_STATEMENT']['opt-in'][ $lang ] ?? '(missing opt-in label)';
@@ -581,7 +583,15 @@ namespace {
 	ccpa_site( 'ccpa' );
 	$plain = ccpa_plain( ccpa_render( 'ccpa-california', 'en' ) );
 	ccpa_ok( false === strpos( $plain, 'unless you have opted in' ), 'en / opt-out: the literal "unless you have opted in" is gone' );
-	ccpa_ok( false !== strpos( $plain, '"Do Not Sell or Share My Personal Information" control in the cookie notice' ), 'en / opt-out: the statement names the Do Not Sell control of the banner' );
+	ccpa_ok( false !== strpos( $plain, 'the opt-out control in the cookie notice ("Do Not Sell or Share My Personal Information", where shown)' ), 'en / opt-out: the statement names the opt-out control, and the Do Not Sell label only where the banner shows it' );
+	// The quoted label has to be the one the Turkish banner shows, or the
+	// policy sends the visitor to a control that does not exist under that name.
+	$tr_banner = (string) file_get_contents( $faz_root . '/admin/modules/banners/includes/contents/tr.json' );
+	ccpa_ok(
+		1 === preg_match( '/"([^"]+)", gösterildiğinde/u', $labels['CCPA_SALE_SHARING_STATEMENT']['opt-out']['tr'] ?? '', $tr_quote ) && false !== strpos( $tr_banner, $tr_quote[1] ),
+		'tr / opt-out: the quoted Do Not Sell label is the one of the Turkish banner',
+		'quoted: ' . ( $tr_quote[1] ?? '(none)' )
+	);
 	ccpa_ok( false === strpos( $plain, 'with your consent' ) && false === strpos( $plain, 'only with your opt-in consent' ), 'en / opt-out: purposes no longer claim consent' );
 	ccpa_ok( false === strpos( $plain, 'we share Personal Information with the following service providers' ), 'en: service providers receive a disclosure, not a "share"' );
 	ccpa_ok( false !== strpos( $plain, 'sell or share the Personal Information of consumers under 16' ), 'en: the under-16 rule is about sale and sharing' );
@@ -589,7 +599,7 @@ namespace {
 
 	// A gdpr-law banner may not show the Do Not Sell button (gdpr.json ships it
 	// off), so no text that renders in opt-in mode may send the visitor to it.
-	$button = '/Do Not Sell or Share|Non vendere o condividere|Ne pas vendre ou partager|Verkaufen oder teilen Sie|No vendan ni compartan|Não venda ou compartilhe|Neprodávat ani nesdílet|niet verkopen of delen|Ne prodavaj niti dijeli/u';
+	$button = '/Do Not Sell or Share|Non vendere o condividere|Ne pas vendre ou partager|Verkaufen oder teilen Sie|No vendan ni compartan|Não venda ou compartilhe|Neprodávat ani nesdílet|niet verkopen of delen|Ne prodavaj niti dijeli|Satılmasını veya Paylaşılmasını İstemiyorum|Satmayın veya Paylaşmayın/u';
 	foreach ( $langs as $lang ) {
 		ccpa_site( 'gdpr' );
 		$plain = ccpa_plain( ccpa_render( 'ccpa-california', $lang ) );
@@ -646,6 +656,7 @@ namespace {
 		'nl' => 'nl_NL',
 		'cs' => 'cs_CZ',
 		'hr' => 'hr',
+		'tr' => 'tr_TR',
 	);
 	foreach ( $catalogues as $lang => $locale ) {
 		$mo      = ccpa_decode_mo( $faz_root . '/languages/faz-cookie-manager-' . $locale . '.mo' );
@@ -691,11 +702,12 @@ namespace {
 			$other = 'opt-out' === $variant ? 'opt-in' : 'opt-out';
 			ccpa_site( $law );
 			$plain = ccpa_plain( ccpa_render( 'ccpa-california', $lang ) );
-			$found = 0;
+			// One by one, not as a sum: two copies of one sentence would hide
+			// the absence of another.
 			foreach ( $tokens as $token ) {
-				$found += substr_count( $plain, "SENTINEL-{$token}-{$variant}" );
+				$found = substr_count( $plain, "SENTINEL-{$token}-{$variant}" );
+				ccpa_ok( 1 === $found, "{$locale} / {$variant}: {$token} comes once from the catalogue entry of that model", "found {$found}" );
 			}
-			ccpa_ok( 3 === $found, "{$locale} / {$variant}: the three sentences come from the catalogue entries of that model", "found {$found} of 3" );
 			ccpa_ok( false === strpos( $plain, "-{$other}" ), "{$locale} / {$variant}: no catalogue entry of the other model is used" );
 		}
 		$GLOBALS['faz_test_state']['locale'] = 'en_US';

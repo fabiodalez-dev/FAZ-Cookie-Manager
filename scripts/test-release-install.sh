@@ -117,6 +117,13 @@ echo 'INSTALL PASSED'
 # The cookie text and Divi migrations also run once. Seed legacy text only
 # when its marker is absent. The Divi probe starts in Uncategorized either
 # way, so an already-applied migration has to leave that deliberate choice.
+#
+# 1.41.0 adds two more. Necessary_Review lists the necessary rows nothing
+# confirms and must change none of them, and the disclosure refresh gained a
+# second revision for the Turkish Necessary text, so a site that already ran the
+# first one has to get it while a text the administrator wrote stays. The seed
+# only fits a previous version older than 1.41.0: from there on both are done,
+# and the assertion becomes "stays done".
 if [ "$PREVIOUS" = "1.32.0" ] || [ "$(printf '%s\n' "$PREVIOUS" "1.32.0" | sort -V | head -1)" = "1.32.0" ]; then
     SOURCEBUSTER_ALREADY_APPLIED=1
 else
@@ -159,16 +166,27 @@ $functional = (int)$wpdb->get_var("SELECT category_id FROM {$wpdb->prefix}faz_co
 if (!$uncategorized || !$functional) { throw new Exception("No uncategorized/functional category to seed"); }
 $wpdb->insert($wpdb->prefix."faz_cookies", array("name"=>"et-saved-post-42-bb","slug"=>"et-saved-post-42-bb","domain"=>"probe.test","category"=>$uncategorized,"type"=>"HTTP","discovered"=>1));
 $wpdb->insert($wpdb->prefix."faz_cookies", array("name"=>"et-editing-post-43","slug"=>"et-editing-post-43","domain"=>"probe.test","category"=>$functional,"type"=>"HTTP","discovered"=>1));
-echo "UPGRADE: previous version ".FAZ_VERSION."; probe, intentional option, two Sourcebuster rows, a cookie text probe and two Divi editor rows inserted\n";
+$necessary = $wpdb->get_row("SELECT category_id, description FROM {$wpdb->prefix}faz_cookie_categories WHERE slug=\"necessary\"", ARRAY_A);
+if (!$necessary) { throw new Exception("No necessary category to seed"); }
+$wpdb->insert($wpdb->prefix."faz_cookies", array("name"=>"faz_unconfirmed_necessary_probe","slug"=>"faz-unconfirmed-necessary-probe","domain"=>"probe.test","category"=>(int)$necessary["category_id"],"type"=>"HTTP","discovered"=>1));
+if (!$wpdb->insert_id) { throw new Exception("Necessary review probe insert failed"); }
+$texts = json_decode((string)$necessary["description"], true);
+$texts = is_array($texts) ? $texts : array("en"=>(string)$necessary["description"]);
+$texts["tr"] = "<p>Web sitesinin güvenli ve düzgün şekilde çalışması için zorunlu olan çerezlerdir. Bu çerezler, oturum yönetimi, güvenlik ve temel işlevlerin sağlanması amacıyla kullanılır. Bu çerezlerin işlevleri olmadan site düzgün çalışmayabilir.</p>";
+$texts["it"] = "<p>Testo scritto dal gestore.</p>";
+$wpdb->update($wpdb->prefix."faz_cookie_categories", array("description"=>wp_json_encode($texts)), array("category_id"=>(int)$necessary["category_id"]));
+echo "UPGRADE: previous version ".FAZ_VERSION."; probe, intentional option, two Sourcebuster rows, a cookie text probe, two Divi editor rows, an unconfirmed necessary row and the stock Turkish Necessary text inserted\n";
 '
 wp --path="$WP_DIR" option list --search='faz_*' --field=option_name > "$RUN_DIR/options-before.txt"
 DIVI_ALREADY_APPLIED="$(wp --path="$WP_DIR" eval 'echo (int) (bool) get_option("faz_move_divi_editor_internal_done");')"
+REVIEW_ALREADY_APPLIED="$(wp --path="$WP_DIR" eval 'echo (int) (bool) get_option("faz_necessary_review_done");')"
+DISCLOSURE_REVISION_BEFORE="$(wp --path="$WP_DIR" eval 'echo (int) get_option("faz_necessary_disclosure_text_done");')"
 : > "$WP_DIR/wp-content/debug.log"
 wp --path="$WP_DIR" plugin install "$ZIP" --force --quiet
 visit_admin
 
 # shellcheck disable=SC2016 # PHP variables must reach wp eval literally.
-SOURCEBUSTER_ALREADY_APPLIED="$SOURCEBUSTER_ALREADY_APPLIED" DIVI_ALREADY_APPLIED="$DIVI_ALREADY_APPLIED" wp --path="$WP_DIR" eval '
+SOURCEBUSTER_ALREADY_APPLIED="$SOURCEBUSTER_ALREADY_APPLIED" DIVI_ALREADY_APPLIED="$DIVI_ALREADY_APPLIED" REVIEW_ALREADY_APPLIED="$REVIEW_ALREADY_APPLIED" DISCLOSURE_REVISION_BEFORE="$DISCLOSURE_REVISION_BEFORE" wp --path="$WP_DIR" eval '
 global $wpdb;
 $probe = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}faz_cookies WHERE slug=\"faz-upgrade-probe\"");
 $cats = (int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}faz_cookie_categories");
@@ -208,7 +226,17 @@ $expected_divi = (int) getenv("DIVI_ALREADY_APPLIED")
     ? (int)$wpdb->get_var("SELECT category_id FROM {$wpdb->prefix}faz_cookie_categories WHERE slug=\"uncategorized\"")
     : $internal;
 if (!$expected_divi || $divi!==$expected_divi || $kept!==$functional || !get_option("faz_move_divi_editor_internal_done")) { throw new Exception("Divi editor migration state differs (expected=$expected_divi, actual=$divi, kept=$kept)"); }
-echo "UPGRADE: ".FAZ_VERSION."; probe, categories, banners and custom option preserved; Sourcebuster migration + notice + one-shot, cookie text unslash (once) and Divi editor move passed\n";
+$necessary = $wpdb->get_row("SELECT category_id, description FROM {$wpdb->prefix}faz_cookie_categories WHERE slug=\"necessary\"", ARRAY_A);
+$review_row = $wpdb->get_row("SELECT cookie_id, category FROM {$wpdb->prefix}faz_cookies WHERE slug=\"faz-unconfirmed-necessary-probe\"", ARRAY_A);
+if (!$necessary || !$review_row || (int)$review_row["category"] !== (int)$necessary["category_id"]) { throw new Exception("The necessary review changed the row it only has to list"); }
+$review = get_option("faz_necessary_review", false);
+$listed = is_array($review) && in_array((int)$review_row["cookie_id"], array_map("intval", wp_list_pluck((array)($review["items"] ?? array()), "id")), true);
+if (!get_option("faz_necessary_review_done") || (!(int)getenv("REVIEW_ALREADY_APPLIED") && !$listed)) { throw new Exception("Necessary review list missing the probe: ".wp_json_encode($review)); }
+$texts = json_decode((string)$necessary["description"], true);
+$refreshed = is_array($texts) && false !== strpos((string)($texts["tr"] ?? ""), "rastgele bir onay kimliği");
+$expect_refresh = (int)getenv("DISCLOSURE_REVISION_BEFORE") < \FazCookie\Includes\Activator::DISCLOSURE_TEXT_REVISION;
+if ((int)get_option("faz_necessary_disclosure_text_done") !== \FazCookie\Includes\Activator::DISCLOSURE_TEXT_REVISION || $refreshed !== $expect_refresh || ($texts["it"] ?? null) !== "<p>Testo scritto dal gestore.</p>") { throw new Exception("Disclosure text revision differs: ".wp_json_encode($texts, JSON_UNESCAPED_UNICODE)); }
+echo "UPGRADE: ".FAZ_VERSION."; probe, categories, banners and custom option preserved; Sourcebuster migration + notice + one-shot, cookie text unslash (once), Divi editor move, necessary review list and Turkish disclosure text passed\n";
 '
 [[ "$(wp --path="$WP_DIR" plugin get faz-cookie-manager --field=version)" == "$VERSION" ]]
 wp --path="$WP_DIR" option list --search='faz_*' --field=option_name > "$RUN_DIR/options-after.txt"
