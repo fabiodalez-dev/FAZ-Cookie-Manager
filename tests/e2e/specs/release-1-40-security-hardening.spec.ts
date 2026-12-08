@@ -17,6 +17,7 @@
  */
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
+import { runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wp, wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -107,7 +108,8 @@ test.describe('post markup cannot take over the consent runtime', () => {
 });
 
 test.describe('consent log: server-only statuses', () => {
-  let prevSettings = '';
+  // null = not snapshotted: afterAll then leaves faz_settings alone.
+  let prevSettings: string | null = null;
 
   test.beforeAll(() => {
     prevSettings = lastLine(wpEval(`echo "\\n".base64_encode(maybe_serialize(get_option('faz_settings')));`));
@@ -121,9 +123,14 @@ test.describe('consent log: server-only statuses', () => {
     clearFazThrottles();
   });
 
-  test.afterAll(() => {
-    wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');`);
-    clearFazThrottles();
+  test.afterAll(async () => {
+    await runTeardown([
+      ['faz_settings', () => {
+        if (prevSettings === null) return;
+        wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');`);
+      }],
+      ['throttles', clearFazThrottles],
+    ]);
   });
 
   test('a browser cannot record a Do-Not-Sell opt-out, a rescission or a PMP grant', async ({ browser }) => {

@@ -23,6 +23,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
   emulateNavigatorLanguages,
@@ -58,16 +59,20 @@ test.describe.serial('1.38.0 qTranslate language', () => {
       global $wpdb;
       $t   = $wpdb->prefix . 'faz_banners';
       $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
-      if ( ! $row ) { echo "\\n"; return; }
-      $contents = json_decode( (string) $row['contents'], true );
+      echo "\\n" . ( $row ? base64_encode( wp_json_encode( $row ) ) : '' );
+    `).trim().split('\n').pop() as string;
+    wpEval(`
+      global $wpdb;
+      $t   = $wpdb->prefix . 'faz_banners';
+      $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
+      $contents = $row ? json_decode( (string) $row['contents'], true ) : null;
       if ( is_array( $contents ) && isset( $contents['it'] ) ) {
         unset( $contents['it'] );
         $wpdb->update( $t, array( 'contents' => wp_json_encode( $contents ) ), array( 'banner_id' => (int) $row['banner_id'] ) );
       }
       \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
       faz_clear_banner_template_cache();
-      echo "\\n" . base64_encode( wp_json_encode( $row ) );
-    `).trim().split('\n').pop() as string;
+    `);
 
     fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
     fs.writeFileSync(
@@ -96,9 +101,10 @@ if ( isset( $_GET['faz_e2e_qt'] ) && in_array( $_GET['faz_e2e_qt'], array( 'en',
   });
 
   test.afterAll(async () => {
-    if (WP_PATH) fs.rmSync(FIXTURE, { force: true });
-    try {
-      if (contentsSnapshot) {
+    await runTeardown([
+      ['qTranslate stand-in', () => { if (WP_PATH) fs.rmSync(FIXTURE, { force: true }); }],
+      ['banner contents', () => {
+        if (!contentsSnapshot) return;
         wpEval(`
           global $wpdb;
           $row = json_decode( base64_decode( '${contentsSnapshot}' ), true );
@@ -108,11 +114,10 @@ if ( isset( $_GET['faz_e2e_qt'] ) && in_array( $_GET['faz_e2e_qt'], array( 'en',
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
         `);
-      }
-      if (languages && adminPage) await restoreLanguages(adminPage, languages);
-    } finally {
-      if (adminPage) await adminPage.close();
-    }
+      }],
+      ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],
+      ['admin page', () => adminPage?.close()],
+    ]);
   });
 
   test('qTranslate on Italian, browser on English: the banner is Italian', async ({ browser, wpBaseURL }) => {

@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import type { BrowserContext, Page } from '@playwright/test';
+import { runTeardown } from '../utils/teardown';
 import { clickFirstVisible } from '../utils/ui';
 import { upsertPage, wp, wpEval } from '../utils/wp-env';
 import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
@@ -27,7 +28,7 @@ import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils
 const COOKIE_NAME = '_faz_e2e_135_bk';
 const NECESSARY_NAME = '_faz_e2e_135_needed';
 const CLASH_NAME = '_faz_e2e_135_clash';
-const PROVIDER_ID_NAME = 'hotjar';
+const PROVIDER_COOKIE_DESCRIPTION = 'E2E 1.35 provider-named cookie';
 const POLICY_URL = 'https://provider.example/privacy-135';
 const OPT_IN = 'window._fazE2E135 = (window._fazE2E135 || 0) + 1;';
 const OPT_OUT_KEY = 'faz_e2e_135_optout';
@@ -91,7 +92,6 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
   let analyticsId = 0;
   let necessaryId = 0;
   let rev = '1';
-  let lockHeld = false;
   const extraIds: number[] = [];
 
   async function rest(method: 'GET' | 'POST', route: string, data?: Json, override?: string) {
@@ -143,10 +143,16 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
     }]);
   }
 
+  /**
+   * Rows an interrupted run of this spec left behind. The provider-named cookie
+   * carries a name the site may really use, so it is recognised by this spec's
+   * own description, never by its name.
+   */
   function purgeLeftovers(): void {
     wpEval(`
       global $wpdb;
-      $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE name IN ( %s, %s, %s, %s )", '${COOKIE_NAME}', '${NECESSARY_NAME}', '${CLASH_NAME}', '${PROVIDER_ID_NAME}' ) );
+      $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE name IN ( %s, %s, %s )", '${COOKIE_NAME}', '${NECESSARY_NAME}', '${CLASH_NAME}' ) );
+      $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_cookies WHERE description LIKE %s", '%' . $wpdb->esc_like( '${PROVIDER_COOKIE_DESCRIPTION}' ) . '%' ) );
       do_action( 'faz_after_delete_cookie' );
       do_action( 'faz_after_update_cookie' );
       echo 'ok';
@@ -156,7 +162,6 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
   test.beforeAll(async ({ browser, wpBaseURL, loginAsAdmin }, testInfo) => {
     testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
-    lockHeld = true;
     baseURL = wpBaseURL;
     adminPage = await browser.newPage();
     adminPage.setDefaultNavigationTimeout(30_000);
@@ -194,24 +199,19 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
   });
 
   test.afterAll(async () => {
-    try {
-      for (const id of extraIds) {
-        await deleteCookie(id).catch(() => undefined);
-      }
-      if (cookieId) await deleteCookie(cookieId);
-      for (const slug of [TABLE_PAGE_SLUG, POLICY_PAGE_SLUG]) {
+    await runTeardown([
+      ...extraIds.map((id) => [`cookie ${id}`, () => deleteCookie(id)] as const),
+      ['the declared cookie', () => (cookieId ? deleteCookie(cookieId) : undefined)],
+      ...[TABLE_PAGE_SLUG, POLICY_PAGE_SLUG].map((slug) => [`page ${slug}`, () => {
         const ids = wp(['post', 'list', '--post_type=page', `--name=${slug}`, '--post_status=any', '--field=ID'])
           .split(/\s+/).filter(Boolean);
         for (const id of ids) wp(['post', 'delete', id, '--force'], { allowRetry: false });
-      }
-      bustCaches();
-      await adminPage.close();
-    } finally {
-      if (lockHeld) {
-        releaseSharedWordPressLock();
-        lockHeld = false;
-      }
-    }
+      }] as const),
+      ['caches', bustCaches],
+      ['admin page', () => adminPage?.close()],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   test('[faz_cookie_table] shows the provider privacy-policy link under the cookie', async ({ browser, wpBaseURL }) => {
@@ -445,11 +445,23 @@ test.describe('1.35.0 — declared cookie services on every surface (#360)', () 
   });
 
   test('a cookie named like a known provider id does not take the provider\'s key', async () => {
-    const isProvider = lastLine(wpEval(`echo isset( \\FazCookie\\Includes\\Known_Providers::get_all()['${PROVIDER_ID_NAME}'] ) ? 'yes' : 'no';`));
-    expect(isProvider, `${PROVIDER_ID_NAME} is a Known_Providers id`).toBe('yes');
-    const body = await createCookie({ name: PROVIDER_ID_NAME, domain: new URL(baseURL).hostname, category: functionalId, duration: { en: 'session' }, description: { en: 'E2E 1.35 provider-named cookie' } });
+    // Any catalogue id will do, so take one the site has no cookie row for:
+    // a row already declared under it would change the key, and it is not this
+    // spec's to delete.
+    const providerId = lastLine(wpEval(`
+      global $wpdb;
+      $ids = array_unique( array_merge( array( 'hotjar' ), array_keys( \\FazCookie\\Includes\\Known_Providers::get_all() ) ) );
+      foreach ( $ids as $id ) {
+        if ( ! isset( \\FazCookie\\Includes\\Known_Providers::get_all()[ $id ] ) || sanitize_key( sanitize_title( $id ) ) !== $id ) { continue; }
+        if ( \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Cookie::is_provider_cookie_name( $id ) ) { continue; }
+        $rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}faz_cookies WHERE name = %s OR slug IN ( %s, %s )", $id, $id, $id . '-cookie' ) );
+        if ( 0 === $rows ) { echo "\\n" . $id; return; }
+      }
+    `));
+    expect(providerId, 'a Known_Providers id with no cookie row on this site').not.toBe('');
+    const body = await createCookie({ name: providerId, domain: new URL(baseURL).hostname, category: functionalId, duration: { en: 'session' }, description: { en: PROVIDER_COOKIE_DESCRIPTION } });
     extraIds.push(body.id as number);
-    expect((await getCookie(body.id as number)).service_id).toBe(`${PROVIDER_ID_NAME}-cookie`);
+    expect((await getCookie(body.id as number)).service_id).toBe(`${providerId}-cookie`);
   });
 
   test('the cookie dialog shows the read-only Service ID, the policy URL and the run-each-load flag', async ({ wpBaseURL }) => {

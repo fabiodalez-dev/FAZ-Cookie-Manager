@@ -19,6 +19,7 @@
  */
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
+import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -74,7 +75,8 @@ function lastUpdatedLine(text: string): string {
 
 test.describe('cookie policy "Last updated" moves only when the policy changes', () => {
   let policyPage: { id: number; url: string } | null = null;
-  let snapshot = '';
+  // null = not snapshotted: afterAll then leaves the recorded dates alone.
+  let snapshot: string | null = null;
   const added: number[] = [];
 
   test.beforeAll(() => {
@@ -86,18 +88,23 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
     policyPage = createPage('FAZ E2E policy date', '[faz_cookie_policy_complete lang="en"]');
   });
 
-  test.afterAll(() => {
-    if (policyPage) wpEval(`wp_delete_post(${policyPage.id}, true);`);
-    deleteCookies(added);
-    wpEval(`
-      global $wpdb;
-      $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'" );
-      foreach ( (array) json_decode( base64_decode( '${snapshot}' ), true ) as $row ) {
-        $wpdb->insert( $wpdb->options, $row );
-      }
-      wp_cache_delete( 'alloptions', 'options' );
-      wp_cache_flush();
-    `);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['policy page', () => { if (policyPage) wpEval(`wp_delete_post(${policyPage.id}, true);`); }],
+      ['declared cookies', () => deleteCookies(added)],
+      ['recorded policy dates', () => {
+        if (snapshot === null) return;
+        wpEval(`
+          global $wpdb;
+          $rows = json_decode( base64_decode( '${snapshot}' ), true );
+          if ( ! is_array( $rows ) ) { return; }
+          $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'" );
+          foreach ( $rows as $row ) { $wpdb->insert( $wpdb->options, $row ); }
+          wp_cache_delete( 'alloptions', 'options' );
+          wp_cache_flush();
+        `);
+      }],
+    ]);
   });
 
   test('the date is the day the policy text first appeared, and moves to today when the text changes', async ({ browser }) => {

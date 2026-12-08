@@ -19,6 +19,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
   emulateNavigatorLanguages,
@@ -66,16 +67,20 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
       global $wpdb;
       $t   = $wpdb->prefix . 'faz_banners';
       $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
-      if ( ! $row ) { echo "\\n"; return; }
-      $contents = json_decode( (string) $row['contents'], true );
+      echo "\\n" . ( $row ? base64_encode( wp_json_encode( $row ) ) : '' );
+    `).trim().split('\n').pop() as string;
+    wpEval(`
+      global $wpdb;
+      $t   = $wpdb->prefix . 'faz_banners';
+      $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
+      $contents = $row ? json_decode( (string) $row['contents'], true ) : null;
       if ( is_array( $contents ) && isset( $contents['tr'] ) ) {
         unset( $contents['tr'] );
         $wpdb->update( $t, array( 'contents' => wp_json_encode( $contents ) ), array( 'banner_id' => (int) $row['banner_id'] ) );
       }
       \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
       faz_clear_banner_template_cache();
-      echo "\\n" . base64_encode( wp_json_encode( $row ) );
-    `).trim().split('\n').pop() as string;
+    `);
 
     purgeProbeCookie();
     const necessaryId = parseInt(wpEval(`
@@ -94,14 +99,17 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
   });
 
   test.afterAll(async () => {
-    try {
-      if (cookieId > 0) {
-        await adminPage.request.post(`${baseURL}/?rest_route=/faz/v1/cookies/${cookieId}`, {
-          headers: { 'X-WP-Nonce': nonce, 'X-HTTP-Method-Override': 'DELETE' },
-        });
-      }
-      purgeProbeCookie();
-      if (contentsSnapshot) {
+    await runTeardown([
+      ['probe cookie (REST)', async () => {
+        if (cookieId > 0 && adminPage) {
+          await adminPage.request.post(`${baseURL}/?rest_route=/faz/v1/cookies/${cookieId}`, {
+            headers: { 'X-WP-Nonce': nonce, 'X-HTTP-Method-Override': 'DELETE' },
+          });
+        }
+      }],
+      ['probe cookie (row)', purgeProbeCookie],
+      ['banner contents', () => {
+        if (!contentsSnapshot) return;
         wpEval(`
           global $wpdb;
           $row = json_decode( base64_decode( '${contentsSnapshot}' ), true );
@@ -111,11 +119,10 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
         `);
-      }
-      if (languages) await restoreLanguages(adminPage, languages);
-    } finally {
-      await adminPage.close();
-    }
+      }],
+      ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],
+      ['admin page', () => adminPage?.close()],
+    ]);
   });
 
   test('a visitor whose browser asks for Turkish sees the banner in Turkish', async ({ browser, wpBaseURL }) => {

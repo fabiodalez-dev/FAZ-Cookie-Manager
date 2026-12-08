@@ -25,6 +25,7 @@ import path from 'node:path';
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { runTeardown } from '../utils/teardown';
 import { WP_PATH, clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const GEO_COOKIE = 'faz_e2e_geo_slot';
@@ -53,9 +54,11 @@ async function customizeShownTo(browser: Browser, wpBaseURL: string, country: st
 test.describe.serial('1.38.0 geo ruleset template slots', () => {
   test.beforeAll(() => {
     test.skip(!WP_PATH, 'WP_PATH is required for the geo fixture');
+    // Whole rows: the reset below also clears target_countries and priority, and
+    // saving a banner rewrites its contents for the selected languages only.
     snapshot = wpEval(`
       global $wpdb;
-      $rows = $wpdb->get_results( "SELECT banner_id, status, banner_default, settings FROM {$wpdb->prefix}faz_banners", ARRAY_A );
+      $rows = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}faz_banners", ARRAY_A );
       echo "\\n" . base64_encode( wp_json_encode( $rows ) );
     `).trim().split('\n').pop() as string;
     resetDefaultBannerState();
@@ -90,21 +93,26 @@ if ( 1 === preg_match( '/^[A-Z]{2}$/', $faz_e2e_slot_cc ) ) {
     clearAllFazCookieCaches();
   });
 
-  test.afterAll(() => {
+  test.afterAll(async () => {
     if (!WP_PATH) return;
-    fs.rmSync(MU_FILE, { force: true });
-    if (snapshot) {
-      wpEval(`
-        global $wpdb;
-        $rows = json_decode( base64_decode( '${snapshot}' ), true );
-        foreach ( (array) $rows as $row ) {
-          $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'status' => (int) $row['status'], 'banner_default' => (int) $row['banner_default'], 'settings' => $row['settings'] ), array( 'banner_id' => (int) $row['banner_id'] ) );
-        }
-        \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
-        faz_clear_banner_template_cache();
-      `);
-    }
-    clearAllFazCookieCaches();
+    await runTeardown([
+      ['geo mu-plugin', () => fs.rmSync(MU_FILE, { force: true })],
+      ['banner rows', () => {
+        if (!snapshot) return;
+        wpEval(`
+          global $wpdb;
+          $rows = json_decode( base64_decode( '${snapshot}' ), true );
+          foreach ( (array) $rows as $row ) {
+            $id = (int) $row['banner_id'];
+            unset( $row['banner_id'] );
+            $wpdb->update( $wpdb->prefix . 'faz_banners', $row, array( 'banner_id' => $id ) );
+          }
+          \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
+          faz_clear_banner_template_cache();
+        `);
+      }],
+      ['cookie caches', clearAllFazCookieCaches],
+    ]);
   });
 
   test('a ruleset that forces Customize on is not served the template cached for one that does not, and back', async ({ browser, wpBaseURL }) => {

@@ -22,6 +22,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, openSettingsPage } from '../utils/faz-api';
+import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const SLUG = 'faz-e2e-release-1343-antispam';
@@ -100,6 +101,10 @@ async function visitorTags(page: Page, url: string): Promise<Record<'recaptcha' 
   }
 }
 
+function setFunctionalVisibility(visibility: number): void {
+  wpEval(`global $wpdb; $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${visibility} ), array( 'slug' => 'functional' ) );`);
+}
+
 function categoryOf(tag: string): string {
   return (tag.match(/data-faz-category="([^"]*)"/i) ?? [])[1] ?? '';
 }
@@ -118,15 +123,19 @@ test.describe('1.34.3 — anti-spam switch: hCaptcha/Turnstile, owner exceptions
     functionalVisibility = vis === '' ? null : vis;
   });
 
-  test.afterAll(() => {
-    if (originalScriptBlocking) {
-      wpEval(`$s = get_option( 'faz_settings', array() ); $s['script_blocking'] = json_decode( base64_decode( '${originalScriptBlocking}' ), true ); update_option( 'faz_settings', $s ); delete_option( 'faz_banner_template' );`);
-    }
-    if (functionalVisibility !== null) {
-      wpEval(`global $wpdb; $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${Number(functionalVisibility)} ), array( 'slug' => 'functional' ) );`);
-    }
-    clearAllFazCookieCaches();
-    wpEval(`$p = get_page_by_path( '${SLUG}', OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['script blocking settings', () => {
+        if (originalScriptBlocking) {
+          wpEval(`$s = get_option( 'faz_settings', array() ); $s['script_blocking'] = json_decode( base64_decode( '${originalScriptBlocking}' ), true ); update_option( 'faz_settings', $s ); delete_option( 'faz_banner_template' );`);
+        }
+      }],
+      ['Functional visibility', () => {
+        if (functionalVisibility !== null) setFunctionalVisibility(Number(functionalVisibility));
+      }],
+      ['probe page', () => wpEval(`$p = get_page_by_path( '${SLUG}', OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`)],
+      ['cookie caches', clearAllFazCookieCaches],
+    ]);
   });
 
   test('switched off, hCaptcha and Turnstile are held under Functional too, with the shipped exceptions still stored', async ({ page, loginAsAdmin }) => {
@@ -173,7 +182,7 @@ test.describe('1.34.3 — anti-spam switch: hCaptcha/Turnstile, owner exceptions
     const nonce = await openSettingsPage(page, loginAsAdmin);
     await saveAntispam(page, nonce, false);
 
-    wpEval(`global $wpdb; $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => 0 ), array( 'slug' => 'functional' ) );`);
+    setFunctionalVisibility(0);
     clearAllFazCookieCaches();
     // The categories a visitor can accept: visible, not necessary / wordpress-internal.
     const consentable = JSON.parse(wpEval(`

@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 /**
@@ -121,17 +122,23 @@ async function liveOwnLoaders(page: Page, id: string): Promise<number> {
 }
 
 test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name, no re-park (#366, #371 review)', () => {
-  let gcm = '';
+  // null = not snapshotted. An empty string is a real snapshot: the option was
+  // absent and is restored as absent.
+  let gcm: string | null = null;
 
   test.beforeAll(() => {
     resetDefaultBannerState();
     gcm = snapshotGcm();
   });
 
-  test.afterAll(() => {
-    restoreGcm(gcm);
+  test.afterAll(async () => {
     const wpPath = process.env.WP_PATH;
-    if (wpPath) fs.rmSync(path.join(wpPath, 'wp-content', 'mu-plugins', MU_PLUGIN), { force: true });
+    await runTeardown([
+      ['dataLayer-name mu-plugin', () => {
+        if (wpPath) fs.rmSync(path.join(wpPath, 'wp-content', 'mu-plugins', MU_PLUGIN), { force: true });
+      }],
+      ['faz_gcm_settings', () => { if (gcm !== null) restoreGcm(gcm); }],
+    ]);
   });
 
   test('GT- loads with GA4 under Analytics, DC- with Google Ads under Marketing', async ({ browser }) => {

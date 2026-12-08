@@ -22,6 +22,7 @@
  */
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -146,20 +147,26 @@ test.describe('WP Maps: the provider of a map is read from its own container', (
 
 test.describe('WP Maps: the map follows the rules of its API script', () => {
   let googlePage: { id: string; url: string } | null = null;
-  let prevSettings = '';
+  // null = not snapshotted: there is then nothing to put back.
+  let prevSettings: string | null = null;
   const MU = 'faz-e2e-maps-rule-order.php';
+
+  function restoreSettings(): void {
+    if (prevSettings === null) return;
+    wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');delete_transient('faz_cookie_scripts_map');`);
+  }
 
   test.beforeAll(() => {
     googlePage = createPage('FAZ E2E WP Maps handle rule', container('google', canvas(21)));
     prevSettings = lastLine(wpEval(`echo "\\n".base64_encode(maybe_serialize(get_option('faz_settings')));`));
   });
 
-  test.afterAll(() => {
-    if (googlePage) wpEval(`wp_delete_post(${googlePage.id}, true);`);
-    wpEval(`@unlink( WPMU_PLUGIN_DIR . '/${MU}' );`);
-    if (prevSettings) {
-      wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');`);
-    }
+  test.afterAll(async () => {
+    await runTeardown([
+      ['map page', () => { if (googlePage) wpEval(`wp_delete_post(${googlePage.id}, true);`); }],
+      ['rule-order mu-plugin', () => wpEval(`@unlink( WPMU_PLUGIN_DIR . '/${MU}' );`)],
+      ['faz_settings', restoreSettings],
+    ]);
   });
 
   test('a custom rule on the API handle keeps the map behind its category when only that category is refused', async ({ browser }) => {
@@ -183,7 +190,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(placeholders(page).locator('[data-faz-accept]'), 'the notice asks for Marketing').toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
       await close();
-      wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_transient('faz_cookie_scripts_map');`);
+      restoreSettings();
     }
   });
 

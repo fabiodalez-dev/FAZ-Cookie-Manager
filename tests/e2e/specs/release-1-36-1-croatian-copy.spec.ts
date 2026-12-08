@@ -45,15 +45,15 @@ function snapshot(): Snapshot {
       `$n=(string)$wpdb->get_var("SELECT name FROM {$wpdb->prefix}faz_cookie_categories WHERE slug='necessary' LIMIT 1");` +
       `echo "\\n".wp_json_encode(array('languages'=>base64_encode($l),'contents'=>base64_encode($c),'necessary'=>base64_encode($n)));`,
   );
-  return JSON.parse(out.trim().split('\n').pop() || '{}') as Snapshot;
+  return JSON.parse(out.trim().split('\n').pop() ?? '') as Snapshot;
 }
 
 function restore(snap: Snapshot | null): void {
-  if (!snap || !snap.contents) return;
+  if (!snap) return;
   wpEval(
     `global $wpdb;$o=get_option('faz_settings',array());if(!is_array($o)){$o=array();}` +
       `$l=base64_decode('${snap.languages}');if('__none__'===$l){unset($o['languages']);}else{$o['languages']=json_decode($l,true);}update_option('faz_settings',$o);` +
-      `$wpdb->update($wpdb->prefix.'faz_banners',array('contents'=>base64_decode('${snap.contents}')),array('banner_default'=>1));` +
+      `if(''!=='${snap.contents}'){$wpdb->update($wpdb->prefix.'faz_banners',array('contents'=>base64_decode('${snap.contents}')),array('banner_default'=>1));}` +
       `if(''!=='${snap.necessary}'){$wpdb->update($wpdb->prefix.'faz_cookie_categories',array('name'=>base64_decode('${snap.necessary}')),array('slug'=>'necessary'));}` +
       FLUSH,
   );

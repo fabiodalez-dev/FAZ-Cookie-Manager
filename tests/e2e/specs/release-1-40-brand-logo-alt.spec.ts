@@ -18,6 +18,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetBaseline } from '../utils/seed-defaults';
+import { runTeardown } from '../utils/teardown';
 import { wp, wpEval } from '../utils/wp-env';
 
 const WP_PATH = process.env.WP_PATH || '';
@@ -30,6 +31,8 @@ let logoId = 0;
 let otherId = 0;
 let logoUrl = '';
 let otherUrl = '';
+/** Base64 of the default banner's settings; null = not snapshotted. */
+let bannerSettings: string | null = null;
 
 function lastLine(out: string): string {
   return out.trim().split('\n').pop() || '';
@@ -41,12 +44,16 @@ const clearBannerCaches = `
   if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
 `;
 
-const restoreBanner = `
-  global $wpdb;
-  $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => get_option( 'faz_e2e_logo_alt_snapshot' ) ), array( 'banner_default' => 1 ) );
-  $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'slug' => 'faz-e2e-disabled-logo' ) );
-  ${clearBannerCaches}
-`;
+/** Puts the default banner back as it was and drops the second banner. */
+function restoreBanner(): void {
+  if (!bannerSettings) return;
+  wpEval(`
+    global $wpdb;
+    $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSettings}' ) ), array( 'banner_default' => 1 ) );
+    $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'slug' => 'faz-e2e-disabled-logo' ) );
+    ${clearBannerCaches}
+  `);
+}
 
 /** Shows the default banner's logo with the given URL. */
 function setLogo(url: string) {
@@ -101,9 +108,12 @@ async function editAltOnAttachmentScreen(page: Page, id: number, alt: string) {
 test.describe('brand logo alt text from the Media Library (#404)', () => {
   test.beforeAll(() => {
     resetBaseline();
-    wpEval(`
+    bannerSettings = lastLine(wpEval(`
       global $wpdb;
-      update_option( 'faz_e2e_logo_alt_snapshot', $wpdb->get_var( "SELECT settings FROM {$wpdb->prefix}faz_banners WHERE banner_default = 1" ), false );
+      echo "\\n" . base64_encode( (string) $wpdb->get_var( "SELECT settings FROM {$wpdb->prefix}faz_banners WHERE banner_default = 1" ) );
+    `));
+    expect(bannerSettings, 'the default banner has settings to put back').not.toBe('');
+    wpEval(`
       $code = '<?php add_action( "faz_purge_page_cache", static function () { update_option( "faz_e2e_purge_count", (int) get_option( "faz_e2e_purge_count", 0 ) + 1, false ); } );';
       if ( ! is_dir( WPMU_PLUGIN_DIR ) ) { wp_mkdir_p( WPMU_PLUGIN_DIR ); }
       file_put_contents( WPMU_PLUGIN_DIR . '/${PROBE}', $code );
@@ -114,18 +124,19 @@ test.describe('brand logo alt text from the Media Library (#404)', () => {
     otherUrl = lastLine(wpEval(`echo wp_get_attachment_url( ${otherId} );`));
   });
 
-  test.beforeEach(() => {
-    wpEval(restoreBanner);
-  });
+  test.beforeEach(restoreBanner);
 
-  test.afterAll(() => {
-    wpEval(`
-      ${restoreBanner}
-      delete_option( 'faz_e2e_logo_alt_snapshot' );
-      delete_option( 'faz_e2e_purge_count' );
-      @unlink( WPMU_PLUGIN_DIR . '/${PROBE}' );
-      foreach ( array( ${logoId}, ${otherId} ) as $id ) { if ( $id > 0 ) { wp_delete_attachment( $id, true ); } }
-    `);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['banner', restoreBanner],
+      ['purge probe', () => wpEval(`
+        @unlink( WPMU_PLUGIN_DIR . '/${PROBE}' );
+        delete_option( 'faz_e2e_purge_count' );
+      `)],
+      ['images', () => wpEval(`
+        foreach ( array( ${logoId}, ${otherId} ) as $id ) { if ( $id > 0 ) { wp_delete_attachment( $id, true ); } }
+      `)],
+    ]);
   });
 
   test('the logo carries the alt text of its Media Library image', async ({ browser }) => {

@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import type { APIRequestContext, Page } from '@playwright/test';
+import { runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wpEval } from '../utils/wp-env';
 import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
@@ -109,12 +110,10 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
 
   let settingsSnapshot = '';
   let gtranslateSnapshot = '';
-  let lockHeld = false;
 
   test.beforeAll(async ({}, testInfo) => {
     testInfo.setTimeout(41 * 60_000);
     await acquireSharedWordPressLock();
-    lockHeld = true;
     settingsSnapshot = lastLine(wpEval(`echo base64_encode( serialize( get_option( 'faz_settings', array() ) ) );`));
     gtranslateSnapshot = lastLine(wpEval(`$v = get_option( 'GTranslate', null ); echo null === $v ? '__none__' : base64_encode( serialize( $v ) );`));
     // The consent-log endpoint records nothing while the register is off.
@@ -128,30 +127,31 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
   });
 
   test.afterAll(async () => {
-    try {
-      removeMuPlugin(MU_GTRANSLATE);
-      removeMuPlugin(MU_COOKIE_DOMAIN);
-      if (settingsSnapshot) {
-        wpEval(`update_option( 'faz_settings', unserialize( base64_decode( '${settingsSnapshot}' ) ) ); echo 'ok';`);
-      }
-      if (gtranslateSnapshot === '__none__') {
-        wpEval(`delete_option( 'GTranslate' ); echo 'ok';`);
-      } else if (gtranslateSnapshot) {
-        wpEval(`update_option( 'GTranslate', unserialize( base64_decode( '${gtranslateSnapshot}' ) ) ); echo 'ok';`);
-      }
-      wpEval(`
+    await runTeardown([
+      ['GTranslate mu-plugin', () => removeMuPlugin(MU_GTRANSLATE)],
+      ['cookie domain mu-plugin', () => removeMuPlugin(MU_COOKIE_DOMAIN)],
+      ['faz_settings', () => {
+        if (settingsSnapshot) {
+          wpEval(`update_option( 'faz_settings', unserialize( base64_decode( '${settingsSnapshot}' ) ) ); echo 'ok';`);
+        }
+      }],
+      ['GTranslate option', () => {
+        if (gtranslateSnapshot === '__none__') {
+          wpEval(`delete_option( 'GTranslate' ); echo 'ok';`);
+        } else if (gtranslateSnapshot) {
+          wpEval(`update_option( 'GTranslate', unserialize( base64_decode( '${gtranslateSnapshot}' ) ) ); echo 'ok';`);
+        }
+      }],
+      ['consent log rows and status probe', () => wpEval(`
         delete_transient( 'faz_system_status_asset_probe' );
         global $wpdb;
         $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_consent_logs WHERE consent_id LIKE %s", '${CONSENT_ID_PREFIX}%' ) );
         echo 'ok';
-      `);
-      clearFazThrottles();
-    } finally {
-      if (lockHeld) {
-        releaseSharedWordPressLock();
-        lockHeld = false;
-      }
-    }
+      `)],
+      ['throttles', clearFazThrottles],
+      // A no-op when this worker never got the lock.
+      ['shared WordPress lock', releaseSharedWordPressLock],
+    ]);
   });
 
   test('saving Trusted Alternate Domains names the lines that are not a domain or URL', async ({ page, wpBaseURL, loginAsAdmin }) => {

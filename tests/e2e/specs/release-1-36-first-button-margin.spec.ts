@@ -34,14 +34,14 @@ function snapshot(): Snapshot {
       `$o=get_option('faz_settings',array());$l=isset($o['banner_control']['mobile_layout'])?$o['banner_control']['mobile_layout']:'';` +
       `echo "\\n".wp_json_encode(array('settings'=>base64_encode($s),'layout'=>$l));`,
   );
-  return JSON.parse(out.trim().split('\n').pop() || '{}') as Snapshot;
+  return JSON.parse(out.trim().split('\n').pop() ?? '') as Snapshot;
 }
 
 function restore(snap: Snapshot | null): void {
-  if (!snap || !snap.settings) return;
+  if (!snap) return;
   const layout = JSON.stringify(snap.layout || '');
   wpEval(
-    `global $wpdb;$wpdb->update($wpdb->prefix.'faz_banners',array('settings'=>base64_decode('${snap.settings}')),array('banner_default'=>1));` +
+    `global $wpdb;if(''!=='${snap.settings}'){$wpdb->update($wpdb->prefix.'faz_banners',array('settings'=>base64_decode('${snap.settings}')),array('banner_default'=>1));}` +
       `$o=get_option('faz_settings',array());if(!is_array($o)){$o=array();}` +
       `if(!isset($o['banner_control'])||!is_array($o['banner_control'])){$o['banner_control']=array();}` +
       `$l=${layout};if(''===$l){unset($o['banner_control']['mobile_layout']);}else{$o['banner_control']['mobile_layout']=$l;}update_option('faz_settings',$o);` +

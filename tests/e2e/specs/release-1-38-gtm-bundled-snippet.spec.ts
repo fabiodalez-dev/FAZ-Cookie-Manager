@@ -20,6 +20,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
+import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 const WP_PATH = process.env.WP_PATH || '';
@@ -92,9 +93,11 @@ add_action( 'wp_head', function () {
     setGcm({ status: true, advanced_mode: true, advanced_mode_gtm: true, google_tag_ids: '' });
   });
 
-  test.afterAll(() => {
-    if (WP_PATH) fs.rmSync(MU_PLUGIN, { force: true });
-    if (gcm !== null) restoreOption('faz_gcm_settings', gcm);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['snippets mu-plugin', () => { if (WP_PATH) fs.rmSync(MU_PLUGIN, { force: true }); }],
+      ['faz_gcm_settings', () => { if (gcm !== null) restoreOption('faz_gcm_settings', gcm); }],
+    ]);
   });
 
   test('before consent: the GTM-only snippet loads, the bundle with the Pixel waits', async ({ browser }) => {
