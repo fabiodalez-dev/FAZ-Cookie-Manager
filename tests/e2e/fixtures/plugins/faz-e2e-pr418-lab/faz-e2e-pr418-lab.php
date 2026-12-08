@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *    sessionStorage key, one key with the plugin's own prefix (which the scan
  *    must ignore) and one cookie; on the first pointer/key/scroll event it
  *    writes a second localStorage key and a second cookie, so the scan's
- *    "after interaction" trigger has something to observe.
+ *    "after_load" trigger has something to observe.
  *  - faz-pr418-preconsent: answers with Set-Cookie headers (a cookie the spec
  *    catalogues as marketing, one it catalogues as necessary, one nobody knows
  *    and one deletion) and markup holding third-party resources that are

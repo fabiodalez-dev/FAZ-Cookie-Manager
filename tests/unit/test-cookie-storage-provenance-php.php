@@ -208,9 +208,9 @@ if ( $has ) {
 	assert_eq( $legacy->get_storage(), 'cookie', 'a row without the field is a cookie' );
 	assert_eq( $legacy->get_trigger(), '', 'a row without the field has no trigger' );
 	assert_eq( $legacy->get_last_reviewed(), '', 'a row without the field was never reviewed' );
-	$local = make_cookie( '_hjSessionUser_1', '', array( 'storage' => 'local', 'trigger' => 'interaction', 'last_reviewed' => '2026-11-30 08:00:00' ) );
+	$local = make_cookie( '_hjSessionUser_1', '', array( 'storage' => 'local', 'trigger' => 'after_load', 'last_reviewed' => '2026-11-30 08:00:00' ) );
 	assert_eq( $local->get_storage(), 'local', 'storage=local is read back' );
-	assert_eq( $local->get_trigger(), 'interaction', 'trigger=interaction is read back' );
+	assert_eq( $local->get_trigger(), 'after_load', 'trigger=after_load is read back' );
 	assert_eq( $local->get_last_reviewed(), '2026-11-30 08:00:00', 'the review stamp is read back' );
 	$bad = make_cookie( 'x', '', array( 'storage' => 'indexedDB', 'trigger' => 'click', 'last_reviewed' => 'yesterday' ) );
 	assert_eq( array( $bad->get_storage(), $bad->get_trigger(), $bad->get_last_reviewed() ), array( 'cookie', '', '' ), 'unknown values collapse to cookie / none / never' );
@@ -231,7 +231,7 @@ if ( $has ) {
 
 	// 3. Prepared data.
 	$prepared = $local->get_prepared_data();
-	assert_eq( array( $prepared['storage'] ?? null, $prepared['trigger'] ?? null, $prepared['last_reviewed'] ?? null ), array( 'local', 'interaction', '2026-11-30 08:00:00' ), 'get_prepared_data() carries storage, trigger and last_reviewed' );
+	assert_eq( array( $prepared['storage'] ?? null, $prepared['trigger'] ?? null, $prepared['last_reviewed'] ?? null ), array( 'local', 'after_load', '2026-11-30 08:00:00' ), 'get_prepared_data() carries storage, trigger and last_reviewed' );
 	$prepared_legacy = $legacy->get_prepared_data();
 	assert_eq( array( $prepared_legacy['storage'] ?? null, $prepared_legacy['trigger'] ?? null, $prepared_legacy['last_reviewed'] ?? null ), array( 'cookie', '', '' ), 'a legacy row reports the defaults' );
 }

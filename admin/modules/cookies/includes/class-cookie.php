@@ -36,9 +36,12 @@ class Cookie extends Store {
 	const STORAGE_KINDS = array( 'cookie', 'local', 'session' );
 
 	/**
-	 * When the browser scan first observed an item.
+	 * When the browser scan first observed an item: already there when the page
+	 * finished loading, or only afterwards. The second says nothing about the
+	 * cause: the scan simulates an interaction at that point, but a timer or a
+	 * slow request ends there too.
 	 */
-	const TRIGGERS = array( 'load', 'interaction' );
+	const TRIGGERS = array( 'load', 'after_load' );
 
 	/**
 	 * Cached result of get_meta() to avoid repeated json_decode calls.
@@ -739,11 +742,12 @@ class Cookie extends Store {
 	}
 
 	/**
-	 * When the scan first saw this item: on page load, or only after its
-	 * synthetic interaction step (pointer, key, scroll). '' when unknown —
-	 * rows declared by hand or inferred from a script URL.
+	 * When the scan first saw this item: there when the page had loaded, or
+	 * only afterwards (see TRIGGERS). '' when unknown: rows declared by hand or
+	 * inferred from a script URL, and items the scan could not time because two
+	 * pages were running at once.
 	 *
-	 * @return string 'load', 'interaction' or ''.
+	 * @return string 'load', 'after_load' or ''.
 	 */
 	public function get_trigger() {
 		$meta = $this->get_meta();
@@ -797,7 +801,7 @@ class Cookie extends Store {
 	/**
 	 * Store the scan trigger on a row ('' removes the key).
 	 *
-	 * @param mixed $trigger 'load', 'interaction' or ''.
+	 * @param mixed $trigger 'load', 'after_load' or ''.
 	 * @return void
 	 */
 	public function set_trigger( $trigger ) {
@@ -820,7 +824,7 @@ class Cookie extends Store {
 	 * Store the scan provenance (storage kind and trigger) on a row.
 	 *
 	 * @param string $storage One of self::STORAGE_KINDS.
-	 * @param string $trigger 'load', 'interaction' or '' to leave it unchanged.
+	 * @param string $trigger 'load', 'after_load' or '' to leave it unchanged.
 	 * @return void
 	 */
 	public function set_scan_provenance( $storage, $trigger ) {

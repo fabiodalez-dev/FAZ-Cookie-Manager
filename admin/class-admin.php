@@ -653,8 +653,8 @@ class Admin {
 						// Scan provenance and review state of a catalogue row.
 						'storageLocal'             => __( 'Local storage', 'faz-cookie-manager' ),
 						'storageSession'           => __( 'Session storage', 'faz-cookie-manager' ),
-						'triggerInteraction'       => __( 'After interaction', 'faz-cookie-manager' ),
-						'triggerInteractionTitle'  => __( 'The scan saw this only after it simulated a visitor moving the pointer, pressing a key or scrolling.', 'faz-cookie-manager' ),
+						'triggerAfterLoad'         => __( 'After page load', 'faz-cookie-manager' ),
+						'triggerAfterLoadTitle'    => __( 'This was not there when the page finished loading; it appeared afterwards, while the scan simulated a visitor moving the pointer, pressing a key or scrolling. It may depend on that interaction, or only on a delay.', 'faz-cookie-manager' ),
 						/* translators: %s: date the entry was last saved from the edit dialog. */
 						'reviewedOn'               => __( 'Reviewed %s', 'faz-cookie-manager' ),
 						'neverReviewed'            => __( 'Never reviewed', 'faz-cookie-manager' ),

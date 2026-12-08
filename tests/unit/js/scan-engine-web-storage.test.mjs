@@ -1,5 +1,5 @@
 /**
- * Browser scan engine: Web Storage discovery and the load/interaction trigger.
+ * Browser scan engine: Web Storage discovery and the load/after_load trigger.
  *
  * ePrivacy art. 5(3) covers storing information on the visitor's device, not
  * only cookies, and the ICO's guidance on storage and access technologies
@@ -9,7 +9,9 @@
  *
  * The engine now diffs this origin's localStorage and sessionStorage around
  * each page and imports what the page wrote, and marks every observation with
- * WHEN it appeared: on the load read, or only after the synthetic interaction.
+ * WHEN it appeared: on the load read, or only after it. Two pages run at once
+ * and share one storage, so a moment is recorded only when it does not depend
+ * on which of them made the write.
  *
  * Everything here EXECUTES the engine in jsdom (the crawl harness of
  * scan-engine.test.mjs): the "page" writes storage between the moments the
@@ -132,7 +134,7 @@ console.log('scan engine: Web Storage discovery and trigger');
   app.window.localStorage.setItem('wp-autosave-1', 'x');
   app.loadAll();
 
-  // After the synthetic interaction a chat widget writes sessionStorage.
+  // After the load read a chat widget writes sessionStorage.
   app.window.sessionStorage.setItem('chat_widget_state', 'open');
   await app.drain();
 
@@ -152,8 +154,8 @@ console.log('scan engine: Web Storage discovery and trigger');
     !byName.faz_scan_fingerprint && !byName['wp-autosave-1'] && !byName.WP_DATA_USER_1 && !byName.faz_age_verified);
   check('08 a key present on the load read is marked trigger=load',
     !!byName._hjSessionUser_123 && byName._hjSessionUser_123.trigger === 'load');
-  check('09 a key that appeared only after the interaction is marked trigger=interaction',
-    !!byName.chat_widget_state && byName.chat_widget_state.trigger === 'interaction');
+  check('09 a key that appeared only after the load read is marked trigger=after_load',
+    !!byName.chat_widget_state && byName.chat_widget_state.trigger === 'after_load');
   check('10 storage keys are not folded into the cookie list',
     !!imported && !(imported.payload.cookies || []).some((c) => c.name === '_hjSessionUser_123'));
   check('11 Web Storage durations are set by kind (persistent / session)',
@@ -161,24 +163,104 @@ console.log('scan engine: Web Storage discovery and trigger');
     && !!byName.chat_widget_state && byName.chat_widget_state.duration === 'session');
 }
 
-// A key one page writes only after interaction and another page writes on
-// load is a load-time item: the earliest trigger wins across pages.
+/* ── Two pages at once: what each of them may claim ──────────────────────── */
+
+const load = (app, frame) => frame.dispatchEvent(new app.window.Event('load'));
+const imported = (app, list = 'storage') => {
+  const call = app.posts.find((p) => p.endpoint === 'scans/import');
+  return call && Array.isArray(call.payload[list]) ? call.payload[list] : [];
+};
+const named = (app, name, list) => imported(app, list).filter((item) => item.name === name);
+
 {
   const app = bootCrawl({ urls: ['/a/', '/b/'] });
   await settle();
-  const frames = app.frames();
-  check('12 two pages run concurrently', frames.length === 2);
-  // Page A loads with nothing, then writes the key after its interaction.
-  frames[0].dispatchEvent(new app.window.Event('load'));
-  app.window.localStorage.setItem('shared_key', 'v1');
-  // Both baselines were taken before either page ran, so for page B the key
-  // is new and already present on its load read.
-  frames[1].dispatchEvent(new app.window.Event('load'));
+  const [a, b] = app.frames();
+  check('12 two pages run concurrently', !!a && !!b);
+  app.window.localStorage.setItem('before_any_load', '1');
+  load(app, a);
+  // Page A has loaded, page B has not: A's late write and B's load-time write
+  // look exactly the same from here.
+  app.window.localStorage.setItem('between_loads', '1');
+  load(app, b);
+  app.window.localStorage.setItem('after_both_loads', '1');
   await app.drain();
-  const imported = app.posts.find((call) => call.endpoint === 'scans/import');
-  const items = imported && Array.isArray(imported.payload.storage) ? imported.payload.storage.filter((i) => i.name === 'shared_key') : [];
-  check('13 the key is imported once', items.length === 1);
-  check('14 and keeps the load trigger one of the pages observed', items.length === 1 && items[0].trigger === 'load');
+  check('13 a key is imported once, whichever pages saw it',
+    ['before_any_load', 'between_loads', 'after_both_loads'].every((name) => named(app, name).length === 1));
+  check('14 a key written before either page loaded is a load-time key', named(app, 'before_any_load')[0]?.trigger === 'load');
+  check('15 a key written after both loaded is an after_load key', named(app, 'after_both_loads')[0]?.trigger === 'after_load');
+  check('16 a key written between the two loads claims neither', named(app, 'between_loads').length === 1 && !named(app, 'between_loads')[0].trigger);
+}
+
+// The same question when the other page is still loading at the end.
+{
+  const app = bootCrawl({ urls: ['/a/', '/b/'] });
+  await settle();
+  const [a, b] = app.frames();
+  load(app, a);
+  app.window.localStorage.setItem('late_or_loading', '1');
+  await app.drain(); // Page A finishes; page B has still not loaded.
+  check('17 control: page B is still in flight', app.frames().length === 1 && app.frames()[0] === b);
+  load(app, b);
+  await app.drain();
+  check('18 a page that ends while another is loading does not claim the write either',
+    named(app, 'late_or_loading').length === 1 && !named(app, 'late_or_loading')[0].trigger);
+}
+
+// The earliest trigger wins across pages, and a finished page whose last read
+// lacked the value is no longer a suspect.
+{
+  const app = bootCrawl({ urls: ['/a/', '/b/', '/c/'] });
+  await settle();
+  app.loadAll();
+  app.window.localStorage.setItem('shared_key', 'v1');
+  await app.drain(); // Pages A and B finish; page C opens and waits.
+  check('19 control: the third page is the only one left', app.frames().length === 1);
+  app.window.localStorage.setItem('shared_key', 'v2');
+  app.loadAll();
+  await app.drain();
+  check('20 a key written late on two pages and on load by a third keeps the load trigger',
+    named(app, 'shared_key').length === 1 && named(app, 'shared_key')[0].trigger === 'load');
+}
+
+// Cookies follow the same rule. jsdom frames have no cookie jar of their own,
+// so the frame document is replaced by one that reads the shared jar.
+{
+  const app = bootCrawl({ urls: ['/a/', '/b/'] });
+  await settle();
+  const [a, b] = app.frames();
+  [a, b].forEach((frame) => {
+    const doc = { get cookie() { return app.window.document.cookie; }, querySelectorAll: () => [] };
+    Object.defineProperty(frame, 'contentDocument', { configurable: true, get: () => doc });
+  });
+  app.window.document.cookie = 'ck_before=1; path=/';
+  load(app, a);
+  app.window.document.cookie = 'ck_between=1; path=/';
+  load(app, b);
+  app.window.document.cookie = 'ck_after=1; path=/';
+  await app.drain();
+  check('21 a cookie set before either load is a load-time cookie', named(app, 'ck_before', 'cookies')[0]?.trigger === 'load');
+  check('22 a cookie set after both loads is an after_load cookie', named(app, 'ck_after', 'cookies')[0]?.trigger === 'after_load');
+  check('23 a cookie set between the two loads claims neither',
+    named(app, 'ck_between', 'cookies').length === 1 && !named(app, 'ck_between', 'cookies')[0].trigger);
+}
+
+// The 500-key bound drops new keys, not what later pages say about known ones.
+{
+  const app = bootCrawl({ urls: ['/a/', '/b/', '/c/'] });
+  await settle();
+  app.loadAll();
+  for (let i = 0; i < 500; i += 1) app.window.localStorage.setItem(`k${i}`, 'v1');
+  await app.drain();
+  // An integer-like key is enumerated first, so the page reports the key over
+  // the bound before the known one it rewrote on load.
+  app.window.localStorage.setItem('7', 'new');
+  app.window.localStorage.setItem('k0', 'v2');
+  app.loadAll();
+  await app.drain();
+  check('24 the list stays at 500 keys, without the one over the bound', imported(app).length === 500 && named(app, '7').length === 0);
+  check('25 a known key reported after the bound was hit still gets its earlier trigger', named(app, 'k0')[0]?.trigger === 'load');
+  check('26 control: the other keys keep theirs', named(app, 'k1')[0]?.trigger === 'after_load');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

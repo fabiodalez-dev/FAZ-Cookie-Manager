@@ -3965,7 +3965,7 @@ class Controller {
 	}
 
 	/**
-	 * Map any input onto a known trigger ('load' / 'interaction'), or ''.
+	 * Map any input onto a known trigger ('load' / 'after_load'), or ''.
 	 *
 	 * Mirrors Cookie::normalize_trigger(). Kept here as well so the scanner's
 	 * REST boundary does not depend on the cookie model being loaded.
@@ -3975,7 +3975,7 @@ class Controller {
 	 */
 	public static function normalize_trigger( $value ) {
 		$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
-		return in_array( $value, array( 'load', 'interaction' ), true ) ? $value : '';
+		return in_array( $value, array( 'load', 'after_load' ), true ) ? $value : '';
 	}
 
 	/**
@@ -4071,8 +4071,8 @@ class Controller {
 	 *
 	 * Existing rows are otherwise never touched by a scan (curated category,
 	 * text and attributes win). The trigger is the exception because it is a
-	 * fact about the latest observation: a row first seen only after an
-	 * interaction that a later scan sees on page load is a load-time item, and
+	 * fact about the latest observation: a row first seen only after the page
+	 * had loaded that a later scan sees on load is a load-time item, and
 	 * a row that predates the field gets one. It never moves the other way,
 	 * and only when the observation is of the same kind (a localStorage key
 	 * named like a cookie says nothing about the cookie). Not a review: the
@@ -4096,7 +4096,7 @@ class Controller {
 			return;
 		}
 		$current = $existing->get_trigger();
-		if ( $current === $trigger || ( 'load' === $current && 'interaction' === $trigger ) ) {
+		if ( $current === $trigger || ( 'load' === $current && 'after_load' === $trigger ) ) {
 			return;
 		}
 		$existing->set_trigger( $trigger );

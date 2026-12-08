@@ -3,7 +3,7 @@
  * report.
  *
  *  - The list labels a Web Storage row ("Local storage" / "Session storage"),
- *    an item the scan saw only after its simulated interaction, and whether a
+ *    an item the scan saw only after the page had loaded, and whether a
  *    row was ever reviewed; "Show only entries never reviewed" filters to the
  *    rows nobody saved from the dialog.
  *  - Saving from the cookie dialog is what records a review: the dialog sends
@@ -40,7 +40,7 @@ function check(label, condition) {
 
 const ROWS = [
   { id: 1, name: '_hjSessionUser_1', domain: 'example.test', duration: { en: 'persistent' }, description: { en: 'Hotjar' }, storage: 'local', trigger: 'load', last_reviewed: '' },
-  { id: 2, name: 'chat_state', domain: 'example.test', duration: { en: 'session' }, description: { en: 'Chat' }, storage: 'session', trigger: 'interaction', last_reviewed: '2026-11-30 08:00:00' },
+  { id: 2, name: 'chat_state', domain: 'example.test', duration: { en: 'session' }, description: { en: 'Chat' }, storage: 'session', trigger: 'after_load', last_reviewed: '2026-11-30 08:00:00' },
   { id: 3, name: '_ga', domain: 'example.test', duration: { en: '2 years' }, description: { en: 'GA' }, storage: 'cookie', trigger: '', last_reviewed: '' },
 ];
 
@@ -110,8 +110,10 @@ console.log('cookies page: storage kind, trigger, review state, pre-consent repo
   check('01 a localStorage row is labelled "Local storage"', !!local && local.textContent.includes('Local storage'));
   check('02 a sessionStorage row is labelled "Session storage"', !!session && session.textContent.includes('Session storage'));
   check('03 a cookie row gets no storage label', !!cookie && !cookie.textContent.includes('storage'));
-  check('04 an item first seen after the interaction is labelled so', !!session && session.textContent.includes('After interaction'));
-  check('05 a load-time item carries no trigger label', !!local && !local.textContent.includes('After interaction'));
+  const badge = session && session.querySelector('.faz-cookie-trigger-badge');
+  check('04 an item first seen after the page had loaded is labelled so, without claiming the interaction caused it',
+    !!badge && badge.textContent === 'After page load' && badge.title.includes('or only on a delay'));
+  check('05 a load-time item carries no trigger label', !!local && !local.querySelector('.faz-cookie-trigger-badge'));
   check('06 a never-reviewed row says so', !!local && local.textContent.includes('Never reviewed'));
   check('07 a reviewed row shows the review instead', !!session && session.textContent.includes('Reviewed ') && !session.textContent.includes('Never reviewed'));
   check('08 the filter counts the never-reviewed rows', app.document.getElementById('faz-unreviewed-count').textContent === '(2)');

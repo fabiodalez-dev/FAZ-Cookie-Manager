@@ -1,13 +1,13 @@
 /**
  * PR #418 — the browser scan discovers Web Storage, and records WHEN it saw
- * each item (on load, or only after its simulated interaction).
+ * each item (there when the page had loaded, or only afterwards).
  *
  * Before #418 the browser scan read document.cookie only: a tracker keeping
  * its identifiers in localStorage / sessionStorage left nothing to declare.
  * Now the engine snapshots this origin's Web Storage before each page, imports
  * the keys the page wrote as a separate `storage` list, and the server stores
  * each key in the catalogue with meta.storage. Every observation also carries
- * meta.trigger ('load' | 'interaction'), earliest wins, and an existing row's
+ * meta.trigger ('load' | 'after_load'), earliest wins, and an existing row's
  * trigger only ever moves towards 'load'. The admin list, the banner's audit
  * table, [faz_cookie_table] and the generated policy label storage rows
  * "Local storage" / "Session storage".
@@ -26,6 +26,12 @@
  * scan history/details/counter, the pre-consent report and the lab options are
  * snapshotted and put back; every catalogue row and page this file creates is
  * deleted in afterAll.
+ *
+ * Serial dependency: the first test runs the scan. The second, the third and
+ * the last one read the rows it imported, so they cannot run on their own:
+ * with a --grep that leaves the first test out, listCookiesUntil() gives up
+ * after 30 s with "Cookies still missing". Run the whole file, or include the
+ * first test in the filter.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
@@ -202,26 +208,26 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
     expect(preconsentResponse.report.pages).toContain(storageUrl);
   });
 
-  test('each discovery records whether it appeared on load or only after the simulated interaction', async ({ page, loginAsAdmin }) => {
+  test('each discovery records whether it was there on load or appeared only afterwards', async ({ page, loginAsAdmin }) => {
     const nonce = await openCookiesPage(page, loginAsAdmin);
     const rows = (await listCookiesUntil(page, nonce, [names.lsLoad, names.lsInt, names.ckLoad, names.ckInt])) as CatalogueRow[];
 
     expect(rowNamed(rows, names.lsLoad)?.trigger, 'storage written while the page loaded').toBe('load');
     expect(rowNamed(rows, names.ssLoad)?.trigger).toBe('load');
     expect(rowNamed(rows, names.ckLoad)?.trigger, 'cookie written while the page loaded').toBe('load');
-    expect(rowNamed(rows, names.lsInt)?.trigger, 'storage written only after pointer/key/scroll').toBe('interaction');
-    expect(rowNamed(rows, names.ckInt)?.trigger, 'cookie written only after pointer/key/scroll').toBe('interaction');
+    expect(rowNamed(rows, names.lsInt)?.trigger, 'storage written only after pointer/key/scroll').toBe('after_load');
+    expect(rowNamed(rows, names.ckInt)?.trigger, 'cookie written only after pointer/key/scroll').toBe('after_load');
   });
 
-  test('the Cookies list labels storage rows and interaction-only rows, and nothing else', async ({ page, loginAsAdmin }) => {
+  test('the Cookies list labels storage rows and rows that appeared after load, and nothing else', async ({ page, loginAsAdmin }) => {
     await openCookiesPage(page, loginAsAdmin);
     const tbody = page.locator('#faz-cookies-tbody');
     await expect(tbody.locator('tr', { hasText: names.lsInt })).toHaveCount(1, { timeout: 20_000 });
 
     const lsIntRow = tbody.locator('tr', { hasText: names.lsInt });
     await expect(lsIntRow.locator('.faz-cookie-storage-badge')).toHaveText('Local storage');
-    await expect(lsIntRow.locator('.faz-cookie-trigger-badge')).toHaveText('After interaction');
-    await expect(lsIntRow.locator('.faz-cookie-trigger-badge')).toHaveAttribute('title', /simulated a visitor/);
+    await expect(lsIntRow.locator('.faz-cookie-trigger-badge')).toHaveText('After page load');
+    await expect(lsIntRow.locator('.faz-cookie-trigger-badge')).toHaveAttribute('title', /simulated a visitor .* or only on a delay/);
 
     const ssRow = tbody.locator('tr', { hasText: names.ssLoad });
     await expect(ssRow.locator('.faz-cookie-storage-badge')).toHaveText('Session storage');
@@ -229,7 +235,7 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
 
     const ckIntRow = tbody.locator('tr', { hasText: names.ckInt });
     await expect(ckIntRow.locator('.faz-cookie-storage-badge'), 'a cookie is not labelled as storage').toHaveCount(0);
-    await expect(ckIntRow.locator('.faz-cookie-trigger-badge')).toHaveText('After interaction');
+    await expect(ckIntRow.locator('.faz-cookie-trigger-badge')).toHaveText('After page load');
 
     const ckLoadRow = tbody.locator('tr', { hasText: names.ckLoad });
     await expect(ckLoadRow.locator('.faz-cookie-storage-badge')).toHaveCount(0);
@@ -257,12 +263,12 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
     try {
       await importIntoCatalogue(page, nonce, {
         cookies: [
-          { name: n.shared, domain: '127.0.0.1', trigger: 'interaction' },
-          { name: n.ckTrig, domain: '127.0.0.1', trigger: ' Interaction ' },
+          { name: n.shared, domain: '127.0.0.1', trigger: 'after_load' },
+          { name: n.ckTrig, domain: '127.0.0.1', trigger: ' After_Load ' },
           { name: n.ckBogus, domain: '127.0.0.1', trigger: 'whenever' },
         ],
         storage: [
-          { name: n.local, kind: 'local', trigger: 'interaction', domain: '127.0.0.1' },
+          { name: n.local, kind: 'local', trigger: 'after_load', domain: '127.0.0.1' },
           { name: n.session, kind: 'session', trigger: 'load' },
           { name: n.alias, kind: 'localStorage' },
           { name: n.cookieKind, kind: 'cookie' },
@@ -280,7 +286,7 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       const rows = (await listCookiesUntil(page, nonce, [n.local, n.session, n.alias, n.dup, n.shared])) as CatalogueRow[];
 
       expect(rowNamed(rows, n.local)?.storage).toBe('local');
-      expect(rowNamed(rows, n.local)?.trigger).toBe('interaction');
+      expect(rowNamed(rows, n.local)?.trigger).toBe('after_load');
       expect(rowNamed(rows, n.session)?.storage).toBe('session');
       expect(rowNamed(rows, n.session)?.trigger).toBe('load');
       expect(rowNamed(rows, n.alias)?.storage, '"localStorage" is read as local').toBe('local');
@@ -294,14 +300,14 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       const shared = rows.filter((row) => row.name === n.shared);
       expect(shared, 'a cookie and a storage key with one name stay one row').toHaveLength(1);
       expect(shared[0].storage, 'that row is the cookie, not relabelled as storage').toBe('cookie');
-      expect(shared[0].trigger).toBe('interaction');
+      expect(shared[0].trigger).toBe('after_load');
 
       const long = rows.find((row) => String(row.name).startsWith(`_faz418_imp_long_${t}_`));
       expect(long, 'an over-long key is kept, cut to the catalogue column').toBeTruthy();
       expect(String(long?.name).length).toBe(190);
       expect(long?.storage).toBe('local');
 
-      expect(rowNamed(rows, n.ckTrig)?.trigger, 'cookie trigger is normalised').toBe('interaction');
+      expect(rowNamed(rows, n.ckTrig)?.trigger, 'cookie trigger is normalised').toBe('after_load');
       expect(rowNamed(rows, n.ckBogus)?.trigger, 'an unknown trigger is not stored').toBe('');
     } finally {
       // The two names outside the _faz418_ prefix, should the boundary ever let them through.
@@ -316,12 +322,12 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
     const cookie = `_faz418_trg_cookie_${t}`;
 
     await importIntoCatalogue(page, nonce, {
-      cookies: [{ name: cookie, domain: '127.0.0.1', trigger: 'interaction' }],
-      storage: [{ name: key, kind: 'local', trigger: 'interaction' }],
+      cookies: [{ name: cookie, domain: '127.0.0.1', trigger: 'after_load' }],
+      storage: [{ name: key, kind: 'local', trigger: 'after_load' }],
     });
     let rows = (await listCookiesUntil(page, nonce, [key, cookie])) as CatalogueRow[];
-    expect(rowNamed(rows, key)?.trigger).toBe('interaction');
-    expect(rowNamed(rows, cookie)?.trigger).toBe('interaction');
+    expect(rowNamed(rows, key)?.trigger).toBe('after_load');
+    expect(rowNamed(rows, cookie)?.trigger).toBe('after_load');
 
     // Mark the key reviewed: a trigger refresh is not a review and must keep the stamp.
     const reviewed = await fazApiPut<CatalogueRow>(page, nonce, `cookies/${rowId(rowNamed(rows, key))}`, { reviewed: true });
@@ -338,18 +344,18 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       ],
     });
     rows = (await listCookies(page, nonce)) as CatalogueRow[];
-    expect(rowNamed(rows, key)?.trigger, 'interaction -> load').toBe('load');
+    expect(rowNamed(rows, key)?.trigger, 'after_load -> load').toBe('load');
     expect(rowNamed(rows, key)?.last_reviewed, 'the review stamp is left as it was').toBe(stamp);
     expect(rows.filter((row) => row.name === cookie), 'still one row for the cookie name').toHaveLength(1);
     expect(rowNamed(rows, cookie)?.storage).toBe('cookie');
-    expect(rowNamed(rows, cookie)?.trigger, 'a storage observation never touches a cookie row').toBe('interaction');
+    expect(rowNamed(rows, cookie)?.trigger, 'a storage observation never touches a cookie row').toBe('after_load');
 
-    // A later interaction-only sighting does not undo the load-time one.
+    // A later after-load sighting does not undo the load-time one.
     await importIntoCatalogue(page, nonce, {
-      storage: [{ name: key, kind: 'local', trigger: 'interaction' }],
+      storage: [{ name: key, kind: 'local', trigger: 'after_load' }],
     });
     rows = (await listCookies(page, nonce)) as CatalogueRow[];
-    expect(rowNamed(rows, key)?.trigger, 'load never moves back to interaction').toBe('load');
+    expect(rowNamed(rows, key)?.trigger, 'load never moves back to after_load').toBe('load');
   });
 
   test('one import carries at most 500 storage keys', async ({ page, loginAsAdmin }) => {

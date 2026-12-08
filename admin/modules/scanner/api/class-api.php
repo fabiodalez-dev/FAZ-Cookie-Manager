@@ -986,7 +986,7 @@ class Api extends Rest_Controller {
 				'description' => isset( $c['description'] ) ? sanitize_text_field( $c['description'] ) : '',
 				'category'    => isset( $c['category'] ) ? sanitize_text_field( $c['category'] ) : 'uncategorized',
 				'source'      => isset( $c['source'] ) ? sanitize_text_field( $c['source'] ) : 'browser',
-				// When the browser pass first saw it (load / interaction); ''
+				// When the browser pass first saw it (load / after_load); ''
 				// for server-captured and request-cookie observations, whose
 				// moment the scan cannot tell.
 				'trigger'     => isset( $c['trigger'] ) ? Controller::normalize_trigger( $c['trigger'] ) : '',

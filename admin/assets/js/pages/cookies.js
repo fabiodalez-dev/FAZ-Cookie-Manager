@@ -1056,7 +1056,7 @@
 	/**
 	 * Small labels under a catalogue row's name: what kind of browser storage
 	 * it is (only when it is NOT a cookie), when the scan saw it (only when it
-	 * appeared after the simulated interaction), and its review state.
+	 * appeared after the page had loaded), and its review state.
 	 */
 	function appendProvenanceBadges(cell, cookie) {
 		if (cookie.storage === 'local' || cookie.storage === 'session') {
@@ -1067,11 +1067,11 @@
 				: fazI18n('cookies.storageSession', 'Session storage');
 			cell.appendChild(kind);
 		}
-		if (cookie.trigger === 'interaction') {
+		if (cookie.trigger === 'after_load') {
 			var trig = document.createElement('span');
 			trig.className = 'faz-cookie-transfer-badge faz-cookie-trigger-badge';
-			trig.textContent = fazI18n('cookies.triggerInteraction', 'After interaction');
-			trig.title = fazI18n('cookies.triggerInteractionTitle', 'The scan saw this only after it simulated a visitor moving the pointer, pressing a key or scrolling.');
+			trig.textContent = fazI18n('cookies.triggerAfterLoad', 'After page load');
+			trig.title = fazI18n('cookies.triggerAfterLoadTitle', 'This was not there when the page finished loading; it appeared afterwards, while the scan simulated a visitor moving the pointer, pressing a key or scrolling. It may depend on that interaction, or only on a delay.');
 			cell.appendChild(trig);
 		}
 		var review = document.createElement('div');

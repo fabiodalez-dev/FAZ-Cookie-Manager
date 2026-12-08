@@ -4,8 +4,8 @@
  *
  * The browser engine now reports localStorage / sessionStorage keys the
  * scanned pages wrote (in a separate `storage` list) and, for every
- * observation, whether it appeared on page load or only after the simulated
- * interaction. This suite drives the real Controller with stubbed models:
+ * observation, whether it was there when the page had loaded or appeared only
+ * afterwards. This suite drives the real Controller with stubbed models:
  *
  *  - sanitize_storage_observations() is the trust boundary for the client
  *    list (kinds, ignored keys, bound, duration by kind);
@@ -128,7 +128,7 @@ namespace {
 	$rows = $has_boundary ? Controller::sanitize_storage_observations(
 		array(
 			array( 'name' => '_hjSessionUser_1', 'kind' => 'local', 'trigger' => 'load', 'domain' => 'example.test', 'duration' => '99 years' ),
-			array( 'name' => 'chat_state', 'kind' => 'session', 'trigger' => 'interaction' ),
+			array( 'name' => 'chat_state', 'kind' => 'session', 'trigger' => 'after_load' ),
 			array( 'name' => 'not_storage', 'kind' => 'cookie' ),
 			array( 'name' => 'bogus_kind', 'kind' => 'indexedDB' ),
 			array( 'name' => 'faz_scan_fingerprint', 'kind' => 'local' ),
@@ -147,7 +147,7 @@ namespace {
 	);
 	storage_ok( array( '_hjSessionUser_1', 'chat_state', 'weird_trigger' ) === $names, 'only local/session keys survive, own and wp-admin keys are dropped, duplicates collapse' );
 	storage_ok( isset( $rows[0] ) && 'local' === $rows[0]['storage'] && 'persistent' === $rows[0]['duration'], 'a localStorage key is stored as local with a persistent lifetime, whatever the client said' );
-	storage_ok( isset( $rows[1] ) && 'session' === $rows[1]['storage'] && 'session' === $rows[1]['duration'] && 'interaction' === $rows[1]['trigger'], 'a sessionStorage key keeps its interaction trigger and a session lifetime' );
+	storage_ok( isset( $rows[1] ) && 'session' === $rows[1]['storage'] && 'session' === $rows[1]['duration'] && 'after_load' === $rows[1]['trigger'], 'a sessionStorage key keeps its after_load trigger and a session lifetime' );
 	storage_ok( isset( $rows[2] ) && 'local' === $rows[2]['storage'] && '' === $rows[2]['trigger'], 'an unknown trigger is dropped rather than stored' );
 	$many = array();
 	for ( $i = 0; $i < 700; $i++ ) {
@@ -174,7 +174,7 @@ namespace {
 		$by_name[ $created->data['name'] ] = $created;
 	}
 	storage_ok( isset( $by_name['_hjSessionUser_1'] ) && array( 'local', 'load' ) === $by_name['_hjSessionUser_1']->provenance, 'a storage key is saved with kind=local and its load trigger' );
-	storage_ok( isset( $by_name['chat_state'] ) && array( 'session', 'interaction' ) === $by_name['chat_state']->provenance, 'a sessionStorage key is saved with kind=session and the interaction trigger' );
+	storage_ok( isset( $by_name['chat_state'] ) && array( 'session', 'after_load' ) === $by_name['chat_state']->provenance, 'a sessionStorage key is saved with kind=session and the after_load trigger' );
 	storage_ok( isset( $by_name['_ga_live'] ) && array( 'cookie', 'load' ) === $by_name['_ga_live']->provenance, 'a cookie with a trigger records the trigger and stays a cookie' );
 	storage_ok( isset( $by_name['plain_cookie'] ) && null === $by_name['plain_cookie']->provenance, 'a row with neither writes no provenance at all' );
 
@@ -183,18 +183,18 @@ namespace {
 		return (object) array( 'cookie_id' => $id, 'name' => $name, 'discovered' => 1, 'meta' => json_encode( $meta ) );
 	};
 	Cookie_Controller::$rows    = array(
-		$existing( 1, 'later_seen_on_load', array( 'trigger' => 'interaction' ) ),
+		$existing( 1, 'later_seen_on_load', array( 'trigger' => 'after_load' ) ),
 		$existing( 2, 'already_load', array( 'trigger' => 'load' ) ),
 		$existing( 3, 'no_trigger_yet', array() ),
-		$existing( 4, 'cookie_named_like_key', array( 'trigger' => 'interaction' ) ),
+		$existing( 4, 'cookie_named_like_key', array( 'trigger' => 'after_load' ) ),
 	);
 	Cookie_Controller::$created = array();
 	Cookie_Controller::$updated = array();
 	$controller->save_cookies(
 		array(
 			array( 'name' => 'later_seen_on_load', 'trigger' => 'load' ),
-			array( 'name' => 'already_load', 'trigger' => 'interaction' ),
-			array( 'name' => 'no_trigger_yet', 'trigger' => 'interaction' ),
+			array( 'name' => 'already_load', 'trigger' => 'after_load' ),
+			array( 'name' => 'no_trigger_yet', 'trigger' => 'after_load' ),
 			array( 'name' => 'cookie_named_like_key', 'trigger' => 'load', 'storage' => 'local' ),
 		)
 	);
@@ -202,15 +202,15 @@ namespace {
 	foreach ( Cookie_Controller::$updated as $row ) {
 		$updated[ $row->data['name'] ] = $row->meta;
 	}
-	storage_ok( isset( $updated['later_seen_on_load'] ) && 'load' === $updated['later_seen_on_load']['trigger'], 'an interaction-time row seen on load becomes a load-time row' );
-	storage_ok( ! isset( $updated['already_load'] ), 'a load-time row is never demoted to interaction' );
-	storage_ok( isset( $updated['no_trigger_yet'] ) && 'interaction' === $updated['no_trigger_yet']['trigger'], 'a row that predates the field gets its first trigger' );
+	storage_ok( isset( $updated['later_seen_on_load'] ) && 'load' === $updated['later_seen_on_load']['trigger'], 'an after_load row seen on load becomes a load-time row' );
+	storage_ok( ! isset( $updated['already_load'] ), 'a load-time row is never demoted to after_load' );
+	storage_ok( isset( $updated['no_trigger_yet'] ) && 'after_load' === $updated['no_trigger_yet']['trigger'], 'a row that predates the field gets its first trigger' );
 	storage_ok( ! isset( $updated['cookie_named_like_key'] ), 'a storage observation says nothing about a cookie of the same name' );
 	storage_ok( array() === Cookie_Controller::$created, 'existing rows are not duplicated' );
 
 	echo "\n== a trigger that cannot be stored fails the import ==\n";
 	Cookie_Controller::$rows           = array(
-		$existing( 1, 'refused_by_db', array( 'trigger' => 'interaction' ) ),
+		$existing( 1, 'refused_by_db', array( 'trigger' => 'after_load' ) ),
 	);
 	Cookie_Controller::$created        = array();
 	Cookie_Controller::$updated        = array();

@@ -196,36 +196,115 @@
 	}
 
 	/**
-	 * Mark each item of a finished page read with WHEN it appeared.
+	 * Works out WHEN each item a page reported appeared: 'load' when the read
+	 * taken on the iframe's load event already had it, 'after_load' when only
+	 * the final read does.
 	 *
-	 * `firstRead` is taken on the iframe's load event, before the synthetic
-	 * interaction step: what it already holds was set on page load, anything
-	 * that shows up only in the final read appeared after the pointer, key and
-	 * scroll events. Without a first read nothing can be said, and no trigger
-	 * is recorded.
+	 * 'after_load' is what is measured, not a cause. The synthetic pointer, key
+	 * and scroll events are sent right after the load read, so an item that
+	 * shows up later may depend on them, or on a timer or a request that was
+	 * going to finish anyway.
+	 *
+	 * CONCURRENCY pages run at once and share one cookie jar and one Web
+	 * Storage, so what a page sees may be another page's doing. A moment is
+	 * recorded only when every page that could have made the write gives the
+	 * same answer. A write that falls between two pages' load events was made
+	 * either by the one still loading or by the one already loaded; nothing in
+	 * the browser tells which, and neither page gets to claim it. No trigger
+	 * says so, which is also what a page without a load read reports.
 	 */
-	function annotateTriggers(result, firstRead) {
-		if (!result || !firstRead) return result;
-		var loadCookies = {};
-		var loadStorage = {};
-		(firstRead.cookies || []).forEach(function (c) { loadCookies[c.name] = true; });
-		(firstRead.storage || []).forEach(function (item) { loadStorage[storageItemKey(item)] = true; });
-		(result.cookies || []).forEach(function (c) {
-			c.trigger = loadCookies[c.name] ? 'load' : 'interaction';
-		});
-		(result.storage || []).forEach(function (item) {
-			item.trigger = loadStorage[storageItemKey(item)] ? 'load' : 'interaction';
-		});
-		return result;
+	function createTriggerTracker() {
+		var inFlight = [];
+
+		// The browser's shared state, plus the cookie names only `read`'s page can
+		// see (a cookie whose path does not cover wp-admin).
+		function currentState(read) {
+			var storage = readWebStorage();
+			var names = parseBrowserCookies();
+			(read.cookies || []).concat(read.jarCookies || []).forEach(function (c) { names[c.name] = true; });
+			return { cookie: names, local: storage.local, session: storage.session };
+		}
+		// Whether `state` already held what the browser holds `now`. A cookie is
+		// compared by name, as everywhere in this file; a storage key by value,
+		// because a rewrite is an observation too (see diffWebStorage()).
+		function held(state, kind, name, now) {
+			if (!Object.prototype.hasOwnProperty.call(state[kind], name)) return false;
+			return kind === 'cookie' || state[kind][name] === now[kind][name];
+		}
+		function eachItem(read, visit) {
+			(read.cookies || []).forEach(function (c) { visit(c, 'cookie'); });
+			(read.storage || []).forEach(function (item) { visit(item, item.kind); });
+		}
+		// A page that has finished without seeing the item did not write it.
+		function ruledOut(peer, kind, name, now) {
+			return !!peer.atEnd && !held(peer.atEnd, kind, name, now);
+		}
+
+		return {
+			/** Call before the page starts loading, with the state as it stands. */
+			open: function (cookiesBefore, storageBefore) {
+				var page = {
+					before: { cookie: cookiesBefore, local: storageBefore.local, session: storageBefore.session },
+					atLoad: null,
+					atEnd: null,
+					onLoad: {},    // kind:name -> 'load', or '' when a loaded peer may have written it.
+					contested: {}, // kind:name seen on load by a peer, after this page's own load.
+					peers: inFlight.slice()
+				};
+				inFlight.forEach(function (peer) { peer.peers.push(page); });
+				inFlight.push(page);
+
+				return {
+					/** Call on the load event, before the synthetic interaction. */
+					loaded: function (read) {
+						var now = currentState(read);
+						eachItem(read, function (item, kind) {
+							var key = kind + ':' + item.name;
+							page.onLoad[key] = 'load';
+							page.peers.forEach(function (peer) {
+								if (!peer.atLoad || held(peer.atLoad, kind, item.name, now) || ruledOut(peer, kind, item.name, now)) return;
+								page.onLoad[key] = '';
+								peer.contested[key] = true;
+							});
+						});
+						page.atLoad = now;
+					},
+					/** Call when the page is done: sets `trigger` on the items it reports. */
+					close: function (result) {
+						var now = currentState(result);
+						if (page.atLoad) {
+							eachItem(result, function (item, kind) {
+								var key = kind + ':' + item.name;
+								var trigger;
+								if (Object.prototype.hasOwnProperty.call(page.onLoad, key)) {
+									trigger = page.onLoad[key];
+								} else {
+									trigger = page.contested[key] || page.peers.some(function (peer) {
+										return !peer.atLoad && !held(peer.before, kind, item.name, now) && !ruledOut(peer, kind, item.name, now);
+									}) ? '' : 'after_load';
+								}
+								if (trigger) item.trigger = trigger;
+							});
+						}
+						page.atEnd = now;
+						// Peers still running keep this page; it must not keep them, or
+						// the whole crawl's snapshots stay reachable as one chain.
+						page.peers = [];
+						inFlight.splice(inFlight.indexOf(page), 1);
+					}
+				};
+			}
+		};
 	}
 
 	/**
 	 * Keep the earliest trigger seen across pages: an item one page sets on
-	 * load is a load-time item, even if another page set it only later.
+	 * load is a load-time item, even if another page set it only later. A page
+	 * that could not tell says nothing either way.
 	 */
 	function mergeTrigger(existing, incoming) {
-		if (existing && incoming && incoming.trigger === 'load' && existing.trigger !== 'load') {
-			existing.trigger = 'load';
+		if (existing && incoming && incoming.trigger && (!existing.trigger || incoming.trigger === 'load')) {
+			existing.trigger = incoming.trigger;
 		}
 	}
 
@@ -916,6 +995,7 @@
 		var scriptSet = {};    // O(1) dedup for script URLs.
 		var collectedStorage = [];
 		var storageIndex = {}; // kind:name -> collected item.
+		var triggers = createTriggerTracker();
 		// Names seen only as already-present in the scanning browser's jar. The
 		// scan runs in the administrator's browser, so this bucket is where
 		// wp-admin-only cookies land instead of the public declaration.
@@ -1001,8 +1081,10 @@
 			var cookiesBefore = parseBrowserCookies();
 			var storageBefore = readWebStorage();
 			var pageStart = Date.now();
+			var moments = triggers.open(cookiesBefore, storageBefore);
 
 			scanSingleUrl(urls[idx], function (pageResult) {
+				moments.close(pageResult);
 				active--;
 				completed++;
 				metrics.scannedUrls.push(urls[idx]);
@@ -1042,7 +1124,9 @@
 							diagnostics.resourceLimit++;
 							diagnostics.totalIssues++;
 						}
-						break;
+						// Not `break`: a key already collected may follow, and its
+						// trigger still has to be merged.
+						continue;
 					}
 					storageIndex[storageKey] = pageStorage[si];
 					collectedStorage.push(pageStorage[si]);
@@ -1063,7 +1147,9 @@
 				// Diff cookies: find new ones set during this page load.
 				var newCookies = diffCookies(cookiesBefore, parseBrowserCookies());
 				for (var j = 0; j < newCookies.length; j++) {
-					addUnique(cookieSet, collectedCookies, newCookies[j].name, newCookies[j]);
+					if (addUnique(cookieSet, collectedCookies, newCookies[j].name, newCookies[j])) {
+						cookieIndex[newCookies[j].name] = newCookies[j];
+					}
 				}
 
 				// Collect scripts.
@@ -1089,6 +1175,7 @@
 				scanId: scanId,
 				jarBaseline: cookiesBefore,
 				storageBaseline: storageBefore,
+				onLoadRead: moments.loaded,
 			});
 		}
 
@@ -1170,9 +1257,6 @@
 		var finished = false;
 		var timer = null;
 		var lastRead = null;
-		// The read taken on load, before the synthetic interaction. Anything an
-		// item appears in later is an interaction-time item; see annotateTriggers().
-		var loadRead = null;
 
 		function readIframe() {
 			var result = { cookies: [], jarCookies: [], scripts: [], storage: [], issue: '', originRebased: originRebased };
@@ -1293,7 +1377,7 @@
 			if (timer) clearTimeout(timer);
 			try { container.removeChild(iframe); } catch (e) {}
 			var finalResult = result || readIframe();
-			done(annotateTriggers(finalResult, loadRead));
+			done(finalResult);
 		}
 
 		// Observe multiple checkpoints after interaction. A stable count at 700ms
@@ -1314,7 +1398,8 @@
 
 			var firstRead = readIframe();
 			lastRead = firstRead;
-			loadRead = firstRead;
+			// Before the synthetic interaction: see createTriggerTracker().
+			if (typeof options.onLoadRead === 'function') options.onLoadRead(firstRead);
 			// Stays BEFORE the first checkpoint: the delayed-loader activation is
 			// the coverage win this settle budget was widened for, and a fast path
 			// that ran before it would simply observe the un-activated page.

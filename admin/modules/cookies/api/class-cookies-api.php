@@ -624,7 +624,7 @@ class Cookies_API extends API_Controller {
 					'readonly'    => true,
 				),
 				'trigger'        => array(
-					'description' => __( 'When the browser scan first saw this item: on page load, or only after its simulated interaction. Empty when unknown.', 'faz-cookie-manager' ),
+					'description' => __( 'When the browser scan first saw this item: load (it was there when the page finished loading) or after_load (it appeared later). Empty when unknown.', 'faz-cookie-manager' ),
 					'type'        => 'string',
 					'context'     => array( 'view', 'edit' ),
 					'readonly'    => true,
