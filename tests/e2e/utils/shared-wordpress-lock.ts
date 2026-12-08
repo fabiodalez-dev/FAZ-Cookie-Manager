@@ -22,10 +22,17 @@ const POLL_MS = 100;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 type LockOwner = { token: string; pid: number; createdAt: number };
 
+// Reading owner.json can fail for a moment while the lock is fine. Only a file
+// that stays unreadable across these attempts counts as gone.
+const OWNER_READ_ATTEMPTS = 5;
+const OWNER_READ_RETRY_MS = 100;
+
 let heldToken: string | null = null;
+// Set when this worker had the lock and found it gone or taken over.
+let lostLock = false;
 let heartbeat: ReturnType<typeof setInterval> | null = null;
 
-function readOwner(): LockOwner | null {
+function readOwnerOnce(): LockOwner | null {
   try {
     const value = JSON.parse(readFileSync(OWNER_FILE, 'utf8')) as Partial<LockOwner>;
     if (typeof value.token !== 'string' || typeof value.pid !== 'number' || typeof value.createdAt !== 'number') {
@@ -34,6 +41,19 @@ function readOwner(): LockOwner | null {
     return value as LockOwner;
   } catch {
     return null;
+  }
+}
+
+/**
+ * The recorded owner, or null when the file stays missing or unreadable. The
+ * wait between attempts is synchronous, so nothing else in this worker changes
+ * the lock in between.
+ */
+function readOwner(): LockOwner | null {
+  for (let attempt = 1; ; attempt += 1) {
+    const owner = readOwnerOnce();
+    if (owner || attempt === OWNER_READ_ATTEMPTS) return owner;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, OWNER_READ_RETRY_MS);
   }
 }
 
@@ -48,20 +68,29 @@ function processIsAlive(pid: number): boolean {
   }
 }
 
-function startHeartbeat(token: string): void {
+function stopHeartbeat(): void {
+  if (heartbeat) clearInterval(heartbeat);
+  heartbeat = null;
+}
+
+/** Whether the lock on disk is still this worker's; records the loss if not. */
+function stillOwner(): boolean {
+  if (!heldToken) return false;
+  if (readOwner()?.token === heldToken) return true;
+  stopHeartbeat();
+  heldToken = null;
+  lostLock = true;
+  return false;
+}
+
+function startHeartbeat(): void {
   heartbeat = setInterval(() => {
-    const owner = readOwner();
-    if (!owner || owner.token !== token) {
-      if (heartbeat) clearInterval(heartbeat);
-      heartbeat = null;
-      heldToken = null;
-      return;
-    }
+    if (!stillOwner()) return;
     try {
       const now = new Date();
       utimesSync(LOCK_DIR, now, now);
     } catch {
-      // A lost/renamed lock is detected by the owner-token check on the next tick.
+      // A lost/renamed lock is detected by stillOwner() on the next tick.
     }
   }, HEARTBEAT_MS);
   heartbeat.unref();
@@ -72,6 +101,8 @@ function recoverDeadLock(): boolean {
     if (Date.now() - statSync(LOCK_DIR).mtimeMs <= STALE_MS) return false;
     const owner = readOwner();
     if (owner && processIsAlive(owner.pid)) return false;
+    // Reading may have taken several attempts: the lock can be a new one by now.
+    if (Date.now() - statSync(LOCK_DIR).mtimeMs <= STALE_MS) return false;
 
     // Rename is the atomic claim: only one contender can quarantine this exact
     // stale directory. A new owner can create LOCK_DIR immediately afterwards,
@@ -101,7 +132,8 @@ export async function acquireSharedWordPressLock(timeoutMs = 40 * 60_000): Promi
         throw error;
       }
       heldToken = owner.token;
-      startHeartbeat(owner.token);
+      lostLock = false;
+      startHeartbeat();
       return;
     } catch {
       if (recoverDeadLock()) continue;
@@ -113,17 +145,22 @@ export async function acquireSharedWordPressLock(timeoutMs = 40 * 60_000): Promi
   }
 }
 
-/** Whether this worker holds the lock, and so may change the shared site. */
-export function holdsSharedWordPressLock(): boolean {
-  return heldToken !== null;
+/**
+ * Whether this worker may change the shared site, checked against the lock on
+ * disk: 'held', 'lost' (it had the lock and no longer has it) or 'none' (it
+ * never got it, or released it).
+ */
+export function sharedWordPressLockState(): 'held' | 'lost' | 'none' {
+  if (stillOwner()) return 'held';
+  return lostLock ? 'lost' : 'none';
 }
 
 export function releaseSharedWordPressLock(): void {
-  if (heartbeat) clearInterval(heartbeat);
-  heartbeat = null;
+  stopHeartbeat();
 
   const token = heldToken;
   heldToken = null;
+  lostLock = false;
   if (!token) return;
 
   const owner = readOwner();

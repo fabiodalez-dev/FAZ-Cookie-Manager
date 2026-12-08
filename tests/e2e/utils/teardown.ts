@@ -1,4 +1,4 @@
-import { holdsSharedWordPressLock, releaseSharedWordPressLock } from './shared-wordpress-lock';
+import { releaseSharedWordPressLock, sharedWordPressLockState } from './shared-wordpress-lock';
 
 /**
  * Runs every step of a spec's teardown, releases the shared WordPress lock,
@@ -11,11 +11,11 @@ import { holdsSharedWordPressLock, releaseSharedWordPressLock } from './shared-w
  * after it. Each step is attempted whatever happened to the ones before it,
  * and the failures are thrown together at the end so none is lost.
  *
- * Without the lock no step runs. Playwright calls afterAll even when beforeAll
- * failed, and if it failed waiting for the lock, this worker has changed nothing
- * and the pages, fixtures and options the steps would remove belong to the
- * worker that holds it. A setup that fails after the lock was taken is cleaned
- * up as usual.
+ * Without the lock no step runs, because the site may be in use by the run that
+ * has it. A worker that never got it has nothing to undo. One that had it and
+ * lost it does, and fails here with the list of what was left behind.
+ * Playwright calls afterAll even when beforeAll failed, so a setup that fails
+ * with the lock in hand is cleaned up as usual.
  *
  * Restore only what was captured: a setup can also fail between taking the
  * lock and reading a snapshot, so a step that writes one back must first check
@@ -24,7 +24,15 @@ import { holdsSharedWordPressLock, releaseSharedWordPressLock } from './shared-w
 export type TeardownStep = readonly [label: string, run: () => unknown];
 
 export async function runTeardown(steps: readonly TeardownStep[]): Promise<void> {
-  if (!holdsSharedWordPressLock()) return;
+  const state = sharedWordPressLockState();
+  if (state === 'lost') {
+    releaseSharedWordPressLock();
+    throw new Error(
+      'This worker lost the shared WordPress lock while its spec was running, so the teardown did not touch the site: another run may be using it. ' +
+      `Left as the spec made it: ${steps.map(([label]) => label).join(', ')}.`,
+    );
+  }
+  if (state === 'none') return;
   const failures: string[] = [];
   const allSteps: readonly TeardownStep[] = [...steps, ['shared WordPress lock', releaseSharedWordPressLock]];
   for (const [label, run] of allSteps) {
