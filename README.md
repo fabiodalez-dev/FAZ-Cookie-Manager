@@ -718,7 +718,7 @@ Only the most recent release is listed here. The complete history is in [CHANGEL
 
 ### 1.41.0 — 2026-12-08
 
-**Before you update:** a brand logo or revisit-widget image hosted on another domain is no longer shown (loading it would contact a third party before consent); see the banner editor, or allow the host with `faz_banner_image_hosts`.
+**Before you update:** a brand logo or revisit-widget image hosted on another domain is no longer shown (loading it would contact a third party before consent); see the banner editor, or allow the host with `faz_banner_image_hosts`. With ipinfo.io enabled, a VPN lookup that cannot be made gives the most-protective rules instead of opt-out ones. A generated California cookie policy changes its text, and so its version, on update.
 
 - **KVKK (Türkiye)** jurisdiction, with setup preset, geo rule set, Cookie Policy template and a complete Turkish admin interface (#413, contributed by gven09).
 - **Scanner**: finds localStorage and sessionStorage keys, says whether an entry appears on load or later, reports what a first visit receives before consent, and records when an entry was last reviewed (#418).

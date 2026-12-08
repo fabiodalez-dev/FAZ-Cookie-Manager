@@ -187,7 +187,7 @@ class Renderer {
 	 * in each template language: token => model => language => Markdown.
 	 *
 	 * The `en` entries are the gettext msgids of ccpa_mode_strings(), so the
-	 * six locales with a catalogue translate both variants; this table is what
+	 * locales with a catalogue translate both variants; this table is what
 	 * a policy language with no installed locale reads (policy_label()), as
 	 * for every other fixed label of the document.
 	 */
