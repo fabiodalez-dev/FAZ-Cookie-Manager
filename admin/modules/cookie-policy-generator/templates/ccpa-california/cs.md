@@ -22,10 +22,9 @@ Shromažďujeme následující kategorie osobních údajů ve smyslu CCPA § 179
 - **Geolokační údaje** — přibližná poloha odvozená z IP adresy (pouze stát/region; nikoli přesná poloha GPS)
 - **Odvozené charakteristiky** — preference a vlastnosti odvozené z vašich interakcí, využívané pro analýzu webu
 
-Záměrně **neshromažďujeme**:
+Záměrně **neshromažďujeme** citlivé osobní údaje (Cal. Civ. Code § 1798.140(ae)) bez vašeho výslovného souhlasu s jejich zpracováním.
 
-- Citlivé osobní údaje (Cal. Civ. Code § 1798.140(ae)) bez vašeho výslovného souhlasu s jejich zpracováním
-- Osobní údaje spotřebitelů mladších 16 let bez výslovného souhlasu (u dětí mladších 13 let je vyžadován souhlas rodičů)
+Záměrně **neprodáváme ani nesdílíme** osobní údaje spotřebitelů mladších 16 let bez výslovného souhlasu (opt-in): u spotřebitelů ve věku 13 až 15 let jejich vlastního, u dětí mladších 13 let souhlasu rodiče nebo opatrovníka (Cal. Civ. Code § 1798.120(c)).
 
 ## Zdroje osobních údajů
 
@@ -39,8 +38,8 @@ Záměrně **neshromažďujeme**:
 - Audit interakcí s webem
 - Krátkodobé, přechodné využití osobních údajů
 - Udržování a zlepšování kvality a bezpečnosti naší služby
-- Provádění analýz na základě vašeho souhlasu
-- Personalizace reklamy **výhradně s vaším výslovným souhlasem**
+- {{CCPA_ANALYTICS_PURPOSE}}
+- {{CCPA_ADVERTISING_PURPOSE}}
 
 ## Používané cookies
 
@@ -48,11 +47,11 @@ Záměrně **neshromažďujeme**:
 
 ## Příjemci osobních údajů — třetí strany
 
-Pokud jste nevyužili práva na odmítnutí (opt-out), sdílíme osobní údaje s následujícími poskytovateli služeb a dodavateli (CCPA § 1798.140(j) a (ag)):
+Osobní údaje zpřístupňujeme následujícím příjemcům, a to jako poskytovatelům služeb nebo dodavatelům (CCPA § 1798.140(j) a (ag)), nebo, je-li zpřístupnění prodejem či sdílením, jako třetím stranám:
 
 {{THIRD_PARTY_SERVICES}}
 
-Osobní údaje **neprodáváme ani nesdílíme** za účelem kontextové behaviorální reklamy, pokud k tomu neposkytl souhlas (opt-in). Souhlas můžete kdykoli odvolat prostřednictvím odkazu „Nesouhlasím s prodejem nebo sdílením mých osobních údajů" v zápatí webu.
+{{CCPA_SALE_SHARING_STATEMENT}}
 
 ## Doba uchovávání
 
@@ -62,7 +61,7 @@ Osobní údaje, které shromažďujeme přímo prostřednictvím souborů cookie
 
 Jako obyvatel Kalifornie máte tato práva:
 
-- **Právo na informace** (§ 1798.100, .110, .115) — požádat o informace o tom, jaké osobní údaje shromažďujeme, používáme, sdílíme nebo prodáváme
+- **Právo na informace** (§ 1798.100, .110, .115) — požádat o informace o tom, jaké osobní údaje shromažďujeme, používáme, zpřístupňujeme nebo prodáváme
 - **Právo na výmaz** (§ 1798.105) — požádat o výmaz vašich osobních údajů
 - **Právo na opravu** (§ 1798.106) — požádat o opravu nepřesných osobních údajů
 - **Právo odmítnout prodej nebo sdílení** (§ 1798.120) — zakázat nám prodávat nebo sdílet vaše osobní údaje
@@ -70,13 +69,15 @@ Jako obyvatel Kalifornie máte tato práva:
 - **Právo na rovné zacházení** (§ 1798.125) — nebudeme vás diskriminovat za uplatnění jakéhokoli z těchto práv
 - **Právo na přenositelnost údajů** (§ 1798.130(a)(2)) — obdržet osobní údaje v snadno použitelném formátu
 
-Žádost podejte e-mailem na adresu **{{COMPANY_EMAIL}}** nebo prostřednictvím odkazů „Nesouhlasím s prodejem nebo sdílením" a „Spravovat předvolby" v zápatí webu. Ověříme vaši totožnost (CCPA § 1798.130(a)(2)) a odpovíme do **45 dnů** (s možností prodloužení na 90 dnů s předchozím oznámením, § 1798.130(a)(2)(B)).
+Chcete-li uplatnit právo na informace, výmaz, opravu nebo přenositelnost, napište na adresu **{{COMPANY_EMAIL}}**. Jde o ověřitelné žádosti spotřebitele, proto před jejich vyřízením ověříme vaši totožnost (CCPA § 1798.130(a)(2)) a odpovíme do **45 dnů** (s možností prodloužení na 90 dnů s předchozím oznámením, § 1798.130(a)(2)(B)).
+
+Chcete-li odmítnout prodej nebo sdílení svých osobních údajů, použijte lištu souhlasu, kterou můžete kdykoli znovu otevřít ikonou nastavení cookies, nebo ve svém prohlížeči zapněte signál Global Privacy Control. Chcete-li omezit naše využití citlivých osobních údajů, napište na adresu **{{COMPANY_EMAIL}}**. Odmítnutí ani žádost o omezení nejsou ověřitelnými žádostmi spotřebitele (CPPA Reg. § 7060(b)): obě vyřídíme, aniž bychom po vás požadovali ověření totožnosti nebo vytvoření účtu.
 
 Ke správci žádosti můžete rovněž zmocnit oprávněného zástupce (Cal. Civ. Code § 1798.135(c)).
 
 ## Globální kontrola soukromí (GPC)
 
-Respektujeme signál [Global Privacy Control](https://globalprivacycontrol.org/) jako platné odmítnutí prodeje/sdílení osobních údajů v souladu s pokyny kalifornského generálního prokurátora pro vymáhání práva.
+Respektujeme signál [Global Privacy Control](https://globalprivacycontrol.org/) jako platnou žádost o odmítnutí prodeje/sdílení osobních údajů, jak vyžadují Cal. Civ. Code § 1798.135 a 11 CCR § 7025.
 
 ## Dozorový orgán
 

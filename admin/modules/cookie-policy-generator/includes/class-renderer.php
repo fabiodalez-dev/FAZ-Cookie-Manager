@@ -168,6 +168,108 @@ class Renderer {
 	const CONSENT_RECORD_RETENTION_JURISDICTIONS = array( 'gdpr-strict', 'lgpd-brazil' );
 
 	/**
+	 * The two consent models the California notice can describe.
+	 *
+	 * Opt-out: nothing is held back before a choice, and analytics and
+	 * advertising run until the visitor uses "Do Not Sell or Share" or sends
+	 * Global Privacy Control. Opt-in: everything waits for consent. Which one
+	 * is true depends on the banner, so the notice cannot fix it in its text:
+	 * see ccpa_consent_model().
+	 */
+	const CCPA_MODEL_OPT_OUT = 'opt-out';
+	const CCPA_MODEL_OPT_IN  = 'opt-in';
+
+	/**
+	 * The sentences of the California notice that depend on the consent model,
+	 * in each template language: token => model => language => Markdown.
+	 *
+	 * The `en` entries are the gettext msgids of ccpa_mode_strings(), so the
+	 * six locales with a catalogue translate both variants; this table is what
+	 * a policy language with no installed locale reads (policy_label()), as
+	 * for every other fixed label of the document.
+	 */
+	const CCPA_MODE_LABELS = array(
+		'CCPA_ANALYTICS_PURPOSE'      => array(
+			self::CCPA_MODEL_OPT_OUT => array(
+				'en'    => 'Conduct analytics (analytics cookies are active by default)',
+				'it'    => 'Svolgere analisi statistiche (i cookie analitici sono attivi per impostazione predefinita)',
+				'fr'    => 'Réaliser des analyses (les cookies analytiques sont actifs par défaut)',
+				'de'    => 'Analysen durchführen (Analyse-Cookies sind standardmäßig aktiv)',
+				'es'    => 'Análisis (las cookies analíticas están activas de forma predeterminada)',
+				'pt-BR' => 'Realizar análises (os cookies analíticos ficam ativos por padrão)',
+				'bg'    => 'Провеждане на анализи (аналитичните бисквитки са активни по подразбиране)',
+				'cs'    => 'Provádění analýz (analytické cookies jsou ve výchozím nastavení aktivní)',
+				'nl'    => 'Analyses uitvoeren (analytische cookies zijn standaard actief)',
+				'hr'    => 'Provođenje analitike (analitički kolačići aktivni su prema zadanim postavkama)',
+			),
+			self::CCPA_MODEL_OPT_IN  => array(
+				'en'    => 'Conduct analytics with your consent',
+				'it'    => 'Svolgere analisi statistiche con il tuo consenso',
+				'fr'    => 'Réaliser des analyses avec votre consentement',
+				'de'    => 'Analysen mit Ihrer Einwilligung durchführen',
+				'es'    => 'Análisis con su consentimiento',
+				'pt-BR' => 'Realizar análises com o seu consentimento',
+				'bg'    => 'Провеждане на анализи с вашето съгласие',
+				'cs'    => 'Provádění analýz na základě vašeho souhlasu',
+				'nl'    => 'Analyses uitvoeren met uw toestemming',
+				'hr'    => 'Provođenje analitike uz vašu privolu',
+			),
+		),
+		'CCPA_ADVERTISING_PURPOSE'    => array(
+			self::CCPA_MODEL_OPT_OUT => array(
+				'en'    => 'Personalize advertising (advertising cookies are active by default, **until you opt out**)',
+				'it'    => "Personalizzare la pubblicità (i cookie pubblicitari sono attivi per impostazione predefinita, **finché non eserciti l'opt-out**)",
+				'fr'    => "Personnaliser la publicité (les cookies publicitaires sont actifs par défaut, **jusqu'à ce que vous vous y opposiez (opt-out)**)",
+				'de'    => 'Werbung personalisieren (Werbe-Cookies sind standardmäßig aktiv, **bis Sie widersprechen (Opt-out)**)',
+				'es'    => 'Publicidad personalizada (las cookies publicitarias están activas de forma predeterminada, **hasta que usted opte por la exclusión**)',
+				'pt-BR' => 'Personalizar a publicidade (os cookies de publicidade ficam ativos por padrão, **até que você opte pela exclusão**)',
+				'bg'    => 'Персонализиране на рекламата (рекламните бисквитки са активни по подразбиране, **докато не се откажете (opt-out)**)',
+				'cs'    => 'Personalizace reklamy (reklamní cookies jsou ve výchozím nastavení aktivní, **dokud nevyužijete právo na odmítnutí (opt-out)**)',
+				'nl'    => 'Advertenties personaliseren (advertentiecookies zijn standaard actief, **totdat u zich afmeldt**)',
+				'hr'    => 'Personalizacija oglašavanja (oglašivački kolačići aktivni su prema zadanim postavkama, **dok se ne izuzmete**)',
+			),
+			self::CCPA_MODEL_OPT_IN  => array(
+				'en'    => 'Personalize advertising **only with your opt-in consent**',
+				'it'    => 'Personalizzare la pubblicità **solo con il tuo consenso esplicito (opt-in)**',
+				'fr'    => 'Personnaliser la publicité **uniquement avec votre consentement explicite (opt-in)**',
+				'de'    => 'Werbung personalisieren, **nur mit Ihrer ausdrücklichen Einwilligung (Opt-in)**',
+				'es'    => 'Publicidad personalizada **solo con su consentimiento expreso (opt-in)**',
+				'pt-BR' => 'Personalizar a publicidade **somente com o seu consentimento expresso (opt-in)**',
+				'bg'    => 'Персонализиране на рекламата **само с вашето изрично съгласие чрез включване (opt-in)**',
+				'cs'    => 'Personalizace reklamy **výhradně s vaším výslovným souhlasem**',
+				'nl'    => 'Advertenties personaliseren **uitsluitend met uw opt-in-toestemming**',
+				'hr'    => 'Personalizacija oglašavanja **isključivo uz vašu izričitu privolu**',
+			),
+		),
+		'CCPA_SALE_SHARING_STATEMENT' => array(
+			self::CCPA_MODEL_OPT_OUT => array(
+				'en'    => 'We use analytics and advertising cookies by default. Some of the resulting disclosures to the recipients listed above may be a "sale" or "sharing" of Personal Information for cross-context behavioral advertising under the CCPA. These cookies remain active until you opt out. To opt out at any time, use the "Do Not Sell or Share My Personal Information" control in the cookie notice, reopen it from the cookie settings icon, or enable Global Privacy Control in your browser.',
+				'it'    => 'Utilizziamo cookie analitici e pubblicitari per impostazione predefinita. Alcune delle comunicazioni che ne derivano ai destinatari elencati sopra possono costituire una "vendita" o una "condivisione" di Informazioni Personali per pubblicità comportamentale cross-contestuale ai sensi del CCPA. Questi cookie restano attivi finché non eserciti l\'opt-out. Per farlo in qualsiasi momento, usa il controllo "Non vendere o condividere i miei dati personali" nell\'avviso sui cookie, riaprilo dall\'icona delle impostazioni dei cookie oppure attiva il Global Privacy Control nel tuo browser.',
+				'fr'    => 'Nous utilisons par défaut des cookies analytiques et publicitaires. Certaines des divulgations qui en résultent, au profit des destinataires énumérés ci-dessus, peuvent constituer une « vente » ou un « partage » d\'Informations Personnelles à des fins de publicité comportementale intercontextuelle au sens du CCPA. Ces cookies restent actifs jusqu\'à ce que vous vous y opposiez (opt-out). Pour le faire à tout moment, utilisez la commande « Ne pas vendre ou partager mes informations personnelles » dans le bandeau cookies, rouvrez celui-ci depuis l\'icône des paramètres des cookies, ou activez le Global Privacy Control dans votre navigateur.',
+				'de'    => 'Wir setzen Analyse- und Werbe-Cookies standardmäßig ein. Einige der daraus folgenden Offenlegungen an die oben genannten Empfänger können nach dem CCPA einen „Verkauf“ oder ein „Teilen“ von Personal Information für kontextübergreifende verhaltensbezogene Werbung darstellen. Diese Cookies bleiben aktiv, bis Sie widersprechen (Opt-out). Dazu können Sie jederzeit das Bedienelement „Verkaufen oder teilen Sie meine persönlichen Daten nicht“ im Cookie-Hinweis verwenden, den Hinweis über das Symbol für die Cookie-Einstellungen erneut öffnen oder Global Privacy Control in Ihrem Browser aktivieren.',
+				'es'    => 'Utilizamos cookies analíticas y publicitarias de forma predeterminada. Algunas de las divulgaciones resultantes a los destinatarios indicados arriba pueden constituir una "venta" o un acto de "compartir" Información Personal para publicidad conductual entre contextos conforme a la CCPA. Estas cookies permanecen activas hasta que usted opte por la exclusión. Para hacerlo en cualquier momento, utilice el control "No vendan ni compartan mi información personal" del aviso de cookies, vuelva a abrirlo desde el icono de configuración de cookies o active Global Privacy Control en su navegador.',
+				'pt-BR' => 'Usamos cookies analíticos e de publicidade por padrão. Algumas das divulgações resultantes aos destinatários listados acima podem constituir uma "venda" ou um "compartilhamento" de Informações Pessoais para publicidade comportamental entre contextos nos termos da CCPA. Esses cookies permanecem ativos até que você opte pela exclusão (opt-out). Para fazer isso a qualquer momento, use o controle "Não venda ou compartilhe minhas informações pessoais" no aviso de cookies, reabra o aviso pelo ícone de configurações de cookies ou ative o Global Privacy Control no seu navegador.',
+				'bg'    => 'Използваме аналитични и рекламни бисквитки по подразбиране. Някои от произтичащите от това разкривания на данни пред изброените по-горе получатели може да представляват „продажба“ или „споделяне“ на Лични данни за поведенческа реклама в различен контекст по смисъла на CCPA. Тези бисквитки остават активни, докато не се откажете (opt-out). За да се откажете по всяко време, използвайте контролата „Do Not Sell or Share My Personal Information“ в известието за бисквитки, отворете го отново от иконата за настройки на бисквитките или активирайте Global Privacy Control във вашия браузър.',
+				'cs'    => 'Analytické a reklamní cookies používáme ve výchozím nastavení. Některá z toho plynoucí zpřístupnění údajů výše uvedeným příjemcům mohou podle CCPA představovat „prodej“ nebo „sdílení“ osobních údajů za účelem behaviorální reklamy napříč kontexty. Tyto cookies zůstávají aktivní, dokud nevyužijete právo na odmítnutí (opt-out). Kdykoli tak můžete učinit pomocí volby „Neprodávat ani nesdílet moje osobní údaje“ v liště souhlasu, kterou znovu otevřete ikonou nastavení cookies, nebo zapnutím signálu Global Privacy Control ve svém prohlížeči.',
+				'nl'    => 'Wij gebruiken standaard analytische cookies en advertentiecookies. Sommige van de verstrekkingen aan de hierboven genoemde ontvangers die daaruit voortvloeien, kunnen onder de CCPA een "verkoop" of het "delen" van Personal Information voor cross-context gedragsadvertenties zijn. Deze cookies blijven actief totdat u zich afmeldt. Om u op elk moment af te melden, gebruikt u de optie "Mijn persoonsgegevens niet verkopen of delen" in de cookiemelding, opent u die melding opnieuw via het pictogram voor cookie-instellingen, of schakelt u Global Privacy Control in uw browser in.',
+				'hr'    => 'Analitičke i oglašivačke kolačiće upotrebljavamo prema zadanim postavkama. Neka od otkrivanja podataka gore navedenim primateljima koja iz toga proizlaze mogu prema CCPA-u predstavljati "prodaju" ili "dijeljenje" Personal Information za bihevioralno oglašavanje među kontekstima. Kolačići ostaju aktivni dok se ne izuzmete. Za izuzimanje u bilo kojem trenutku upotrijebite kontrolu "Ne prodavaj niti dijeli moje osobne podatke" u obavijesti o kolačićima, ponovno je otvorite putem ikone postavki kolačića ili u svojem pregledniku uključite Global Privacy Control.',
+			),
+			self::CCPA_MODEL_OPT_IN  => array(
+				'en'    => 'We **do not sell or share Personal Information** for cross-context behavioral advertising unless you have opted in through the cookie notice. You can withdraw that choice at any time from the cookie settings icon, which reopens the cookie notice, or by enabling Global Privacy Control in your browser.',
+				'it'    => '**Non vendiamo né condividiamo Informazioni Personali** per pubblicità comportamentale cross-contestuale, salvo che tu abbia dato il tuo consenso (opt-in) tramite l\'avviso sui cookie. Puoi revocare questa scelta in qualsiasi momento dall\'icona delle impostazioni dei cookie, che riapre l\'avviso, oppure attivando il Global Privacy Control nel tuo browser.',
+				'fr'    => 'Nous **ne vendons ni ne partageons d\'Informations Personnelles** à des fins de publicité comportementale intercontextuelle, sauf si vous y avez consenti (opt-in) via le bandeau cookies. Vous pouvez retirer ce choix à tout moment depuis l\'icône des paramètres des cookies, qui rouvre le bandeau, ou en activant le Global Privacy Control dans votre navigateur.',
+				'de'    => 'Wir **verkaufen oder teilen keine Personal Information** für kontextübergreifende verhaltensbezogene Werbung, es sei denn, Sie haben über den Cookie-Hinweis eingewilligt (Opt-in). Sie können diese Entscheidung jederzeit widerrufen: über das Symbol für die Cookie-Einstellungen, das den Cookie-Hinweis erneut öffnet, oder indem Sie Global Privacy Control in Ihrem Browser aktivieren.',
+				'es'    => '**No vendemos ni compartimos Información Personal** para publicidad conductual entre contextos a menos que usted haya dado su consentimiento (opt-in) a través del aviso de cookies. Puede retirar esa elección en cualquier momento desde el icono de configuración de cookies, que vuelve a abrir el aviso, o activando Global Privacy Control en su navegador.',
+				'pt-BR' => '**Não vendemos nem compartilhamos Informações Pessoais** para publicidade comportamental entre contextos, a menos que você tenha consentido (opt-in) por meio do aviso de cookies. Você pode retirar essa escolha a qualquer momento pelo ícone de configurações de cookies, que reabre o aviso, ou ativando o Global Privacy Control no seu navegador.',
+				'bg'    => 'Ние **не продаваме и не споделяме Лични данни** за поведенческа реклама в различен контекст, освен ако не сте дали съгласие чрез включване (opt-in) в известието за бисквитки. Можете да оттеглите този избор по всяко време от иконата за настройки на бисквитките, която отваря отново известието, или като активирате Global Privacy Control във вашия браузър.',
+				'cs'    => 'Osobní údaje **neprodáváme ani nesdílíme** za účelem behaviorální reklamy napříč kontexty, pokud jste k tomu v liště souhlasu neudělili souhlas (opt-in). Tuto volbu můžete kdykoli odvolat prostřednictvím ikony nastavení cookies, která lištu souhlasu znovu otevře, nebo zapnutím signálu Global Privacy Control ve svém prohlížeči.',
+				'nl'    => 'Wij **verkopen of delen geen Personal Information** voor cross-context gedragsadvertenties tenzij u zich daarvoor via de cookiemelding hebt aangemeld. U kunt die keuze op elk moment intrekken via het pictogram voor cookie-instellingen, dat de cookiemelding opnieuw opent, of door Global Privacy Control in uw browser in te schakelen.',
+				'hr'    => '**Ne prodajemo niti dijelimo Personal Information** za bihevioralno oglašavanje među kontekstima osim ako ste to izričito odobrili u obavijesti o kolačićima. Taj odabir možete povući u bilo kojem trenutku putem ikone postavki kolačića, koja ponovno otvara obavijest, ili uključivanjem signala Global Privacy Control u svojem pregledniku.',
+			),
+		),
+	);
+
+	/**
 	 * Object-cache key of the rendered cookie table for one document.
 	 *
 	 * The table text depends on the jurisdiction as well as the language (the
@@ -636,6 +738,17 @@ class Renderer {
 		$data['ANPD_CONTACT']    = ( 'lgpd-brazil' === $jurisdiction ) ? 'comunicacao@anpd.gov.br' : '';
 		$data['INFOREG_CONTACT'] = ( 'popia-southafrica' === $jurisdiction ) ? 'POPIAComplaints@inforegulator.org.za' : '';
 
+		// The California notice states whether analytics and advertising wait
+		// for a choice or run until an opt-out, and that depends on the banner,
+		// not on the notice. Only that scaffold carries the three tokens, and
+		// only its data gets the keys: every other jurisdiction keeps a
+		// byte-identical $data, and therefore its policy version hash. The
+		// values are part of the hash on purpose: a site that moves from an
+		// opt-in banner to an opt-out one has changed what its notice says.
+		if ( 'ccpa-california' === $jurisdiction ) {
+			$data = array_merge( $data, self::ccpa_mode_tokens( $lang, self::ccpa_consent_model( $settings ) ) );
+		}
+
 		/**
 		 * Filter the data array passed to the template substitution.
 		 *
@@ -652,6 +765,131 @@ class Renderer {
 		 * @param array  $settings     Admin settings raw.
 		 */
 		return (array) apply_filters( 'faz_cookie_policy_data', $data, $jurisdiction, $lang, $settings );
+	}
+
+	/**
+	 * Which consent model the California notice has to describe on this site.
+	 *
+	 * The frontend holds nothing back before a choice only where the banner's
+	 * law is `ccpa` (Frontend::compute_blocked_categories()); under every other
+	 * law it blocks every non-necessary category until consent, which covers
+	 * the "GDPR + US" banner (law `gdpr` with the Do Not Sell control on). So
+	 * the model is read from the banner the frontend itself picks, through the
+	 * same Controller call: the default active banner, and the one a visitor
+	 * from the United States is served when banners are targeted by country.
+	 *
+	 * The answer is "opt-in" only when everything says so. A notice that
+	 * promises "we do not sell or share" while advertising runs by default is
+	 * a misrepresentation; one that discloses a sale the site does not make is
+	 * merely cautious. So opt-out is what the notice says when either banner
+	 * is a `ccpa` one, when no banner can be resolved, and when geo-targeting
+	 * is on, because the California ruleset then grants analytics and
+	 * marketing to a Californian whatever the banner's law is.
+	 *
+	 * @since 1.41.0
+	 * @param array $settings Cookie Policy settings, passed to the filter.
+	 * @return string self::CCPA_MODEL_OPT_OUT or self::CCPA_MODEL_OPT_IN.
+	 */
+	public static function ccpa_consent_model( array $settings = array() ) {
+		$model = self::CCPA_MODEL_OPT_OUT;
+		try {
+			$controller_class = 'FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller';
+			$geo_class        = 'FazCookie\\Frontend\\Includes\\Geo_Runtime';
+			$geo_targeting    = class_exists( $geo_class ) && $geo_class::is_enabled();
+			if ( ! $geo_targeting && class_exists( $controller_class ) ) {
+				$controller = $controller_class::get_instance();
+				if (
+					self::banner_waits_for_consent( $controller->get_active_banner() )
+					&& self::banner_waits_for_consent( $controller->get_active_banner_for_country( 'US' ) )
+				) {
+					$model = self::CCPA_MODEL_OPT_IN;
+				}
+			}
+		} catch ( \Throwable $e ) {
+			$model = self::CCPA_MODEL_OPT_OUT;
+		}
+
+		/**
+		 * Filter the consent model the California notice describes.
+		 *
+		 * For a site whose banner is not the one deciding (a custom blocking
+		 * layer, a banner served by another system). Any value other than
+		 * 'opt-in' is read as 'opt-out'.
+		 *
+		 * @since 1.41.0
+		 * @param string $model    'opt-out' or 'opt-in'.
+		 * @param array  $settings Cookie Policy settings.
+		 */
+		$model = apply_filters( 'faz_cookie_policy_ccpa_consent_model', $model, $settings );
+		return self::CCPA_MODEL_OPT_IN === $model ? self::CCPA_MODEL_OPT_IN : self::CCPA_MODEL_OPT_OUT;
+	}
+
+	/**
+	 * Whether a resolved banner blocks every non-necessary category until the
+	 * visitor consents: any law but `ccpa`, read the way the frontend reads it.
+	 *
+	 * @param mixed $banner Banner object, or false when none resolved.
+	 * @return bool False when the banner or its law cannot be read.
+	 */
+	private static function banner_waits_for_consent( $banner ) {
+		if ( ! is_object( $banner ) || ! method_exists( $banner, 'get_law' ) ) {
+			return false;
+		}
+		$law = $banner->get_law();
+		return is_string( $law ) && '' !== $law && 'ccpa' !== $law;
+	}
+
+	/**
+	 * The California notice's model-dependent sentences, in the policy language.
+	 *
+	 * @param string $lang  Policy language.
+	 * @param string $model self::CCPA_MODEL_OPT_OUT or self::CCPA_MODEL_OPT_IN.
+	 * @return array<string,string> Token name => escaped Markdown.
+	 */
+	private static function ccpa_mode_tokens( $lang, $model ) {
+		$model      = self::CCPA_MODEL_OPT_IN === $model ? self::CCPA_MODEL_OPT_IN : self::CCPA_MODEL_OPT_OUT;
+		$switched   = self::switch_to_policy_locale( $lang );
+		$active     = self::policy_locale_active( $lang );
+		$translated = self::ccpa_mode_strings( $model );
+		self::restore_policy_locale( $switched );
+
+		$tokens = array();
+		foreach ( self::CCPA_MODE_LABELS as $token => $by_model ) {
+			$bundled          = $by_model[ $model ];
+			$tokens[ $token ] = esc_html(
+				self::policy_label( $lang, $bundled['en'], $translated[ $token ] ?? '', $active, $bundled )
+			);
+		}
+		return $tokens;
+	}
+
+	/**
+	 * gettext lookups for the model-dependent sentences, under the locale in
+	 * force. The msgids are the `en` entries of CCPA_MODE_LABELS; they are
+	 * spelled out here because the POT extractor only reads literals.
+	 *
+	 * @param string $model self::CCPA_MODEL_OPT_OUT or self::CCPA_MODEL_OPT_IN.
+	 * @return array<string,string> Token name => translation (or the msgid).
+	 */
+	private static function ccpa_mode_strings( $model ) {
+		if ( self::CCPA_MODEL_OPT_IN === $model ) {
+			return array(
+				/* translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner blocks analytics until the visitor consents. Markdown: keep it on one line. */
+				'CCPA_ANALYTICS_PURPOSE'      => __( 'Conduct analytics with your consent', 'faz-cookie-manager' ),
+				/* translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner blocks advertising until the visitor consents. Markdown: keep the ** markers around the emphasised words. */
+				'CCPA_ADVERTISING_PURPOSE'    => __( 'Personalize advertising **only with your opt-in consent**', 'faz-cookie-manager' ),
+				/* translators: California (CCPA/CPRA) cookie policy, statement on the sale or sharing of personal information. Used when the banner blocks everything until the visitor consents, so the site sells or shares nothing by default. "Sell" and "share" are the CCPA's defined terms. Markdown: keep the ** markers around the emphasised words. */
+				'CCPA_SALE_SHARING_STATEMENT' => __( 'We **do not sell or share Personal Information** for cross-context behavioral advertising unless you have opted in through the cookie notice. You can withdraw that choice at any time from the cookie settings icon, which reopens the cookie notice, or by enabling Global Privacy Control in your browser.', 'faz-cookie-manager' ),
+			);
+		}
+		return array(
+			/* translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner is an opt-out notice, so analytics cookies run before any choice. Markdown: keep it on one line. */
+			'CCPA_ANALYTICS_PURPOSE'      => __( 'Conduct analytics (analytics cookies are active by default)', 'faz-cookie-manager' ),
+			/* translators: California (CCPA/CPRA) cookie policy, list of purposes. Used when the banner is an opt-out notice, so advertising cookies run until the visitor opts out. Markdown: keep the ** markers around the emphasised words. */
+			'CCPA_ADVERTISING_PURPOSE'    => __( 'Personalize advertising (advertising cookies are active by default, **until you opt out**)', 'faz-cookie-manager' ),
+			/* translators: California (CCPA/CPRA) cookie policy, statement on the sale or sharing of personal information. Used when the banner is an opt-out notice: analytics and advertising run by default and stop only on an opt-out. "Sale" and "sharing" are the CCPA's defined terms. The quoted "Do Not Sell or Share My Personal Information" is the label of the banner button: use the label your translation of the banner shows. */
+			'CCPA_SALE_SHARING_STATEMENT' => __( 'We use analytics and advertising cookies by default. Some of the resulting disclosures to the recipients listed above may be a "sale" or "sharing" of Personal Information for cross-context behavioral advertising under the CCPA. These cookies remain active until you opt out. To opt out at any time, use the "Do Not Sell or Share My Personal Information" control in the cookie notice, reopen it from the cookie settings icon, or enable Global Privacy Control in your browser.', 'faz-cookie-manager' ),
+		);
 	}
 
 	/**

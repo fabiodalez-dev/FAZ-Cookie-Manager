@@ -416,7 +416,12 @@ $rendered = Generator::substitute( $ccpa_scaffold, array(
 	'OFFICIAL_RESOURCES_URL' => 'https://cppa.ca.gov/',
 ) );
 assert_contains( $rendered, 'CCPA', 'CCPA-EN template mentions CCPA' );
-assert_contains( $rendered, 'Do Not Sell or Share', 'CCPA-EN template mentions DNS link' );
+// The Do Not Sell control is named by {{CCPA_SALE_SHARING_STATEMENT}}, and
+// only under an opt-out banner, which is the one that shows it: see
+// test-ccpa-policy-consent-model-php.php. The scaffold itself states the right
+// and sends the visitor to the cookie notice, which every banner has.
+assert_contains( $rendered, 'Right to Opt Out of Sale or Sharing', 'CCPA-EN template states the right to opt out of sale or sharing' );
+assert_contains( $rendered, 'use the cookie notice', 'CCPA-EN template sends opt-outs to the cookie notice' );
 assert_false( strpos( $rendered, '{{' ) !== false, 'CCPA template: no leftover tokens' );
 
 // LGPD pt-BR — must mention Encarregado and ANPD
