@@ -52,11 +52,17 @@ class Preconsent_Check {
 
 	/**
 	 * Wall-clock budget for one check, in seconds. The check runs inside a
-	 * REST request; ten slow pages at a 15-second timeout each would outlive
-	 * the 30-second max_execution_time of many shared hosts and lose the whole
-	 * report. Pages the budget does not reach are counted as not fetched.
+	 * REST request: ten slow pages would outlive the 30-second
+	 * max_execution_time of many shared hosts (and a 60-second proxy timeout)
+	 * and lose the whole report. Every request's timeout is cut to what is left
+	 * of the budget, so it bounds the fetching as a whole and not only the
+	 * moment the last page may start. Pages it does not reach are counted as
+	 * not fetched.
 	 */
-	const TIME_BUDGET = 40;
+	const TIME_BUDGET = 25;
+
+	/** Longest a single request may take, in seconds. */
+	const REQUEST_TIMEOUT = 10;
 
 	/**
 	 * A desktop browser's User-Agent. faz_is_bot() must not match it: with
@@ -70,10 +76,21 @@ class Preconsent_Check {
 	 * body carries one of these and is still executable means the tracker
 	 * starts before consent.
 	 *
+	 * Matched against the body with its whitespace removed, so `gtag( 'js'` is
+	 * the same call as `gtag('js'`; a needle must therefore hold none.
+	 *
+	 * For the Google tag only the calls that start it count, as in
+	 * Frontend::is_gcm_managed_script(). A bare `gtag(` also matches the
+	 * `gtag('consent','default',…)` this plugin prints on every page in
+	 * Advanced Consent Mode, i.e. the script that keeps the Google tags denied.
+	 *
 	 * @var array<string,string> Needle => label.
 	 */
 	const INLINE_SIGNATURES = array(
-		'gtag('                    => 'Google tag (gtag.js)',
+		"gtag('js'"                => 'Google tag (gtag.js)',
+		'gtag("js"'                => 'Google tag (gtag.js)',
+		"gtag('config'"            => 'Google tag (gtag.js)',
+		'gtag("config"'            => 'Google tag (gtag.js)',
 		'googletagmanager.com/gtm' => 'Google Tag Manager',
 		'google-analytics.com'     => 'Google Analytics',
 		'fbq('                     => 'Meta Pixel',
@@ -125,24 +142,21 @@ class Preconsent_Check {
 	 * @return array Report (see build_report()).
 	 */
 	public function run( $urls = array() ) {
-		$pages   = $this->pages_to_check( $urls );
-		$found   = array();
-		$fail    = 0;
-		$started = microtime( true );
+		$pages    = $this->pages_to_check( $urls );
+		$found    = array();
+		$fail     = 0;
+		$deadline = microtime( true ) + self::TIME_BUDGET;
 		foreach ( $pages as $url ) {
-			if ( microtime( true ) - $started > self::TIME_BUDGET ) {
+			$page = $this->fetch_as_first_visit( $url, $deadline );
+			if ( null === $page['html'] ) {
 				++$fail;
-				continue;
 			}
-			$page = $this->fetch_as_first_visit( $url );
-			if ( null === $page ) {
-				++$fail;
-				continue;
-			}
+			// A page that failed half-way is still evidence of what its earlier
+			// responses set: the visitor's browser has stored those cookies.
 			$found[] = array(
 				'url'         => $url,
 				'set_cookies' => $page['set_cookies'],
-				'html'        => $page['html'],
+				'html'        => (string) $page['html'],
 			);
 		}
 		$report = $this->build_report( $pages, $found, $fail );
@@ -201,14 +215,26 @@ class Preconsent_Check {
 	 * Set-Cookie on an intermediate hop is not lost, and each hop is re-checked
 	 * against the site's own origin.
 	 *
-	 * @param string $url Same-site URL.
-	 * @return array|null { set_cookies: string[], html: string } or null on failure.
+	 * The headers and the markup are returned separately because they fail
+	 * separately: a redirect that sets a cookie and then leads to an error, to
+	 * another site or past the deadline has set the cookie all the same.
+	 *
+	 * @param string $url      Same-site URL.
+	 * @param float  $deadline microtime( true ) value after which nothing more is requested.
+	 * @return array { set_cookies: string[], html: string|null } html is null when the page itself was not retrieved.
 	 */
-	private function fetch_as_first_visit( $url ) {
+	private function fetch_as_first_visit( $url, $deadline ) {
 		$site_host   = Controller::canonical_scan_host( wp_parse_url( home_url(), PHP_URL_HOST ) );
 		$set_cookies = array();
+		$html        = null;
 		$current     = $url;
 		for ( $hop = 0; $hop < 4; ++$hop ) {
+			// Below a second there is no useful request left to make: the HTTP
+			// API rounds shorter timeouts up.
+			$remaining = $deadline - microtime( true );
+			if ( $remaining < 1 ) {
+				break;
+			}
 			$host        = Controller::canonical_scan_host( (string) wp_parse_url( $current, PHP_URL_HOST ) );
 			$is_loopback = Controller::is_loopback_scan_host( $site_host )
 				&& Controller::is_loopback_scan_host( $host )
@@ -216,7 +242,7 @@ class Preconsent_Check {
 			$response    = $this->controller->remote_get(
 				$current,
 				array(
-					'timeout'            => 10,
+					'timeout'            => min( self::REQUEST_TIMEOUT, $remaining ),
 					'sslverify'          => (bool) apply_filters( 'faz_scanner_sslverify', ! $is_loopback, $current ),
 					'redirection'        => 0,
 					'reject_unsafe_urls' => ! $is_loopback,
@@ -227,41 +253,41 @@ class Preconsent_Check {
 				)
 			);
 			if ( is_wp_error( $response ) ) {
-				return null;
+				break;
 			}
 			$set_cookies = array_merge( $set_cookies, $this->controller->get_set_cookie_headers( $response ) );
 			$status      = (int) wp_remote_retrieve_response_code( $response );
 			if ( $status < 300 || $status >= 400 ) {
-				if ( 200 !== $status ) {
-					return null;
+				if ( 200 === $status ) {
+					$html = (string) wp_remote_retrieve_body( $response );
 				}
-				return array(
-					'set_cookies' => $set_cookies,
-					'html'        => (string) wp_remote_retrieve_body( $response ),
-				);
+				break;
 			}
 			$location = wp_remote_retrieve_header( $response, 'location' );
 			if ( is_array( $location ) ) {
 				$location = end( $location );
 			}
 			if ( empty( $location ) ) {
-				return null;
+				break;
 			}
 			$next = $this->controller->sanitize_scanned_urls( array( \WP_Http::make_absolute_url( (string) $location, $current ) ) );
 			if ( empty( $next ) ) {
-				return null;
+				break;
 			}
 			$current = $next[0];
 		}
-		return null;
+		return array(
+			'set_cookies' => $set_cookies,
+			'html'        => $html,
+		);
 	}
 
 	/**
 	 * Aggregate per-page findings into the bounded report.
 	 *
 	 * @param string[] $pages Pages attempted.
-	 * @param array[]  $found Fetched pages: url, set_cookies, html.
-	 * @param int      $fail  Pages that could not be fetched.
+	 * @param array[]  $found Per page: url, set_cookies, html ('' when not retrieved).
+	 * @param int      $fail  Pages whose markup could not be retrieved.
 	 * @return array {
 	 *     date: string, pages: string[], pages_failed: int,
 	 *     cookies: array[], resources: array[], truncated: bool
@@ -417,7 +443,15 @@ class Preconsent_Check {
 					}
 					continue;
 				}
-				$body = strtolower( (string) $match[2] );
+				// wp_localize_script() and wp_set_script_translations() output is
+				// data, never code, and the blocker leaves it alone for the same
+				// reason (Frontend::is_wp_localize_or_translations_inline_id()).
+				// This plugin's own _fazConfig is one: when its provider list is
+				// not served as a static file, it carries the patterns below.
+				if ( isset( $attrs['id'] ) && preg_match( '/-js-(?:extra|translations)$/', $attrs['id'] ) ) {
+					continue;
+				}
+				$body = strtolower( (string) preg_replace( '/\s+/', '', (string) $match[2] ) );
 				foreach ( self::INLINE_SIGNATURES as $needle => $label ) {
 					if ( false !== strpos( $body, strtolower( $needle ) ) ) {
 						$entries[] = array(

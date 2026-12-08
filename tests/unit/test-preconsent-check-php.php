@@ -15,6 +15,12 @@
  *      scan marker; redirects are followed with their Set-Cookie collected;
  *      cookies the catalogue marks necessary are left out, unknown ones are
  *      reported as unclassified; the report is bounded and stored.
+ *   3. What fails: a redirect target outside the site's URL policy is never
+ *      requested, the cookies of the hops before a failure stay in the report,
+ *      and the time budget bounds the requests themselves.
+ *
+ * The scanner controller is the real one (its URL policy and Set-Cookie parser
+ * are part of what is tested); only its HTTP client is replaced.
  *
  * Run: php tests/unit/test-preconsent-check-php.php
  */
@@ -48,34 +54,10 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 }
 
 namespace FazCookie\Admin\Modules\Scanner\Includes {
-	// The scanner controller as Preconsent_Check uses it: static host helpers
-	// and an HTTP client whose requests are recorded.
-	class Controller {
-		public $requests = array();
-		public $responses = array();
-		public static function canonical_scan_host( $host ) { return strtolower( (string) $host ); }
-		public static function is_loopback_scan_host( $host ) { return false; }
-		public static function scan_hosts_match( $a, $b ) { return $a === $b; }
-		public function discover_pages_from_db( $max ) { return array( 'https://example.test/about/' ); }
-		public function sanitize_scanned_urls( $urls ) {
-			return array_values( array_filter( $urls, static function ( $u ) { return 0 === strpos( (string) $u, 'https://example.test/' ); } ) );
-		}
-		public function normalize_url( $url ) { return rtrim( (string) $url, '/' ) . '/'; }
-		public function remote_get( $url, $args ) {
-			$this->requests[] = array( $url, $args );
-			return isset( $this->responses[ $url ] ) ? $this->responses[ $url ] : new \WP_Error( 'x', 'unreachable' );
-		}
-		public function get_set_cookie_headers( $response ) { return isset( $response['set_cookies'] ) ? $response['set_cookies'] : array(); }
-		public function parse_set_cookie( $header ) {
-			$parts = explode( '=', explode( ';', (string) $header )[0], 2 );
-			$out   = array( 'name' => trim( $parts[0] ) );
-			if ( false !== stripos( (string) $header, 'max-age=0' ) ) {
-				$out['max-age'] = '0';
-			}
-			return $out;
-		}
-		public function set_cookie_is_deletion( $parsed ) { return isset( $parsed['max-age'] ) && '0' === $parsed['max-age']; }
-	}
+	// The check's clock: an unqualified microtime() in its namespace resolves
+	// here, so the time budget is tested without waiting for it.
+	$GLOBALS['pc_clock'] = 1000.0;
+	function microtime( $as_float = false ) { return $GLOBALS['pc_clock']; }
 }
 
 namespace {
@@ -102,6 +84,8 @@ namespace {
 	function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['opts'] ) ? $GLOBALS['opts'][ $k ] : $d; }
 	function current_time( $type ) { return '2026-12-02 10:00:00'; }
 	function esc_url_raw( $u ) { return (string) $u; }
+	function absint( $v ) { return abs( (int) $v ); }
+	function trailingslashit( $v ) { return rtrim( (string) $v, '/' ) . '/'; }
 	function sanitize_text_field( $v ) { return trim( strip_tags( (string) $v ) ); }
 	function faz_is_bot_ua( $ua ) {
 		foreach ( array( 'bot', 'crawler', 'spider', 'Scanner', 'Googlebot' ) as $p ) {
@@ -134,10 +118,32 @@ namespace {
 		echo "\nTests: {$run}, failed: {$fail}\n";
 		exit( 1 );
 	}
+	require_once $root . '/admin/modules/scanner/includes/class-controller.php';
 	require_once $class_file;
 
 	use FazCookie\Admin\Modules\Scanner\Includes\Controller;
 	use FazCookie\Admin\Modules\Scanner\Includes\Preconsent_Check;
+
+	/** The real controller with an HTTP client that records and replays. */
+	class PC_Controller extends Controller {
+		public $requests  = array();
+		public $responses = array();
+		public function discover_pages_from_db( $max ) { return array( 'https://example.test/about/' ); }
+		public function remote_get( $url, $args = array() ) {
+			$this->requests[] = array( $url, $args );
+			$response         = isset( $this->responses[ $url ] ) ? $this->responses[ $url ] : new WP_Error( 'x', 'unreachable' );
+			// A slow answer costs what it takes, or the timeout it was given.
+			$takes = is_array( $response ) && isset( $response['takes'] ) ? $response['takes'] : 0;
+			if ( $takes > $args['timeout'] ) {
+				$GLOBALS['pc_clock'] += $args['timeout'];
+				return new WP_Error( 'http_request_failed', 'timed out' );
+			}
+			$GLOBALS['pc_clock'] += $takes;
+			return $response;
+		}
+		public function get_set_cookie_headers( $response ) { return isset( $response['set_cookies'] ) ? $response['set_cookies'] : array(); }
+		public function requested() { return array_column( $this->requests, 0 ); }
+	}
 
 	echo "== markup a first visit receives ==\n";
 	$html = <<<'HTML'
@@ -203,8 +209,24 @@ HTML;
 	pc_ok( ! $has( 'bat.bing.com' ), 'a parked pixel is not listed' );
 	pc_ok( ! $has( 'noscript=1' ), 'a <noscript> pixel is ignored (it never loads with JavaScript on)' );
 
+	echo "\n== inline code that is not a tracker ==\n";
+	$inline = static function ( $attrs, $body ) {
+		return array_column( Preconsent_Check::analyze_html( '<script' . $attrs . '>' . $body . '</script>', 'https://example.test/', 'example.test' ), 'label' );
+	};
+	// Byte for byte what Frontend::print_gcm_default_inline() prints.
+	$gcm_default = 'window["dataLayer"]=window["dataLayer"]||[];function gtag(){window["dataLayer"].push(arguments);}'
+		. 'gtag(\'consent\',\'default\',{"ad_storage":"denied","analytics_storage":"denied","security_storage":"granted"});'
+		. "gtag('set',{npa:1});gtag('set','ads_data_redaction',true);gtag('set','url_passthrough',false);";
+	pc_ok( array() === $inline( ' id="faz-cookie-manager-gcm-default-js-before"', $gcm_default ), 'the plugin\'s own Consent Mode default is not a tracker' );
+	pc_ok( array() === $inline( '', $gcm_default ), 'nor is any other script that only calls gtag(\'consent\') and gtag(\'set\')' );
+	pc_ok( array( 'Google tag (gtag.js)' ) === $inline( '', $gcm_default . "gtag('js',new Date());gtag('config','G-1');" ), 'the same default followed by a real bootstrap is reported' );
+	pc_ok( array( 'Google tag (gtag.js)' ) === $inline( '', 'function gtag(){dataLayer.push(arguments);} gtag( "config", "G-1" );' ), 'a bootstrap written with spaces inside the call is reported' );
+	$faz_config = 'var _fazConfig = {"_providersToBlock":[{"re":"google-analytics.com","categories":["analytics"]},{"re":"fbq(","categories":["marketing"]}]};';
+	pc_ok( array() === $inline( ' id="faz-cookie-manager-js-extra"', $faz_config ), 'localized data naming tracker patterns (the plugin\'s own provider list) is data, not a tracker' );
+	pc_ok( array( 'Meta Pixel' ) === $inline( ' id="theme-js-after"', "fbq('init','1');" ), 'a tracker attached with wp_add_inline_script() is still reported' );
+
 	echo "\n== a first visit, end to end ==\n";
-	$controller            = new Controller();
+	$controller            = new PC_Controller();
 	$controller->responses = array(
 		'https://example.test/'       => array(
 			'code'        => 200,
@@ -257,12 +279,75 @@ HTML;
 	$big = $check->build_report( array( 'https://example.test/' ), array( array( 'url' => 'https://example.test/', 'set_cookies' => $many, 'html' => '' ) ), 1 );
 	pc_ok( 50 === count( $big['cookies'] ) && true === $big['truncated'] && 1 === $big['pages_failed'], 'the stored report is bounded and says so' );
 
-	$unreachable = new Preconsent_Check( new Controller() );
+	$unreachable = new Preconsent_Check( new PC_Controller() );
 	$empty       = $unreachable->run( array( 'https://example.test/x/' ) );
 	pc_ok( 2 === $empty['pages_failed'] && array() === $empty['cookies'], 'unreachable pages are counted, not reported as clean findings' );
 	$controller->requests = array();
 	$offsite              = ( new Preconsent_Check( $controller ) )->run( array( 'https://evil.example/', 'https://example.test/' ) );
 	pc_ok( array( 'https://example.test/' ) === $offsite['pages'] && 0 === count( array_filter( $controller->requests, static function ( $r ) { return false !== strpos( $r[0], 'evil.example' ); } ) ), 'off-site URLs are dropped by the scanner URL policy and never fetched' );
+
+	echo "\n== redirects that fail ==\n";
+	foreach (
+		array(
+			'another host'              => 'https://evil.example/landing/',
+			'a look-alike host'         => 'https://example.test.evil.example/',
+			'another scheme'            => 'http://example.test/plain/',
+			'a non-HTTP scheme'         => 'ftp://example.test/file',
+			'another port'              => 'https://example.test:8443/admin/',
+			'credentials in the URL'    => 'https://user:pass@example.test/private/',
+			'an internal address'       => 'http://169.254.169.254/latest/meta-data/',
+		) as $what => $target
+	) {
+		$redirecting            = new PC_Controller();
+		$redirecting->responses = array(
+			'https://example.test/' => array( 'code' => 302, 'set_cookies' => array( '_ga=1' ), 'location' => $target ),
+			// Answers if asked, so a missing check shows up as a request.
+			$target                 => array( 'code' => 200, 'set_cookies' => array( '_from_target=1' ), 'body' => '' ),
+		);
+		$refused = ( new Preconsent_Check( $redirecting ) )->run( array( 'https://example.test/' ) );
+		pc_ok( array( 'https://example.test/' ) === $redirecting->requested(), "a redirect to {$what} is never requested" );
+		pc_ok( 1 === $refused['pages_failed'] && array( '_ga' ) === array_column( $refused['cookies'], 'name' ), "and the cookie set by the redirect to {$what} is still reported, on a page counted as failed" );
+	}
+
+	$broken            = new PC_Controller();
+	$broken->responses = array(
+		'https://example.test/'     => array( 'code' => 302, 'set_cookies' => array( '_ga=1' ), 'location' => '/down/' ),
+		'https://example.test/down/' => array( 'code' => 503, 'set_cookies' => array( '_mystery=1' ), 'body' => '<script src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>' ),
+	);
+	$partial = ( new Preconsent_Check( $broken ) )->run( array( 'https://example.test/' ) );
+	pc_ok( array( '_ga', '_mystery' ) === array_column( $partial['cookies'], 'name' ), 'a redirect that ends in a 503 keeps the cookies both responses set' );
+	pc_ok( 1 === $partial['pages_failed'] && array() === $partial['resources'], 'the page counts as failed and the error page\'s markup is not analysed' );
+
+	$dead            = new PC_Controller();
+	$dead->responses = array(
+		'https://example.test/' => array( 'code' => 302, 'set_cookies' => array( '_ga=1' ), 'location' => '/gone/' ),
+	);
+	$unreached = ( new Preconsent_Check( $dead ) )->run( array( 'https://example.test/' ) );
+	pc_ok( array( '_ga' ) === array_column( $unreached['cookies'], 'name' ) && 1 === $unreached['pages_failed'], 'a connection error after a redirect keeps the cookie the redirect set' );
+
+	echo "\n== the time budget bounds the requests ==\n";
+	$slow = new PC_Controller();
+	$list = array();
+	for ( $i = 0; $i < 9; $i++ ) {
+		// Every page is a chain of redirects whose hops each take nine seconds.
+		$list[] = "https://example.test/p{$i}/";
+		$slow->responses[ "https://example.test/p{$i}/" ]  = array( 'code' => 302, 'takes' => 9, 'set_cookies' => array( "_hop{$i}=1" ), 'location' => "/p{$i}a/" );
+		$slow->responses[ "https://example.test/p{$i}a/" ] = array( 'code' => 302, 'takes' => 9, 'location' => "/p{$i}b/" );
+		$slow->responses[ "https://example.test/p{$i}b/" ] = array( 'code' => 302, 'takes' => 9, 'location' => "/p{$i}c/" );
+		$slow->responses[ "https://example.test/p{$i}c/" ] = array( 'code' => 200, 'takes' => 9, 'body' => '' );
+	}
+	$slow->responses['https://example.test/'] = array( 'code' => 200, 'takes' => 9, 'body' => '' );
+	$began = $GLOBALS['pc_clock'];
+	$late  = ( new Preconsent_Check( $slow ) )->run( $list );
+	$spent = $GLOBALS['pc_clock'] - $began;
+	pc_ok( $spent <= 30, 'ten slow, redirecting pages cannot outlive a 30-second request (spent ' . $spent . 's)' );
+	$timeouts = array();
+	foreach ( $slow->requests as $request ) {
+		$timeouts[] = $request[1]['timeout'];
+	}
+	pc_ok( 10 === (int) max( $timeouts ) && min( $timeouts ) < 10, 'a request gets ten seconds, or what is left of the budget when that is less' );
+	pc_ok( 10 === count( $late['pages'] ) && 9 === $late['pages_failed'], 'the pages the budget did not reach are counted as not fetched' );
+	pc_ok( array( '_hop0' ) === array_column( $late['cookies'], 'name' ), 'what was observed before the budget ran out is kept' );
 
 	echo "\nTests: {$run}, failed: {$fail}\n";
 	exit( $fail ? 1 : 0 );
