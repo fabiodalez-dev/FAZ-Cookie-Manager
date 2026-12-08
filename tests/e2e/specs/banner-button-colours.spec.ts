@@ -10,6 +10,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetBaseline } from '../utils/seed-defaults';
+import { waitForBannerEditor } from '../utils/ui';
 import { wpEval } from '../utils/wp-env';
 
 const EDITOR = '/wp-admin/admin.php?page=faz-cookie-manager-banner';
@@ -24,7 +25,7 @@ const rgb = (hex: string) => {
 /** Opens the banner editor on the Colours tab once the banner has loaded. */
 async function openColours(page: Page) {
   await page.goto(EDITOR, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#faz-b-name')).not.toHaveValue('', { timeout: 30_000 });
+  await waitForBannerEditor(page);
   await page.click('button.faz-tab[data-tab="colours"]');
   await expect(page.locator('#faz-b-detail-save-bg-hex')).toBeVisible();
 }

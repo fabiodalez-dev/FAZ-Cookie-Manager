@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export async function clickFirstVisible(page: Page, selectors: string[], timeoutMs = 2_000): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
@@ -25,4 +25,20 @@ export async function clickFirstVisible(page: Page, selectors: string[], timeout
   } while (Date.now() < deadline);
 
   return false;
+}
+
+/**
+ * Waits until the banner editor has loaded the banner into its form.
+ *
+ * loadBanner() fills the form asynchronously (the banner GET is served by
+ * apiFetch's preloading middleware, so no request reaches the network): a field
+ * filled before it runs is overwritten, and a save sent before it is a no-op
+ * that never issues the PUT. Its last step binds the rename field and marks it
+ * with data-faz-name-bound, after every setting, text and targeting field has
+ * been filled and only once the banner has arrived. The name itself is no
+ * signal: a banner may have none.
+ */
+export async function waitForBannerEditor(page: Page): Promise<void> {
+  await expect(page.locator('#faz-b-name'), 'the banner editor loaded its banner')
+    .toHaveAttribute('data-faz-name-bound', '1', { timeout: 30_000 });
 }
