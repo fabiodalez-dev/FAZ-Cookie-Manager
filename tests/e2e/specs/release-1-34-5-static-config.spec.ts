@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/wp-fixture';
 import type { Page } from '@playwright/test';
 import { wpEval } from '../utils/wp-env';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 
 /**
  * E2E — 1.34.5: the generated static configuration file (#364).
@@ -33,6 +33,13 @@ const EMPTY_ASSET = 'config-00000000000000000000000000000000.js';
 const DUP_PLUGIN_DIR = 'faz-e2e-1345-duplicate-copy';
 const MU_PERFMATTERS_PROBE = 'faz-e2e-1345-perfmatters-probe.php';
 
+/** restoreSite() body: the second copy of the plugin and its folder. */
+const REMOVE_DUPLICATE_COPY = `
+  $remove_file( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}/${DUP_PLUGIN_DIR}.php' );
+  if ( is_dir( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}' ) ) { $check( 'folder ${DUP_PLUGIN_DIR}', @rmdir( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}' ) ); }
+  wp_cache_delete( 'plugins', 'plugins' );
+`;
+
 function lastLine(out: string): string {
   return out.trim().split('\n').pop() || '';
 }
@@ -59,14 +66,12 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
 
   test.afterAll(async () => {
     await runTeardown([
-      ['throw-away files', () => wpEval(`
+      ['throw-away files', () => restoreSite(`
         $dir = ${assetsDirExpr()};
-        if ( '' !== $dir ) { @unlink( $dir . '${EMPTY_ASSET}' ); }
-        @unlink( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );
-        @unlink( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}/${DUP_PLUGIN_DIR}.php' );
-        @rmdir( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}' );
+        if ( '' !== $dir ) { $remove_file( $dir . '${EMPTY_ASSET}' ); }
+        $remove_file( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );
+        ${REMOVE_DUPLICATE_COPY}
         delete_transient( 'faz_system_status_asset_probe' );
-        echo 'ok';
       `)],
     ]);
   });
@@ -190,11 +195,10 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
       expect(served.startsWith('window._fazStaticConfig='), 'and it holds the configuration again').toBe(true);
     } finally {
       // Never leave an empty file behind, whatever the code under test did.
-      wpEval(`
+      restoreSite(`
         $f = ${assetsDirExpr()} . '${file}';
         clearstatcache( true, $f );
-        if ( 0 === (int) @filesize( $f ) ) { file_put_contents( $f, base64_decode( '${original}' ) ); }
-        echo 'ok';
+        if ( 0 === (int) @filesize( $f ) ) { $check( 'configuration file', file_put_contents( $f, base64_decode( '${original}' ) ) ); }
       `);
     }
   });
@@ -227,12 +231,7 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
       await expect(row).toContainText('More than one copy of the plugin is installed.');
       await expect(row).toContainText(`${DUP_PLUGIN_DIR} (0.0.1-e2e)`);
     } finally {
-      wpEval(`
-        @unlink( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}/${DUP_PLUGIN_DIR}.php' );
-        @rmdir( WP_PLUGIN_DIR . '/${DUP_PLUGIN_DIR}' );
-        wp_cache_delete( 'plugins', 'plugins' );
-        echo 'ok';
-      `);
+      restoreSite(REMOVE_DUPLICATE_COPY);
     }
   });
 
@@ -248,11 +247,9 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
       await page.goto(`${wpBaseURL}/wp-admin/admin.php?page=faz-cookie-manager-system-status`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#faz-system-status')).toContainText(/generated files? (is|are) empty on disk/);
     } finally {
-      wpEval(`
-        $dir = ${assetsDirExpr()};
-        @unlink( $dir . '${EMPTY_ASSET}' );
+      restoreSite(`
+        $remove_file( ${assetsDirExpr()} . '${EMPTY_ASSET}' );
         delete_transient( 'faz_system_status_asset_probe' );
-        echo 'ok';
       `);
     }
   });
@@ -278,7 +275,7 @@ test.describe('1.34.5 — static configuration recovery and diagnostics (#364)',
         expect(lists[filter], `${filter}: the inline configuration`).toContain('_fazConfig');
       }
     } finally {
-      wpEval(`@unlink( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' ); echo 'ok';`);
+      restoreSite(`$remove_file( WP_CONTENT_DIR . '/mu-plugins/${MU_PERFMATTERS_PROBE}' );`);
     }
   });
 });

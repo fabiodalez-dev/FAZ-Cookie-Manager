@@ -23,7 +23,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, openSettingsPage } from '../utils/faz-api';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const SLUG = 'faz-e2e-release-1343-antispam';
@@ -103,7 +103,7 @@ async function visitorTags(page: Page, url: string): Promise<Record<'recaptcha' 
 }
 
 function setFunctionalVisibility(visibility: number): void {
-  wpEval(`global $wpdb; if ( false === $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${visibility} ), array( 'slug' => 'functional' ) ) ) { WP_CLI::error( 'Functional visibility not set: ' . $wpdb->last_error ); }`);
+  restoreSite(`$check( 'Functional visibility', $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${visibility} ), array( 'slug' => 'functional' ) ) );`);
 }
 
 function categoryOf(tag: string): string {
@@ -130,13 +130,13 @@ test.describe('1.34.3 — anti-spam switch: hCaptcha/Turnstile, owner exceptions
     await runTeardown([
       ['script blocking settings', () => {
         if (originalScriptBlocking) {
-          wpEval(`$s = get_option( 'faz_settings', array() ); $s['script_blocking'] = json_decode( base64_decode( '${originalScriptBlocking}' ), true ); update_option( 'faz_settings', $s ); delete_option( 'faz_banner_template' );`);
+          restoreSite(`$s = get_option( 'faz_settings', array() ); $s['script_blocking'] = json_decode( base64_decode( '${originalScriptBlocking}' ), true ); $set_option( 'faz_settings', $s ); $drop_option( 'faz_banner_template' );`);
         }
       }],
       ['Functional visibility', () => {
         if (functionalVisibility !== null) setFunctionalVisibility(Number(functionalVisibility));
       }],
-      ['probe page', () => wpEval(`$p = get_page_by_path( '${SLUG}', OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`)],
+      ['probe page', () => restoreSite(`$delete_page( '${SLUG}' );`)],
       ['cookie caches', clearAllFazCookieCaches],
     ]);
   });

@@ -1,4 +1,5 @@
 import { releaseSharedWordPressLock, sharedWordPressLockState } from './shared-wordpress-lock';
+import { wpEval } from './wp-env';
 
 /**
  * Runs every step of a spec's teardown, releases the shared WordPress lock,
@@ -45,4 +46,56 @@ export async function runTeardown(steps: readonly TeardownStep[]): Promise<void>
   if (failures.length > 0) {
     throw new Error(`Teardown steps failed:\n${failures.join('\n')}`);
   }
+}
+
+/**
+ * PHP for restoreSite(): what its body restores things with. WordPress reports
+ * a failed write with a return value and goes on, so each of these records the
+ * failure instead of losing it.
+ */
+const RESTORE_HELPERS = `
+  global $wpdb;
+  $failed = array();
+  // For a $wpdb write or a delete that answers false when it failed. 0 rows is
+  // a row that was already as it should be.
+  $check = static function ( $what, $result ) use ( &$failed ) {
+    global $wpdb;
+    if ( false === $result ) { $failed[] = rtrim( $what . ': ' . $wpdb->last_error, ': ' ); }
+  };
+  // update_option() and delete_option() also answer false when there was
+  // nothing to change, so a false is checked against the stored value.
+  $set_option = static function ( $name, $value ) use ( $check ) {
+    if ( ! update_option( $name, $value ) ) { $check( 'option ' . $name, maybe_serialize( get_option( $name ) ) === maybe_serialize( $value ) ); }
+  };
+  $drop_option = static function ( $name ) use ( $check ) {
+    if ( ! delete_option( $name ) ) { $check( 'option ' . $name, null === get_option( $name, null ) ); }
+  };
+  // A snapshot taken with maybe_serialize( get_option() ): false or '' is an absent option.
+  $restore_option = static function ( $name, $snapshot ) use ( $set_option, $drop_option ) {
+    $value = maybe_unserialize( $snapshot );
+    if ( false === $value || '' === $value ) { $drop_option( $name ); } else { $set_option( $name, $value ); }
+  };
+  $delete_post = static function ( $id ) use ( $check ) {
+    if ( get_post( $id ) ) { $check( 'post ' . $id, (bool) wp_delete_post( $id, true ) ); }
+  };
+  $delete_page = static function ( $slug ) use ( $delete_post ) {
+    $page = get_page_by_path( $slug, OBJECT, 'page' );
+    if ( $page ) { $delete_post( $page->ID ); }
+  };
+  $remove_file = static function ( $file ) use ( $check ) {
+    if ( file_exists( $file ) ) { $check( 'file ' . $file, @unlink( $file ) ); }
+  };
+`;
+
+/**
+ * Runs PHP that puts the site back, and throws if any of its writes failed.
+ *
+ * The body uses the helpers above ($check, $set_option, $drop_option,
+ * $restore_option, $delete_post, $delete_page, $remove_file), does all its
+ * writes and then clears the caches. The failures are reported after the body
+ * has finished, so one of them never keeps the rest from being restored. The
+ * body must not return early: the report would be skipped.
+ */
+export function restoreSite(body: string): void {
+  wpEval(`${RESTORE_HELPERS}\n${body}\n;if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }`);
 }

@@ -26,7 +26,7 @@ import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { WP_PATH, clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const GEO_COOKIE = 'faz_e2e_geo_slot';
@@ -104,19 +104,15 @@ if ( 1 === preg_match( '/^[A-Z]{2}$/', $faz_e2e_slot_cc ) ) {
       ['geo mu-plugin', () => fs.rmSync(MU_FILE, { force: true })],
       ['banner rows', () => {
         if (!snapshot) return;
-        wpEval(`
-          global $wpdb;
+        restoreSite(`
           $rows = json_decode( base64_decode( '${snapshot}' ), true );
-          $failed = array();
           foreach ( (array) $rows as $row ) {
             $id = (int) $row['banner_id'];
             unset( $row['banner_id'] );
-            // 0 is a row that was already as saved; only false is a failure.
-            if ( false === $wpdb->update( $wpdb->prefix . 'faz_banners', $row, array( 'banner_id' => $id ) ) ) { $failed[] = "banner {$id}: {$wpdb->last_error}"; }
+            $check( 'banner ' . $id, $wpdb->update( $wpdb->prefix . 'faz_banners', $row, array( 'banner_id' => $id ) ) );
           }
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
-          if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }
         `);
       }],
       ['cookie caches', clearAllFazCookieCaches],

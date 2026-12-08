@@ -21,6 +21,8 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 const GALLERY_SLUG = 'faz-e2e-1344-served-markup';
@@ -40,10 +42,6 @@ function upsertRawPage(slug: string, title: string, content: string): string {
   `).trim();
 }
 
-function deletePage(slug: string): void {
-  wpEval(`$p = get_page_by_path( '${slug}', OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`);
-}
-
 /** Open the page with the consent runtime held back, and wait until the parser has built the probes. */
 async function openWithRuntimeHeld(page: Page, url: string, ready: string): Promise<void> {
   await page.route(RUNTIME_RE, async (route) => {
@@ -58,7 +56,9 @@ test.describe('1.34.4 — moving server-rendered markup while the runtime downlo
   test.describe.configure({ mode: 'serial' });
   let url = '';
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     const img = '/wp-includes/images/w-logo-blue.png';
     url = upsertRawPage(GALLERY_SLUG, 'FAZ E2E 1.34.4 served markup', [
       `<div id="faz-e2e-gallery" data-columns="2"><img src="${img}?a" alt="first" width="40" height="40"><img src="${img}?b" alt="second" width="40" height="40"></div>`,
@@ -69,7 +69,7 @@ test.describe('1.34.4 — moving server-rendered markup while the runtime downlo
     ].join(''));
   });
 
-  test.afterAll(() => deletePage(GALLERY_SLUG));
+  test.afterAll(() => runTeardown([['gallery page', () => restoreSite(`$delete_page( '${GALLERY_SLUG}' );`)]]));
 
   test('regrouping the server gallery into columns keeps the images in place on the next line', async ({ browser }) => {
     test.setTimeout(90_000);
@@ -150,7 +150,9 @@ test.describe('1.34.4 — a script parked in place is restored on consent', () =
   test.describe.configure({ mode: 'serial' });
   let url = '';
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     // The tracker URL is split so the server-side blocker does not read this
     // inline loader as a tracker of its own: what is under test is the script
     // it inserts at runtime.
@@ -160,7 +162,7 @@ test.describe('1.34.4 — a script parked in place is restored on consent', () =
     url = upsertRawPage(PARKED_SLUG, 'FAZ E2E 1.34.4 parked script', `<p>parked script probe</p><script id="faz-e2e-1344-loader">${loader}</script>`);
   });
 
-  test.afterAll(() => deletePage(PARKED_SLUG));
+  test.afterAll(() => runTeardown([['parked script page', () => restoreSite(`$delete_page( '${PARKED_SLUG}' );`)]]));
 
   test('a tracker inserted by a page script before the runtime arrives runs once after Accept, never before', async ({ browser }) => {
     test.setTimeout(60_000);

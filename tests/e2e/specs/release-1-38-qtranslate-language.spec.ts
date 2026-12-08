@@ -24,7 +24,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
   emulateNavigatorLanguages,
@@ -109,16 +109,13 @@ if ( isset( $_GET['faz_e2e_qt'] ) && in_array( $_GET['faz_e2e_qt'], array( 'en',
       ['qTranslate stand-in', () => { if (WP_PATH) fs.rmSync(FIXTURE, { force: true }); }],
       ['banner contents', () => {
         if (!contentsSnapshot) return;
-        wpEval(`
-          global $wpdb;
+        restoreSite(`
           $row = json_decode( base64_decode( '${contentsSnapshot}' ), true );
-          $restored = is_array( $row ) && ! empty( $row['banner_id'] )
+          $check( 'banner contents', is_array( $row ) && ! empty( $row['banner_id'] )
             ? $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => $row['contents'] ), array( 'banner_id' => (int) $row['banner_id'] ) )
-            : false;
-          $error = $wpdb->last_error;
+            : false );
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
-          if ( false === $restored ) { WP_CLI::error( 'Banner contents not restored: ' . $error ); }
         `);
       }],
       ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],

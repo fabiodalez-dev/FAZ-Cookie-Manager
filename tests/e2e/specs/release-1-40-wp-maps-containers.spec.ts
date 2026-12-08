@@ -23,7 +23,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 function lastLine(out: string): string {
@@ -71,7 +71,9 @@ const placeholders = (page: Page) => page.locator('[data-faz-service="google-map
 test.describe('WP Maps: the provider of a map is read from its own container', () => {
   const pages: Record<string, { id: string; url: string }> = {};
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     pages.closed = createPage('FAZ E2E WP Maps closed Leaflet container',
       container('leaflet', '<div>Filters</div>') + canvas(11));
     pages.nested = createPage('FAZ E2E WP Maps nested Google map',
@@ -89,8 +91,10 @@ test.describe('WP Maps: the provider of a map is read from its own container', (
       `<div id="faz-e2e-tooltip" style="height:40px" data-tip='&lt;div class="wpgmp_map"&gt;x&lt;/div&gt;'>Tooltip text</div>` + container('google', canvas(15)));
   });
 
-  test.afterAll(() => {
-    for (const p of Object.values(pages)) wpEval(`wp_delete_post(${p.id}, true);`);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['map pages', () => restoreSite(Object.values(pages).map((p) => `$delete_post( ${p.id} );`).join('\n'))],
+    ]);
   });
 
   test('a standalone Google canvas after a closed Leaflet container gets the consent placeholder', async ({ browser }) => {
@@ -154,7 +158,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
 
   function restoreSettings(): void {
     if (prevSettings === null) return;
-    wpEval(`$v=maybe_unserialize(base64_decode('${prevSettings}'));if(false===$v||''===$v){delete_option('faz_settings');}else{update_option('faz_settings',$v);}delete_option('faz_banner_template');delete_transient('faz_cookie_scripts_map');`);
+    restoreSite(`$restore_option( 'faz_settings', base64_decode( '${prevSettings}' ) ); $drop_option( 'faz_banner_template' ); delete_transient( 'faz_cookie_scripts_map' );`);
   }
 
   test.beforeAll(async ({}, testInfo) => {
@@ -166,8 +170,8 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
 
   test.afterAll(async () => {
     await runTeardown([
-      ['map page', () => { if (googlePage) wpEval(`wp_delete_post(${googlePage.id}, true);`); }],
-      ['rule-order mu-plugin', () => wpEval(`@unlink( WPMU_PLUGIN_DIR . '/${MU}' );`)],
+      ['map page', () => { if (googlePage) restoreSite(`$delete_post( ${googlePage.id} );`); }],
+      ['rule-order mu-plugin', () => restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' );`)],
       ['faz_settings', restoreSettings],
     ]);
   });
@@ -214,7 +218,7 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       await expect(placeholders(page).locator('[data-faz-accept]')).toHaveAttribute('data-faz-accept', 'marketing');
     } finally {
       await close();
-      wpEval(`@unlink( WPMU_PLUGIN_DIR . '/${MU}' ); delete_transient( 'faz_cookie_scripts_map' );`);
+      restoreSite(`$remove_file( WPMU_PLUGIN_DIR . '/${MU}' ); delete_transient( 'faz_cookie_scripts_map' );`);
     }
   });
 });

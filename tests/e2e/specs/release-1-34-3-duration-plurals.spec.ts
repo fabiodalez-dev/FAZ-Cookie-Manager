@@ -14,7 +14,7 @@
  */
 import { expect, test } from '../fixtures/wp-fixture';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 const PROBES = [
@@ -95,15 +95,15 @@ test.describe('1.34.3 — a written fraction digit picks the plural of a cookie 
     if (savedPolicyData === null) return;
     const names = Buffer.from(JSON.stringify(PROBES.map((p) => p.name)), 'utf8').toString('base64');
     const pages = Buffer.from(JSON.stringify(Object.values(PAGES)), 'utf8').toString('base64');
-    wpEval(`
-      global $wpdb;
-      foreach ( json_decode( base64_decode( '${names}' ), true ) as $name ) { $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'name' => $name ) ); }
-      foreach ( json_decode( base64_decode( '${pages}' ), true ) as $slug ) { $p = get_page_by_path( $slug, OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); } }
+    restoreSite(`
+      foreach ( json_decode( base64_decode( '${names}' ), true ) as $name ) { $check( 'cookie ' . $name, $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'name' => $name ) ) ); }
+      foreach ( json_decode( base64_decode( '${pages}' ), true ) as $slug ) { $delete_page( $slug ); }
       $saved = json_decode( base64_decode( '${savedPolicyData}' ), true );
+      $check( 'policy settings snapshot', is_array( $saved ) );
       if ( is_array( $saved ) && ! empty( $saved['exists'] ) ) {
-        update_option( 'faz_cookie_policy_data', $saved['value'] );
+        $set_option( 'faz_cookie_policy_data', $saved['value'] );
       } elseif ( is_array( $saved ) ) {
-        delete_option( 'faz_cookie_policy_data' );
+        $drop_option( 'faz_cookie_policy_data' );
       }
       ${RENDERER}::delete_cookie_list_cache( array( 'sk', 'it', 'en' ) );
       \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Cookie_Controller::get_instance()->delete_cache();

@@ -4,7 +4,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
 /**
@@ -35,8 +35,8 @@ function snapshotGcm(): string {
 }
 
 function restoreGcm(snap: string): void {
-  wpEval(
-    `$v=maybe_unserialize(base64_decode('${snap}'));if(false===$v||''===$v){delete_option('faz_gcm_settings');}else{update_option('faz_gcm_settings',$v);}` +
+  restoreSite(
+    `$restore_option('faz_gcm_settings',base64_decode('${snap}'));` +
       `\\FazCookie\\Admin\\Modules\\Gcm\\Includes\\Gcm_Settings::flush_runtime_cache();delete_option('faz_banner_template');`,
   );
 }

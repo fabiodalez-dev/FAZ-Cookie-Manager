@@ -19,7 +19,7 @@ import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetBaseline } from '../utils/seed-defaults';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { wp, wpEval } from '../utils/wp-env';
 
 const WP_PATH = process.env.WP_PATH || '';
@@ -48,13 +48,10 @@ const clearBannerCaches = `
 /** Puts the default banner back as it was and drops the second banner. */
 function restoreBanner(): void {
   if (!bannerSettings) return;
-  wpEval(`
-    global $wpdb;
-    $restored = $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSettings}' ) ), array( 'banner_default' => 1 ) );
-    $error = $wpdb->last_error;
-    $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'slug' => 'faz-e2e-disabled-logo' ) );
+  restoreSite(`
+    $check( 'banner settings', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSettings}' ) ), array( 'banner_default' => 1 ) ) );
+    $check( 'disabled banner', $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'slug' => 'faz-e2e-disabled-logo' ) ) );
     ${clearBannerCaches}
-    if ( false === $restored ) { WP_CLI::error( 'Banner settings not restored: ' . $error ); }
   `);
 }
 
@@ -134,12 +131,12 @@ test.describe('brand logo alt text from the Media Library (#404)', () => {
   test.afterAll(async () => {
     await runTeardown([
       ['banner', restoreBanner],
-      ['purge probe', () => wpEval(`
-        @unlink( WPMU_PLUGIN_DIR . '/${PROBE}' );
-        delete_option( 'faz_e2e_purge_count' );
+      ['purge probe', () => restoreSite(`
+        $remove_file( WPMU_PLUGIN_DIR . '/${PROBE}' );
+        $drop_option( 'faz_e2e_purge_count' );
       `)],
-      ['images', () => wpEval(`
-        foreach ( array( ${logoId}, ${otherId} ) as $id ) { if ( $id > 0 ) { wp_delete_attachment( $id, true ); } }
+      ['images', () => restoreSite(`
+        foreach ( array( ${logoId}, ${otherId} ) as $id ) { if ( $id > 0 ) { $delete_post( $id ); } }
       `)],
     ]);
   });

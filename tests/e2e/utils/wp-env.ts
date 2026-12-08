@@ -334,7 +334,7 @@ export function deleteOption(optionName: string): void {
 export function clearFazThrottles(): void {
   wpEval(
     "global $wpdb;" +
-    " $wpdb->query( \"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient%faz_consent_%'" +
+    " $faz_deleted = $wpdb->query( \"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient%faz_consent_%'" +
     " OR option_name LIKE '_transient%faz_throttle%'" +
     " OR option_name LIKE '_transient%faz_pv_%'" +
     " OR option_name LIKE '_transient%faz_amp_consent%'\" );" +
@@ -345,6 +345,7 @@ export function clearFazThrottles(): void {
     "   }" +
     "   if ( ! $faz_flushed ) { wp_cache_flush(); }" +
     " }" +
+    " if ( false === $faz_deleted ) { WP_CLI::error( 'Throttles not cleared.' ); }" +
     " echo 'ok';",
   );
 }

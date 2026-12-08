@@ -18,6 +18,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { WP_PATH, wpEval } from '../utils/wp-env';
 
 const MODE_OPTION = 'faz_e2e_1344_fetchpriority_mode';
@@ -55,8 +57,10 @@ test.describe('1.34.4 — the consent runtime is fetched at high priority', () =
   test.skip(!WP_PATH, 'requires WP_PATH to install the mu-plugin fixture');
   const muFile = WP_PATH ? path.join(WP_PATH, 'wp-content', 'mu-plugins', MU_PLUGIN) : '';
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
     if (!muFile) return;
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     fs.mkdirSync(path.dirname(muFile), { recursive: true });
     fs.writeFileSync(muFile, `<?php
 // FAZ E2E 1.34.4 fixture: switches the runtime fetch priority cases. Removed by the spec.
@@ -75,10 +79,11 @@ add_action( 'wp_print_footer_scripts', $faz_e2e_1344_register, 0 );
     setMode('default');
   });
 
-  test.afterAll(() => {
-    if (!muFile) return;
-    fs.rmSync(muFile, { force: true });
-    wpEval(`delete_option( '${MODE_OPTION}' );`);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['fetch priority mu-plugin', () => fs.rmSync(muFile, { force: true })],
+      ['fetch priority mode', () => restoreSite(`$drop_option( '${MODE_OPTION}' );`)],
+    ]);
   });
 
   test('the runtime tag carries fetchpriority="high", and no other FAZ script does', async ({ page, wpBaseURL }) => {
@@ -132,7 +137,9 @@ test.describe('1.34.4 — placeholder buttons meet WCAG AA contrast', () => {
   test.describe.configure({ mode: 'serial' });
   let url = '';
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
     const content = `<p>placeholder probe</p><iframe width="560" height="315" src="${VIMEO_SRC}" title="Vimeo"></iframe><p>map</p><iframe width="600" height="450" src="${MAPS_SRC}" title="Map"></iframe>`;
     const b64 = Buffer.from(content, 'utf8').toString('base64');
     url = wpEval(`
@@ -144,8 +151,10 @@ test.describe('1.34.4 — placeholder buttons meet WCAG AA contrast', () => {
     `).trim();
   });
 
-  test.afterAll(() => {
-    wpEval(`$p = get_page_by_path( '${PLACEHOLDER_SLUG}', OBJECT, 'page' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`);
+  test.afterAll(async () => {
+    await runTeardown([
+      ['placeholder page', () => restoreSite(`$delete_page( '${PLACEHOLDER_SLUG}' );`)],
+    ]);
   });
 
   async function openFresh(page: Page): Promise<void> {

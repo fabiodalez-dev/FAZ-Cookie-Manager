@@ -22,7 +22,7 @@
 import { test, expect } from '../fixtures/wp-fixture';
 import { fazApiGet, fazApiPost, findCategoryId, openCookiesPage } from '../utils/faz-api';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
 const WP_BASE = process.env.WP_BASE_URL ?? 'http://127.0.0.1:9998';
@@ -46,6 +46,8 @@ async function whileMigrationPending(fn: () => Promise<void>): Promise<void> {
   const snapshot = lastLine(wpEval(`
     global $wpdb;
     $row = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", 'faz_cookie_text_unslashed_done' ), ARRAY_A );
+    // No row is a flag that was never set; a failed read is not.
+    if ( '' !== $wpdb->last_error ) { WP_CLI::error( 'Migration flag not read: ' . $wpdb->last_error ); }
     echo "\\n" . base64_encode( wp_json_encode( $row ) );
   `));
   try {
@@ -58,15 +60,12 @@ async function whileMigrationPending(fn: () => Promise<void>): Promise<void> {
     `);
     await fn();
   } finally {
-    wpEval(`
-      global $wpdb;
+    restoreSite(`
       $row = json_decode( base64_decode( '${snapshot}' ), true );
-      $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslash_lock' ) );
-      if ( is_array( $row ) ) {
-        $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s, autoload = %s WHERE option_name = %s", $row['option_value'], $row['autoload'], 'faz_cookie_text_unslashed_done' ) );
-      } else {
-        $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslashed_done' ) );
-      }
+      $check( 'migration lock', $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslash_lock' ) ) );
+      $check( 'migration flag', is_array( $row )
+        ? $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s, autoload = %s WHERE option_name = %s", $row['option_value'], $row['autoload'], 'faz_cookie_text_unslashed_done' ) )
+        : $wpdb->delete( $wpdb->options, array( 'option_name' => 'faz_cookie_text_unslashed_done' ) ) );
       wp_cache_delete( 'faz_cookie_text_unslashed_done', 'options' );
       wp_cache_delete( 'alloptions', 'options' );
     `);
@@ -89,12 +88,12 @@ test.describe('cookie text without slashes (#408)', () => {
 
   test.afterAll(async () => {
     await runTeardown([
-      ['cookie table page', () => { if (pageId) wpEval(`wp_delete_post(${pageId}, true);`); }],
+      ['cookie table page', () => { if (pageId) restoreSite(`$delete_post( ${pageId} );`); }],
       ['cookie', () => {
         if (!cookieId) return;
-        wpEval(`global $wpdb; $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'cookie_id' => ${cookieId} ) );`);
-        clearAllFazCookieCaches();
+        restoreSite(`$check( 'cookie ${cookieId}', $wpdb->delete( $wpdb->prefix . 'faz_cookies', array( 'cookie_id' => ${cookieId} ) ) );`);
       }],
+      ['cookie caches', clearAllFazCookieCaches],
     ]);
   });
 
@@ -175,7 +174,7 @@ test.describe('cookie text without slashes (#408)', () => {
     } finally {
       // Only an import that wrongly wrote has anything to undo.
       if (settingsHash() !== settingsBefore) {
-        wpEval(`update_option( 'faz_settings', maybe_unserialize( base64_decode( '${settingsSnapshot}' ) ) ); delete_option( 'faz_banner_template' );`);
+        restoreSite(`$restore_option( 'faz_settings', base64_decode( '${settingsSnapshot}' ) ); $drop_option( 'faz_banner_template' );`);
       }
     }
   });

@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { runTeardown } from '../utils/teardown';
+import { restoreSite, runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wpEval } from '../utils/wp-env';
 import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
@@ -53,7 +53,7 @@ function installMuPlugin(file: string, php: string): void {
 }
 
 function removeMuPlugin(file: string): void {
-  wpEval(`@unlink( WP_CONTENT_DIR . '/mu-plugins/${file}' ); echo 'ok';`);
+  restoreSite(`$remove_file( WP_CONTENT_DIR . '/mu-plugins/${file}' );`);
 }
 
 function setAlternateDomains(list: string[]): void {
@@ -132,21 +132,19 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
       ['cookie domain mu-plugin', () => removeMuPlugin(MU_COOKIE_DOMAIN)],
       ['faz_settings', () => {
         if (settingsSnapshot) {
-          wpEval(`update_option( 'faz_settings', unserialize( base64_decode( '${settingsSnapshot}' ) ) ); echo 'ok';`);
+          restoreSite(`$set_option( 'faz_settings', unserialize( base64_decode( '${settingsSnapshot}' ) ) );`);
         }
       }],
       ['GTranslate option', () => {
         if (gtranslateSnapshot === '__none__') {
-          wpEval(`delete_option( 'GTranslate' ); echo 'ok';`);
+          restoreSite(`$drop_option( 'GTranslate' );`);
         } else if (gtranslateSnapshot) {
-          wpEval(`update_option( 'GTranslate', unserialize( base64_decode( '${gtranslateSnapshot}' ) ) ); echo 'ok';`);
+          restoreSite(`$set_option( 'GTranslate', unserialize( base64_decode( '${gtranslateSnapshot}' ) ) );`);
         }
       }],
-      ['consent log rows and status probe', () => wpEval(`
+      ['consent log rows and status probe', () => restoreSite(`
+        $check( 'consent log rows', $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_consent_logs WHERE consent_id LIKE %s", '${CONSENT_ID_PREFIX}%' ) ) );
         delete_transient( 'faz_system_status_asset_probe' );
-        global $wpdb;
-        $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}faz_consent_logs WHERE consent_id LIKE %s", '${CONSENT_ID_PREFIX}%' ) );
-        echo 'ok';
       `)],
       ['throttles', clearFazThrottles],
     ]);
