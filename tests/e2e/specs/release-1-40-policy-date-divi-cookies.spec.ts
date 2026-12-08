@@ -19,7 +19,7 @@
  */
 import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -96,6 +96,8 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
     snapshot = lastLine(wpEval(`
       global $wpdb;
       $rows = $wpdb->get_results( "SELECT option_name, option_value, autoload FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'", ARRAY_A );
+      // No rows is a site that never served a policy; a failed read is not.
+      if ( '' !== $wpdb->last_error ) { WP_CLI::error( 'Policy dates not read: ' . $wpdb->last_error ); }
       echo "\\n" . base64_encode( wp_json_encode( $rows ) );
     `));
     policyPage = createPage('FAZ E2E policy date', '[faz_cookie_policy_complete lang="en"]');
@@ -112,13 +114,15 @@ test.describe('cookie policy "Last updated" moves only when the policy changes',
           $rows = json_decode( base64_decode( '${snapshot}' ), true );
           if ( ! is_array( $rows ) ) { return; }
           $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'faz\\\\_policy\\\\_date\\\\_%'" );
-          foreach ( $rows as $row ) { $wpdb->insert( $wpdb->options, $row ); }
+          $failed = array();
+          foreach ( $rows as $row ) {
+            if ( false === $wpdb->insert( $wpdb->options, $row ) ) { $failed[] = $row['option_name'] . ': ' . $wpdb->last_error; }
+          }
           wp_cache_delete( 'alloptions', 'options' );
           wp_cache_flush();
+          if ( $failed ) { WP_CLI::error( 'Not restored: ' . implode( '; ', $failed ) ); }
         `);
       }],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

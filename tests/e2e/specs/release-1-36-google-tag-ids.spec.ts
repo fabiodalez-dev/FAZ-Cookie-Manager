@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -141,8 +141,6 @@ test.describe.serial('1.36.0 — built-in Google tag: ID groups, dataLayer name,
         if (wpPath) fs.rmSync(path.join(wpPath, 'wp-content', 'mu-plugins', MU_PLUGIN), { force: true });
       }],
       ['faz_gcm_settings', () => { if (gcm !== null) restoreGcm(gcm); }],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

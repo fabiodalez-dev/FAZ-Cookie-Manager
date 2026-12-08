@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 
 const WP_PATH = process.env.WP_PATH || '';
@@ -100,8 +100,6 @@ ${phpCases()}
   test.afterAll(async () => {
     await runTeardown([
       ['response fixture', () => { if (WP_PATH) fs.rmSync(FIXTURE, { force: true }); }],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

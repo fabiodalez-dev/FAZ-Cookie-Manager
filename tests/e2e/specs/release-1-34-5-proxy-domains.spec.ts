@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/wp-fixture';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { runTeardown } from '../utils/teardown';
 import { clearFazThrottles, wpEval } from '../utils/wp-env';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
 /**
  * E2E — 1.34.5: a site served on more than one domain (#364).
@@ -149,8 +149,6 @@ test.describe('1.34.5 — trusted alternate domains and proxy hosts (#364)', () 
         echo 'ok';
       `)],
       ['throttles', clearFazThrottles],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

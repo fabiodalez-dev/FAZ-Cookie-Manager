@@ -22,7 +22,7 @@
  */
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 
@@ -169,8 +169,6 @@ test.describe('WP Maps: the map follows the rules of its API script', () => {
       ['map page', () => { if (googlePage) wpEval(`wp_delete_post(${googlePage.id}, true);`); }],
       ['rule-order mu-plugin', () => wpEval(`@unlink( WPMU_PLUGIN_DIR . '/${MU}' );`)],
       ['faz_settings', restoreSettings],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

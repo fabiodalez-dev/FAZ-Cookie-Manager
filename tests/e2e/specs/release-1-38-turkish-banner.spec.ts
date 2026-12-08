@@ -19,7 +19,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { wpEval } from '../utils/wp-env';
 import {
@@ -70,7 +70,8 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
       global $wpdb;
       $t   = $wpdb->prefix . 'faz_banners';
       $row = $wpdb->get_row( "SELECT banner_id, contents FROM {$t} WHERE banner_default = 1 ORDER BY banner_id ASC LIMIT 1", ARRAY_A );
-      echo "\\n" . ( $row ? base64_encode( wp_json_encode( $row ) ) : '' );
+      if ( ! $row ) { WP_CLI::error( 'Default banner not read: ' . $wpdb->last_error ); }
+      echo "\\n" . base64_encode( wp_json_encode( $row ) );
     `).trim().split('\n').pop() as string;
     wpEval(`
       global $wpdb;
@@ -116,17 +117,17 @@ test.describe.serial('1.38.0 Turkish banner and durations', () => {
         wpEval(`
           global $wpdb;
           $row = json_decode( base64_decode( '${contentsSnapshot}' ), true );
-          if ( is_array( $row ) && ! empty( $row['banner_id'] ) ) {
-            $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => $row['contents'] ), array( 'banner_id' => (int) $row['banner_id'] ) );
-          }
+          $restored = is_array( $row ) && ! empty( $row['banner_id'] )
+            ? $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => $row['contents'] ), array( 'banner_id' => (int) $row['banner_id'] ) )
+            : false;
+          $error = $wpdb->last_error;
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           faz_clear_banner_template_cache();
+          if ( false === $restored ) { WP_CLI::error( 'Banner contents not restored: ' . $error ); }
         `);
       }],
       ['languages', () => (languages && adminPage ? restoreLanguages(adminPage, languages) : undefined)],
       ['admin page', () => adminPage?.close()],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 

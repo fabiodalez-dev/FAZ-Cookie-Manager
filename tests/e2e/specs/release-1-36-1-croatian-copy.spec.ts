@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
-import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
+import { acquireSharedWordPressLock } from '../utils/shared-wordpress-lock';
 import { runTeardown } from '../utils/teardown';
 import { clearAllFazCookieCaches, wpEval } from '../utils/wp-env';
 
@@ -53,11 +53,12 @@ function snapshot(): Snapshot {
 function restore(snap: Snapshot | null): void {
   if (!snap) return;
   wpEval(
-    `global $wpdb;$o=get_option('faz_settings',array());if(!is_array($o)){$o=array();}` +
+    `global $wpdb;$failed=array();$o=get_option('faz_settings',array());if(!is_array($o)){$o=array();}` +
       `$l=base64_decode('${snap.languages}');if('__none__'===$l){unset($o['languages']);}else{$o['languages']=json_decode($l,true);}update_option('faz_settings',$o);` +
-      `if(''!=='${snap.contents}'){$wpdb->update($wpdb->prefix.'faz_banners',array('contents'=>base64_decode('${snap.contents}')),array('banner_default'=>1));}` +
-      `if(''!=='${snap.necessary}'){$wpdb->update($wpdb->prefix.'faz_cookie_categories',array('name'=>base64_decode('${snap.necessary}')),array('slug'=>'necessary'));}` +
-      FLUSH,
+      `if(''!=='${snap.contents}'&&false===$wpdb->update($wpdb->prefix.'faz_banners',array('contents'=>base64_decode('${snap.contents}')),array('banner_default'=>1))){$failed[]='banner contents: '.$wpdb->last_error;}` +
+      `if(''!=='${snap.necessary}'&&false===$wpdb->update($wpdb->prefix.'faz_cookie_categories',array('name'=>base64_decode('${snap.necessary}')),array('slug'=>'necessary'))){$failed[]='category name: '.$wpdb->last_error;}` +
+      FLUSH +
+      `if($failed){WP_CLI::error('Not restored: '.implode('; ',$failed));}`,
   );
   clearAllFazCookieCaches();
 }
@@ -107,8 +108,6 @@ test.describe.serial('1.36.1 — Croatian banner copy and stored English default
   test.afterAll(async () => {
     await runTeardown([
       ['site state', () => restore(snap)],
-      // A no-op when this worker never got the lock.
-      ['shared WordPress lock', releaseSharedWordPressLock],
     ]);
   });
 
