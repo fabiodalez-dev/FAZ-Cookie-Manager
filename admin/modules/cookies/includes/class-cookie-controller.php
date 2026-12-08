@@ -620,7 +620,15 @@ class Cookie_Controller extends Base_Controller {
 			}
 			if ( $written > 0 ) {
 				$this->delete_cache();
-				do_action( 'faz_after_update_cookie' );
+				// Held back in bulk mode, as in create_item(): its listeners purge
+				// the page caches of the whole site, and the first scan after an
+				// update records a trigger on every row it sees. The import does
+				// not announce it afterwards either, because the trigger is shown
+				// only in the admin list; the caches behind that list are flushed
+				// at the end of the import.
+				if ( ! self::is_cache_invalidation_suspended() ) {
+					do_action( 'faz_after_update_cookie' );
+				}
 				return 1;
 			}
 		}

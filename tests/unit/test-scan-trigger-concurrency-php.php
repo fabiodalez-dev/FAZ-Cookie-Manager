@@ -248,7 +248,11 @@ namespace {
 	}
 	tc_ok( $same && SCRIPT === tc_meta( $db )['opt_in_script'], 'no other column changes and the rest of meta is kept as it was' );
 	tc_ok( '2026-12-08 12:00:00' === $db->rows[5]->date_modified, 'date_modified moves, as for any update' );
-	tc_ok( array( 'faz_after_update_cookie' ) === $GLOBALS['actions'], 'the update is announced once, so caches and the banner template follow' );
+	tc_ok( array() === $GLOBALS['actions'], 'an import does not announce a trigger: the listeners purge the whole site, once per row of the first scan' );
+
+	$db = tc_start( $late );
+	\FazCookie\Admin\Modules\Cookies\Includes\Cookie_Controller::get_instance()->advance_scan_trigger( 5, 'cookie', 'load' );
+	tc_ok( 'load' === tc_meta( $db )['trigger'] && array( 'faz_after_update_cookie' ) === $GLOBALS['actions'], 'control: outside an import the same write is announced once' );
 
 	$db = tc_start( json_encode( array( 'trigger' => 'load' ) ) );
 	tc_import( 'after_load' );
