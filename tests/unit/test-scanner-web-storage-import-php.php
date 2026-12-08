@@ -147,6 +147,12 @@ namespace {
 	}
 	storage_ok( $has_boundary && 500 === count( Controller::sanitize_storage_observations( $many ) ), 'the list is bounded at 500 keys' );
 	storage_ok( $has_boundary && array() === Controller::sanitize_storage_observations( 'nope' ), 'a non-list is ignored' );
+	$cut = static function ( $name ) {
+		$rows = Controller::sanitize_storage_observations( array( array( 'name' => $name, 'kind' => 'local' ) ) );
+		return isset( $rows[0]['name'] ) ? $rows[0]['name'] : '';
+	};
+	storage_ok( str_repeat( 'é', 100 ) === $cut( str_repeat( 'é', 100 ) ) && str_repeat( '€', 64 ) === $cut( str_repeat( '€', 64 ) ), 'a name of up to 190 characters is kept whole, however many bytes it takes' );
+	storage_ok( str_repeat( '€', 190 ) === $cut( str_repeat( '€', 300 ) ), 'a longer one is cut between characters, so it is still valid UTF-8' );
 
 	echo "\n== new rows carry kind and trigger ==\n";
 	$controller = new Controller();
