@@ -409,7 +409,9 @@ class Cookie_Definitions {
 		$results = array();
 
 		foreach ( $names as $name ) {
-			$name = sanitize_text_field( trim( $name ) );
+			// The caller matches the answer to its rows by name, and a Web Storage
+			// key keeps its percent signs.
+			$name = faz_sanitize_storage_key( trim( $name ) );
 			if ( empty( $name ) ) {
 				continue;
 			}

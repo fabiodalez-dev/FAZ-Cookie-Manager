@@ -185,7 +185,8 @@ ds_ok(
 // guard that the two stay on one identity.
 ds_ok(
 	ds_contains( $cookie_api, 'Scanner_Controller::canonical_key' )
-		&& ds_contains( $cookie_api, '$current_keys[ $faz_snapshot_key . \'|\' . Cookie::storage_kind_of_row( $data ) ]' ),
+		&& ds_contains( $cookie_api, '$faz_snapshot_key = self::restore_key( $data );' )
+		&& ds_contains( $cookie_api, '$current_keys[ $faz_snapshot_key ]' ),
 	'a restore de-duplicates on the catalogue identity (name+domain+storage kind), not on the bare name'
 );
 ds_ok( ds_contains( $cookie_api, 'array_slice( $bin, 0, self::RECYCLE_BIN_BATCHES )' ), 'the bin is bounded — an undo, not a growing history' );

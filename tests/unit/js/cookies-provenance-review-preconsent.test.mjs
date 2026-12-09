@@ -356,6 +356,7 @@ for (const manual of ['succeeds', 'fails']) {
   await flush();
   check('38 auto-categorise updates every row of a name, once each',
     JSON.stringify(app.puts.map((p) => [p.endpoint, p.payload.category])) === JSON.stringify([['cookies/11', 3], ['cookies/12', 3]]));
+  check('39 and records no review for them', app.puts.length === 2 && app.puts.every((p) => !('reviewed' in p.payload)));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
