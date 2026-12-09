@@ -260,6 +260,7 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       plain: `_faz418_imp_pct_${t}`,
       encoded: `_faz418_imp_pct_${t}%41`,
       long: `_faz418_imp_long_${t}_${'a'.repeat(260)}`,
+      slashed: `_faz418_imp_back\\slash_${t}`,
       ckTrig: `_faz418_imp_cktrig_${t}`,
       ckBogus: `_faz418_imp_ckbogus_${t}`,
     };
@@ -283,6 +284,7 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
           { name: n.dup, kind: 'local' },
           { name: n.shared, kind: 'local', trigger: 'load' },
           { name: n.long, kind: 'local' },
+          { name: n.slashed, kind: 'local' },
           { name: n.both, kind: 'local' },
           { name: n.both, kind: 'session' },
           { name: n.plain, kind: 'local' },
@@ -317,6 +319,10 @@ test.describe('PR #418 — Web Storage discovery and scan trigger', () => {
       expect(encoded?.storage, 'a percent-encoded character is part of the key').toBe('local');
       const saved = await fazApiPut<CatalogueRow>(page, nonce, `cookies/${rowId(encoded)}`, { name: n.encoded, reviewed: true });
       expect(saved.data.name, 'and saving the row keeps it').toBe(n.encoded);
+
+      await importIntoCatalogue(page, nonce, { storage: [{ name: n.slashed, kind: 'local' }] });
+      const again = (await listCookies(page, nonce)) as CatalogueRow[];
+      expect(again.filter((row) => String(row.name).startsWith('_faz418_imp_back')).map((row) => row.name), 'a key with a backslash is found again by the next scan').toEqual([n.slashed]);
 
       const long = rows.find((row) => String(row.name).startsWith(`_faz418_imp_long_${t}_`));
       expect(long, 'an over-long key is kept, cut to the catalogue column').toBeTruthy();

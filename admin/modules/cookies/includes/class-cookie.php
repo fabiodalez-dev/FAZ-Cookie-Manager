@@ -961,6 +961,16 @@ class Cookie extends Store {
 	}
 
 	/**
+	 * Get the name. A Web Storage key keeps its backslashes: without them the
+	 * stored name is not the one the next scan reports.
+	 *
+	 * @return string
+	 */
+	public function get_name() {
+		return 'cookie' === $this->get_storage() ? parent::get_name() : (string) $this->get_object_data( 'name' );
+	}
+
+	/**
 	 * Set the name. A Web Storage key keeps its percent signs, so the kind of
 	 * a new row has to be set before its name.
 	 *

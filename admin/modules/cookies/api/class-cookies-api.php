@@ -1033,6 +1033,25 @@ class Cookies_API extends API_Controller {
 	}
 
 	/**
+	 * Identity of a row when a deletion is undone: the catalogue's canonical
+	 * name and domain, and the storage kind. A storage key keeps its case,
+	 * because "Foo" and "foo" are two keys.
+	 *
+	 * @param object|array $row Database row or recycle-bin snapshot.
+	 * @return string '' for a row without a name.
+	 */
+	private static function restore_key( $row ) {
+		$kind = Cookie::storage_kind_of_row( $row );
+		$row  = (array) $row;
+		$name = isset( $row['name'] ) ? (string) $row['name'] : '';
+		$key  = Scanner_Controller::canonical_key( $name, isset( $row['domain'] ) ? (string) $row['domain'] : '' );
+		if ( '' === $key ) {
+			return '';
+		}
+		return $key . '|' . $kind . ( 'cookie' === $kind ? '' : '|' . $name );
+	}
+
+	/**
 	 * Restore the most recent bulk-deleted batch.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -1084,12 +1103,9 @@ class Cookies_API extends API_Controller {
 		$current_keys = array();
 		foreach ( (array) Cookie_Controller::get_instance()->get_item_from_db() as $current ) {
 			if ( ! empty( $current->name ) ) {
-				$faz_key = Scanner_Controller::canonical_key(
-					(string) $current->name,
-					isset( $current->domain ) ? (string) $current->domain : ''
-				);
+				$faz_key = self::restore_key( $current );
 				if ( '' !== $faz_key ) {
-					$current_keys[ $faz_key . '|' . Cookie::storage_kind_of_row( $current ) ] = true;
+					$current_keys[ $faz_key ] = true;
 				}
 			}
 		}
@@ -1138,11 +1154,8 @@ class Cookies_API extends API_Controller {
 			// and consulted here — on name+domain, so a same-named cookie on a
 			// DIFFERENT domain is a different cookie and still gets restored.
 			// So is the same key in the other Web Storage area.
-			$faz_snapshot_key = Scanner_Controller::canonical_key(
-				(string) $data['name'],
-				isset( $data['domain'] ) ? (string) $data['domain'] : ''
-			);
-			if ( '' !== $faz_snapshot_key && isset( $current_keys[ $faz_snapshot_key . '|' . Cookie::storage_kind_of_row( $data ) ] ) ) {
+			$faz_snapshot_key = self::restore_key( $data );
+			if ( '' !== $faz_snapshot_key && isset( $current_keys[ $faz_snapshot_key ] ) ) {
 				++$skipped;
 				continue;
 			}

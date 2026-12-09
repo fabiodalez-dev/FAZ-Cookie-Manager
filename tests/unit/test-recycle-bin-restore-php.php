@@ -420,6 +420,11 @@ namespace {
 	Cookie::reset( 7 );
 	$response = $api->restore_deleted( null );
 	rb_ok( is_array( $response ) && 1 === $response['skipped'], 'one that is live again in the same storage is skipped' );
+	$GLOBALS['faz_options']     = array( $bin_option => array( $local_batch ) );
+	Cookie_Controller::$current = array( (object) array( 'name' => '_GA', 'domain' => 'example.com', 'meta' => array( 'storage' => 'local' ) ) );
+	Cookie::reset( 7 );
+	$response = $api->restore_deleted( null );
+	rb_ok( is_array( $response ) && 1 === $response['restored'], 'storage keys that differ only in case are two keys, unlike cookie names' );
 	Cookie_Controller::$current = array();
 
 	echo "== An empty recycle bin is refused, not silently reported as a restore ==\n";

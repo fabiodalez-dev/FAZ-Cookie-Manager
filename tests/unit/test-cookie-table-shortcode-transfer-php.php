@@ -209,7 +209,9 @@ namespace {
 	assert_not_contains( $html_noname, 'data-label="Cookie"', 'control: the name column is really absent' );
 	assert_true( 2 === substr_count( $html_noname, 'faz-cookie-table-storage' ), 'without a name column each storage row still carries one label' );
 	assert_contains( (string) faz_cts_cell( $html_noname, 'Description of chat_state', 'Duration' ), $label( 'Session storage' ), 'without a name column the label sits in the first one' );
-	assert_not_contains( (string) faz_cts_cell( $html_noname, 'Description of _gid', 'Duration' ), 'faz-cookie-table-storage', 'a cookie row stays unlabelled' );
+	$gid_cell = faz_cts_cell( $html_noname, 'Description of _gid', 'Duration' );
+	assert_true( null !== $gid_cell, 'control: the cookie row is in the table' );
+	assert_not_contains( (string) $gid_cell, 'faz-cookie-table-storage', 'a cookie row stays unlabelled' );
 
 	echo "\n--\nTests:  $tests_run\nPassed: $tests_passed\nFailed: $tests_failed\n\n";
 	if ( $tests_failed > 0 ) { echo "\033[31mFAIL\033[0m\n"; exit( 1 ); }

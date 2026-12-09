@@ -236,6 +236,8 @@ if ( $has ) {
 	assert_eq( $encoded->get_name(), '_foo%41', 'a storage key is read back with its percent signs' );
 	$encoded->set_name( '<i>_foo%41</i>' );
 	assert_eq( $encoded->get_name(), '_foo%41', 'and saving the row from the dialog keeps them; tags still go' );
+	$slashed = make_cookie( 'vendor\\id', '', array( 'storage' => 'session' ) );
+	assert_eq( $slashed->get_name(), 'vendor\\id', 'a backslash is part of a storage key too, or the next scan would not find its row' );
 	$plain = make_cookie( '_foo%41', '', array() );
 	$plain->set_name( '_bar%41' );
 	assert_eq( $plain->get_name(), '_bar', 'a cookie name is cleaned as before' );
