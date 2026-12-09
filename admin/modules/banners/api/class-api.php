@@ -739,25 +739,33 @@ class Api extends Rest_Controller {
 	/**
 	 * Prepare a single item for create or update.
 	 *
-	 * @param  WP_REST_Request $request Request object.
+	 * The request is merged into the banner: a field it carries replaces the
+	 * stored one, a field it omits keeps what the banner already has (the
+	 * stored row on update, the model defaults on create). Calling every
+	 * setter unconditionally turned an omitted field into null, and null into
+	 * an empty name, default settings and contents, and a cleared status and
+	 * default flag — a PUT that only meant to change the status wiped the
+	 * banner. A field sent as false or '' is a value, and is written.
+	 *
+	 * @param  WP_REST_Request|array $request Request object, or one item of a bulk request.
 	 * @return Banner
 	 */
 	public function prepare_item_for_database( $request ) {
 		$id     = isset( $request['id'] ) ? absint( $request['id'] ) : 0;
 		$object = new Banner( $id );
-		$object->set_name( $request['name'] );
-		$object->set_default( $request['default'] );
-		$object->set_status( $request['status'] );
-		$object->set_settings( $request['properties'] );
-		$object->set_contents( $request['contents'] );
-		// Multi-banner geo-routing (1.13.18+). Both fields are optional in the
-		// request — un-supplied means "leave as-is on update / default on
-		// create", so legacy clients that don't send them keep working.
-		if ( isset( $request['target_countries'] ) ) {
-			$object->set_target_countries( $request['target_countries'] );
-		}
-		if ( isset( $request['priority'] ) ) {
-			$object->set_priority( $request['priority'] );
+		$fields = array(
+			'name'             => 'set_name',
+			'default'          => 'set_default',
+			'status'           => 'set_status',
+			'properties'       => 'set_settings',
+			'contents'         => 'set_contents',
+			'target_countries' => 'set_target_countries',
+			'priority'         => 'set_priority',
+		);
+		foreach ( $fields as $field => $setter ) {
+			if ( isset( $request[ $field ] ) ) {
+				$object->{$setter}( $request[ $field ] );
+			}
 		}
 		return $object;
 	}
