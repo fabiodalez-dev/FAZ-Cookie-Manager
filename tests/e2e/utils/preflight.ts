@@ -24,6 +24,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
@@ -41,6 +42,10 @@ const BASELINE_FIXTURES = [
   'faz-e2e-audit-lab',
   'faz-e2e-woo-lab',
 ];
+
+/** The developer's own fake-CF mu-plugin, and the repository's stand-in. */
+const GEO_DEV_FAKE = 'faz-geo-dev-fake-cf.php';
+const GEO_FIXTURE = 'faz-e2e-geo-fake-cf.php';
 
 /**
  * The deploy exclusions, read from the deploy script rather than restated.
@@ -312,6 +317,37 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
   }
   if (!repaired.length) {
     ok.push(`${OK} baseline fixture plugins active (${BASELINE_FIXTURES.length})`);
+  }
+
+  // A country source. The geo specs (CCPA mode, region presets, the
+  // country-dependent cache bypass) were written against faz-test's dev
+  // fake-CF mu-plugin, which lived only on that machine: anywhere else they
+  // failed for want of a country, not for a product reason. A developer's own
+  // copy wins and is never touched; otherwise the repository's copy is put in
+  // place, and refreshed when it drifted from its source.
+  try {
+    const muDir = wpEval('echo WPMU_PLUGIN_DIR;').trim();
+    if (existsSync(join(muDir, GEO_DEV_FAKE))) {
+      ok.push(`${OK} country source: developer's ${GEO_DEV_FAKE}`);
+    } else {
+      const source = join(REPO_ROOT, 'tests', 'e2e', 'fixtures', GEO_FIXTURE);
+      const target = join(muDir, GEO_FIXTURE);
+      const wanted = readFileSync(source, 'utf8');
+      const present = existsSync(target) ? readFileSync(target, 'utf8') : null;
+      if (present === wanted) {
+        ok.push(`${OK} country source: ${GEO_FIXTURE}`);
+      } else {
+        mkdirSync(muDir, { recursive: true });
+        writeFileSync(target, wanted);
+        repaired.push(`country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`);
+      }
+    }
+  } catch (err) {
+    fail(
+      'no country source could be installed',
+      `Every geo spec would run against a plugin that cannot resolve a country.\n\n  ${(err as Error).message.split('\n')[0]}`,
+      `cp tests/e2e/fixtures/${GEO_FIXTURE} "$(wp --path=${process.env.WP_PATH} eval 'echo WPMU_PLUGIN_DIR;')/"`,
+    );
   }
 
   if (!wp.stripe) {
