@@ -9139,11 +9139,25 @@ function _fazIsStrictlyNecessaryScript(element) {
  *
  * `value` is already lower-cased and normalised (_fazGetProviderMatchTarget).
  */
+// _fazIsUserWhitelisted() tries every whitelist entry against the same URL,
+// and each URL-pattern entry parsed that URL again. The last parse is kept:
+// same input, same answer, since the protocol a "//" value inherits cannot
+// change within a page view. Callers only read hostname and pathname; the
+// shared URL object must stay read-only to them.
+var _fazWhitelistParsedKey = null;
+var _fazWhitelistParsedUrl = null;
 function _fazWhitelistParseUrl(value) {
+    if (typeof value === "string" && value === _fazWhitelistParsedKey) return _fazWhitelistParsedUrl;
+    var parsed;
     try {
         var full = value.indexOf("//") === 0 ? window.location.protocol + value : value;
-        return new URL(full);
-    } catch (e) { return null; }
+        parsed = new URL(full);
+    } catch (e) { parsed = null; }
+    if (typeof value === "string") {
+        _fazWhitelistParsedKey = value;
+        _fazWhitelistParsedUrl = parsed;
+    }
+    return parsed;
 }
 function _fazWhitelistDomainMatches(value, patternHost, patternPath) {
     patternHost = String(patternHost || "").trim();
