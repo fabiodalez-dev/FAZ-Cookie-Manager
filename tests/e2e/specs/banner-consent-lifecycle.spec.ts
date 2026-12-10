@@ -24,21 +24,16 @@
  * The Google request is answered locally by the route below — nothing leaves
  * the machine — and the answer counts its own executions.
  */
+import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
 import { resetDefaultBannerState } from '../utils/seed-defaults';
-import { upsertPage, wp, wpEval } from '../utils/wp-env';
+import { wp, wpEval } from '../utils/wp-env';
 import { clickFirstVisible } from '../utils/ui';
 
-const PAGE_SLUG = 'faz-e2e-consent-lifecycle';
-const PAGE_PATH = `/${PAGE_SLUG}/`;
+let pagePath: string;
 const GTM_URL = 'https://www.googletagmanager.com/gtag/js?id=G-FAZLIFECYCLE';
 const PAGE_CONTENT = `<p>Consent lifecycle fixture.</p><script async src="${GTM_URL}"></script>`;
-
-function pageId(): number {
-  const out = wp(['post', 'list', '--post_type=page', `--name=${PAGE_SLUG}`, '--post_status=any', '--format=ids']);
-  return Number(String(out).trim().split(/\s+/)[0]) || 0;
-}
 
 type BannerOptions = { closeWithReject?: boolean };
 
@@ -52,6 +47,7 @@ function configureBanner(opts: BannerOptions = {}): void {
     $s['settings']['preferenceCenterType'] = 'popup';
     $s['settings']['allowCloseButtonWithReject'] = ${opts.closeWithReject ? 'true' : 'false'};
     $s['config']['notice']['elements']['closeButton']['status'] = true;
+    $s['config']['notice']['elements']['buttons']['elements']['reject']['status'] = true;
     $s['config']['revisitConsent']['status'] = true;
     $s['behaviours']['reloadBannerOnAccept']['status'] = false;
     $banner->set_settings( $s );
@@ -67,12 +63,14 @@ async function routeGtm(context: BrowserContext): Promise<void> {
   await context.route(/googletagmanager\.com/, (route) => route.fulfill({
     status: 200,
     contentType: 'application/javascript',
-    body: 'window.__fazLifecycleGtm = (window.__fazLifecycleGtm || 0) + 1;',
+    body: new URL(route.request().url()).searchParams.get('id') === 'G-FAZLIFECYCLE'
+      ? 'window.__fazLifecycleGtm = (window.__fazLifecycleGtm || 0) + 1;'
+      : '',
   }));
 }
 
-async function open(page: Page): Promise<void> {
-  await page.goto(PAGE_PATH, { waitUntil: 'load' });
+async function open(page: Page, path = pagePath): Promise<void> {
+  await page.goto(path, { waitUntil: 'load' });
   // The runtime is deferred; it flags the page once it has its configuration
   // and has taken over from the bootstrap. Every assertion below is about the
   // runtime's decisions.
@@ -80,15 +78,16 @@ async function open(page: Page): Promise<void> {
 }
 
 /** Build an analytics script the way page code does, after load. */
-async function injectDynamicProbe(page: Page): Promise<void> {
-  await page.evaluate(() => {
+async function injectDynamicProbe(page: Page, category: 'analytics' | 'marketing' = 'analytics'): Promise<void> {
+  await page.evaluate((category) => {
     const w = window as any;
-    w.__fazLifecycleDyn = w.__fazLifecycleDyn || 0;
+    const counter = category === 'analytics' ? '__fazLifecycleDyn' : '__fazLifecycleMarketing';
+    w[counter] = w[counter] || 0;
     const s = document.createElement('script');
-    s.setAttribute('data-fazcookie', 'fazcookie-analytics');
-    s.src = 'data:text/javascript;base64,' + btoa('window.__fazLifecycleDyn = (window.__fazLifecycleDyn || 0) + 1;');
+    s.setAttribute('data-fazcookie', 'fazcookie-' + category);
+    s.src = 'data:text/javascript;base64,' + btoa(`window.${counter} = (window.${counter} || 0) + 1;`);
     document.head.appendChild(s);
-  });
+  }, category);
 }
 
 async function counters(page: Page): Promise<{ gtm: number; dyn: number }> {
@@ -178,20 +177,22 @@ async function setAnalytics(page: Page, checked: boolean): Promise<void> {
 }
 
 test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
-  let createdPage = false;
+  let fixtureId = 0;
 
   test.beforeAll(() => {
     resetDefaultBannerState();
-    createdPage = !pageId();
-    upsertPage(PAGE_SLUG, 'Consent lifecycle', PAGE_CONTENT);
+    const slug = `faz-e2e-consent-lifecycle-${randomUUID()}`;
+    fixtureId = Number(wp([
+      'post', 'create', '--post_type=page', '--post_status=publish',
+      '--post_title=Consent lifecycle', `--post_name=${slug}`, `--post_content=${PAGE_CONTENT}`, '--porcelain',
+    ], { allowRetry: false }));
+    if (!fixtureId) throw new Error('Could not create the consent lifecycle fixture.');
+    pagePath = `/${slug}/`;
     configureBanner();
   });
 
   test.afterAll(() => {
-    if (createdPage) {
-      const id = pageId();
-      if (id) wpEval(`wp_delete_post( ${id}, true );`);
-    }
+    if (fixtureId) wpEval(`wp_trash_post( ${fixtureId} );`);
     resetDefaultBannerState();
   });
 
@@ -318,9 +319,11 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
     const context = await browser.newContext();
     await routeGtm(context);
     const page = await context.newPage();
+    const marketingExecutions = () => page.evaluate(() => (window as any).__fazLifecycleMarketing || 0);
     try {
       await open(page);
       await expectBannerShown(page);
+      await injectDynamicProbe(page, 'marketing');
 
       // Open the preference center from the banner, opt into analytics only.
       await click(page, CUSTOMIZE, 'customize');
@@ -332,10 +335,21 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
       await expectRan(page, 'gtm');
       expect(await consentValue(page, 'analytics')).toBe('yes');
       expect(await consentValue(page, 'marketing')).toBe('no');
+      await page.waitForTimeout(1_200);
+      expect(await marketingExecutions()).toBe(0);
 
       await open(page);
       await expectBannerGone(page);
+      await injectDynamicProbe(page, 'marketing');
       await expectRan(page, 'gtm');
+      await reopen(page);
+      await expect(analyticsToggle(page)).toBeChecked();
+      await expect(page.locator('#fazSwitchmarketing, #fazCategoryDirectmarketing').first()).not.toBeChecked();
+      await page.waitForTimeout(1_200);
+      expect(await marketingExecutions()).toBe(0);
+
+      await click(page, DETAIL_ACCEPT, 'accept from preference center');
+      await expect.poll(marketingExecutions).toBe(1);
     } finally {
       await context.close();
     }
@@ -345,11 +359,12 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
     // The X next to a Reject button is hidden by default (EDPB 03/2022,
     // Garante 10/06/2021); the per-banner override puts it back.
     configureBanner({ closeWithReject: true });
+    const closePath = pagePath + '?faz-e2e-close=1';
     const context = await browser.newContext();
     await routeGtm(context);
     const page = await context.newPage();
     try {
-      await open(page);
+      await open(page, closePath);
       await expectBannerShown(page);
       await expect(page.locator(CLOSE.join(', ')).first()).toBeVisible();
 
@@ -360,7 +375,7 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
       await expectHeld(page);
 
       // Return visit: closed is a decision, not a postponement.
-      await open(page);
+      await open(page, closePath);
       await expectBannerGone(page);
       await injectDynamicProbe(page);
       await expectHeld(page);

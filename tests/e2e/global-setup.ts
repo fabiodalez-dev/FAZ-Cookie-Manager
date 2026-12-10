@@ -5,7 +5,7 @@ import { getWpLoginPath } from './utils/wp-auth';
 import { wpEval } from './utils/wp-env';
 import { resetBaseline } from './utils/seed-defaults';
 
-async function globalSetup(config: FullConfig): Promise<void> {
+async function globalSetup(config: FullConfig): Promise<(() => void) | undefined> {
   // Reject CLI overrides before login, preflight repair or any fixture mutation.
   if (config.workers !== 1) {
     throw new Error('Single-site E2E projects share a WordPress database. Run with --workers=1; parallel projects need separate WordPress installations.');
@@ -66,8 +66,17 @@ async function globalSetup(config: FullConfig): Promise<void> {
   // WP_DEBUG, fixtures, and the plugin settings specs presume — so a dirty
   // or stale environment fails here, named, instead of surfacing later as a
   // handful of assertions that look like product regressions.
-  await assertPrerequisites(baseURL);
+  const restoreGeoFixture = await assertPrerequisites(baseURL);
+  try {
+    resetTestSite();
+  } catch (error) {
+    restoreGeoFixture?.();
+    throw error;
+  }
+  return restoreGeoFixture;
+}
 
+function resetTestSite(): void {
   // Put the site on a known baseline — but only after assertPrerequisites()
   // above has confirmed the target and the deployed build, because a reset is a
   // mutation and mutating a site you have not validated is how a misconfigured

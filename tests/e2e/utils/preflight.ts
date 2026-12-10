@@ -24,7 +24,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
@@ -137,7 +137,7 @@ function deploymentDrift(deployPath: string): string[] {
 }
 
 /** Everything the suite needs, asserted before the first spec runs. */
-export async function assertPrerequisites(baseURL: string): Promise<void> {
+export async function assertPrerequisites(baseURL: string): Promise<(() => void) | undefined> {
   if (process.env.FAZ_E2E_SKIP_PREFLIGHT === '1') {
     console.log('\n  E2E preflight skipped (FAZ_E2E_SKIP_PREFLIGHT=1)\n');
     return;
@@ -319,12 +319,22 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
     ok.push(`${OK} baseline fixture plugins active (${BASELINE_FIXTURES.length})`);
   }
 
+  if (!wp.stripe) {
+    wpEval(`
+      $s = (array) get_option( 'faz_settings', array() );
+      $s['script_blocking']['payment_gateways']['stripe'] = true;
+      update_option( 'faz_settings', $s );
+    `);
+    repaired.push('payment gateway "stripe": off → on');
+  }
+
   // A country source. The geo specs (CCPA mode, region presets, the
   // country-dependent cache bypass) were written against faz-test's dev
   // fake-CF mu-plugin, which lived only on that machine: anywhere else they
   // failed for want of a country, not for a product reason. A developer's own
   // copy wins and is never touched; otherwise the repository's copy is put in
-  // place, and refreshed when it drifted from its source.
+  // place for the suite and the previous state is restored on teardown.
+  let restoreGeoFixture: (() => void) | undefined;
   try {
     const muDir = wpEval('echo WPMU_PLUGIN_DIR;').trim();
     if (existsSync(join(muDir, GEO_DEV_FAKE))) {
@@ -339,6 +349,12 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
       } else {
         mkdirSync(muDir, { recursive: true });
         writeFileSync(target, wanted);
+        restoreGeoFixture = () => {
+          // A separate run or the developer may have replaced our copy.
+          if (!existsSync(target) || readFileSync(target, 'utf8') !== wanted) return;
+          if (present === null) unlinkSync(target);
+          else writeFileSync(target, present);
+        };
         repaired.push(`country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`);
       }
     }
@@ -350,14 +366,6 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
     );
   }
 
-  if (!wp.stripe) {
-    wpEval(`
-      $s = (array) get_option( 'faz_settings', array() );
-      $s['script_blocking']['payment_gateways']['stripe'] = true;
-      update_option( 'faz_settings', $s );
-    `);
-    repaired.push('payment gateway "stripe": off → on');
-  }
   console.log('\n  E2E preflight');
   ok.forEach((line) => console.log(`  ${line}`));
   repaired.forEach((line) => console.log(`  ${FIX} repaired ${line}`));
@@ -368,4 +376,5 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
     );
   }
   console.log('');
+  return restoreGeoFixture;
 }

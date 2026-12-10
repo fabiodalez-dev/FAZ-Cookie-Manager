@@ -111,7 +111,7 @@ function boot() {
     nativeAppend.call(window.document.getElementById('main'), node);
     return node;
   }
-  return { window, document: window.document, parse };
+  return { window, document: window.document, parse, nativeAppend, nativeHTML };
 }
 // The observer's records are delivered on a microtask; a parser-run script
 // starts only after that checkpoint.
@@ -697,6 +697,45 @@ console.log('k4. a copy let through on a served URL is not recorded as the parse
   next.setAttributeNode(nextSrc);
   document.getElementById('main').appendChild(next);
   eq('a later copy on the rewritten URL is still held', next.isConnected, false);
+}
+
+console.log('nested parser records reuse a scan until guard runs');
+for (const withGuard of [false, true]) {
+  const { window, document, parse, nativeAppend, nativeHTML } = boot();
+  parse('<img src="/wp-content/uploads/dedup.png">');
+  await checkpoint();
+
+  const parent = parse('<section></section>');
+  let copy;
+  if (withGuard) {
+    // Append a copy while its URL still matches server markup. Change the
+    // detached copy via the underlying Attr before the parser inserts it.
+    const holder = document.createElement('div');
+    nativeHTML.call(holder, '<div></div>');
+    const wrapper = holder.firstElementChild;
+    copy = document.createElement('img');
+    const src = document.createAttribute('src');
+    src.value = '/wp-content/uploads/dedup.png';
+    copy.setAttributeNode(src);
+    wrapper.appendChild(copy);
+    eq('the served copy was admitted', copy.parentNode, wrapper);
+    src.value = 'https://tracker.example/dedup.gif';
+    nativeAppend.call(document.getElementById('main'), wrapper);
+  }
+  const holder = document.createElement('div');
+  nativeHTML.call(holder, '<article><img src="/wp-content/uploads/child.png"></article>');
+  const child = holder.firstElementChild;
+  const query = child.querySelectorAll;
+  let childScans = 0;
+  child.querySelectorAll = function (selector) {
+    childScans += 1;
+    return query.call(this, selector);
+  };
+  nativeAppend.call(parent, child);
+  await checkpoint();
+  eq('the child is scanned only after an intervening guard', childScans, withGuard ? 1 : 0);
+  if (copy) eq('guard parked the updated URL', copy.getAttribute('src'), null);
+  window.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
