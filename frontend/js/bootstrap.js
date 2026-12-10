@@ -126,6 +126,16 @@
         var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'firstElementChild');
         return desc && typeof desc.get === 'function' ? desc.get : null;
     })();
+    // The same for the DOM backstop's walk dedup (see observed()), which asks
+    // for a node's parent: a form answers any property by the name of one of
+    // its fields, so `<input form="f" name="parentNode">` makes `f.parentNode`
+    // an input anywhere in the document. And the Set it keeps is captured
+    // here, before page code can replace the global.
+    var nativeParent = (function () {
+        var desc = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode');
+        return desc && typeof desc.get === 'function' ? desc.get : null;
+    })();
+    var NativeSet = typeof w.Set === 'function' ? w.Set : null;
     // The legacy SVG `xlink:href` is a NAMESPACED attribute, and the engine
     // resolves it by namespace and local name, not by its qualified name: a
     // library may write it as `setAttributeNS(XLINK, 'p:href', url)` with any
@@ -3454,13 +3464,22 @@
             // the first walk already recorded.
             //
             // The set only spans parser elements recorded back to back. Anything
-            // that could run page code or move a node in between — guard(),
-            // which writes attributes and so can fire a custom element's
-            // attributeChangedCallback, a stylesheet park, an attribute record,
-            // a script-built node — clears it, so a skip never rests on a walk
-            // older than the last thing that could have changed the tree. And
-            // the parser branch only ever grants the served exemption: a walk
-            // skipped wrongly would leave an element stricter, not freer.
+            // in this file that could run page code or move a node in between —
+            // guard(), which writes attributes and so can fire a custom
+            // element's attributeChangedCallback, a stylesheet park, an
+            // attribute record, a script-built node — clears it, so a skip
+            // never rests on a walk older than the last thing this file did
+            // that could have changed the tree. The parent is read through the
+            // native getter and the Set is the one captured at startup, so
+            // markup and replaced globals cannot fake a skip either.
+            //
+            // What a skip can cost, if that ever fails: the parser branch grants
+            // the served exemption, which a wrong skip only withholds (stricter,
+            // not freer), and it guards admitted copies, which a wrong skip
+            // would miss. That second case is why every guard() clears the set
+            // and the dedup does not rely on anything the page can redefine.
+            // A page that has replaced the builtins the walk itself calls can
+            // run code mid-walk on main as well; this does not change that.
             var scanned = null;
             for (var i = 0; i < records.length; i++) {
                 var record = records[i];
@@ -3481,7 +3500,11 @@
                         // moved image, frame or media element fetches nothing
                         // its current attributes did not already fetch.
                         if (!served) continue;
-                        if (scanned && scanned.has(node.parentNode)) { scanned.add(node); continue; }
+                        if (scanned && nativeParent) {
+                            var parent = null;
+                            try { parent = nativeParent.call(node); } catch (e) { parent = null; }
+                            if (parent && scanned.has(parent)) { scanned.add(node); continue; }
+                        }
                         var guarded = false;
                         resources(node).forEach(function (el) {
                             var script = tagKey(el) === 'SCRIPT', judged = script ? servedScripts : served;
@@ -3492,7 +3515,7 @@
                             if (!script && servedKeys) servedKeys.add(servedKey(el, signature));
                         });
                         if (guarded) scanned = null;
-                        else if (typeof w.Set === 'function') (scanned || (scanned = new w.Set())).add(node);
+                        else if (NativeSet) (scanned || (scanned = new NativeSet())).add(node);
                         continue;
                     }
                     scanned = null;

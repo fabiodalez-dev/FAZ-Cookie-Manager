@@ -9144,6 +9144,12 @@ function _fazIsStrictlyNecessaryScript(element) {
 // same input, same answer, since the protocol a "//" value inherits cannot
 // change within a page view. Callers only read hostname and pathname; the
 // shared URL object must stay read-only to them.
+//
+// Kept a hoisted function declaration on purpose: callers may run before this
+// line does, and until it runs the two cache vars are undefined, which no
+// string equals — the cache is simply cold, the function is always there.
+// The vars are as writable from the page as the function itself (and
+// _fazIsUserWhitelisted) already were, so they open nothing new.
 var _fazWhitelistParsedKey = null;
 var _fazWhitelistParsedUrl = null;
 function _fazWhitelistParseUrl(value) {
