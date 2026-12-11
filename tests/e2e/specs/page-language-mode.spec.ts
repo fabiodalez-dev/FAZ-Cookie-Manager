@@ -254,11 +254,15 @@ type Box = { x: number; y: number; width: number; height: number };
  */
 async function settledBox(locator: Locator, what: string): Promise<Box> {
   let last: Box | null = null;
+  let stillFor = 0;
+  // Three equal reads in a row: the ease-out tail of the slide moves by
+  // under a pixel per frame, and two reads could land on either side of it.
   await expect(async () => {
     const box = await locator.boundingBox();
     const still = !!box && !!last && (['x', 'y', 'width', 'height'] as const).every((k) => Math.abs(box[k] - (last as Box)[k]) < 0.5);
+    stillFor = still ? stillFor + 1 : 0;
     last = box;
-    expect(still, what + ' has come to rest').toBe(true);
+    expect(stillFor >= 2, what + ' has come to rest').toBe(true);
   }).toPass({ timeout: 8_000, intervals: [200] });
   return last as unknown as Box;
 }
@@ -477,7 +481,10 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     await expect(page.locator('#fazSwitchfunctional'), 'functional is off, as stored').not.toBeChecked();
     await expect(page.locator('#fazSwitchnecessary'), 'necessary stays locked').toBeDisabled();
     await expect(analytics, 'the switch is visible').toBeVisible();
-    await expect(analytics, 'the switch names its German category').toHaveAttribute('aria-label', new RegExp(DE.analytics));
+    // The whole label is German, not just the category name: the label
+    // template travels with the swapped payload too.
+    await expect(analytics, 'the switch label is wholly German')
+      .toHaveAttribute('aria-label', `${DE.analytics} aktiviert, ${DE.analytics} deaktivieren`);
   }
 
   test('first visit, <html lang> rewritten: the notice is German before it is shown, from one cacheable request', async ({ browser }) => {
@@ -809,9 +816,10 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       expect(open.height, 'the bar grew to hold the preference centre').toBeGreaterThan(bar.height);
       expect(open.y, 'and its top stays inside the viewport').toBeGreaterThanOrEqual(0);
       expect(Math.round(open.width), 'still spanning the viewport').toBe(VIEWPORT.width);
-      // The rebuilt bar is laid out exactly as the one mounted on the first
-      // visit was. (Compared with that, not with the viewport edge: an
-      // expanded pushdown bar ends a few pixels below it in every language.)
+      // At rest the expanded bar sits on the bottom edge. (It slides up from
+      // below the edge over about a second, so only a settled box says so.)
+      expect(Math.round(open.y + open.height), 'the expanded bar ends on the bottom edge').toBe(VIEWPORT.height);
+      // The rebuilt bar is laid out exactly as the one mounted on the first visit was.
       expectSameBox(open, firstOpenBox, 'the rebuilt bar is laid out as the first one was');
       await expect(panel.locator('[data-faz-tag="detail-title"]'), 'the panel title can be seen').toBeInViewport();
       await expect(panel.locator('[data-faz-tag="detail-save-button"]').first(), 'the save button can be reached').toBeInViewport();
