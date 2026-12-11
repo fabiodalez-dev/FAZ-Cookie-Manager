@@ -4359,6 +4359,9 @@ class Frontend {
 			'_defaultLanguage'    => faz_default_language(),
 			'_languageMap'        => function_exists( 'faz_get_lang_map' ) ? faz_get_lang_map() : array(),
 			'_browserDetect'      => function_exists( 'faz_browser_detect_enabled' ) ? faz_browser_detect_enabled() : false,
+			// 'browser' or 'page' (#424): with _browserDetect on, script.js
+			// matches either navigator.languages or the page's <html lang>.
+			'_languageDetection'  => function_exists( 'faz_language_detection_mode' ) ? faz_language_detection_mode() : 'browser',
 			'_bannerEndpoint'     => esc_url_raw( rest_url( 'faz/v1/banner/' ) ),
 			// Vouches for a signed park that arrived under another response's
 			// key (see Park_Proof and _fazQueueParkVerify()).
@@ -14423,6 +14426,11 @@ class Frontend {
 		// multilingual plugin, (b) 2+ languages selected, and (c) the
 		// faz_disable_browser_language_detection filter escape hatch.
 		if ( ! function_exists( 'faz_browser_detect_enabled' ) || ! faz_browser_detect_enabled() ) {
+			return;
+		}
+		// Following the page language (#424) reads <html lang>, never the
+		// browser's: nothing about the response depends on Accept-Language.
+		if ( function_exists( 'faz_language_detection_mode' ) && 'page' === faz_language_detection_mode() ) {
 			return;
 		}
 		/**

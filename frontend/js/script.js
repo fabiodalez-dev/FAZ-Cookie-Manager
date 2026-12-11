@@ -2121,17 +2121,68 @@ function _fazResolveBrowserLanguage(available, langMap) {
         ? navigator.languages
         : (navigator.language ? [navigator.language] : []);
     if (!preferred.length) return null;
-    var map = (langMap && typeof langMap === 'object') ? langMap : {};
     for (var i = 0; i < preferred.length; i++) {
-        var code = String(preferred[i] || '').toLowerCase();
-        if (!code) continue;
-        var normalized = Object.prototype.hasOwnProperty.call(map, code) ? map[code] : code;
-        if (available.indexOf(normalized) !== -1) return normalized;
-        var base = code.split('-')[0];
-        var baseNorm = Object.prototype.hasOwnProperty.call(map, base) ? map[base] : base;
-        if (available.indexOf(baseNorm) !== -1) return baseNorm;
+        var match = _fazMatchLanguage(preferred[i], available, langMap);
+        if (match) return match;
     }
     return null;
+}
+
+/**
+ * The language in `available` that a language tag stands for: the exact
+ * form first ("pt-br"), then the base language ("de-DE" → "de"). Accepts the
+ * WordPress locale form too ("de_DE"). Same rules as the PHP
+ * faz_match_selected_language().
+ *
+ * @param {string}   code      Language tag or locale.
+ * @param {string[]} available Selected plugin languages.
+ * @param {Object}   langMap   Code normalization map.
+ * @returns {string|null}
+ */
+function _fazMatchLanguage(code, available, langMap) {
+    var map = (langMap && typeof langMap === 'object') ? langMap : {};
+    code = String(code || '').trim().toLowerCase().replace(/_/g, '-');
+    if (!code || !Array.isArray(available)) return null;
+    var normalized = Object.prototype.hasOwnProperty.call(map, code) ? map[code] : code;
+    if (available.indexOf(normalized) !== -1) return normalized;
+    var base = code.split('-')[0];
+    var baseNorm = Object.prototype.hasOwnProperty.call(map, base) ? map[base] : base;
+    if (available.indexOf(baseNorm) !== -1) return baseNorm;
+    return null;
+}
+
+/**
+ * "Follow the page language" (#424): the page's own <html lang>, for sites
+ * translated by a plugin the server does not detect (URL-prefix languages).
+ * The attribute is part of the cached document, so reading it is as
+ * cache-safe as the URL itself. No match keeps the server-rendered language:
+ * the visitor's browser is deliberately not consulted in this mode.
+ *
+ * @param {string[]} available Selected plugin languages.
+ * @param {Object}   langMap   Code normalization map.
+ * @returns {string|null}
+ */
+function _fazResolvePageLanguage(available, langMap) {
+    if (!Array.isArray(available) || available.length < 2) return null;
+    if (typeof document === 'undefined' || !document.documentElement) return null;
+    var root = document.documentElement;
+    var tag = root.getAttribute('lang') || root.getAttribute('xml:lang') || '';
+    return _fazMatchLanguage(tag, available, langMap);
+}
+
+/**
+ * The client-side banner language for the configured source: the page's
+ * <html lang> when _languageDetection is "page", the browser otherwise.
+ *
+ * @param {string[]} available Selected plugin languages.
+ * @param {Object}   langMap   Code normalization map.
+ * @returns {string|null}
+ */
+function _fazResolveClientLanguage(available, langMap) {
+    if (_fazStore && _fazStore._languageDetection === 'page') {
+        return _fazResolvePageLanguage(available, langMap);
+    }
+    return _fazResolveBrowserLanguage(available, langMap);
 }
 
 /**
@@ -2286,7 +2337,7 @@ async function _fazBootstrapJurisdiction() {
         var langMap = (_fazStore._languageMap && typeof _fazStore._languageMap === 'object')
             ? _fazStore._languageMap
             : {};
-        var detected = _fazResolveBrowserLanguage(available, langMap);
+        var detected = _fazResolveClientLanguage(available, langMap);
         if (detected) lang = detected;
     }
 
@@ -2325,7 +2376,8 @@ async function _fazBootstrapJurisdiction() {
 
 /**
  * Run client-side language detection when the server could not reliably
- * pick a language (no URL-based multilingual plugin). If the detected
+ * pick a language (no URL-based multilingual plugin), from the browser or,
+ * in "follow the page language" mode, from <html lang>. If the detected
  * language differs from the server-rendered default, fetch the matching
  * banner payload and swap it into the DOM before the banner renders.
  *
@@ -2341,7 +2393,7 @@ async function _fazMaybeSwapLanguage() {
     var available = Array.isArray(_fazStore._availableLanguages) ? _fazStore._availableLanguages : [];
     if (available.length < 2) return false;
     var langMap = (_fazStore._languageMap && typeof _fazStore._languageMap === 'object') ? _fazStore._languageMap : {};
-    var detected = _fazResolveBrowserLanguage(available, langMap);
+    var detected = _fazResolveClientLanguage(available, langMap);
     if (!detected || detected === _fazStore._language) return false;
     if (!_fazStore._bannerEndpoint) return false;
     try {

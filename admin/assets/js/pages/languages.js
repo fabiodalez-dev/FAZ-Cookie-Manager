@@ -22,6 +22,7 @@
 	var allLangs = window.fazAllLanguages || {};
 	var selected = [];
 	var defaultLang = 'en';
+	var detection = 'browser';
 
 	FAZ.ready(function () {
 		loadLanguages();
@@ -34,6 +35,9 @@
 			var langs = data.languages || {};
 			selected = langs.selected || langs.selected_languages || ['en'];
 			defaultLang = langs['default'] || langs.default_language || 'en';
+			detection = langs.detection === 'page' ? 'page' : 'browser';
+			var detectionSel = document.getElementById('faz-lang-detection');
+			if (detectionSel) detectionSel.value = detection;
 
 			// Ensure default is in selected
 			if (selected.indexOf(defaultLang) === -1) {
@@ -207,6 +211,8 @@
 		FAZ.btnLoading(btn, true);
 
 		defaultLang = document.getElementById('faz-default-lang').value || selected[0] || 'en';
+		var detectionSel = document.getElementById('faz-lang-detection');
+		if (detectionSel) detection = detectionSel.value === 'page' ? 'page' : 'browser';
 
 		if (selected.indexOf(defaultLang) === -1) {
 			selected.unshift(defaultLang);
@@ -216,6 +222,7 @@
 			current.languages = {
 				selected: selected,
 				'default': defaultLang,
+				detection: detection,
 			};
 			return FAZ.post('settings', current);
 		}).then(function () {
