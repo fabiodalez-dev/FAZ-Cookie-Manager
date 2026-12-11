@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -69,6 +69,24 @@ function processIsAlive(pid: number): boolean {
   } catch (error) {
     // EPERM means the process exists but cannot be signalled by this user.
     return errorCode(error) === 'EPERM';
+  }
+}
+
+/**
+ * Publishes a complete file at a path that must not exist yet. The content is
+ * written to a private temporary name and hard-linked into place, so readers
+ * see the whole record or nothing: a process that dies mid-write leaves a
+ * stray temporary file, never a truncated record that blocks recovery for
+ * good. Fails with EEXIST when the path is taken and ENOENT when the
+ * directory is gone, like an exclusive write.
+ */
+function publishOnce(path: string, content: string): void {
+  const temporary = `${path}.tmp-${randomUUID()}`;
+  writeFileSync(temporary, content, { encoding: 'utf8', flag: 'wx' });
+  try {
+    linkSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
   }
 }
 
@@ -188,7 +206,7 @@ class DirectoryLock {
     }
     const token = randomUUID();
     try {
-      writeFileSync(holderFile, JSON.stringify({ token, pid: process.pid }), { encoding: 'utf8', flag: 'wx' });
+      publishOnce(holderFile, JSON.stringify({ token, pid: process.pid }));
       return token;
     } catch {
       // The bare claim was reclaimed while this process stalled; it is not ours.
@@ -213,6 +231,13 @@ class DirectoryLock {
     if (!abandoned) return;
     // Quarantine by rename so that only one contender clears it; the claim is
     // retried on the next poll.
+    //
+    // Known, accepted window: two contenders that both read the same dead
+    // holder can race here. If the first clears the claim and a third process
+    // publishes a new one before the second renames, the second moves that
+    // live claim aside. It takes a recoverer that died mid-recovery, then
+    // three processes interleaving within milliseconds; closing it for good
+    // needs a lock the kernel releases on death, not more directory checks.
     try {
       const quarantine = `${this.recoveryDir}.stale-${randomUUID()}`;
       renameSync(this.recoveryDir, quarantine);
@@ -297,7 +322,7 @@ class DirectoryLock {
 
       const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
       try {
-        writeFileSync(this.ownerFile, JSON.stringify(owner), { encoding: 'utf8', flag: 'wx' });
+        publishOnce(this.ownerFile, JSON.stringify(owner));
       } catch (error) {
         // EEXIST/ENOENT: while this process stalled after mkdir, the ownerless
         // directory was recovered and the path may now be another contender's.

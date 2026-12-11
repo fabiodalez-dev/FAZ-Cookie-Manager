@@ -24,7 +24,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
@@ -381,7 +381,11 @@ export async function assertPrerequisites(baseURL: string): Promise<(() => void)
         // Every copy installed since the original is kept: killed mid-update,
         // the file may still be the earlier copy, and it is still ours.
         const installed = [...new Set([...(leftover ? leftover.installed : []), wanted])];
-        writeFileSync(stateFile, JSON.stringify({ target, original, installed }));
+        // Replaced whole by rename: a write that fails halfway must not leave
+        // a truncated record and lose the original it carries.
+        const pending = `${stateFile}.tmp-${process.pid}`;
+        writeFileSync(pending, JSON.stringify({ target, original, installed }));
+        renameSync(pending, stateFile);
         if (present !== wanted) {
           mkdirSync(muDir, { recursive: true });
           writeFileSync(target, wanted);
