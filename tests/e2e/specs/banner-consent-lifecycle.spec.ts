@@ -70,7 +70,7 @@ async function routeGtm(context: BrowserContext): Promise<void> {
 }
 
 async function open(page: Page, path = pagePath): Promise<void> {
-  await page.goto(path, { waitUntil: 'load' });
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
   // The runtime is deferred; it flags the page once it has its configuration
   // and has taken over from the bootstrap. Every assertion below is about the
   // runtime's decisions.

@@ -88,13 +88,10 @@ if [ "$TOTAL" -eq 0 ]; then
   exit 2
 fi
 
-reset_site() {
-  ( cd "$WP" || return
-    wp option delete faz_banner_template faz_httponly_scan_urls faz_httponly_scan_lock \
-      faz_cookie_missed_scans faz_cookies_recycle_bin >/dev/null 2>&1
-    wp db query "DELETE FROM wp_options WHERE option_name LIKE '_transient_faz_%' OR option_name LIKE '_transient_timeout_faz_%' OR option_name LIKE '_site_transient_faz_%' OR option_name LIKE '_site_transient_timeout_faz_%' OR option_name LIKE 'faz_boosted_css_%';" >/dev/null 2>&1
-    wp cache flush >/dev/null 2>&1 )
-}
+# Each batch starts from cleared FAZ transients, scan bookkeeping and object
+# cache. The runner's global setup does that clearing (FAZ_E2E_BATCH_RESET=1)
+# once it holds the run lock: done here, before Playwright started, it wiped
+# the site under any other run already using it.
 
 SUMMARY="$OUT/summary.txt"
 [ "${START_BATCH:-1}" = "1" ] && : > "$SUMMARY"
@@ -115,8 +112,7 @@ while [ "$i" -lt "$TOTAL" ]; do
   # test is never repeated — --retries=0 still holds for every assertion.
   for attempt in 1 2; do
     rm -f "$json"
-    reset_site || exit 2
-    PLAYWRIGHT_JSON_OUTPUT_NAME="$json" \
+    PLAYWRIGHT_JSON_OUTPUT_NAME="$json" FAZ_E2E_BATCH_RESET=1 \
     CI=1 WP_BASE_URL="$BASE_URL" WP_ADMIN_USER="${WP_ADMIN_USER:-admin}" WP_ADMIN_PASS="${WP_ADMIN_PASS:-admin}" \
       WP_PATH="$WP" \
       FAZ_PLUGIN_DEPLOY_PATH="$WP/wp-content/plugins/faz-cookie-manager/" \

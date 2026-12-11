@@ -24,10 +24,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
+import { siteStatePath } from './shared-wordpress-lock';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -137,6 +138,16 @@ function deploymentDrift(deployPath: string): string[] {
 }
 
 /** Everything the suite needs, asserted before the first spec runs. */
+/** The geo fixture record a previous run left, or null when there is none. */
+function readGeoFixtureState(stateFile: string): { original: string | null } | null {
+  if (!existsSync(stateFile)) return null;
+  const value = JSON.parse(readFileSync(stateFile, 'utf8')) as { original?: unknown };
+  if (value.original !== null && typeof value.original !== 'string') {
+    throw new Error(`${stateFile} is not a geo fixture record; remove it after checking ${GEO_FIXTURE}`);
+  }
+  return { original: value.original };
+}
+
 export async function assertPrerequisites(baseURL: string): Promise<(() => void) | undefined> {
   if (process.env.FAZ_E2E_SKIP_PREFLIGHT === '1') {
     console.log('\n  E2E preflight skipped (FAZ_E2E_SKIP_PREFLIGHT=1)\n');
@@ -344,18 +355,38 @@ export async function assertPrerequisites(baseURL: string): Promise<(() => void)
       const target = join(muDir, GEO_FIXTURE);
       const wanted = readFileSync(source, 'utf8');
       const present = existsSync(target) ? readFileSync(target, 'utf8') : null;
-      if (present === wanted) {
+      // What was there before the suite installed its copy, kept on disk
+      // rather than in this process: a run killed before its teardown leaves
+      // the fixture behind, and the next run (holding the same run lock) finds
+      // this record and restores the real original instead of adopting the
+      // leftover as the site's own file.
+      // A file changed since that run is someone's own: it is the original now.
+      const stateFile = `${siteStatePath('geo-fixture')}.json`;
+      const leftover = present === wanted ? readGeoFixtureState(stateFile) : null;
+      const original = leftover ? leftover.original : present;
+      if (present === wanted && !leftover) {
         ok.push(`${OK} country source: ${GEO_FIXTURE}`);
       } else {
-        mkdirSync(muDir, { recursive: true });
-        writeFileSync(target, wanted);
+        // Written before the fixture, so a kill in between is still undone.
+        writeFileSync(stateFile, JSON.stringify({ target, original }));
+        if (present !== wanted) {
+          mkdirSync(muDir, { recursive: true });
+          writeFileSync(target, wanted);
+        }
         restoreGeoFixture = () => {
-          // A separate run or the developer may have replaced our copy.
-          if (!existsSync(target) || readFileSync(target, 'utf8') !== wanted) return;
-          if (present === null) unlinkSync(target);
-          else writeFileSync(target, present);
+          // A separate run or the developer may have replaced our copy: theirs
+          // stays, and so does nothing of ours to undo.
+          if (existsSync(target) && readFileSync(target, 'utf8') === wanted) {
+            if (original === null) unlinkSync(target);
+            else writeFileSync(target, original);
+          }
+          rmSync(stateFile, { force: true });
         };
-        repaired.push(`country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`);
+        repaired.push(
+          leftover
+            ? `country source ${GEO_FIXTURE}: left by an interrupted run → will be restored at teardown`
+            : `country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`,
+        );
       }
     }
   } catch (err) {

@@ -1,15 +1,36 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 // These integration specs activate/deactivate real plugins and rewrite shared
 // WordPress options. Playwright workers are separate processes, so an in-memory
 // mutex cannot stop two files from changing the same installation at once.
-const scope = createHash('sha1')
-  .update(process.env.WP_PATH ?? process.env.WP_BASE_URL ?? 'faz-e2e-default')
-  .digest('hex')
-  .slice(0, 12);
+//
+// The locks live in tmpdir(): they coordinate the processes that share it — the
+// runs on one machine — and nothing across hosts or containers with their own
+// /tmp. The key is the installation's canonical path, so /site, /site/ and a
+// symlink to it are one site, not three.
+function siteKey(): string {
+  const wpPath = process.env.WP_PATH;
+  if (wpPath) {
+    const absolute = resolve(wpPath);
+    try {
+      return realpathSync(absolute);
+    } catch {
+      return absolute;
+    }
+  }
+  const baseUrl = process.env.WP_BASE_URL;
+  return baseUrl ? baseUrl.replace(/\/+$/, '') : 'faz-e2e-default';
+}
+
+const scope = createHash('sha1').update(siteKey()).digest('hex').slice(0, 12);
+
+/** A file in tmpdir that belongs to this WordPress installation. */
+export function siteStatePath(name: string): string {
+  return join(tmpdir(), `faz-e2e-${name}-${scope}`);
+}
 
 // A live owner refreshes the directory mtime, but staleness is never decided by
 // time alone: slow serial specs can legitimately exceed the old 15-minute TTL.
@@ -17,13 +38,27 @@ const scope = createHash('sha1')
 const STALE_MS = 2 * 60_000;
 const HEARTBEAT_MS = 30_000;
 const POLL_MS = 100;
+// A recovery takes milliseconds; a recovery claim this old was left by a
+// process that died in the middle of one.
+const RECOVERY_STALE_MS = 30_000;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 type LockOwner = { token: string; pid: number; createdAt: number };
 
-// Reading owner.json can fail for a moment while the lock is fine. Only a file
-// that stays unreadable across these attempts counts as gone.
+/**
+ * What owner.json says. Only ENOENT proves the file is not there: a permission
+ * or I/O error, or a file that does not parse, says nothing about whether the
+ * owner is alive, so it is 'unknown' and never grounds for taking the lock.
+ */
+type OwnerRead = { state: 'ok'; owner: LockOwner } | { state: 'missing' } | { state: 'unknown'; reason: string };
+
+// Reading owner.json can fail for a moment while the lock is fine (the owner
+// is between mkdir and its write). Only a result that holds across these
+// attempts counts.
 const OWNER_READ_ATTEMPTS = 5;
 const OWNER_READ_RETRY_MS = 100;
+
+const errorCode = (error: unknown): string | undefined => (error as NodeJS.ErrnoException)?.code;
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 function processIsAlive(pid: number): boolean {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
@@ -32,49 +67,75 @@ function processIsAlive(pid: number): boolean {
     return true;
   } catch (error) {
     // EPERM means the process exists but cannot be signalled by this user.
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
+    return errorCode(error) === 'EPERM';
   }
 }
 
-/** A cross-process lock: a directory whose creation is the atomic claim. */
+function ageMs(path: string): number | null {
+  try {
+    return Date.now() - statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A cross-process lock: a directory whose creation is the atomic claim.
+ *
+ * Only two things ever remove the directory: its owner on release, after
+ * checking its token, and recovery of a dead owner's lock. Recovery runs under
+ * a second claim (the .recovering directory), so two contenders can never both
+ * act on one stale lock — without it, the slower one's rename moved the lock
+ * the faster one had just created. A failed acquisition never removes anything:
+ * by then the directory may be someone else's.
+ */
 class DirectoryLock {
   private readonly dir: string;
   private readonly ownerFile: string;
+  private readonly recoveryDir: string;
   private heldToken: string | null = null;
   // Set when this process had the lock and found it gone or taken over.
   private lostLock = false;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
 
   constructor(name: string) {
-    this.dir = join(tmpdir(), `faz-e2e-${name}-${scope}.lock`);
+    this.dir = `${siteStatePath(name)}.lock`;
     this.ownerFile = join(this.dir, 'owner.json');
+    this.recoveryDir = `${this.dir}.recovering`;
   }
 
   get path(): string {
     return this.dir;
   }
 
-  private readOwnerOnce(): LockOwner | null {
+  private readOwnerOnce(): OwnerRead {
+    let raw: string;
     try {
-      const value = JSON.parse(readFileSync(this.ownerFile, 'utf8')) as Partial<LockOwner>;
-      if (typeof value.token !== 'string' || typeof value.pid !== 'number' || typeof value.createdAt !== 'number') {
-        return null;
-      }
-      return value as LockOwner;
-    } catch {
-      return null;
+      raw = readFileSync(this.ownerFile, 'utf8');
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT') return { state: 'missing' };
+      return { state: 'unknown', reason: errorText(error) };
     }
+    try {
+      const value = JSON.parse(raw) as Partial<LockOwner>;
+      if (typeof value.token === 'string' && typeof value.pid === 'number' && typeof value.createdAt === 'number') {
+        return { state: 'ok', owner: value as LockOwner };
+      }
+    } catch {
+      // Falls through: an unparseable file is as inconclusive as a bad shape.
+    }
+    return { state: 'unknown', reason: `${this.ownerFile} is not a lock owner record` };
   }
 
   /**
-   * The recorded owner, or null when the file stays missing or unreadable. The
-   * wait between attempts is synchronous, so nothing else in this process
-   * changes the lock in between.
+   * The recorded owner, retried while it is not readable. The wait between
+   * attempts is synchronous, so nothing else in this process changes the lock
+   * in between.
    */
-  owner(): LockOwner | null {
+  owner(): OwnerRead {
     for (let attempt = 1; ; attempt += 1) {
-      const owner = this.readOwnerOnce();
-      if (owner || attempt === OWNER_READ_ATTEMPTS) return owner;
+      const read = this.readOwnerOnce();
+      if (read.state === 'ok' || attempt === OWNER_READ_ATTEMPTS) return read;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, OWNER_READ_RETRY_MS);
     }
   }
@@ -87,7 +148,11 @@ class DirectoryLock {
   /** Whether the lock on disk is still this process's; records the loss if not. */
   private stillOwner(): boolean {
     if (!this.heldToken) return false;
-    if (this.owner()?.token === this.heldToken) return true;
+    const read = this.owner();
+    // An unreadable record is not proof of loss, and recovery refuses to act on
+    // one, so the lock is still ours.
+    if (read.state === 'unknown') return true;
+    if (read.state === 'ok' && read.owner.token === this.heldToken) return true;
     this.stopHeartbeat();
     this.heldToken = null;
     this.lostLock = true;
@@ -107,23 +172,55 @@ class DirectoryLock {
     this.heartbeat.unref();
   }
 
-  private recoverDeadLock(): boolean {
+  /** The right to recover this lock, held by one contender at a time. */
+  private claimRecovery(): boolean {
     try {
-      if (Date.now() - statSync(this.dir).mtimeMs <= STALE_MS) return false;
-      const owner = this.owner();
-      if (owner && processIsAlive(owner.pid)) return false;
-      // Reading may have taken several attempts: the lock can be a new one by now.
-      if (Date.now() - statSync(this.dir).mtimeMs <= STALE_MS) return false;
+      mkdirSync(this.recoveryDir);
+      return true;
+    } catch (error) {
+      if (errorCode(error) !== 'EEXIST') return false;
+      const age = ageMs(this.recoveryDir);
+      if (age !== null && age > RECOVERY_STALE_MS) {
+        // Its holder died mid-recovery. Quarantine by rename so that only one
+        // contender clears it; the claim is retried on the next poll.
+        try {
+          const abandoned = `${this.recoveryDir}.stale-${randomUUID()}`;
+          renameSync(this.recoveryDir, abandoned);
+          rmSync(abandoned, { recursive: true, force: true });
+        } catch {
+          // Someone else cleared it first.
+        }
+      }
+      return false;
+    }
+  }
 
-      // Rename is the atomic claim: only one contender can quarantine this exact
-      // stale directory. A new owner can create the directory immediately
-      // afterwards, and cleanup below can never delete that replacement.
+  private recoverDeadLock(): boolean {
+    // Cheap check first, so a live lock costs no claim.
+    const before = ageMs(this.dir);
+    if (before === null || before <= STALE_MS) return false;
+    if (!this.claimRecovery()) return false;
+    try {
+      // Under the claim nothing else removes or replaces this directory: its
+      // owner is not refreshing it, and no other contender may recover it.
+      const age = ageMs(this.dir);
+      if (age === null || age <= STALE_MS) return false;
+      const read = this.owner();
+      if (read.state === 'unknown') return false;
+      if (read.state === 'ok' && processIsAlive(read.owner.pid)) return false;
+      // Reading may have taken several attempts: a slow owner can have written
+      // its record and refreshed the directory meanwhile.
+      const after = ageMs(this.dir);
+      if (after === null || after <= STALE_MS) return false;
+
       const staleDir = `${this.dir}.stale-${randomUUID()}`;
       renameSync(this.dir, staleDir);
       rmSync(staleDir, { recursive: true, force: true });
       return true;
     } catch {
       return false;
+    } finally {
+      rmSync(this.recoveryDir, { recursive: true, force: true });
     }
   }
 
@@ -136,28 +233,45 @@ class DirectoryLock {
     for (;;) {
       try {
         mkdirSync(this.dir);
-        const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
-        try {
-          writeFileSync(this.ownerFile, JSON.stringify(owner), { encoding: 'utf8', flag: 'wx' });
-        } catch (error) {
-          rmSync(this.dir, { recursive: true, force: true });
-          throw error;
+      } catch (error) {
+        // Only an existing lock is contention. Anything else — a missing or
+        // read-only TMPDIR — will not go away by waiting.
+        if (errorCode(error) !== 'EEXIST') {
+          throw new Error(`Cannot create the E2E lock ${this.dir}: ${errorText(error)}`);
         }
-        this.heldToken = owner.token;
-        this.lostLock = false;
-        this.startHeartbeat();
-        return;
-      } catch {
         if (this.recoverDeadLock()) continue;
         if (Date.now() > deadline) {
-          throw new Error(`Timed out acquiring E2E lock: ${this.dir}`);
+          const read = this.owner();
+          const hint = read.state === 'unknown'
+            ? ` Its owner record cannot be read (${read.reason}); if no run is active, remove the directory.`
+            : '';
+          throw new Error(`Timed out acquiring E2E lock: ${this.dir}.${hint}`);
         }
         if (!announced && onWait) {
           announced = true;
-          onWait(this.owner());
+          const read = this.owner();
+          onWait(read.state === 'ok' ? read.owner : null);
         }
         await sleep(POLL_MS);
+        continue;
       }
+
+      const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
+      try {
+        writeFileSync(this.ownerFile, JSON.stringify(owner), { encoding: 'utf8', flag: 'wx' });
+      } catch (error) {
+        // EEXIST/ENOENT: while this process stalled after mkdir, the ownerless
+        // directory was recovered and the path may now be another contender's.
+        // Start over without touching it.
+        if (errorCode(error) === 'EEXIST' || errorCode(error) === 'ENOENT') continue;
+        // Any other failure leaves the empty directory for dead-lock recovery
+        // rather than removing a path this process can no longer vouch for.
+        throw new Error(`Cannot write the E2E lock owner ${this.ownerFile}: ${errorText(error)}`);
+      }
+      this.heldToken = owner.token;
+      this.lostLock = false;
+      this.startHeartbeat();
+      return;
     }
   }
 
@@ -179,8 +293,8 @@ class DirectoryLock {
     this.lostLock = false;
     if (!token) return;
 
-    const owner = this.owner();
-    if (!owner || owner.token !== token) return;
+    const read = this.owner();
+    if (read.state !== 'ok' || read.owner.token !== token) return;
 
     // The token check prevents an old holder from deleting a replacement lock.
     // Active owners are never reclaimed, so no valid contender can replace the
