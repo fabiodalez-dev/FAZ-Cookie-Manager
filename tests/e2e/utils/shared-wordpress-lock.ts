@@ -10,8 +10,6 @@ const scope = createHash('sha1')
   .update(process.env.WP_PATH ?? process.env.WP_BASE_URL ?? 'faz-e2e-default')
   .digest('hex')
   .slice(0, 12);
-const LOCK_DIR = join(tmpdir(), `faz-e2e-shared-wordpress-${scope}.lock`);
-const OWNER_FILE = join(LOCK_DIR, 'owner.json');
 
 // A live owner refreshes the directory mtime, but staleness is never decided by
 // time alone: slow serial specs can legitimately exceed the old 15-minute TTL.
@@ -27,36 +25,6 @@ type LockOwner = { token: string; pid: number; createdAt: number };
 const OWNER_READ_ATTEMPTS = 5;
 const OWNER_READ_RETRY_MS = 100;
 
-let heldToken: string | null = null;
-// Set when this worker had the lock and found it gone or taken over.
-let lostLock = false;
-let heartbeat: ReturnType<typeof setInterval> | null = null;
-
-function readOwnerOnce(): LockOwner | null {
-  try {
-    const value = JSON.parse(readFileSync(OWNER_FILE, 'utf8')) as Partial<LockOwner>;
-    if (typeof value.token !== 'string' || typeof value.pid !== 'number' || typeof value.createdAt !== 'number') {
-      return null;
-    }
-    return value as LockOwner;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The recorded owner, or null when the file stays missing or unreadable. The
- * wait between attempts is synchronous, so nothing else in this worker changes
- * the lock in between.
- */
-function readOwner(): LockOwner | null {
-  for (let attempt = 1; ; attempt += 1) {
-    const owner = readOwnerOnce();
-    if (owner || attempt === OWNER_READ_ATTEMPTS) return owner;
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, OWNER_READ_RETRY_MS);
-  }
-}
-
 function processIsAlive(pid: number): boolean {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
   try {
@@ -68,106 +36,190 @@ function processIsAlive(pid: number): boolean {
   }
 }
 
-function stopHeartbeat(): void {
-  if (heartbeat) clearInterval(heartbeat);
-  heartbeat = null;
-}
+/** A cross-process lock: a directory whose creation is the atomic claim. */
+class DirectoryLock {
+  private readonly dir: string;
+  private readonly ownerFile: string;
+  private heldToken: string | null = null;
+  // Set when this process had the lock and found it gone or taken over.
+  private lostLock = false;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
 
-/** Whether the lock on disk is still this worker's; records the loss if not. */
-function stillOwner(): boolean {
-  if (!heldToken) return false;
-  if (readOwner()?.token === heldToken) return true;
-  stopHeartbeat();
-  heldToken = null;
-  lostLock = true;
-  return false;
-}
+  constructor(name: string) {
+    this.dir = join(tmpdir(), `faz-e2e-${name}-${scope}.lock`);
+    this.ownerFile = join(this.dir, 'owner.json');
+  }
 
-function startHeartbeat(): void {
-  heartbeat = setInterval(() => {
-    if (!stillOwner()) return;
+  get path(): string {
+    return this.dir;
+  }
+
+  private readOwnerOnce(): LockOwner | null {
     try {
-      const now = new Date();
-      utimesSync(LOCK_DIR, now, now);
+      const value = JSON.parse(readFileSync(this.ownerFile, 'utf8')) as Partial<LockOwner>;
+      if (typeof value.token !== 'string' || typeof value.pid !== 'number' || typeof value.createdAt !== 'number') {
+        return null;
+      }
+      return value as LockOwner;
     } catch {
-      // A lost/renamed lock is detected by stillOwner() on the next tick.
+      return null;
     }
-  }, HEARTBEAT_MS);
-  heartbeat.unref();
-}
+  }
 
-function recoverDeadLock(): boolean {
-  try {
-    if (Date.now() - statSync(LOCK_DIR).mtimeMs <= STALE_MS) return false;
-    const owner = readOwner();
-    if (owner && processIsAlive(owner.pid)) return false;
-    // Reading may have taken several attempts: the lock can be a new one by now.
-    if (Date.now() - statSync(LOCK_DIR).mtimeMs <= STALE_MS) return false;
+  /**
+   * The recorded owner, or null when the file stays missing or unreadable. The
+   * wait between attempts is synchronous, so nothing else in this process
+   * changes the lock in between.
+   */
+  owner(): LockOwner | null {
+    for (let attempt = 1; ; attempt += 1) {
+      const owner = this.readOwnerOnce();
+      if (owner || attempt === OWNER_READ_ATTEMPTS) return owner;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, OWNER_READ_RETRY_MS);
+    }
+  }
 
-    // Rename is the atomic claim: only one contender can quarantine this exact
-    // stale directory. A new owner can create LOCK_DIR immediately afterwards,
-    // and cleanup below can never delete that replacement.
-    const staleDir = `${LOCK_DIR}.stale-${randomUUID()}`;
-    renameSync(LOCK_DIR, staleDir);
-    rmSync(staleDir, { recursive: true, force: true });
-    return true;
-  } catch {
+  private stopHeartbeat(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+  }
+
+  /** Whether the lock on disk is still this process's; records the loss if not. */
+  private stillOwner(): boolean {
+    if (!this.heldToken) return false;
+    if (this.owner()?.token === this.heldToken) return true;
+    this.stopHeartbeat();
+    this.heldToken = null;
+    this.lostLock = true;
     return false;
   }
-}
 
-export async function acquireSharedWordPressLock(timeoutMs = 40 * 60_000): Promise<void> {
-  if (heldToken) {
-    throw new Error(`Shared WordPress E2E lock already held by this worker: ${LOCK_DIR}`);
-  }
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    try {
-      mkdirSync(LOCK_DIR);
-      const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
+  private startHeartbeat(): void {
+    this.heartbeat = setInterval(() => {
+      if (!this.stillOwner()) return;
       try {
-        writeFileSync(OWNER_FILE, JSON.stringify(owner), { encoding: 'utf8', flag: 'wx' });
-      } catch (error) {
-        rmSync(LOCK_DIR, { recursive: true, force: true });
-        throw error;
+        const now = new Date();
+        utimesSync(this.dir, now, now);
+      } catch {
+        // A lost/renamed lock is detected by stillOwner() on the next tick.
       }
-      heldToken = owner.token;
-      lostLock = false;
-      startHeartbeat();
-      return;
+    }, HEARTBEAT_MS);
+    this.heartbeat.unref();
+  }
+
+  private recoverDeadLock(): boolean {
+    try {
+      if (Date.now() - statSync(this.dir).mtimeMs <= STALE_MS) return false;
+      const owner = this.owner();
+      if (owner && processIsAlive(owner.pid)) return false;
+      // Reading may have taken several attempts: the lock can be a new one by now.
+      if (Date.now() - statSync(this.dir).mtimeMs <= STALE_MS) return false;
+
+      // Rename is the atomic claim: only one contender can quarantine this exact
+      // stale directory. A new owner can create the directory immediately
+      // afterwards, and cleanup below can never delete that replacement.
+      const staleDir = `${this.dir}.stale-${randomUUID()}`;
+      renameSync(this.dir, staleDir);
+      rmSync(staleDir, { recursive: true, force: true });
+      return true;
     } catch {
-      if (recoverDeadLock()) continue;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out acquiring shared WordPress E2E lock: ${LOCK_DIR}`);
-      }
-      await sleep(POLL_MS);
+      return false;
     }
   }
+
+  async acquire(timeoutMs: number, onWait?: (owner: LockOwner | null) => void): Promise<void> {
+    if (this.heldToken) {
+      throw new Error(`E2E lock already held by this process: ${this.dir}`);
+    }
+    const deadline = Date.now() + timeoutMs;
+    let announced = false;
+    for (;;) {
+      try {
+        mkdirSync(this.dir);
+        const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
+        try {
+          writeFileSync(this.ownerFile, JSON.stringify(owner), { encoding: 'utf8', flag: 'wx' });
+        } catch (error) {
+          rmSync(this.dir, { recursive: true, force: true });
+          throw error;
+        }
+        this.heldToken = owner.token;
+        this.lostLock = false;
+        this.startHeartbeat();
+        return;
+      } catch {
+        if (this.recoverDeadLock()) continue;
+        if (Date.now() > deadline) {
+          throw new Error(`Timed out acquiring E2E lock: ${this.dir}`);
+        }
+        if (!announced && onWait) {
+          announced = true;
+          onWait(this.owner());
+        }
+        await sleep(POLL_MS);
+      }
+    }
+  }
+
+  /**
+   * Whether this process may change the shared site, checked against the lock
+   * on disk: 'held', 'lost' (it had the lock and no longer has it) or 'none'
+   * (it never got it, or released it).
+   */
+  state(): 'held' | 'lost' | 'none' {
+    if (this.stillOwner()) return 'held';
+    return this.lostLock ? 'lost' : 'none';
+  }
+
+  release(): void {
+    this.stopHeartbeat();
+
+    const token = this.heldToken;
+    this.heldToken = null;
+    this.lostLock = false;
+    if (!token) return;
+
+    const owner = this.owner();
+    if (!owner || owner.token !== token) return;
+
+    // The token check prevents an old holder from deleting a replacement lock.
+    // Active owners are never reclaimed, so no valid contender can replace the
+    // directory between this check and removal.
+    rmSync(this.dir, { recursive: true, force: true });
+  }
 }
 
+/** Held by a spec, in its worker, while it rewrites plugins or shared options. */
+const specLock = new DirectoryLock('shared-wordpress');
+
 /**
- * Whether this worker may change the shared site, checked against the lock on
- * disk: 'held', 'lost' (it had the lock and no longer has it) or 'none' (it
- * never got it, or released it).
+ * Held by the Playwright runner for a whole run. The spec lock only covers the
+ * specs that take it, so two runs against one site — two developers, two
+ * agents, a batch run and a single spec — still interleaved every other spec,
+ * each run resetting the banner and options under the other's assertions.
+ * With this lock a second run waits for the first to finish.
  */
+const runLock = new DirectoryLock('run');
+
+export async function acquireSharedWordPressLock(timeoutMs = 40 * 60_000): Promise<void> {
+  await specLock.acquire(timeoutMs);
+}
+
 export function sharedWordPressLockState(): 'held' | 'lost' | 'none' {
-  if (stillOwner()) return 'held';
-  return lostLock ? 'lost' : 'none';
+  return specLock.state();
 }
 
 export function releaseSharedWordPressLock(): void {
-  stopHeartbeat();
+  specLock.release();
+}
 
-  const token = heldToken;
-  heldToken = null;
-  lostLock = false;
-  if (!token) return;
+export async function acquireRunLock(timeoutMs = 3 * 60 * 60_000): Promise<void> {
+  await runLock.acquire(timeoutMs, (owner) => {
+    const since = owner ? ` (pid ${owner.pid}, since ${new Date(owner.createdAt).toLocaleTimeString()})` : '';
+    console.log(`\n  Another E2E run is using this WordPress${since}; waiting for it to finish.\n  Lock: ${runLock.path}\n`);
+  });
+}
 
-  const owner = readOwner();
-  if (!owner || owner.token !== token) return;
-
-  // The token check prevents an old holder from deleting a replacement lock.
-  // Active owners are never reclaimed, so no valid contender can replace the
-  // directory between this check and removal.
-  rmSync(LOCK_DIR, { recursive: true, force: true });
+export function releaseRunLock(): void {
+  runLock.release();
 }

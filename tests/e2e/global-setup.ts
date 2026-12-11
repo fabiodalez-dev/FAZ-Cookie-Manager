@@ -4,8 +4,34 @@ import { assertPrerequisites } from './utils/preflight';
 import { getWpLoginPath } from './utils/wp-auth';
 import { wpEval } from './utils/wp-env';
 import { resetBaseline } from './utils/seed-defaults';
+import { acquireRunLock, releaseRunLock } from './utils/shared-wordpress-lock';
 
-async function globalSetup(config: FullConfig): Promise<(() => void) | undefined> {
+/**
+ * One run at a time per WordPress. Every run resets the banner, options and
+ * fixtures it starts from, so a second run on the same site — another
+ * developer, another agent, a single spec next to a batch run — rewrites the
+ * state the first one is asserting on, and the first one's specs fail for no
+ * product reason. The lock is held by this runner process until teardown.
+ */
+async function globalSetup(config: FullConfig): Promise<() => void> {
+  await acquireRunLock();
+  let restoreGeoFixture: (() => void) | undefined;
+  try {
+    restoreGeoFixture = await prepareRun(config);
+  } catch (error) {
+    releaseRunLock();
+    throw error;
+  }
+  return () => {
+    try {
+      restoreGeoFixture?.();
+    } finally {
+      releaseRunLock();
+    }
+  };
+}
+
+async function prepareRun(config: FullConfig): Promise<(() => void) | undefined> {
   // Reject CLI overrides before login, preflight repair or any fixture mutation.
   if (config.workers !== 1) {
     throw new Error('Single-site E2E projects share a WordPress database. Run with --workers=1; parallel projects need separate WordPress installations.');
