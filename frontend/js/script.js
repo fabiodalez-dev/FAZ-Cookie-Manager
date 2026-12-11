@@ -4311,10 +4311,23 @@ function _fazSetPreferenceCenterAccessibility(preferenceCenter) {
     // Two ids, because a CCPA banner opens the opt-out panel and a GDPR one the
     // detail panel — pointing both at a single id would name an element that is
     // hidden on the other law.
+    //
+    // A panel takes the id of what it IS, not of what is active. A CCPA banner
+    // on a template that carries both panels reaches here with the detail
+    // panel (the first .faz-preference-center in the modal) while the opt-out
+    // one is active: named by the active tag it took the opt-out id,
+    // _fazLinkPreferenceTriggers() then gave the real opt-out panel the same
+    // one, and the Do-Not-Sell control's aria-controls resolved to the hidden
+    // detail panel. And an element that is not a panel at all (the pushdown
+    // .faz-preference-center wrapped around `detail`) is named only when the
+    // panel itself is missing; otherwise the panel takes the id below, and
+    // naming the wrapper as well put the same id on both.
     if (!preferenceCenter.id) {
-        preferenceCenter.id = _fazActivePreferenceTag() === 'optout-popup'
-            ? 'fazOptoutPreferenceCenter'
-            : 'fazPreferenceCenter';
+        var ownTag = preferenceCenter.getAttribute('data-faz-tag');
+        var panelTag = (ownTag === 'optout-popup' || ownTag === 'detail') ? ownTag : _fazActivePreferenceTag();
+        if (ownTag === panelTag || !_fazGetElementByTag(panelTag)) {
+            preferenceCenter.id = panelTag === 'optout-popup' ? 'fazOptoutPreferenceCenter' : 'fazPreferenceCenter';
+        }
     }
     _fazLinkPreferenceTriggers();
 }
