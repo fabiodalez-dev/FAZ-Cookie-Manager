@@ -85,8 +85,21 @@ function publishOnce(path: string, content: string): void {
   writeFileSync(temporary, content, { encoding: 'utf8', flag: 'wx' });
   try {
     linkSync(temporary, path);
-  } finally {
-    rmSync(temporary, { force: true });
+  } catch (error) {
+    removeQuietly(temporary);
+    throw error;
+  }
+  // Once linked, the record is published: a temporary name that cannot be
+  // removed is litter, not a failed publication that loses the claim.
+  removeQuietly(temporary);
+}
+
+function removeQuietly(path: string): void {
+  try {
+    rmSync(path, { force: true });
+  } catch {
+    // Best effort; the stray file sits inside the lock directory and goes
+    // with it.
   }
 }
 
