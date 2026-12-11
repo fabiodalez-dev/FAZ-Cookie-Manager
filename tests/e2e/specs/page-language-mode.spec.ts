@@ -738,11 +738,15 @@ test.describe('Follow the page language (#424) in a real browser', () => {
 
       const rec = await readRecording(page);
       expect(rec.fetches.length, 'the request had been sent').toBe(1);
-      expect(rec.fetches[0].end, 'and was still unanswered when the notice opened').toBeNull();
       expect(rec.revisitClicks.length, 'one click').toBe(1);
       const clickedAt = rec.revisitClicks[0];
       const opened = rec.titles.find((entry) => entry.text !== null && entry.t >= clickedAt);
       expect(opened, 'the notice came on screen after the click').toBeTruthy();
+      // Unanswered when the notice opened. By the time this is read the
+      // runtime may have given up on it (its own budget), so compare times.
+      const fetchEnd = rec.fetches[0].end;
+      expect(fetchEnd === null || fetchEnd > (opened as { t: number }).t,
+        'and was still unanswered when the notice opened (ended at ' + fetchEnd + ')').toBe(true);
       const waited = (opened as { t: number }).t - clickedAt;
       expect(waited, 'not before the 600 ms click wait').toBeGreaterThanOrEqual(550);
       expect(waited, 'and not long after it').toBeLessThanOrEqual(1_100);
