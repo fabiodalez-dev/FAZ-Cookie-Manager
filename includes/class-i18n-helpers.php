@@ -881,8 +881,8 @@ if ( ! function_exists( 'faz_language_detection_mode' ) ) {
 	 */
 	function faz_language_detection_mode() {
 		$settings = get_option( 'faz_settings' );
-		$mode     = ( isset( $settings['languages']['detection'] ) && is_string( $settings['languages']['detection'] ) )
-			? $settings['languages']['detection']
+		$mode     = ( isset( $settings['languages']['language_detection'] ) && is_string( $settings['languages']['language_detection'] ) )
+			? $settings['languages']['language_detection']
 			: 'browser';
 		/**
 		 * Filter where the banner language comes from.

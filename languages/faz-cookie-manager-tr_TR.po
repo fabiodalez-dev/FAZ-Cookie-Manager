@@ -9921,6 +9921,10 @@ msgstr ""
 msgid "Choose \"The language of the page\" when your site is translated by a plugin that serves each language under its own address (for example /de/ or /it/) and is not WPML, Polylang, TranslatePress, Weglot or qTranslate. The banner and its privacy policy link then use the language set in the page's lang attribute; pages in a language not listed above use the default language. With one of those five plugins active the banner always follows their language and this setting is ignored."
 msgstr ""
 
+#: admin/views/languages.php:52
+msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
+msgstr ""
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"

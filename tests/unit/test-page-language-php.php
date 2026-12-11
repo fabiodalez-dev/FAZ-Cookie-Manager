@@ -6,7 +6,7 @@
  * Breakdance, or any plugin that serves /de/, /it/ … with the page locale
  * switched per URL) had its banner language picked from the visitor's
  * browser, and the per-language privacy link with it: a German page in an
- * English browser showed the English banner. With languages.detection =
+ * English browser showed the English banner. With languages.language_detection =
  * 'page' the banner follows the page language instead.
  *
  * Covers faz_language_detection_mode(), faz_match_selected_language(),
@@ -60,8 +60,16 @@ namespace {
 		return sanitize_text_field( $value );
 	}
 
+	if ( ! function_exists( '__' ) ) {
+		function __( $text ) { // phpcs:ignore
+			return $text;
+		}
+	}
+
 	require_once dirname( __DIR__, 2 ) . '/includes/class-cache-compatibility.php';
 	require_once dirname( __DIR__, 2 ) . '/includes/class-i18n-helpers.php';
+	require_once dirname( __DIR__, 2 ) . '/includes/class-store.php';
+	require_once dirname( __DIR__, 2 ) . '/admin/modules/settings/includes/class-settings.php';
 
 	$tests_run = $tests_passed = $tests_failed = 0;
 	function assert_eq( $actual, $expected, $label ) { // phpcs:ignore
@@ -82,7 +90,7 @@ namespace {
 	function faz_seed( $detection, $cache_compat = false ) { // phpcs:ignore
 		$languages = array( 'default' => 'en', 'selected' => array( 'en', 'de', 'it', 'pt-br' ) );
 		if ( null !== $detection ) {
-			$languages['detection'] = $detection;
+			$languages['language_detection'] = $detection;
 		}
 		$GLOBALS['faz_test_options']['faz_settings'] = array(
 			'languages'      => $languages,
@@ -99,6 +107,29 @@ namespace {
 	}
 
 	echo "\n\033[1mFollow the page language (#424)\033[0m\n";
+
+	// The stored value passes through the real sanitiser with the real
+	// defaults: a key missing from the defaults would be dropped on save, and
+	// one missing from get_excludes() would be recursed into.
+	$settings_class    = \FazCookie\Admin\Modules\Settings\Includes\Settings::class;
+	$settings_defaults = ( new ReflectionClass( $settings_class ) )->newInstanceWithoutConstructor()->get_defaults();
+	assert_eq( $settings_defaults['languages']['language_detection'] ?? null, 'browser', 'defaults declare languages.language_detection = browser' );
+	assert_eq( in_array( 'language_detection', $settings_class::get_excludes(), true ), true, 'language_detection is handled by sanitize_option(), not recursed into' );
+	$faz_sanitized = function ( $input ) use ( $settings_class, $settings_defaults ) {
+		$languages = array( 'selected' => array( 'en', 'de' ), 'default' => 'en' );
+		if ( null !== $input ) {
+			$languages['language_detection'] = $input;
+		}
+		$out = $settings_class::sanitize( $languages, $settings_defaults['languages'], 'languages' );
+		return $out['language_detection'] ?? '(dropped)';
+	};
+	assert_eq( $faz_sanitized( 'page' ), 'page', 'sanitize: page is kept' );
+	assert_eq( $faz_sanitized( ' PAGE ' ), 'page', 'sanitize: " PAGE " is normalised to page' );
+	assert_eq( $faz_sanitized( 'browser' ), 'browser', 'sanitize: browser is kept' );
+	assert_eq( $faz_sanitized( null ), 'browser', 'sanitize: missing value → browser' );
+	assert_eq( $faz_sanitized( 'cookie' ), 'browser', 'sanitize: unknown value → browser' );
+	assert_eq( $faz_sanitized( array( 'page' ) ), 'browser', 'sanitize: array → browser' );
+	assert_eq( $settings_class::sanitize_option( 'detection', 'page' ), 'page', "a generic 'detection' leaf elsewhere is not forced to browser|page" );
 
 	// Mode.
 	faz_seed( null );

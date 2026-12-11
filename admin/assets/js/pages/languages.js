@@ -25,17 +25,27 @@
 	var detection = 'browser';
 
 	FAZ.ready(function () {
+		// Editing and saving wait for the stored settings: a choice made
+		// before they arrive would otherwise be overwritten by them.
+		setControlsEnabled(false);
 		loadLanguages();
 		initSearch();
 		document.getElementById('faz-lang-save').addEventListener('click', saveLanguages);
 	});
+
+	function setControlsEnabled(enabled) {
+		['faz-lang-save', 'faz-lang-search', 'faz-default-lang', 'faz-lang-detection'].forEach(function (id) {
+			var el = document.getElementById(id);
+			if (el) el.disabled = !enabled;
+		});
+	}
 
 	function loadLanguages() {
 		FAZ.get('settings').then(function (data) {
 			var langs = data.languages || {};
 			selected = langs.selected || langs.selected_languages || ['en'];
 			defaultLang = langs['default'] || langs.default_language || 'en';
-			detection = langs.detection === 'page' ? 'page' : 'browser';
+			detection = langs.language_detection === 'page' ? 'page' : 'browser';
 			var detectionSel = document.getElementById('faz-lang-detection');
 			if (detectionSel) detectionSel.value = detection;
 
@@ -46,6 +56,7 @@
 
 			renderTags();
 			renderDefaultSelect();
+			setControlsEnabled(true);
 		}).catch(function () {
 			FAZ.notify(fazI18n('languages.loadFailed', 'Failed to load languages.'), 'error');
 		});
@@ -214,16 +225,20 @@
 		var detectionSel = document.getElementById('faz-lang-detection');
 		if (detectionSel) detection = detectionSel.value === 'page' ? 'page' : 'browser';
 
+		// Taken now, before the request below: nothing that resolves while it
+		// is in flight can change what this click saves.
+		var payload = {
+			selected: selected.slice(),
+			'default': defaultLang,
+			language_detection: detection,
+		};
+
 		if (selected.indexOf(defaultLang) === -1) {
 			selected.unshift(defaultLang);
 		}
 
 		FAZ.get('settings').then(function (current) {
-			current.languages = {
-				selected: selected,
-				'default': defaultLang,
-				detection: detection,
-			};
+			current.languages = payload;
 			return FAZ.post('settings', current);
 		}).then(function () {
 			FAZ.btnLoading(btn, false);

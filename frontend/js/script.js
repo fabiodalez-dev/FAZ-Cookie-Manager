@@ -2181,10 +2181,25 @@ function _fazResolvePageLanguage(available, langMap, defaultLanguage) {
  * @returns {string|null}
  */
 function _fazResolveClientLanguage(available, langMap) {
-    if (_fazStore && _fazStore._languageDetection === 'page') {
+    if (_fazIsPageLanguageMode()) {
         return _fazResolvePageLanguage(available, langMap, _fazStore._defaultLanguage);
     }
     return _fazResolveBrowserLanguage(available, langMap);
+}
+
+/**
+ * Upper bound, in ms, of the page-language request _fazInit() awaits before
+ * mounting the banner. _fazScheduleBannerWatchdog() adds it to its delay.
+ */
+var _fazPageLanguageBudgetMs = 1500;
+
+/**
+ * Whether the banner follows the page's <html lang> (#424).
+ *
+ * @returns {boolean}
+ */
+function _fazIsPageLanguageMode() {
+    return !!(_fazStore && _fazStore._languageDetection === 'page');
 }
 
 /**
@@ -2194,9 +2209,13 @@ function _fazResolveClientLanguage(available, langMap) {
  * @param {string} endpoint Base URL of /faz/v1/banner/.
  * @param {string} lang     Target language code.
  * @param {number} timeoutMs Abort threshold in milliseconds.
+ * @param {string} [cacheMode] fetch() cache mode. 'no-store' (default) for
+ *     the jurisdiction lookup, whose answer is per visitor; 'default' lets the
+ *     endpoint's own Cache-Control decide (public, max-age=300 when the banner
+ *     is not country-dependent, no-store when it is).
  * @returns {Promise<Object|null>}
  */
-function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs) {
+function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs, cacheMode) {
     if (!endpoint || !lang) return Promise.resolve(null);
     var url = endpoint.replace(/\/+$/, '') + '/' + encodeURIComponent(lang);
     if (_fazStore && _fazStore._bannerSlug) {
@@ -2209,7 +2228,7 @@ function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs) {
     return fetch(url, {
         method: 'GET',
         credentials: 'same-origin',
-        cache: 'no-store',
+        cache: cacheMode || 'no-store',
         headers: { 'Accept': 'application/json' },
         signal: controller ? controller.signal : undefined
     }).then(function (res) {
@@ -2386,9 +2405,10 @@ async function _fazBootstrapJurisdiction() {
  * Bounded by `timeoutMs` so the banner is never delayed indefinitely.
  *
  * @param {number} timeoutMs Maximum request time in milliseconds.
+ * @param {string} [cacheMode] fetch() cache mode, see _fazFetchBannerForLanguage().
  * @returns {Promise<boolean>} true when the payload was applied.
  */
-async function _fazMaybeSwapLanguage(timeoutMs = 4000) {
+async function _fazMaybeSwapLanguage(timeoutMs = 4000, cacheMode) {
     // wp_localize_script stringifies booleans: true becomes "1", false
     // becomes "". Treat the field as a truthy flag so the JS works with
     // whatever wire format ends up in the page.
@@ -2400,7 +2420,7 @@ async function _fazMaybeSwapLanguage(timeoutMs = 4000) {
     if (!detected || detected === _fazStore._language) return false;
     if (!_fazStore._bannerEndpoint) return false;
     try {
-        var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, timeoutMs);
+        var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, timeoutMs, cacheMode);
         if (payload) {
             _fazApplyBannerPayload(payload);
             return true;
@@ -2433,11 +2453,19 @@ async function _fazInit() {
         if (_fazStore && _fazStore._geoBootstrap) {
             await _fazBootstrapJurisdiction();
         }
-        var pageLanguage = _fazStore && _fazStore._languageDetection === 'page';
+        var pageLanguage = _fazIsPageLanguageMode();
         if (pageLanguage && !_fazStore._geoBootstrap && _fazFindBannerTemplate()) {
             // Localize the template before mounting it, including when a
             // saved choice keeps the notice hidden until preferences reopen.
-            await _fazMaybeSwapLanguage(1500);
+            // This holds back _fazInitOperations(), and with it the unblock of
+            // consented scripts, but only on a page whose <html lang> differs
+            // from the server's language (Cache Compatibility Mode, or a
+            // plugin that rewrites the attribute), and the request goes
+            // through the browser's HTTP cache: the endpoint marks a
+            // non-country-dependent payload public, max-age=300, so a visitor
+            // pays one request per language every five minutes, not one per
+            // page. Scripts stay blocked while it waits, the safe side.
+            await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
         }
         _fazInitOperations();
         // The administrator explicitly asked to inspect the real visitor
@@ -2520,6 +2548,12 @@ function _fazScheduleBannerWatchdog() {
     // step it exists to guard. Derive the delay from the same budget instead.
     // Non-bootstrap pages keep the original 2500ms unchanged.
     var _fazWatchdogDelay = 2500;
+    if (_fazStore && !_fazStore._geoBootstrap && _fazIsPageLanguageMode()) {
+        // Same reasoning for the page-language request _fazInit() awaits
+        // before mounting (#424): a 2500ms net would be spent while the banner
+        // is not even in the DOM yet.
+        _fazWatchdogDelay = Math.max(2500, _fazPageLanguageBudgetMs + _fazBannerCssWaitMs + 1000);
+    }
     if (_fazStore && _fazStore._geoBootstrap) {
         // Mirror the parse/clamp _fazBootstrapJurisdiction() applies, so the
         // two never disagree about how long the await can actually run.
