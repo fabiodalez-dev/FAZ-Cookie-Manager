@@ -293,6 +293,7 @@ class Banner_Rest {
 
 		$payload = array(
 			'language'         => $lang,
+			'templateGeneration' => function_exists( 'faz_banner_template_generation' ) ? faz_banner_template_generation() : '',
 			'bannerSlug'       => $banner->get_slug(),
 			'activeLaw'        => $active_law,
 			'bannerConfig'     => Frontend::prepare_banner_config( $banner ),

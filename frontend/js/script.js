@@ -2256,30 +2256,43 @@ function _fazIsPageLanguageMode() {
  *     is not country-dependent, no-store when it is).
  * @returns {Promise<Object|null>}
  */
-function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs, cacheMode) {
-    if (!endpoint || !lang) return Promise.resolve(null);
+async function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs, cacheMode) {
+    if (!endpoint || !lang) return null;
     var url = endpoint.replace(/\/+$/, '') + '/' + encodeURIComponent(lang);
+    var query = [];
     if (_fazStore && _fazStore._bannerSlug) {
-        url += '?banner=' + encodeURIComponent(String(_fazStore._bannerSlug));
+        query.push('banner=' + encodeURIComponent(String(_fazStore._bannerSlug)));
     }
+    if (cacheMode === 'default') {
+        // Keep a fresh page from reusing a translation cached before an edit.
+        query.push('template_generation=' + encodeURIComponent(_fazStore._bannerTemplateGeneration || '0'));
+    }
+    if (query.length) url += (url.indexOf('?') === -1 ? '?' : '&') + query.join('&');
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timer = (controller && timeoutMs > 0)
-        ? window.setTimeout(function () { controller.abort(); }, timeoutMs)
-        : null;
-    return fetch(url, {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: cacheMode || 'no-store',
-        headers: { 'Accept': 'application/json' },
-        signal: controller ? controller.signal : undefined
-    }).then(function (res) {
-        if (!res.ok) return null;
-        return res.json();
-    }).catch(function () {
+    var timer;
+    try {
+        var request = fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: cacheMode || 'no-store',
+            headers: { 'Accept': 'application/json' },
+            signal: controller ? controller.signal : undefined
+        }).then(function (res) { return res.ok ? res.json() : null; });
+        if (!(timeoutMs > 0)) return await request;
+        // Bound both the response and its body, even if abort is unavailable
+        // or a fetch wrapper ignores the signal.
+        var deadline = new Promise(function (resolve) {
+            timer = window.setTimeout(function () {
+                resolve(null);
+                if (controller) controller.abort();
+            }, timeoutMs);
+        });
+        return await Promise.race([request, deadline]);
+    } catch (err) {
         return null;
-    }).finally(function () {
-        if (timer) window.clearTimeout(timer);
-    });
+    } finally {
+        if (timer !== undefined) window.clearTimeout(timer);
+    }
 }
 
 /**
@@ -2293,8 +2306,9 @@ function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs, cacheMode) {
  * in the form that element needs.
  *
  * @param {Object} payload Response body from /faz/v1/banner/{lang}.
+ * @param {boolean} [translationOnly] Preserve the current page's consent configuration.
  */
-function _fazApplyBannerPayload(payload) {
+function _fazApplyBannerPayload(payload, translationOnly) {
     if (!payload || typeof payload !== 'object') return;
     if (payload.language) _fazStore._language = payload.language;
     if (Array.isArray(payload.shortCodes)) _fazStore._shortCodes = payload.shortCodes;
@@ -2303,16 +2317,48 @@ function _fazApplyBannerPayload(payload) {
         // the REST payload does not provide them, so consent defaults are
         // not reset by a language swap.
         var original = Array.isArray(_fazStore._categories) ? _fazStore._categories : [];
-        var bySlug = {};
-        original.forEach(function (c) { if (c && c.slug) bySlug[c.slug] = c; });
-        _fazStore._categories = payload.categories.map(function (c) {
-            var prev = (c && c.slug && bySlug[c.slug]) ? bySlug[c.slug] : {};
-            return Object.assign({}, prev, c);
-        });
+        if (translationOnly) {
+            var localized = new Map(payload.categories.filter(function (c) { return c && c.slug; })
+                .map(function (c) { return [c.slug, c]; }));
+            _fazStore._categories = original.map(function (c) {
+                var copy = localized.get(c.slug);
+                if (!copy) return c;
+                return Object.assign({}, c, {
+                    name: typeof copy.name === 'string' ? copy.name : c.name,
+                    description: typeof copy.description === 'string' ? copy.description : c.description
+                });
+            });
+        } else {
+            var bySlug = {};
+            original.forEach(function (c) { if (c && c.slug) bySlug[c.slug] = c; });
+            _fazStore._categories = payload.categories.map(function (c) {
+                var prev = (c && c.slug && bySlug[c.slug]) ? bySlug[c.slug] : {};
+                return Object.assign({}, prev, c);
+            });
+        }
     }
     if (payload.i18n && typeof payload.i18n === 'object') {
         _fazStore._i18n = Object.assign({}, _fazStore._i18n || {}, payload.i18n);
     }
+    if (!translationOnly) _fazApplyBannerConsentConfiguration(payload);
+    if (typeof payload.html === 'string' && payload.html !== '') {
+        var tpl = _fazFindBannerTemplate();
+        if (tpl) _fazWriteBannerTemplate(tpl, payload.html);
+    }
+    if (typeof payload.styles === 'string' && payload.styles !== '') {
+        var style = document.getElementById('faz-jurisdiction-bootstrap-styles');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'faz-jurisdiction-bootstrap-styles';
+            style.setAttribute('data-no-optimize', '1');
+            style.setAttribute('data-noptimize', '1');
+            (document.head || document.documentElement).appendChild(style);
+        }
+        style.textContent = payload.styles;
+    }
+}
+
+function _fazApplyBannerConsentConfiguration(payload) {
     if (payload.bannerSlug) {
         _fazStore._bannerSlug = String(payload.bannerSlug);
     }
@@ -2341,21 +2387,6 @@ function _fazApplyBannerPayload(payload) {
     // shipped 'optin' even when the live payload resolves a CCPA banner.
     if (payload.wpConsentType === 'optin' || payload.wpConsentType === 'optout') {
         _fazStore._wpConsentType = payload.wpConsentType;
-    }
-    if (typeof payload.html === 'string' && payload.html !== '') {
-        var tpl = _fazFindBannerTemplate();
-        if (tpl) _fazWriteBannerTemplate(tpl, payload.html);
-    }
-    if (typeof payload.styles === 'string' && payload.styles !== '') {
-        var style = document.getElementById('faz-jurisdiction-bootstrap-styles');
-        if (!style) {
-            style = document.createElement('style');
-            style.id = 'faz-jurisdiction-bootstrap-styles';
-            style.setAttribute('data-no-optimize', '1');
-            style.setAttribute('data-noptimize', '1');
-            (document.head || document.documentElement).appendChild(style);
-        }
-        style.textContent = payload.styles;
     }
 }
 
@@ -2448,6 +2479,7 @@ function _fazClientLanguageToFetch() {
     // becomes "". Treat the field as a truthy flag so the JS works with
     // whatever wire format ends up in the page.
     if (!_fazStore || !_fazStore._browserDetect) return null;
+    if (_fazIsPageLanguageMode() && typeof _fazStore._bannerTemplateGeneration !== 'string') return null;
     var available = Array.isArray(_fazStore._availableLanguages) ? _fazStore._availableLanguages : [];
     if (available.length < 2) return null;
     var langMap = (_fazStore._languageMap && typeof _fazStore._languageMap === 'object') ? _fazStore._languageMap : {};
@@ -2475,8 +2507,9 @@ async function _fazMaybeSwapLanguage(timeoutMs = 4000, cacheMode) {
     if (!detected) return false;
     try {
         var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, timeoutMs, cacheMode);
-        if (payload) {
-            _fazApplyBannerPayload(payload);
+        var pageLanguage = _fazIsPageLanguageMode();
+        if (payload && (!pageLanguage || _fazPageLanguagePayloadMatches(payload, detected))) {
+            _fazApplyBannerPayload(payload, pageLanguage);
             return true;
         }
     } catch (err) {
@@ -2502,7 +2535,7 @@ async function _fazMaybeSwapLanguage(timeoutMs = 4000, cacheMode) {
  * page load, as for the pre-mount request). queued: the reopen to run when
  * the request settles; the latest click wins, so clicks do not stack.
  */
-var _fazHiddenUiLocale = { state: 'off', queued: null, settle: null, clickTimer: null };
+var _fazHiddenUiLocale = { state: 'off', queued: null, clickTimer: null };
 
 /**
  * How long, in ms, a reopen waits for the page-language request before it
@@ -2573,24 +2606,20 @@ function _fazHiddenUiIsRebuildable() {
 }
 
 /**
- * Whether a payload can replace the hidden UI without touching consent: same
- * banner, law and scope as the one _fazInitOperations() reconciled the stored
- * consent against (a different one would need that reconciliation again, so
- * it is refused and the server language stays), and markup that carries a
- * notice.
+ * A translation must belong to the same template generation and consent
+ * scope as the page, whether it will be mounted now or rebuilt later.
  *
  * @param {Object|null} payload Response body from /faz/v1/banner/{lang}.
+ * @param {string} language Requested banner language.
  * @returns {boolean}
  */
-function _fazHiddenUiPayloadIsSafe(payload) {
+function _fazPageLanguagePayloadMatches(payload, language) {
     if (!payload || typeof payload !== 'object') return false;
-    if (!payload.language || payload.language === _fazStore._language) return false;
-    var slug = _fazCurrentBannerSlug();
-    var law = _fazCurrentLaw();
-    var fingerprint = _fazCurrentScopeFingerprint();
-    if (payload.bannerSlug && slug && String(payload.bannerSlug) !== String(slug)) return false;
-    if (payload.activeLaw && law && String(payload.activeLaw) !== String(law)) return false;
-    if (payload.scopeFingerprint && fingerprint && String(payload.scopeFingerprint) !== fingerprint) return false;
+    if (payload.language !== language ||
+        payload.templateGeneration !== _fazStore._bannerTemplateGeneration ||
+        payload.bannerSlug !== _fazCurrentBannerSlug() ||
+        payload.activeLaw !== _fazCurrentLaw() ||
+        payload.scopeFingerprint !== _fazCurrentScopeFingerprint()) return false;
     if (typeof payload.html !== 'string' || payload.html === '') return false;
     var doc = new DOMParser().parseFromString(payload.html, 'text/html');
     return !!doc.querySelector('[data-faz-tag="notice"]');
@@ -2649,43 +2678,25 @@ function _fazRebuildHiddenUi() {
  * rebuild; on anything else the server language stays. Then run the queued
  * reopen. A no-op in every other state.
  */
-function _fazLocalizeHiddenUi() {
+async function _fazLocalizeHiddenUi() {
     var state = _fazHiddenUiLocale;
     if (state.state !== 'armed') return;
-    var settled = false;
-    var timer = null;
-    var settle = function (payload) {
-        if (settled) return;
-        settled = true;
-        if (timer) window.clearTimeout(timer);
-        state.state = 'done';
-        state.settle = null;
-        try {
-            if (_fazHiddenUiPayloadIsSafe(payload) && _fazHiddenUiIsRebuildable()) {
-                _fazApplyBannerPayload(payload);
+    state.state = 'pending';
+    try {
+        var lang = _fazClientLanguageToFetch();
+        if (lang) {
+            var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, lang, _fazPageLanguageBudgetMs, 'default');
+            if (_fazHiddenUiIsRebuildable() && _fazPageLanguagePayloadMatches(payload, lang)) {
+                _fazApplyBannerPayload(payload, true);
                 _fazRebuildHiddenUi();
             }
-        } catch (err) {
-            console.error(err);
         }
+    } catch (err) {
+        console.error(err);
+    } finally {
+        state.state = 'done';
         if (_fazStore && typeof _fazStore === 'object') _fazStore._swapResolved = true;
         _fazRunQueuedReopen();
-    };
-    var lang = _fazClientLanguageToFetch();
-    if (!lang) {
-        settle(null);
-        return;
-    }
-    state.state = 'pending';
-    state.settle = settle;
-    // The request aborts itself at the budget; this is the net for a browser
-    // without AbortController, so a queued reopen can never wait forever.
-    timer = window.setTimeout(function () { settle(null); }, _fazPageLanguageBudgetMs + 250);
-    try {
-        _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, lang, _fazPageLanguageBudgetMs, 'default')
-            .then(settle, function () { settle(null); });
-    } catch (err) {
-        settle(null);
     }
 }
 
@@ -2747,9 +2758,8 @@ async function _fazInit() {
                 // whose <html lang> differs from the server's language (Cache
                 // Compatibility Mode, or a plugin that rewrites the
                 // attribute). The request goes through the browser's HTTP
-                // cache: the endpoint marks a non-country-dependent payload
-                // public, max-age=300, so a visitor pays one request per
-                // language every five minutes, not one per page.
+                // cache for the current template generation, when the
+                // endpoint marks the response cacheable.
                 await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
             } else {
                 // A stored decision keeps the notice hidden. Holding

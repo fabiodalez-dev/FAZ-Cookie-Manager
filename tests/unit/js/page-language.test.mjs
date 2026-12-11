@@ -11,7 +11,7 @@ import { JSDOM } from 'jsdom';
 
 const source = readFileSync(new URL('../../../frontend/js/script.js', import.meta.url), 'utf8');
 const start = source.indexOf('function _fazResolveBrowserLanguage(');
-const end = source.indexOf('function _fazFetchBannerForLanguage(');
+const end = source.indexOf('async function _fazFetchBannerForLanguage(');
 if (start < 0 || end < 0 || end < start) {
   throw new Error('Could not locate the language resolvers in script.js.');
 }
@@ -67,7 +67,11 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
       ok: true,
       json: async () => ({
         language: expectedLanguage,
-        html: `<div class="faz-hide"></div><a href="/${expectedLanguage}/privacy">Privacy</a>`,
+        bannerSlug: 'test',
+        activeLaw: 'gdpr',
+        scopeFingerprint: 'test-scope',
+        templateGeneration: 'current-ui',
+        html: `<div class="faz-hide" data-faz-tag="notice"></div><a href="/${expectedLanguage}/privacy">Privacy</a>`,
       }),
     };
   };
@@ -75,8 +79,12 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
     var _fazStore = {
       _languageDetection: 'page', _defaultLanguage: 'en', _browserDetect: true,
       _availableLanguages: ['en', 'de'], _language: ${JSON.stringify(serverLanguage)},
-      _bannerEndpoint: '/faz/v1/banner/'
+      _bannerEndpoint: '/faz/v1/banner/', _bannerSlug: 'test', _activeLaw: 'gdpr',
+      _scopeFingerprint: 'test-scope', _bannerTemplateGeneration: 'current-ui'
     };
+    function _fazCurrentBannerSlug() { return _fazStore._bannerSlug; }
+    function _fazCurrentLaw() { return _fazStore._activeLaw; }
+    function _fazCurrentScopeFingerprint() { return _fazStore._scopeFingerprint; }
     function _fazFindBannerTemplate() { return document.querySelector('template'); }
     function _fazWriteBannerTemplate(template, html) { template.innerHTML = html; }
     function _fazInitOperations() {
@@ -94,7 +102,7 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
   `);
   try {
     await window._fazInit();
-    assert.deepEqual(requests, [`/faz/v1/banner/${expectedLanguage}`]);
+    assert.deepEqual(requests, [`/faz/v1/banner/${expectedLanguage}?banner=test&template_generation=current-ui`]);
     assert.ok(window.document.querySelector('.faz-hide'));
     assert.equal(window.document.querySelector('a').getAttribute('href'), `/${expectedLanguage}/privacy`);
     passed++;

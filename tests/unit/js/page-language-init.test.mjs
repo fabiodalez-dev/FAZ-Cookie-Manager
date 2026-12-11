@@ -28,6 +28,8 @@ const SOURCE = readFileSync(new URL('../../../frontend/js/script.js', import.met
 const INSTRUMENTED = SOURCE.replace(
   '_fazDomReady(async function () {',
   `window.__fazTestInit = _fazInit;
+window.__fazTestConsent = function (key) { return _fazRef._fazGetFromStore(key); };
+window.__fazTestLanguageBudget = function (ms) { _fazPageLanguageBudgetMs = ms; };
 window.__fazTestRealWatchdog = _fazScheduleBannerWatchdog;
 window.__fazTestIsolateInit = function (realOperations) {
   _fazScheduleBannerWatchdog = function () {};
@@ -100,6 +102,7 @@ function config(overrides) {
     _activeLaw: 'gdpr',
     _bannerSlug: 'gdpr',
     _scopeFingerprint: 'fp',
+    _bannerTemplateGeneration: 'current-ui',
     _expiry: 180,
     _bannerConfig: { settings: { applicableLaw: 'gdpr' }, config: {} },
     _tags: [],
@@ -127,6 +130,7 @@ function payload(language) {
     bannerConfig: { settings: { applicableLaw: 'gdpr' }, config: {} },
     tags: [],
     scopeFingerprint: 'fp',
+    templateGeneration: 'current-ui',
     consentExpiry: 180,
     html: `<div data-faz-tag="notice"><a href="/${language}/privacy">Privacy</a></div>`,
     styles: '',
@@ -196,7 +200,8 @@ for (const [label, cookie, overrides] of [
   check(`[${label}] one request, for the page language (de), not the browser's (en)`,
     window.__requests.length === 1 && /\/banner\/de(\?|$)/.test(window.__requests[0].url));
   check(`[${label}] the page-language request goes through the HTTP cache`,
-    window.__requests.length === 1 && window.__requests[0].cache === 'default');
+    window.__requests.length === 1 && window.__requests[0].cache === 'default'
+    && new URL(window.__requests[0].url).searchParams.get('template_generation') === 'current-ui');
   check(`[${label}] nothing is mounted while it is pending`, window.__fazInitOperationsCalls.length === 0);
   if (window.__release) window.__release();
   await done;
@@ -432,6 +437,7 @@ const STORED_TOGGLES = 'true,true,false';
 for (const [label, answer] of [
   ['HTTP error', false],
   ['payload for another banner', fullPayload('de', { bannerSlug: 'ccpa', activeLaw: 'ccpa', scopeFingerprint: 'other' })],
+  ['payload for an older template', fullPayload('de', { templateGeneration: 'old-ui' })],
   ['payload without a notice', fullPayload('de', { html: '<p>broken</p>' })],
 ]) {
   const window = await returning();
@@ -543,6 +549,65 @@ for (const [label, answer] of [
   revisitButton(window).click();
   check('browser mode: reopen is immediate, no request', view(window).noticeShown && window.__reopens === 1
     && window.__requests.length === 0);
+  window.close();
+}
+
+// A cached CCPA translation must not change the GDPR page's initial state.
+{
+  const categories = CATEGORIES.map((category) => category.slug === 'marketing'
+    ? { ...category, defaultConsent: { gdpr: false, ccpa: false } }
+    : category);
+  const window = load(fullConfig({ _categories: categories }), '', {
+    template: ui('en'), realOperations: true,
+    body: '<img id="parked-pixel" data-faz-category="marketing" data-faz-src="https://example.test/pixel">',
+  });
+  const done = window.__fazTestInit();
+  await tick();
+  window.__release(fullPayload('de', {
+    activeLaw: 'ccpa', scopeFingerprint: 'ccpa-scope',
+    bannerConfig: { ...BANNER, settings: { ...BANNER.settings, applicableLaw: 'ccpa' } },
+  }));
+  await done;
+  check('an incompatible law cannot release marketing before a choice',
+    window._fazConfig._activeLaw === 'gdpr' && window._fazConfig._language === 'en'
+    && window.__fazTestConsent('marketing') === 'no' && !window.__fazTestConsent('action')
+    && !window.document.getElementById('parked-pixel').hasAttribute('src'));
+  window.close();
+}
+
+// A matching scope is not permission to change consent settings or cookies.
+{
+  const window = await returning({ _expiry: 30 });
+  const configBefore = window._fazConfig._bannerConfig;
+  const [necessary, analytics, marketing] = window._fazConfig._categories;
+  window.__release(fullPayload('de', {
+    consentExpiry: 180, wpConsentType: 'optout', runtimeGeo: true,
+    bannerConfig: { ...BANNER, behaviours: { respectGPC: false } },
+    categories: [
+      { ...analytics, name: 'Statistik', ccpaDoNotSell: true, cookies: [] },
+      { slug: 'obsolete', name: 'Obsolete' },
+    ],
+  }));
+  await tick();
+  const current = window._fazConfig;
+  check('a translated payload can update labels but preserves consent authority',
+    current._language === 'de' && current._expiry === 30 && current._bannerConfig === configBefore
+    && !current._runtimeGeo && current._wpConsentType !== 'optout'
+    && current._categories.length === 3 && current._categories[0] === necessary
+    && current._categories[1].name === 'Statistik' && !current._categories[1].ccpaDoNotSell
+    && current._categories[1].cookies === analytics.cookies && current._categories[2] === marketing);
+  window.close();
+}
+
+// Simulate fetch wrappers that ignore abort, including a stalled JSON body.
+for (const stall of ['request without AbortController', 'response body']) {
+  const window = load(config());
+  window.__fazTestLanguageBudget(30);
+  if (stall === 'request without AbortController') window.AbortController = undefined;
+  else window.fetch = async () => ({ ok: true, json: () => new Promise(() => {}) });
+  await Promise.race([window.__fazTestInit(), new Promise((resolve) => setTimeout(resolve, 150))]);
+  check(`[${stall}] the notice mounts in the server language when the deadline expires`,
+    window.__fazInitOperationsCalls.length === 1 && window.__fazInitOperationsCalls[0].language === 'en');
   window.close();
 }
 

@@ -4369,6 +4369,7 @@ class Frontend {
 			// 'browser' or 'page' (#424): with _browserDetect on, script.js
 			// matches either navigator.languages or the page's <html lang>.
 			'_languageDetection'  => function_exists( 'faz_language_detection_mode' ) ? faz_language_detection_mode() : 'browser',
+			'_bannerTemplateGeneration' => faz_banner_template_generation(),
 			'_bannerEndpoint'     => esc_url_raw( rest_url( 'faz/v1/banner/' ) ),
 			// Vouches for a signed park that arrived under another response's
 			// key (see Park_Proof and _fazQueueParkVerify()).

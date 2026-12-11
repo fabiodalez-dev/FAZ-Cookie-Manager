@@ -961,6 +961,18 @@ test.describe('Follow the page language (#424) in a real browser', () => {
             .map((entry) => (entry as PerformanceResourceTiming).transferSize));
           expect(transfers, what + ': one banner fetch on the next page, answered from the HTTP cache').toEqual([0]);
           expect(titlesShown(await readRecording(page)), what + ': again never English').toEqual([DE.title]);
+
+          const cachedUrl = (await readRecording(page)).fetches[0].url;
+          wpEval('faz_clear_banner_template_cache();');
+          await load(page, path + '&generation=next');
+          await expect(title, what + ': the notice stays German after invalidation').toHaveText(DE.title);
+          await languageSettled(page);
+          const fresh = new URL((await readRecording(page)).fetches[0].url);
+          expect(fresh.searchParams.get('template_generation'), what + ': a new browser cache key after invalidation')
+            .not.toBe(new URL(cachedUrl).searchParams.get('template_generation'));
+          const freshTransfer = await page.evaluate((url) =>
+            (performance.getEntriesByName(url)[0] as PerformanceResourceTiming)?.transferSize ?? 0, fresh.href);
+          expect(freshTransfer, what + ': the new template generation comes from the network').toBeGreaterThan(0);
         } finally {
           await visitor.context.close();
         }
