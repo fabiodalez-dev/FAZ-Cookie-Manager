@@ -139,13 +139,18 @@ function deploymentDrift(deployPath: string): string[] {
 
 /** Everything the suite needs, asserted before the first spec runs. */
 /** The geo fixture record a previous run left, or null when there is none. */
-function readGeoFixtureState(stateFile: string): { original: string | null; installed: string } | null {
+function readGeoFixtureState(stateFile: string): { original: string | null; installed: string[] } | null {
   if (!existsSync(stateFile)) return null;
   const value = JSON.parse(readFileSync(stateFile, 'utf8')) as { original?: unknown; installed?: unknown };
-  if ((value.original !== null && typeof value.original !== 'string') || typeof value.installed !== 'string') {
+  const installed = typeof value.installed === 'string' ? [value.installed] : value.installed;
+  if (
+    (value.original !== null && typeof value.original !== 'string')
+    || !Array.isArray(installed)
+    || !installed.every((copy) => typeof copy === 'string')
+  ) {
     throw new Error(`${stateFile} is not a geo fixture record; remove it after checking ${GEO_FIXTURE}`);
   }
-  return { original: value.original, installed: value.installed };
+  return { original: value.original, installed };
 }
 
 export async function assertPrerequisites(baseURL: string): Promise<(() => void) | undefined> {
@@ -360,12 +365,12 @@ export async function assertPrerequisites(baseURL: string): Promise<(() => void)
       // the fixture behind, and the next run (holding the same run lock) finds
       // this record and restores the real original instead of adopting the
       // leftover as the site's own file.
-      // The record also keeps the copy that run installed, which can be an
-      // older revision of the fixture than this checkout's: the file is that
-      // run's leftover while it still matches it, and someone's own otherwise.
+      // The record also keeps every copy the suite installed, which can be
+      // older revisions of the fixture than this checkout's: the file is a
+      // leftover while it matches one of them, and someone's own otherwise.
       const stateFile = `${siteStatePath('geo-fixture')}.json`;
       const record = readGeoFixtureState(stateFile);
-      const leftover = record && present === record.installed ? record : null;
+      const leftover = record && present !== null && record.installed.includes(present) ? record : null;
       const original = leftover ? leftover.original : present;
       if (present === wanted && !leftover) {
         // A record whose copy was since replaced has nothing left to undo.
@@ -373,7 +378,10 @@ export async function assertPrerequisites(baseURL: string): Promise<(() => void)
         ok.push(`${OK} country source: ${GEO_FIXTURE}`);
       } else {
         // Written before the fixture, so a kill in between is still undone.
-        writeFileSync(stateFile, JSON.stringify({ target, original, installed: wanted }));
+        // Every copy installed since the original is kept: killed mid-update,
+        // the file may still be the earlier copy, and it is still ours.
+        const installed = [...new Set([...(leftover ? leftover.installed : []), wanted])];
+        writeFileSync(stateFile, JSON.stringify({ target, original, installed }));
         if (present !== wanted) {
           mkdirSync(muDir, { recursive: true });
           writeFileSync(target, wanted);

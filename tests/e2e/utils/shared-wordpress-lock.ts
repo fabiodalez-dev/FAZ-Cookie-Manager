@@ -38,9 +38,10 @@ export function siteStatePath(name: string): string {
 const STALE_MS = 2 * 60_000;
 const HEARTBEAT_MS = 30_000;
 const POLL_MS = 100;
-// A recovery takes milliseconds; a recovery claim this old was left by a
-// process that died in the middle of one.
-const RECOVERY_STALE_MS = 30_000;
+// A recovery claim is reclaimed only when its holder is dead. A claim with no
+// holder record yet is given this long to get one: the gap is a mkdir and a
+// write, and only a holder that died inside it leaves the claim bare.
+const RECOVERY_BARE_MS = 30_000;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 type LockOwner = { token: string; pid: number; createdAt: number };
 
@@ -172,34 +173,72 @@ class DirectoryLock {
     this.heartbeat.unref();
   }
 
-  /** The right to recover this lock, held by one contender at a time. */
-  private claimRecovery(): boolean {
+  /**
+   * The right to recover this lock, held by one contender at a time. Returns
+   * the claim's token, or null when another contender holds it.
+   */
+  private claimRecovery(): string | null {
+    const holderFile = join(this.recoveryDir, 'holder.json');
     try {
       mkdirSync(this.recoveryDir);
-      return true;
     } catch (error) {
-      if (errorCode(error) !== 'EEXIST') return false;
-      const age = ageMs(this.recoveryDir);
-      if (age !== null && age > RECOVERY_STALE_MS) {
-        // Its holder died mid-recovery. Quarantine by rename so that only one
-        // contender clears it; the claim is retried on the next poll.
-        try {
-          const abandoned = `${this.recoveryDir}.stale-${randomUUID()}`;
-          renameSync(this.recoveryDir, abandoned);
-          rmSync(abandoned, { recursive: true, force: true });
-        } catch {
-          // Someone else cleared it first.
-        }
-      }
-      return false;
+      if (errorCode(error) !== 'EEXIST') return null;
+      this.reclaimAbandonedRecovery(holderFile);
+      return null;
     }
+    const token = randomUUID();
+    try {
+      writeFileSync(holderFile, JSON.stringify({ token, pid: process.pid }), { encoding: 'utf8', flag: 'wx' });
+      return token;
+    } catch {
+      // The bare claim was reclaimed while this process stalled; it is not ours.
+      return null;
+    }
+  }
+
+  /**
+   * Clears a claim whose holder died mid-recovery. Never by age alone: a holder
+   * that is merely slow or suspended keeps its claim, so it can never come back
+   * to find its recovery redone — or its finally clearing a successor's claim.
+   */
+  private reclaimAbandonedRecovery(holderFile: string): void {
+    let abandoned = false;
+    try {
+      const holder = JSON.parse(readFileSync(holderFile, 'utf8')) as { pid?: unknown };
+      abandoned = typeof holder.pid === 'number' && !processIsAlive(holder.pid);
+    } catch (error) {
+      const age = ageMs(this.recoveryDir);
+      abandoned = errorCode(error) === 'ENOENT' && age !== null && age > RECOVERY_BARE_MS;
+    }
+    if (!abandoned) return;
+    // Quarantine by rename so that only one contender clears it; the claim is
+    // retried on the next poll.
+    try {
+      const quarantine = `${this.recoveryDir}.stale-${randomUUID()}`;
+      renameSync(this.recoveryDir, quarantine);
+      rmSync(quarantine, { recursive: true, force: true });
+    } catch {
+      // Someone else cleared it first.
+    }
+  }
+
+  /** Gives up the recovery claim, only if it is still the one this process took. */
+  private releaseRecovery(token: string): void {
+    try {
+      const holder = JSON.parse(readFileSync(join(this.recoveryDir, 'holder.json'), 'utf8')) as { token?: unknown };
+      if (holder.token !== token) return;
+    } catch {
+      return;
+    }
+    rmSync(this.recoveryDir, { recursive: true, force: true });
   }
 
   private recoverDeadLock(): boolean {
     // Cheap check first, so a live lock costs no claim.
     const before = ageMs(this.dir);
     if (before === null || before <= STALE_MS) return false;
-    if (!this.claimRecovery()) return false;
+    const claim = this.claimRecovery();
+    if (!claim) return false;
     try {
       // Under the claim nothing else removes or replaces this directory: its
       // owner is not refreshing it, and no other contender may recover it.
@@ -220,7 +259,7 @@ class DirectoryLock {
     } catch {
       return false;
     } finally {
-      rmSync(this.recoveryDir, { recursive: true, force: true });
+      this.releaseRecovery(claim);
     }
   }
 
