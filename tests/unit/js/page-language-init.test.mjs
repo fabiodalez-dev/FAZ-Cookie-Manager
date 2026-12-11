@@ -494,6 +494,49 @@ for (const [label, answer] of [
   window.close();
 }
 
+// 6i. A slow request: the click is answered after _fazHiddenUiClickWaitMs in
+//     the server language, with a busy state meanwhile; the late answer
+//     changes nothing on screen.
+{
+  const window = await returning();
+  const root = window.document.documentElement;
+  root.style.cursor = 'crosshair';
+  const t0 = Date.now();
+  revisitButton(window).click();
+  check('[slow] while waiting: revisit control aria-busy, progress cursor, nothing revealed',
+    revisitButton(window).getAttribute('aria-busy') === 'true' && root.style.cursor === 'progress' && !view(window).noticeShown);
+  while (!view(window).noticeShown && Date.now() - t0 < 1500) await new Promise((r) => setTimeout(r, 20));
+  const waited = Date.now() - t0;
+  check(`[slow] the click is answered in the server language after ~600ms (took ${waited}ms), before the 1500ms request budget`,
+    view(window).noticeShown && view(window).language === 'en' && waited >= 550 && waited < 1200 && window.__reopens === 1);
+  check('[slow] busy state cleared, page cursor restored',
+    !revisitButton(window).hasAttribute('aria-busy') && root.style.cursor === 'crosshair' && !root.hasAttribute('data-faz-busy'));
+  window.__release();
+  await tick();
+  check('[slow] the late answer leaves the open UI alone, no second reopen',
+    view(window).noticeShown && view(window).language === 'en' && view(window).single && window.__reopens === 1);
+  window.close();
+}
+
+// 6j. Video placeholders keep one reopen listener across the rebuild.
+{
+  const PH_BANNER = JSON.parse(JSON.stringify(BANNER));
+  PH_BANNER.config.videoPlaceholder = { status: true, styles: {} };
+  const window = load(fullConfig({ _bannerConfig: PH_BANNER }), DECIDED, {
+    template: ui('en'), realOperations: true,
+    body: '<div class="faz-hidden" data-faz-tag="placeholder-title">Video</div>',
+    answer: (lang) => fullPayload(lang, { bannerConfig: PH_BANNER }),
+  });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  await window.__fazTestInit();
+  window.__release();
+  await tick();
+  check('[placeholder] the hidden UI was rebuilt in German', view(window).language === 'de');
+  window.document.querySelector('[data-faz-tag="placeholder-title"]').click();
+  check(`[placeholder] one click, one reopen after the rebuild (got ${window.__reopens})`, window.__reopens === 1);
+  window.close();
+}
+
 // 6h. Browser mode: a returning visitor's reopen is synchronous and asks nothing.
 {
   const window = await returning({ _languageDetection: 'browser' });

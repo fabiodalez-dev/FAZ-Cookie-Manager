@@ -2502,7 +2502,59 @@ async function _fazMaybeSwapLanguage(timeoutMs = 4000, cacheMode) {
  * page load, as for the pre-mount request). queued: the reopen to run when
  * the request settles; the latest click wins, so clicks do not stack.
  */
-var _fazHiddenUiLocale = { state: 'off', queued: null, settle: null };
+var _fazHiddenUiLocale = { state: 'off', queued: null, settle: null, clickTimer: null };
+
+/**
+ * How long, in ms, a reopen waits for the page-language request before it
+ * opens the UI in the server's language anyway. The request itself may take up
+ * to _fazPageLanguageBudgetMs; a click is not left unanswered that long. A
+ * late answer then finds the UI open and changes nothing (see
+ * _fazHiddenUiIsRebuildable()).
+ */
+var _fazHiddenUiClickWaitMs = 600;
+
+/**
+ * Show that a reopen is waiting: aria-busy on the revisit control and a
+ * progress cursor on the page (the click may come from a shortcode button or a
+ * placeholder, not only the widget). Restores the page's own cursor after.
+ *
+ * @param {boolean} busy
+ */
+function _fazSetReopenBusy(busy) {
+    var root = document.documentElement;
+    var control = typeof _fazGetRevisitButton === 'function' ? _fazGetRevisitButton() : null;
+    if (busy) {
+        if (control) control.setAttribute('aria-busy', 'true');
+        if (root && !root.hasAttribute('data-faz-busy')) {
+            root.setAttribute('data-faz-busy', root.style.cursor || '');
+            root.style.cursor = 'progress';
+        }
+        return;
+    }
+    if (control) control.removeAttribute('aria-busy');
+    if (root && root.hasAttribute('data-faz-busy')) {
+        root.style.cursor = root.getAttribute('data-faz-busy');
+        root.removeAttribute('data-faz-busy');
+    }
+}
+
+/**
+ * Run the queued reopen now, once: the request settled, or the click has
+ * waited _fazHiddenUiClickWaitMs.
+ */
+function _fazRunQueuedReopen() {
+    var state = _fazHiddenUiLocale;
+    if (state.clickTimer) {
+        window.clearTimeout(state.clickTimer);
+        state.clickTimer = null;
+    }
+    var queued = state.queued;
+    state.queued = null;
+    _fazSetReopenBusy(false);
+    if (queued) {
+        try { queued(); } catch (err) { console.error(err); }
+    }
+}
 
 /**
  * Whether the consent UI is mounted, fully hidden and owned by a visitor with
@@ -2617,11 +2669,7 @@ function _fazLocalizeHiddenUi() {
             console.error(err);
         }
         if (_fazStore && typeof _fazStore === 'object') _fazStore._swapResolved = true;
-        var queued = state.queued;
-        state.queued = null;
-        if (queued) {
-            try { queued(); } catch (err) { console.error(err); }
-        }
+        _fazRunQueuedReopen();
     };
     var lang = _fazClientLanguageToFetch();
     if (!lang) {
@@ -2656,7 +2704,13 @@ function _fazWhenHiddenUiLocalized(reopen) {
         reopen();
         return;
     }
+    // The latest click wins; the wait is measured from the first one.
+    var firstClick = !state.queued;
     state.queued = reopen;
+    _fazSetReopenBusy(true);
+    if (firstClick) {
+        state.clickTimer = window.setTimeout(_fazRunQueuedReopen, _fazHiddenUiClickWaitMs);
+    }
     _fazLocalizeHiddenUi();
 }
 
@@ -10764,6 +10818,11 @@ function _fazGetYoutubeID(src) {
     return false;
 }
 
+/** Placeholders that already carry the reopen listener (see _fazSetPlaceHolder()). */
+var _fazPlaceholderReopenBound = typeof WeakSet === 'function'
+    ? new WeakSet()
+    : { has: function (el) { return !!el._fazReopenBound; }, add: function (el) { el._fazReopenBound = true; } };
+
 function _fazSetPlaceHolder(container) {
     const status = _fazStore._bannerConfig.config.videoPlaceholder.status;
     const styles = _fazStore._bannerConfig.config.videoPlaceholder.styles;
@@ -10775,9 +10834,16 @@ function _fazSetPlaceHolder(container) {
     if (placeHolders.length < 1) return;
     Array.from(placeHolders).forEach((placeHolder) => {
         placeHolder.classList.remove('faz-hidden');
-        placeHolder.addEventListener("click", () => {
-            if (_fazRef._fazGetFromStore("action")) _revisitFazConsent();
-        });
+        // _fazSetPlaceHolder() runs on every banner render, and a language
+        // swap renders again; the placeholders live in the page content, not
+        // in the banner, so they would collect one more listener each time
+        // and a click would reopen the UI once per render.
+        if (!_fazPlaceholderReopenBound.has(placeHolder)) {
+            _fazPlaceholderReopenBound.add(placeHolder);
+            placeHolder.addEventListener("click", () => {
+                if (_fazRef._fazGetFromStore("action")) _revisitFazConsent();
+            });
+        }
         for (const style in styles) {
             if (!styles[style]) continue;
             placeHolder.style[style] = styles[style];
