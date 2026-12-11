@@ -47,8 +47,10 @@ for (const [label, input, expected] of cases) {
   console.log(`  PASS ${label}`);
 }
 
-// Exercise the real startup and payload application. Mount a hidden notice
-// and its preferences from the template, as on a visit with saved consent.
+// Exercise the real startup and payload application on a visit where the
+// notice is about to be shown: the template is localized before it mounts.
+// (A stored decision mounts at once and localizes the hidden UI afterwards;
+// page-language-init.test.mjs covers that through the whole script.)
 const startup = source.slice(start, source.indexOf('function _fazRunDeadCookieCleanup()', end));
 for (const [htmlLang, serverLanguage, expectedLanguage] of [
   ['de-DE', 'en', 'de'],
@@ -81,6 +83,7 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
       document.body.append(_fazFindBannerTemplate().content.cloneNode(true));
     }
     function _fazGetBanner() { return document.querySelector('.faz-hide'); }
+    function _fazNoticeShownOnLoad() { return true; }
     function _fazScheduleBannerWatchdog() {}
     function _fazWhenBannerCssReady() {}
     function _fazRunDeadCookieCleanup() {}

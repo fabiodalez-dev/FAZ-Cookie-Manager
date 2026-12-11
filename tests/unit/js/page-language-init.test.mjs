@@ -10,12 +10,18 @@
  *   - the bootstrap keeps its no-store request, the page-language request
  *     lets the endpoint's Cache-Control apply (one request per language per
  *     TTL, not one per page);
- *   - nothing is mounted, and so no preference centre can be opened, while
- *     the page-language request is pending — also for a visitor with saved
- *     consent, whose hidden notice is localized before it is mounted;
- *   - the fail-open watchdog outlives that await.
+ *   - when the notice will be on screen (first visit, undecided record,
+ *     a record about to be invalidated, admin banner test) nothing is
+ *     mounted while the page-language request is pending;
+ *   - a visitor with a stored decision is NOT held behind that request:
+ *     _fazInitOperations() runs at once, the hidden UI is localized off the
+ *     critical path (one request, started after init) and every reopen
+ *     waits for that same request, then shows the page language with the
+ *     stored toggles, without touching consent; a failure, a timeout or a
+ *     payload for another banner reopens in the server language;
+ *   - the fail-open watchdog outlives the pre-mount await.
  */
-import { JSDOM } from 'jsdom';
+import { JSDOM, VirtualConsole } from 'jsdom';
 import { readFileSync } from 'node:fs';
 
 const SOURCE = readFileSync(new URL('../../../frontend/js/script.js', import.meta.url), 'utf8');
@@ -23,15 +29,50 @@ const INSTRUMENTED = SOURCE.replace(
   '_fazDomReady(async function () {',
   `window.__fazTestInit = _fazInit;
 window.__fazTestRealWatchdog = _fazScheduleBannerWatchdog;
-window.__fazTestIsolateInit = function () {
+window.__fazTestIsolateInit = function (realOperations) {
   _fazScheduleBannerWatchdog = function () {};
   _fazRunDeadCookieCleanup = function () {};
-  _fazWatchBannerElement = function () {};
   _fazScheduleAdblockGuard = function () {};
   _fazScheduleDeadCookieCleanup = function () {};
+  var operations = _fazInitOperations;
   _fazInitOperations = function () {
-    window.__fazInitOperationsCalls.push({ language: _fazStore._language });
+    window.__fazInitOperationsCalls.push({ language: _fazStore._language, requests: window.__requests.length });
+    if (realOperations) operations();
   };
+  if (!realOperations) {
+    _fazWatchBannerElement = function () {};
+    return;
+  }
+  // Everything the rebuild of a hidden UI must never do, recorded only
+  // while it runs.
+  window.__duringRebuild = [];
+  window.__reopens = 0;
+  var rebuilding = false;
+  var rebuild = _fazRebuildHiddenUi;
+  _fazRebuildHiddenUi = function () {
+    rebuilding = true;
+    try { return rebuild(); } finally { rebuilding = false; }
+  };
+  var guard = function (name, fn) {
+    return function () {
+      if (rebuilding) window.__duringRebuild.push(name);
+      return fn.apply(this, arguments);
+    };
+  };
+  _fazSetInitialState = guard('_fazSetInitialState', _fazSetInitialState);
+  _fazSeedInitialState = guard('_fazSeedInitialState', _fazSeedInitialState);
+  _fazUnblock = guard('_fazUnblock', _fazUnblock);
+  _fazShowBanner = guard('_fazShowBanner', _fazShowBanner);
+  _fazRef._fazSetInStore = guard('_fazSetInStore', _fazRef._fazSetInStore);
+  _fazRef._fazSetCookie = guard('_fazSetCookie', _fazRef._fazSetCookie);
+  ['fazcookie_consent_update', 'fazcookie_consent_ready', 'fazcookie_banner_loaded'].forEach(function (name) {
+    document.addEventListener(name, function () {
+      window.__events.push(name);
+      if (rebuilding) window.__duringRebuild.push(name);
+    });
+  });
+  var reopen = _fazDoRevisitConsent;
+  _fazDoRevisitConsent = function () { window.__reopens += 1; return reopen(); };
 };
 _fazDomReady(async function () {`,
 );
@@ -95,22 +136,27 @@ function payload(language) {
   };
 }
 
-function load(cfg, consentCookie = '') {
+function load(cfg, consentCookie = '', { template = '<a href="/en/privacy">Privacy</a>', realOperations = false, body = '', answer = payload } = {}) {
   const dom = new JSDOM(
-    '<!doctype html><html lang="de-DE"><head></head><body><template id="fazBannerTemplate"><a href="/en/privacy">Privacy</a></template></body></html>',
-    { runScripts: 'outside-only', url: 'https://example.test/de/' },
+    `<!doctype html><html lang="de-DE"><head></head><body>${body}<template id="fazBannerTemplate">${template}</template></body></html>`,
+    { runScripts: 'outside-only', url: 'https://example.test/de/', virtualConsole: new VirtualConsole(), pretendToBeVisual: realOperations },
   );
   const { window } = dom;
   Object.defineProperty(window.navigator, 'languages', { value: ['en-US', 'en'], configurable: true });
   window._fazConfig = cfg;
   window.__requests = [];
   window.__release = null;
+  window.__events = [];
   window.fetch = (url, options) => {
     window.__requests.push({ url, cache: options && options.cache });
     return new Promise((resolve) => {
-      window.__release = () => resolve({
-        ok: true,
-        json: async () => payload(String(url).match(/banner\/([a-z-]+)/)[1]),
+      // release(): the endpoint's answer. release(false): an HTTP error.
+      // release(object): that payload instead of the default one.
+      window.__release = (body) => resolve({
+        ok: body !== false,
+        json: async () => (body && typeof body === 'object'
+          ? body
+          : answer(String(url).match(/banner\/([a-z-]+)/)[1])),
       });
     });
   };
@@ -122,7 +168,7 @@ function load(cfg, consentCookie = '') {
   window.eval(INSTRUMENTED);
   window.document.addEventListener = realAdd;
   window.__fazInitOperationsCalls = [];
-  window.__fazTestIsolateInit();
+  window.__fazTestIsolateInit(realOperations);
   return window;
 }
 
@@ -130,25 +176,55 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 console.log('page-language init (jsdom)');
 
-// 1. Non-bootstrap page: pre-mount swap asks for the page language through
-//    the HTTP cache, and nothing mounts until it settles.
-for (const [label, cookie] of [
-  ['first visit', ''],
-  ['saved consent', 'consentid:x,consent:yes,action:yes,__scope.banner:gdpr,__scope.law:gdpr,__scope.fp:fp,necessary:yes,marketing:yes,rev:1'],
+const scope = '__scope.banner:gdpr,__scope.law:gdpr,__scope.fp:fp';
+const DECIDED = `consentid:x,consent:yes,action:yes,${scope},necessary:yes,analytics:yes,marketing:no,rev:1`;
+const UNDECIDED = `consentid:x,consent:no,action:yes,undecided:1,gpc:1,${scope},necessary:yes,analytics:no,marketing:no,rev:1`;
+const OTHER_LAW = DECIDED.replace('__scope.law:gdpr', '__scope.law:ccpa');
+
+// 1. Non-bootstrap page, notice about to be on screen: the pre-mount swap
+//    asks for the page language through the HTTP cache, and nothing mounts
+//    until it settles.
+for (const [label, cookie, overrides] of [
+  ['first visit', '', {}],
+  ['undecided record', UNDECIDED, {}],
+  ['record for another law', OTHER_LAW, {}],
+  ['admin banner test, stored decision', DECIDED, { _adminBannerTest: true }],
 ]) {
-  const window = load(config());
-  if (cookie) window.document.cookie = `fazcookie-consent=${encodeURIComponent(cookie)}; path=/`;
+  const window = load(config(overrides), cookie);
   const done = window.__fazTestInit();
   await tick();
   check(`[${label}] one request, for the page language (de), not the browser's (en)`,
     window.__requests.length === 1 && /\/banner\/de(\?|$)/.test(window.__requests[0].url));
-  check(`[${label}] the page-language request goes through the HTTP cache`, window.__requests[0].cache === 'default');
+  check(`[${label}] the page-language request goes through the HTTP cache`,
+    window.__requests.length === 1 && window.__requests[0].cache === 'default');
   check(`[${label}] nothing is mounted while it is pending`, window.__fazInitOperationsCalls.length === 0);
-  window.__release();
+  if (window.__release) window.__release();
   await done;
   check(`[${label}] the notice is mounted in German, privacy link included`,
     window.__fazInitOperationsCalls.length === 1 && window.__fazInitOperationsCalls[0].language === 'de'
     && window.document.getElementById('fazBannerTemplate').innerHTML.includes('/de/privacy'));
+  window.close();
+}
+
+// 1b. A stored decision: _fazInitOperations() is not held behind the request.
+{
+  const window = load(config(), DECIDED);
+  const done = window.__fazTestInit();
+  await tick();
+  const calls = window.__fazInitOperationsCalls;
+  check('[stored decision] _fazInitOperations() runs while the request is still unanswered',
+    calls.length === 1);
+  check('[stored decision] … and before the request is even sent', calls.length === 1 && calls[0].requests === 0);
+  check('[stored decision] … mounting the server language', calls.length === 1 && calls[0].language === 'en');
+  check('[stored decision] the background request is the cached page-language one, once',
+    window.__requests.length === 1 && /\/banner\/de(\?|$)/.test(window.__requests[0].url)
+    && window.__requests[0].cache === 'default');
+  await done;
+  check('[stored decision] _fazInit() itself finishes without the answer', true);
+  check('[stored decision] the swap marker waits for the answer', window._fazConfig._swapResolved !== true);
+  window.__release();
+  await tick();
+  check('[stored decision] … and is set once it arrives', window._fazConfig._swapResolved === true);
   window.close();
 }
 
@@ -199,6 +275,231 @@ for (const [label, cfg, min] of [
   window.setTimeout = realSetTimeout;
   check(`watchdog (${label}) waits at least ${min}ms`, delay !== null && delay >= min);
   if (label === 'browser mode') check('watchdog (browser mode) keeps its 2500ms', delay === 2500);
+  window.close();
+}
+
+// 6. The hidden UI of a visitor with a stored decision, through the real
+//    _fazInitOperations(): localized off the critical path, consent untouched.
+const TEXT = {
+  en: { revisit: 'Consent preferences', notice: 'We use cookies', settings: 'Customise', save: 'Save my preferences' },
+  de: { revisit: 'Einwilligung verwalten', notice: 'Wir verwenden Cookies', settings: 'Anpassen', save: 'Einstellungen speichern' },
+};
+function ui(lang) {
+  const s = TEXT[lang];
+  const category = (slug) => `<div class="faz-accordion-item" id="fazDetailCategory${slug}"><span data-faz-tag="detail-category-title">${slug}</span><input type="checkbox" id="fazSwitch${slug}"></div>`;
+  return `<div class="faz-overlay faz-hide"></div>`
+    + `<div class="faz-btn-revisit-wrapper faz-revisit-hide" data-faz-tag="revisit-consent" data-tooltip="${s.revisit}"><button class="faz-btn-revisit" aria-label="${s.revisit}">R</button></div>`
+    + `<div class="faz-consent-container faz-hide" tabindex="0"><div class="faz-consent-bar" data-faz-tag="notice"><p data-faz-tag="description">${s.notice}</p>`
+    + `<button data-faz-tag="settings-button">${s.settings}</button><button data-faz-tag="reject-button">No</button><button data-faz-tag="accept-button">OK</button></div></div>`
+    + `<div class="faz-modal"><div class="faz-preference-center" data-faz-tag="detail"><button data-faz-tag="detail-close">x</button>`
+    + ['necessary', 'analytics', 'marketing'].map(category).join('')
+    + `<button data-faz-tag="detail-save-button">${s.save}</button></div></div>`;
+}
+const CATEGORIES = [
+  { slug: 'necessary', name: 'Necessary', isNecessary: true, cookies: [{ id: 1 }], defaultConsent: { gdpr: true, ccpa: true } },
+  { slug: 'analytics', name: 'Analytics', isNecessary: false, cookies: [{ id: 2 }], defaultConsent: { gdpr: false, ccpa: false } },
+  { slug: 'marketing', name: 'Marketing', isNecessary: false, cookies: [{ id: 3 }], defaultConsent: { gdpr: true, ccpa: true } },
+];
+const BANNER = {
+  settings: { applicableLaw: 'gdpr', type: 'box', preferenceCenterType: 'popup', position: 'bottom-left' },
+  behaviours: {},
+  config: {
+    revisitConsent: { status: true, position: 'bottom-left' },
+    auditTable: { status: false },
+    videoPlaceholder: { status: false, styles: {} },
+  },
+};
+const SHORTCODES = [{ key: 'faz_category_toggle_label', content: 'Enable [faz_preference_{{category_slug}}_title]' }];
+const fullConfig = (overrides) => config(Object.assign({
+  _categories: CATEGORIES, _bannerConfig: BANNER, _shortCodes: SHORTCODES,
+}, overrides));
+function fullPayload(language, overrides) {
+  return Object.assign(payload(language), {
+    html: ui(language), categories: CATEGORIES, bannerConfig: BANNER, shortCodes: SHORTCODES,
+  }, overrides);
+}
+
+/** A returning visitor's page, after the real init has run. */
+async function returning(overrides, body = '') {
+  const window = load(fullConfig(overrides), DECIDED, { template: ui('en'), realOperations: true, body, answer: fullPayload });
+  // jsdom has no layout: every connected element counts as rendered.
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  await window.__fazTestInit();
+  return window;
+}
+function view(window) {
+  const document = window.document;
+  const all = (selector) => document.querySelectorAll(selector);
+  const container = document.querySelector('.faz-consent-container');
+  const revisit = document.querySelector('[data-faz-tag="revisit-consent"]');
+  const ids = Array.from(all('body [id]')).map((el) => el.id);
+  return {
+    language: container && container.querySelector('[data-faz-tag="description"]').textContent === TEXT.de.notice ? 'de' : 'en',
+    save: document.querySelector('[data-faz-tag="detail-save-button"]').textContent,
+    noticeShown: !!container && !container.classList.contains('faz-hide'),
+    modalOpen: !!document.querySelector('.faz-modal.faz-modal-open'),
+    revisitShown: !!revisit && !revisit.classList.contains('faz-revisit-hide'),
+    revisitLabel: revisit && revisit.querySelector('button').getAttribute('aria-label'),
+    single: all('.faz-consent-container').length === 1 && all('[data-faz-tag="revisit-consent"]').length === 1
+      && all('.faz-modal').length === 1 && all('.faz-overlay').length === 1 && new Set(ids).size === ids.length,
+    toggles: ['necessary', 'analytics', 'marketing'].map((slug) => document.getElementById('fazSwitch' + slug).checked).join(','),
+    focusInNotice: !!container && container.contains(document.activeElement),
+  };
+}
+const consentCookie = (window) => window.document.cookie.split('; ').find((c) => c.startsWith('fazcookie-consent=')) || '';
+const consentEvents = (window) => window.__events.filter((name) => name !== 'fazcookie_banner_loaded').join(',');
+const revisitButton = (window) => window.document.querySelector('[data-faz-tag="revisit-consent"] button');
+// Stored: analytics yes (default no), marketing no (default yes) — a toggle
+// drawn from the defaults instead of the stored consent shows as false,true,true.
+const STORED_TOGGLES = 'true,true,false';
+
+// 6a. Reopen from the revisit widget while the request is in flight.
+{
+  const window = await returning();
+  const before = view(window);
+  check('[reopen] after init: notice hidden, revisit widget shown, server language, stored toggles',
+    !before.noticeShown && before.revisitShown && before.language === 'en' && before.toggles === STORED_TOGGLES);
+  check('[reopen] after init: one request in flight', window.__requests.length === 1);
+  const cookie = consentCookie(window);
+  const events = consentEvents(window);
+  revisitButton(window).focus();
+  revisitButton(window).click();
+  check('[reopen] the click reveals nothing in the server language while the request is pending',
+    !view(window).noticeShown && !view(window).modalOpen && window.__reopens === 0);
+  revisitButton(window).click();
+  window.revisitFazConsent();
+  check('[reopen] repeated clicks: still one request', window.__requests.length === 1);
+  window.__release();
+  await tick();
+  const after = view(window);
+  check('[reopen] the notice is revealed in German', after.noticeShown && after.language === 'de'
+    && after.save === TEXT.de.save);
+  check('[reopen] repeated clicks: one reopen, one rebuilt UI, no duplicate ids', window.__reopens === 1 && after.single);
+  check('[reopen] the toggles show the stored consent, not the defaults', after.toggles === STORED_TOGGLES);
+  check('[reopen] the rebuild seeded nothing, unblocked nothing, wrote nothing, fired nothing',
+    window.__duringRebuild.length === 0);
+  check('[reopen] the consent cookie is byte-for-byte the same', cookie !== '' && consentCookie(window) === cookie);
+  check('[reopen] no consent event since init', consentEvents(window) === events);
+  check('[reopen] store still holds the stored choices',
+    window.fazcookie._fazConsentStore.get('analytics') === 'yes' && window.fazcookie._fazConsentStore.get('marketing') === 'no');
+  check('[reopen] normal reopen state: revisit widget hidden, focus moved into the notice',
+    !after.revisitShown && after.focusInNotice);
+  window.document.querySelector('[data-faz-tag="settings-button"]').click();
+  check('[reopen] the rebuilt controls are wired: Customise opens the preference centre', view(window).modalOpen);
+  window.document.querySelector('[data-faz-tag="detail-close"]').click();
+  check('[reopen] … and closing it brings the revisit widget back, in German',
+    !view(window).modalOpen && view(window).revisitShown && view(window).revisitLabel === TEXT.de.revisit);
+  revisitButton(window).click();
+  check('[reopen] a later reopen is synchronous and costs no request',
+    view(window).noticeShown && window.__requests.length === 1 && window.__reopens === 2);
+  window.close();
+}
+
+// 6b. Nobody clicks: the background request localizes the hidden UI unseen.
+{
+  const window = await returning();
+  const cookie = consentCookie(window);
+  const events = consentEvents(window);
+  window.__release();
+  await tick();
+  const after = view(window);
+  check('[background] the hidden UI is rebuilt in German', after.language === 'de' && after.single);
+  check('[background] the notice is not shown by it', !after.noticeShown && !after.modalOpen
+    && !window.__events.includes('fazcookie_banner_loaded'));
+  check('[background] the revisit widget stays visible, with its German name',
+    after.revisitShown && after.revisitLabel === TEXT.de.revisit);
+  check('[background] stored toggles, no consent side effect', after.toggles === STORED_TOGGLES
+    && window.__duringRebuild.length === 0 && consentCookie(window) === cookie && consentEvents(window) === events);
+  revisitButton(window).click();
+  check('[background] the reopen is then synchronous: German, no second request',
+    view(window).noticeShown && view(window).language === 'de' && window.__requests.length === 1);
+  window.close();
+}
+
+// 6c. Focus on the widget survives the rebuild.
+{
+  const window = await returning();
+  revisitButton(window).focus();
+  const old = revisitButton(window);
+  window.__release();
+  await tick();
+  check('[focus] focus moves to the rebuilt revisit control, not to <body>',
+    revisitButton(window) !== old && window.document.activeElement === revisitButton(window));
+  window.close();
+}
+
+// 6d. Failure: the reopen happens, in the server language, on the nodes init mounted.
+for (const [label, answer] of [
+  ['HTTP error', false],
+  ['payload for another banner', fullPayload('de', { bannerSlug: 'ccpa', activeLaw: 'ccpa', scopeFingerprint: 'other' })],
+  ['payload without a notice', fullPayload('de', { html: '<p>broken</p>' })],
+]) {
+  const window = await returning();
+  const container = window.document.querySelector('.faz-consent-container');
+  revisitButton(window).click();
+  window.__release(answer);
+  await tick();
+  const after = view(window);
+  check(`[${label}] reopened in the server language`, after.noticeShown && after.language === 'en' && window.__reopens === 1);
+  check(`[${label}] nothing was rebuilt or swapped`, window.document.querySelector('.faz-consent-container') === container
+    && after.single && window._fazConfig._language === 'en' && window._fazConfig._activeLaw === 'gdpr'
+    && after.toggles === STORED_TOGGLES);
+  revisitButton(window).click();
+  check(`[${label}] one attempt per page load`, window.__requests.length === 1);
+  window.close();
+}
+
+// 6e. A request that never answers (no AbortController to cut it): the
+//     reopen still happens once the budget is spent.
+{
+  const window = await returning();
+  revisitButton(window).click();
+  check('[timeout] pending: nothing revealed yet', !view(window).noticeShown);
+  await new Promise((r) => setTimeout(r, 1500 + 250 + 150));
+  check('[timeout] reopened in the server language', view(window).noticeShown && view(window).language === 'en'
+    && window.__reopens === 1);
+  window.__release();
+  await tick();
+  check('[timeout] a late answer changes nothing on screen', view(window).noticeShown && view(window).language === 'en'
+    && view(window).single);
+  window.close();
+}
+
+// 6f. The [faz_cookie_settings] trigger waits for the same request.
+{
+  const window = await returning({}, '<button type="button" data-faz-open-preferences>Cookie settings</button>');
+  const trigger = window.document.querySelector('[data-faz-open-preferences]');
+  trigger.click();
+  trigger.click();
+  check('[shortcode] pending: no preference centre in the server language, one request',
+    !view(window).modalOpen && window.__requests.length === 1);
+  window.__release();
+  await tick();
+  const after = view(window);
+  check('[shortcode] the preference centre opens in German with the stored toggles',
+    after.modalOpen && after.save === TEXT.de.save && after.toggles === STORED_TOGGLES && after.single);
+  check('[shortcode] no consent side effect', window.__duringRebuild.length === 0);
+  window.close();
+}
+
+// 6g. A UI the visitor already has open is never rebuilt under them.
+{
+  const window = await returning();
+  window.eval('_fazShowBanner()');
+  const container = window.document.querySelector('.faz-consent-container');
+  window.__release();
+  await tick();
+  check('[visible] an open notice is left alone', window.document.querySelector('.faz-consent-container') === container
+    && view(window).language === 'en' && window._fazConfig._language === 'en');
+  window.close();
+}
+
+// 6h. Browser mode: a returning visitor's reopen is synchronous and asks nothing.
+{
+  const window = await returning({ _languageDetection: 'browser' });
+  revisitButton(window).click();
+  check('browser mode: reopen is immediate, no request', view(window).noticeShown && window.__reopens === 1
+    && window.__requests.length === 0);
   window.close();
 }
 
