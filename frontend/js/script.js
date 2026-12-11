@@ -2155,19 +2155,21 @@ function _fazMatchLanguage(code, available, langMap) {
  * "Follow the page language" (#424): the page's own <html lang>, for sites
  * translated by a plugin the server does not detect (URL-prefix languages).
  * The attribute is part of the cached document, so reading it is as
- * cache-safe as the URL itself. No match keeps the server-rendered language:
- * the visitor's browser is deliberately not consulted in this mode.
+ * cache-safe as the URL itself. An unconfigured tag uses the default
+ * language. A missing tag leaves the server-rendered language in place.
  *
  * @param {string[]} available Selected plugin languages.
  * @param {Object}   langMap   Code normalization map.
+ * @param {string}   defaultLanguage Fallback for an unconfigured page tag.
  * @returns {string|null}
  */
-function _fazResolvePageLanguage(available, langMap) {
+function _fazResolvePageLanguage(available, langMap, defaultLanguage) {
     if (!Array.isArray(available) || available.length < 2) return null;
     if (typeof document === 'undefined' || !document.documentElement) return null;
     var root = document.documentElement;
     var tag = root.getAttribute('lang') || root.getAttribute('xml:lang') || '';
-    return _fazMatchLanguage(tag, available, langMap);
+    if (!tag) return null;
+    return _fazMatchLanguage(tag, available, langMap) || defaultLanguage || null;
 }
 
 /**
@@ -2180,7 +2182,7 @@ function _fazResolvePageLanguage(available, langMap) {
  */
 function _fazResolveClientLanguage(available, langMap) {
     if (_fazStore && _fazStore._languageDetection === 'page') {
-        return _fazResolvePageLanguage(available, langMap);
+        return _fazResolvePageLanguage(available, langMap, _fazStore._defaultLanguage);
     }
     return _fazResolveBrowserLanguage(available, langMap);
 }
@@ -2211,12 +2213,12 @@ function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs) {
         headers: { 'Accept': 'application/json' },
         signal: controller ? controller.signal : undefined
     }).then(function (res) {
-        if (timer) window.clearTimeout(timer);
         if (!res.ok) return null;
         return res.json();
     }).catch(function () {
-        if (timer) window.clearTimeout(timer);
         return null;
+    }).finally(function () {
+        if (timer) window.clearTimeout(timer);
     });
 }
 
@@ -2379,13 +2381,14 @@ async function _fazBootstrapJurisdiction() {
  * pick a language (no URL-based multilingual plugin), from the browser or,
  * in "follow the page language" mode, from <html lang>. If the detected
  * language differs from the server-rendered default, fetch the matching
- * banner payload and swap it into the DOM before the banner renders.
+ * banner payload and apply it to the store and template.
  *
  * Bounded by `timeoutMs` so the banner is never delayed indefinitely.
  *
- * @returns {Promise<void>}
+ * @param {number} timeoutMs Maximum request time in milliseconds.
+ * @returns {Promise<boolean>} true when the payload was applied.
  */
-async function _fazMaybeSwapLanguage() {
+async function _fazMaybeSwapLanguage(timeoutMs = 4000) {
     // wp_localize_script stringifies booleans: true becomes "1", false
     // becomes "". Treat the field as a truthy flag so the JS works with
     // whatever wire format ends up in the page.
@@ -2397,18 +2400,13 @@ async function _fazMaybeSwapLanguage() {
     if (!detected || detected === _fazStore._language) return false;
     if (!_fazStore._bannerEndpoint) return false;
     try {
-        // The swap runs after paint, with the default-language banner already
-        // visible and interactive, and _fazInit() re-checks that no choice was
-        // made before re-rendering. So the wait protects nothing: a 500 ms cap
-        // only dropped the translation on hosts whose REST round trip is
-        // slower (one uncached WordPress REST call is ~0.4 s on its own).
-        var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, 4000);
+        var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, timeoutMs);
         if (payload) {
             _fazApplyBannerPayload(payload);
-            return true; // caller re-renders the visible banner in the new language
+            return true;
         }
     } catch (err) {
-        // Silent degrade: if the swap fails we just keep the default language.
+        // Keep the server-rendered language if the swap fails.
     }
     return false;
 }
@@ -2435,9 +2433,12 @@ async function _fazInit() {
         if (_fazStore && _fazStore._geoBootstrap) {
             await _fazBootstrapJurisdiction();
         }
-        // Non-bootstrap pages still render immediately from their normal
-        // server-selected template. Bootstrap pages render only after the
-        // bounded decision above, preventing a GDPR→CCPA UI flash.
+        var pageLanguage = _fazStore && _fazStore._languageDetection === 'page';
+        if (pageLanguage && !_fazStore._geoBootstrap && _fazFindBannerTemplate()) {
+            // Localize the template before mounting it, including when a
+            // saved choice keeps the notice hidden until preferences reopen.
+            await _fazMaybeSwapLanguage(1500);
+        }
         _fazInitOperations();
         // The administrator explicitly asked to inspect the real visitor
         // banner. Reopen only its UI after normal consent/GPC reconciliation;
@@ -2455,13 +2456,13 @@ async function _fazInit() {
         // unless the server emitted _adblockResilience (default off). #adblock
         _fazScheduleAdblockGuard();
         _fazScheduleDeadCookieCleanup();
-        // Language swap is now a progressive enhancement applied AFTER paint, and
+        // Browser language swap is a progressive enhancement applied AFTER paint, and
         // only when the first-visit banner is actually on screen. Returning / GPC
         // visitors have no visible banner to re-localize, so they skip the fetch
         // entirely.
         try {
             var _fazBannerEl = _fazGetBanner();
-            if (!_fazStore._geoBootstrap && _fazBannerEl && !_fazBannerEl.classList.contains('faz-hide')) {
+            if (!pageLanguage && !_fazStore._geoBootstrap && _fazBannerEl && !_fazBannerEl.classList.contains('faz-hide')) {
                 var _fazSwapped = await _fazMaybeSwapLanguage();
                 // Re-validate AFTER the await: the banner is fully interactive
                 // while the swap fetch is in flight, so the visitor may have
