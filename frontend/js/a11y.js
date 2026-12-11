@@ -208,8 +208,12 @@
      */
     function syncCheckboxAriaLabel( button, checkbox ) {
 		var config = window.fazA11yConfig || {};
-		var LABEL_ENABLED  = config.checkboxEnabled  || '{name} enabled, disable {name}';
-		var LABEL_DISABLED = config.checkboxDisabled || '{name} disabled, enable {name}';
+		// The banner store's strings first: a client-side language swap
+		// (browser or page language, #424) replaces them with the visitor's
+		// language, while fazA11yConfig stays in the server's.
+		var store  = window._fazConfig && window._fazConfig._i18n ? window._fazConfig._i18n : {};
+		var LABEL_ENABLED  = store.a11y_checkbox_enabled  || config.checkboxEnabled  || '{name} enabled, disable {name}';
+		var LABEL_DISABLED = store.a11y_checkbox_disabled || config.checkboxDisabled || '{name} disabled, enable {name}';
         var name     = ( button.getAttribute( 'aria-label' ) || button.textContent || '' ).trim();
         var template = checkbox.checked ? LABEL_ENABLED : LABEL_DISABLED;
         checkbox.setAttribute( 'aria-label', template.replace( /\{name\}/g, name ) );

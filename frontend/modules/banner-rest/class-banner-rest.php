@@ -631,6 +631,13 @@ class Banner_Rest {
 			'iab_legitimate_interest_note'        => __( 'Some vendors process your data on the basis of legitimate interest rather than consent. You have the right to object: switch a purpose off to object to that processing.', 'faz-cookie-manager' ),
 			'iab_vendor_consent'                  => __( 'IAB Vendor Consent', 'faz-cookie-manager' ),
 			'iab_vendor_legitimate_interest_label'=> __( 'Allow processing based on legitimate interest', 'faz-cookie-manager' ),
+			// Category switch labels read by a11y.js. Carried here too so a
+			// client-side language swap does not leave them in the server's
+			// language next to a translated category name (#424).
+			/* translators: {name} is replaced with the cookie category name (appears twice, do not translate {name}) */
+			'a11y_checkbox_enabled'               => __( '{name} enabled, disable {name}', 'faz-cookie-manager' ),
+			/* translators: {name} is replaced with the cookie category name (appears twice, do not translate {name}) */
+			'a11y_checkbox_disabled'              => __( '{name} disabled, enable {name}', 'faz-cookie-manager' ),
 		);
 	}
 
