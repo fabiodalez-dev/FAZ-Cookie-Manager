@@ -52,13 +52,14 @@ for (const [label, input, expected] of cases) {
 // (A stored decision mounts at once and localizes the hidden UI afterwards;
 // page-language-init.test.mjs covers that through the whole script.)
 const startup = source.slice(start, source.indexOf('function _fazRunDeadCookieCleanup()', end));
-for (const [htmlLang, serverLanguage, expectedLanguage] of [
+for (const [htmlLang, serverLanguage, expectedLanguage, plain] of [
   ['de-DE', 'en', 'de'],
   ['fr-FR', 'de', 'en'],
+  ['de-DE', 'en', 'de', true],
 ]) {
   const dom = new JSDOM(`<!doctype html><html lang="${htmlLang}"><body>
     <template><div class="faz-hide"></div><a href="/${serverLanguage}/privacy">Privacy</a></template>
-  </body></html>`, { runScripts: 'outside-only' });
+  </body></html>`, { runScripts: 'outside-only', url: 'https://example.test/' });
   const { window } = dom;
   const requests = [];
   window.fetch = async (url) => {
@@ -79,7 +80,7 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
     var _fazStore = {
       _languageDetection: 'page', _defaultLanguage: 'en', _browserDetect: true,
       _availableLanguages: ['en', 'de'], _language: ${JSON.stringify(serverLanguage)},
-      _bannerEndpoint: '/faz/v1/banner/', _bannerSlug: 'test', _activeLaw: 'gdpr',
+      _bannerEndpoint: ${JSON.stringify(plain ? '/?rest_route=/faz/v1/banner/&other=1' : '/faz/v1/banner/')}, _bannerSlug: 'test', _activeLaw: 'gdpr',
       _scopeFingerprint: 'test-scope', _bannerTemplateGeneration: 'current-ui'
     };
     var _fazRef = { _fazGetFromStore: function () { return ''; } };
@@ -106,7 +107,12 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
   `);
   try {
     await window._fazInit();
-    assert.deepEqual(requests, [`/faz/v1/banner/${expectedLanguage}?banner=test&template_generation=current-ui`]);
+    if (plain) {
+      const url = new URL(requests[0]);
+      assert.equal(url.searchParams.get('rest_route'), '/faz/v1/banner/de');
+      assert.equal(url.searchParams.get('other'), '1');
+      assert.equal(url.searchParams.get('banner'), 'test');
+    } else assert.deepEqual(requests, [`https://example.test/faz/v1/banner/${expectedLanguage}?banner=test&template_generation=current-ui`]);
     assert.ok(window.document.querySelector('.faz-hide'));
     assert.equal(window.document.querySelector('a').getAttribute('href'), `/${expectedLanguage}/privacy`);
     passed++;

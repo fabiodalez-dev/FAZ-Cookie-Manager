@@ -2271,20 +2271,25 @@ function _fazIsPageLanguageMode() {
  */
 async function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs, cacheMode) {
     if (!endpoint || !lang) return null;
-    var url = endpoint.replace(/\/+$/, '') + '/' + encodeURIComponent(lang);
-    var query = [];
+    var url = new URL(endpoint, window.location.href);
+    var route = url.searchParams.get('rest_route');
+    var suffix = '/' + encodeURIComponent(lang);
+    if (route) {
+        url.searchParams.set('rest_route', route.replace(/\/+$/, '') + suffix);
+    } else {
+        url.pathname = url.pathname.replace(/\/+$/, '') + suffix;
+    }
     if (_fazStore && _fazStore._bannerSlug) {
-        query.push('banner=' + encodeURIComponent(String(_fazStore._bannerSlug)));
+        url.searchParams.set('banner', String(_fazStore._bannerSlug));
     }
     if (cacheMode === 'default') {
         // Keep a fresh page from reusing a translation cached before an edit.
-        query.push('template_generation=' + encodeURIComponent(_fazStore._bannerTemplateGeneration || '0'));
+        url.searchParams.set('template_generation', _fazStore._bannerTemplateGeneration || '0');
     }
-    if (query.length) url += (url.indexOf('?') === -1 ? '?' : '&') + query.join('&');
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer;
     try {
-        var request = fetch(url, {
+        var request = fetch(url.href, {
             method: 'GET',
             credentials: 'same-origin',
             cache: cacheMode || 'no-store',
