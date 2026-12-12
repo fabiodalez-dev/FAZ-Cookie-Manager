@@ -73,13 +73,15 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			'slug'             => '',
 			'status'           => false,
 			'default'          => false,
-			'settings'         => array( 'type' => 'box', 'theme' => 'light' ),
+			// Set in the constructor: a property default cannot call bpu_settings().
+			'settings'         => array(),
 			'contents'         => array( 'en' => array( 'title' => 'We value your privacy' ) ),
 			'target_countries' => array(),
 			'priority'         => 0,
 		);
 
 		public function __construct( $id = 0 ) {
+			$this->data['settings'] = \bpu_settings( array( 'type' => 'box', 'theme' => 'light' ) );
 			$this->id = (int) $id;
 			if ( $this->id && isset( self::$rows[ $this->id ] ) ) {
 				$this->data = array_merge( $this->data, self::$rows[ $this->id ] );
@@ -224,6 +226,18 @@ namespace {
 	function bpu_api() {
 		return ( new ReflectionClass( Api::class ) )->newInstanceWithoutConstructor();
 	}
+	/**
+	 * A settings value shaped like the stored one: the four top-level groups
+	 * of configs/gdpr.json, with type and theme inside the inner "settings".
+	 */
+	function bpu_settings( array $inner ) {
+		return array(
+			'settings'   => $inner,
+			'behaviours' => array( 'reloadBannerOnAccept' => false ),
+			'config'     => array( 'notice' => array( 'status' => true ) ),
+			'meta'       => array( 'customCSS' => '' ),
+		);
+	}
 	/** The stored default banner every case starts from. */
 	function bpu_stored() {
 		return array(
@@ -231,7 +245,7 @@ namespace {
 			'slug'             => 'gdpr',
 			'status'           => true,
 			'default'          => true,
-			'settings'         => array( 'type' => 'banner', 'theme' => 'dark', 'position' => 'bottom' ),
+			'settings'         => bpu_settings( array( 'type' => 'banner', 'theme' => 'dark', 'position' => 'bottom' ) ),
 			'contents'         => array( 'en' => array( 'title' => 'Cookies on this site', 'description' => 'Custom text' ) ),
 			'target_countries' => array( 'IT' ),
 			'priority'         => 5,
@@ -325,7 +339,7 @@ namespace {
 						'name'             => 'Everything',
 						'status'           => false,
 						'default'          => false,
-						'properties'       => array( 'type' => 'box' ),
+						'properties'       => bpu_settings( array( 'type' => 'box' ) ),
 						'contents'         => array( 'en' => array( 'title' => 'New' ) ),
 						'target_countries' => array( 'DE' ),
 						'priority'         => 1,
@@ -336,7 +350,7 @@ namespace {
 			return 'Everything' === $row['name']
 				&& false === $row['status']
 				&& false === $row['default']
-				&& array( 'type' => 'box' ) === $row['settings']
+				&& bpu_settings( array( 'type' => 'box' ) ) === $row['settings']
 				&& array( 'en' => array( 'title' => 'New' ) ) === $row['contents']
 				&& array( 'DE' ) === $row['target_countries']
 				&& 1 === $row['priority'];
@@ -480,7 +494,7 @@ namespace {
 			bpu_api()->create_item( new Bpu_Request( array( 'name' => 'New banner' ) ) );
 			$row = Banner::$rows[10];
 			return 'New banner' === $row['name']
-				&& array( 'type' => 'box', 'theme' => 'light' ) === $row['settings']
+				&& bpu_settings( array( 'type' => 'box', 'theme' => 'light' ) ) === $row['settings']
 				&& array( 'en' => array( 'title' => 'We value your privacy' ) ) === $row['contents'];
 		},
 		'a create that omits settings and contents keeps the model defaults'
