@@ -30,7 +30,8 @@ const CLEARED = 'Pageview and banner interaction stats cleared.';
 /** The Italian of an msgid, as shipped in languages/faz-cookie-manager-it_IT.po. */
 const IT_PO = readFileSync(new URL('../../../languages/faz-cookie-manager-it_IT.po', import.meta.url), 'utf8');
 function italian(msgid: string): string {
-  const key = '\nmsgid "' + msgid.replace(/"/g, '\\"') + '"\nmsgstr "';
+  // PO escaping: backslashes first, then quotes.
+  const key = '\nmsgid "' + msgid.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"\nmsgstr "';
   const at = IT_PO.indexOf(key);
   if (at < 0) throw new Error('No Italian translation for: ' + msgid);
   const start = at + key.length;
@@ -234,8 +235,13 @@ add_filter( 'faz_clear_stats_time_budget', static function () { return 0; } );
     await expect(dialog.locator('.faz-modal-body'), 'so is the question').toHaveText(italian('Permanently delete all stored pageviews and banner interactions for this site?'));
     await expect(dialog.locator('.faz-btn-outline'), 'cancel is Italian').toHaveText(italian('Cancel'));
     await expect(dialog.locator('.faz-btn-danger'), 'the confirm button names the action').toHaveText(italian('Clear pageview and interaction stats'));
-    await dialog.locator('.faz-btn-outline').click();
+    // From the keyboard: a named dialog, focus on Cancel, Enter answers no,
+    // focus goes back to the button.
+    await expect(dialog, 'it is a modal dialog').toHaveAttribute('role', 'dialog');
+    await expect(dialog.locator('.faz-btn-outline'), 'focus is on Cancel, not left on the button behind').toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(dialog).toHaveCount(0);
+    await expect(button, 'focus returns to the button').toBeFocused();
     await page.waitForTimeout(500);
     expect(requests, 'cancelling sends no request').toEqual([]);
     expect(pageviewCount(), 'and deletes nothing').toBe(before);

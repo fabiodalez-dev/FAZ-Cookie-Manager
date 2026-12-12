@@ -167,6 +167,8 @@
 	}
 
 	function runClearPageviewStats(btn) {
+		// One clear at a time, whatever opened a second dialog.
+		if (btn.getAttribute('aria-busy') === 'true') return;
 		FAZ.btnLoading(btn, true, btn.dataset.loading);
 		// The server deletes in time-bounded slices and says when the table is
 		// empty; ask again until it is.

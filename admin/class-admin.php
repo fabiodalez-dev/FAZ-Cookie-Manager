@@ -624,6 +624,7 @@ class Admin {
 					'confirmTitle'             => __( 'Confirm', 'faz-cookie-manager' ),
 					'confirmOk'                => __( 'Confirm', 'faz-cookie-manager' ),
 					'confirmCancel'            => __( 'Cancel', 'faz-cookie-manager' ),
+					'close'                    => __( 'Close', 'faz-cookie-manager' ),
 					// (banner-status toggle strings live in the consolidated 'banner'
 				// sub-array further down — kept together to avoid PHP's last-key-wins
 				// silently dropping these entries when a later `'banner' => array(…)`

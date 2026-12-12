@@ -41,4 +41,35 @@ let checks = 0;
   w.FAZ.confirm('Sure?');
   assert.deepEqual(buttons(w), ['Cancel', 'Confirm'], 'English only when no translation is passed'); checks++;
 }
+// Accessibility: a named dialog, focus moved in (on Cancel), Tab kept in,
+// Escape answers no, focus returned to the opener.
+{
+  const w = load({ confirmTitle: 'Conferma', confirmOk: 'Conferma', confirmCancel: 'Annulla', close: 'Chiudi' });
+  const opener = w.document.createElement('button');
+  opener.textContent = 'Cancella statistiche';
+  w.document.body.appendChild(opener);
+  opener.focus();
+  const answer = w.FAZ.confirm('Cancellare?', { confirmLabel: 'Cancella statistiche' });
+  const dialog = modal(w);
+  assert.equal(dialog.getAttribute('role'), 'dialog', 'the modal is a dialog'); checks++;
+  assert.equal(dialog.getAttribute('aria-modal'), 'true', 'a modal one'); checks++;
+  assert.equal(w.document.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'Conferma', 'named by its title'); checks++;
+  assert.equal(dialog.querySelector('.faz-modal-close').getAttribute('aria-label'), 'Chiudi', 'the close button has a translated name'); checks++;
+  const cancel = dialog.querySelector('.faz-btn-outline');
+  const ok = dialog.querySelector('.faz-btn-danger');
+  assert.equal(w.document.activeElement, cancel, 'focus moves to Cancel, the safe answer, not left on the opener'); checks++;
+  const tab = (shiftKey) => {
+    const e = new w.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+    w.document.activeElement.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  ok.focus();
+  assert.equal(tab(false), true, 'Tab on the last control is kept in the dialog'); checks++;
+  assert.equal(w.document.activeElement, dialog.querySelector('.faz-modal-close'), '… and wraps to the first'); checks++;
+  assert.equal(tab(true), true, 'Shift+Tab on the first control is kept in too'); checks++;
+  assert.equal(w.document.activeElement, ok, '… and wraps to the last'); checks++;
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(await answer, false, 'Escape answers no'); checks++;
+  assert.equal(w.document.activeElement, opener, 'and focus returns to the button that opened it'); checks++;
+}
 console.log(`admin-confirm-dialog: ${checks} passed, 0 failed`);

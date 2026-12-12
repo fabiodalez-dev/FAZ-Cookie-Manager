@@ -16,7 +16,7 @@ source = source.replace(
   '\n\twindow.__fazTestClearPageviewStats = clearPageviewStats;\n})();\n',
 );
 
-function run({ confirm, answers }) {
+function run({ confirm, answers, busy = false }) {
   const calls = [];
   const notes = [];
   const loading = [];
@@ -40,7 +40,11 @@ function run({ confirm, answers }) {
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: settingsPath.pathname });
-  const btn = { dataset: { confirm: 'Sure?', loading: 'Clearing…' }, textContent: '\n  Clear stats\n' };
+  const btn = {
+    dataset: { confirm: 'Sure?', loading: 'Clearing…' },
+    textContent: '\n  Clear stats\n',
+    getAttribute: (name) => (name === 'aria-busy' && busy ? 'true' : null),
+  };
   const done = sandbox.window.__fazTestClearPageviewStats({ currentTarget: btn });
   return { calls, notes, loading, asked, done };
 }
@@ -72,5 +76,12 @@ let checks = 0;
   assert.equal(r.calls.length, 2, 'a failure stops the repetition'); checks++;
   assert.deepEqual(r.notes, [['Could not clear.', 'error']], 'and is reported as an error'); checks++;
   assert.deepEqual(r.loading.at(-1), 'off', 'the button is released'); checks++;
+}
+{
+  // A clear already running (the button is busy): a second confirmed dialog
+  // starts nothing.
+  const r = run({ confirm: true, busy: true, answers: [{ done: true, deleted: 0, message: 'x' }] });
+  for (let i = 0; i < 5; i++) await settle();
+  assert.deepEqual(r.calls, [], 'no second clear while one is running'); checks++;
 }
 console.log(`settings-clear-pageview-stats: ${checks} passed, 0 failed`);
