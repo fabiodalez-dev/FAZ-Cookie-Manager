@@ -13,6 +13,14 @@
  * Run: php tests/unit/test-pageview-clear-stats-php.php
  */
 
+namespace FazCookie\Admin\Modules\Pageviews\Includes {
+	// A clock the test controls: clear_stats() calls microtime() unqualified
+	// from this namespace, so this function is the one it reaches.
+	function microtime( $as_float = false ) {
+		return isset( $GLOBALS['pv_clock'] ) ? $GLOBALS['pv_clock'] : \microtime( $as_float );
+	}
+}
+
 namespace {
 	if ( ! defined( 'ABSPATH' ) ) {
 		define( 'ABSPATH', __DIR__ . '/' );
@@ -61,6 +69,9 @@ namespace {
 			if ( 'delete' === $this->fail ) {
 				$this->last_error = 'delete failed';
 				return false;
+			}
+			if ( isset( $GLOBALS['pv_clock'] ) ) {
+				$GLOBALS['pv_clock'] += 1.0; // every batch takes one second
 			}
 			if ( $this->stuck ) {
 				return 0;
@@ -122,6 +133,17 @@ namespace {
 	}
 	pv_check( is_array( $first ) && $first['done'] && array() === $db->rows && 4 === $calls,
 		'asking again until done empties the table (three slices and a final empty read)' );
+
+	// A positive budget is cumulative over the whole call: with one second per
+	// batch and 2.5 s allowed, the call stops after the third batch, rows
+	// left. (A budget restarted on every batch would never stop.)
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 2.5 );
+	$GLOBALS['pv_clock']   = 1000.0;
+	$db     = pv_fresh( 1000 );
+	$result = $ctrl->clear_stats();
+	unset( $GLOBALS['pv_clock'] );
+	pv_check( is_array( $result ) && false === $result['done'] && 300 === $result['deleted'] && 700 === count( $db->rows ),
+		'a positive budget is counted from the start of the call, not per batch' );
 
 	// An empty table is done at once.
 	$db     = pv_fresh( 0 );

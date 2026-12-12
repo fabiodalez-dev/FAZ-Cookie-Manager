@@ -48,6 +48,12 @@ function consentLogCount(): number {
   return Number(lastLine(wpEval(`global $wpdb; echo "\\n" . (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}faz_consent_logs" );`)));
 }
 
+/** A consent record this spec owns, so the check never rests on an empty log. */
+const CONSENT_PROBE = 'faz-e2e-427-consent-probe';
+function consentProbePresent(): boolean {
+  return lastLine(wpEval(`global $wpdb; echo "\\n" . (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}faz_consent_logs WHERE consent_id = %s", '${CONSENT_PROBE}' ) );`)) === '1';
+}
+
 /** Adds `rows` pageview and banner-interaction events. */
 function seed(rows: number): void {
   wpEval(`
@@ -76,6 +82,7 @@ test.describe('Clear pageview and interaction stats (#427)', () => {
 
   let backedUp = false;
   let editorId = 0;
+  let consentProbe = false;
 
   test.beforeAll(async ({}, testInfo) => { // biome-ignore lint/style/noEmptyPattern: Playwright fixture API
     testInfo.setTimeout(10 * 60_000);
@@ -98,11 +105,26 @@ test.describe('Clear pageview and interaction stats (#427)', () => {
       echo "\\n" . ( is_wp_error( $id ) ? 0 : (int) $id );
     `)));
     expect(editorId, 'an editor account exists for the test').toBeGreaterThan(0);
+    const probe = lastLine(wpEval(`
+      global $wpdb;
+      $t = $wpdb->prefix . 'faz_consent_logs';
+      $wpdb->delete( $t, array( 'consent_id' => '${CONSENT_PROBE}' ) );
+      $ok = $wpdb->insert( $t, array( 'consent_id' => '${CONSENT_PROBE}', 'status' => 'accepted', 'categories' => '{}', 'created_at' => current_time( 'mysql' ), 'created_at_gmt' => current_time( 'mysql', true ) ) );
+      echo "\\n" . ( $ok ? 'probe:ok' : 'probe:' . $wpdb->last_error );
+    `));
+    expect(probe, 'a consent record exists that clearing must not touch').toBe('probe:ok');
+    consentProbe = true;
   });
 
   test.afterAll(async () => {
     await runTeardown([
       ['slices mu-plugin', () => { if (SLICES_MU && existsSync(SLICES_MU)) rmSync(SLICES_MU); }],
+      ['consent probe', () => {
+        if (!consentProbe) return;
+        restoreSite(`
+          $check( 'consent probe', $wpdb->delete( $wpdb->prefix . 'faz_consent_logs', array( 'consent_id' => '${CONSENT_PROBE}' ) ) );
+        `);
+      }],
       ['editor account', () => {
         if (!editorId) return;
         restoreSite(`
@@ -115,9 +137,15 @@ test.describe('Clear pageview and interaction stats (#427)', () => {
         restoreSite(`
           $t = $wpdb->prefix . 'faz_pageviews';
           $b = $t . '_e2e427';
-          $check( 'empty the table', $wpdb->query( "DELETE FROM {$t}" ) );
-          $check( 'put the rows back', $wpdb->query( "INSERT INTO {$t} SELECT * FROM {$b}" ) );
-          $check( 'drop the copy', $wpdb->query( "DROP TABLE IF EXISTS {$b}" ) );
+          // The copy is dropped only once the rows are back: a failed
+          // restore keeps it, and says where it is.
+          $emptied = $wpdb->query( "DELETE FROM {$t}" );
+          $restored = false === $emptied ? false : $wpdb->query( "INSERT INTO {$t} SELECT * FROM {$b}" );
+          if ( false === $emptied || false === $restored ) {
+            $failed[] = 'the pageviews rows were not put back (' . $wpdb->last_error . '); the original rows are kept in ' . $b;
+          } else {
+            $check( 'drop the copy', $wpdb->query( "DROP TABLE IF EXISTS {$b}" ) );
+          }
         `);
       }],
     ]);
@@ -167,7 +195,9 @@ add_filter( 'faz_retention_batch_size', static function () { return 100; } );
 add_filter( 'faz_clear_stats_time_budget', static function () { return 0; } );
 `);
     seed(350);
+    expect(consentProbePresent(), 'the consent record to protect is there').toBe(true);
     const consentLogs = consentLogCount();
+    expect(consentLogs, 'the consent log is not empty').toBeGreaterThan(0);
     const before = pageviewCount();
     expect(before).toBeGreaterThanOrEqual(350);
 
@@ -193,5 +223,6 @@ add_filter( 'faz_clear_stats_time_budget', static function () { return 0; } );
     expect(requests.length, 'the work took several requests (one batch each)').toBeGreaterThanOrEqual(4);
     expect(pageviewCount(), 'the table is empty').toBe(0);
     expect(consentLogCount(), 'the consent logs are untouched').toBe(consentLogs);
+    expect(consentProbePresent(), 'the consent record this spec added is still there').toBe(true);
   });
 });
