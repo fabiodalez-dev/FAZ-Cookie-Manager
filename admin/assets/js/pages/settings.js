@@ -159,7 +159,15 @@
 		if (!window.confirm(btn.dataset.confirm)) return;
 
 		FAZ.btnLoading(btn, true, btn.dataset.loading);
-		FAZ.del('pageviews/stats').then(function (response) {
+		// The server deletes in time-bounded slices and says when the table is
+		// empty; ask again until it is.
+		var clearSlice = function () {
+			return FAZ.del('pageviews/stats').then(function (response) {
+				if (response && response.done === false) return clearSlice();
+				return response;
+			});
+		};
+		clearSlice().then(function (response) {
 			FAZ.notify(response.message);
 		}).catch(function (error) {
 			FAZ.notify(error.message, 'error');

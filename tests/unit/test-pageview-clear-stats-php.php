@@ -1,0 +1,147 @@
+<?php
+/**
+ * "Clear pageview and interaction stats" (#427): Controller::clear_stats().
+ *
+ * The delete is batched (select-then-delete, as the retention purge) so a
+ * large table is never held under one long lock while visitors keep writing
+ * pageviews, and each call stops at a time budget and says whether the table
+ * is empty, so the admin screen can ask again instead of running one request
+ * into a timeout.
+ *
+ * Drives the real Controller against a $wpdb double.
+ *
+ * Run: php tests/unit/test-pageview-clear-stats-php.php
+ */
+
+namespace {
+	if ( ! defined( 'ABSPATH' ) ) {
+		define( 'ABSPATH', __DIR__ . '/' );
+	}
+	if ( ! defined( 'ARRAY_A' ) ) {
+		define( 'ARRAY_A', 'ARRAY_A' );
+	}
+
+	$GLOBALS['pv_filters'] = array();
+	$GLOBALS['pv_options'] = array( 'faz_pageviews_db_version' => '9.9' );
+
+	function apply_filters( $tag, $value ) { return array_key_exists( $tag, $GLOBALS['pv_filters'] ) ? $GLOBALS['pv_filters'][ $tag ] : $value; }
+	function get_option( $key, $default = false ) { return array_key_exists( $key, $GLOBALS['pv_options'] ) ? $GLOBALS['pv_options'][ $key ] : $default; }
+	function update_option( $key, $value, $autoload = null ) { $GLOBALS['pv_options'][ $key ] = $value; return true; }
+	function current_time( $type, $gmt = 0 ) { return '2026-12-12 12:00:00'; }
+	function sanitize_text_field( $v ) { return trim( (string) $v ); }
+	function absint( $v ) { return abs( (int) $v ); }
+
+	class PV_Clear_WPDB {
+		public $prefix     = 'wp_';
+		public $last_error = '';
+		public $rows       = array();
+		public $queries    = array();
+		/** When set, DELETE removes nothing (rows that cannot go). */
+		public $stuck      = false;
+		/** 'select' or 'delete': fail that statement. */
+		public $fail       = '';
+		public function prepare( $query, ...$args ) {
+			if ( 1 === count( $args ) && is_array( $args[0] ) ) {
+				$args = $args[0];
+			}
+			return array( $query, $args );
+		}
+		public function get_col( $prepared ) {
+			list( $query, $args ) = $prepared;
+			$this->queries[]      = $query;
+			if ( 'select' === $this->fail ) {
+				$this->last_error = 'select failed';
+				return array();
+			}
+			return array_map( 'strval', array_slice( array_keys( $this->rows ), 0, (int) $args[0] ) );
+		}
+		public function query( $prepared ) {
+			list( $query, $args ) = is_array( $prepared ) ? $prepared : array( $prepared, array() );
+			$this->queries[]      = $query;
+			if ( 'delete' === $this->fail ) {
+				$this->last_error = 'delete failed';
+				return false;
+			}
+			if ( $this->stuck ) {
+				return 0;
+			}
+			$n = 0;
+			foreach ( $args as $id ) {
+				if ( isset( $this->rows[ $id ] ) ) {
+					unset( $this->rows[ $id ] );
+					++$n;
+				}
+			}
+			return $n;
+		}
+		public function get_charset_collate() { return ''; }
+	}
+
+	require_once dirname( __DIR__, 2 ) . '/admin/modules/pageviews/includes/class-controller.php';
+	use FazCookie\Admin\Modules\Pageviews\Includes\Controller;
+
+	$passed = 0;
+	$failed = 0;
+	function pv_check( $ok, $label ) {
+		global $passed, $failed;
+		if ( $ok ) { ++$passed; echo "  [PASS] {$label}\n"; }
+		else { ++$failed; echo "  [FAIL] {$label}\n"; }
+	}
+	function pv_fresh( $rows ) {
+		$GLOBALS['wpdb'] = new PV_Clear_WPDB();
+		for ( $i = 1; $i <= $rows; $i++ ) {
+			$GLOBALS['wpdb']->rows[ $i ] = 'pageview';
+		}
+		return $GLOBALS['wpdb'];
+	}
+
+	$ctor = new \ReflectionClass( Controller::class );
+	$ctrl = $ctor->newInstanceWithoutConstructor();
+
+	// The whole table, in batches of 100, within one call.
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100 );
+	$db     = pv_fresh( 250 );
+	$result = $ctrl->clear_stats();
+	pv_check( is_array( $result ) && true === $result['done'] && 250 === $result['deleted'] && array() === $db->rows,
+		'every row is deleted and the call reports the table empty' );
+	$deletes = array_values( array_filter( $db->queries, static function ( $q ) { return 0 === stripos( ltrim( $q ), 'DELETE' ); } ) );
+	pv_check( 3 === count( $deletes ), 'in three batches of at most 100 rows' );
+	pv_check( array() === array_filter( $deletes, static function ( $q ) { return false === strpos( $q, 'WHERE id IN (' ); } ),
+		'never one unbounded DELETE: every DELETE names its rows' );
+
+	// A zero time budget: one batch, then the caller is told to ask again.
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 0 );
+	$db     = pv_fresh( 250 );
+	$first  = $ctrl->clear_stats();
+	pv_check( is_array( $first ) && false === $first['done'] && 100 === $first['deleted'] && 150 === count( $db->rows ),
+		'a call that ran out of time deletes one batch and says the table is not empty yet' );
+	$calls = 1;
+	while ( is_array( $first ) && ! $first['done'] && $calls < 10 ) {
+		$first = $ctrl->clear_stats();
+		++$calls;
+	}
+	pv_check( is_array( $first ) && $first['done'] && array() === $db->rows && 4 === $calls,
+		'asking again until done empties the table (three slices and a final empty read)' );
+
+	// An empty table is done at once.
+	$db     = pv_fresh( 0 );
+	$result = $ctrl->clear_stats();
+	pv_check( is_array( $result ) && $result['done'] && 0 === $result['deleted'], 'an empty table is reported done' );
+
+	// Errors are errors, not "nothing left".
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100 );
+	$db       = pv_fresh( 50 );
+	$db->fail = 'select';
+	pv_check( false === $ctrl->clear_stats(), 'a failed SELECT is reported as a failure' );
+	$db       = pv_fresh( 50 );
+	$db->fail = 'delete';
+	pv_check( false === $ctrl->clear_stats() && 50 === count( $db->rows ), 'a failed DELETE is reported as a failure' );
+
+	// Rows that are read but never go must not make the caller loop for ever.
+	$db        = pv_fresh( 50 );
+	$db->stuck = true;
+	pv_check( false === $ctrl->clear_stats(), 'a DELETE that removes nothing twice in a row stops with a failure' );
+
+	echo "\npageview-clear-stats: {$passed} passed, {$failed} failed\n";
+	exit( $failed > 0 ? 1 : 0 );
+}
