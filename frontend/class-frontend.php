@@ -4345,6 +4345,13 @@ class Frontend {
 				'iab_legitimate_interest_note'          => __( 'Some vendors process your data on the basis of legitimate interest rather than consent. You have the right to object: switch a purpose off to object to that processing.', 'faz-cookie-manager' ),
 				'iab_vendor_consent'                    => __( 'IAB Vendor Consent', 'faz-cookie-manager' ),
 				'iab_vendor_legitimate_interest_label'  => __( 'Allow processing based on legitimate interest', 'faz-cookie-manager' ),
+				// Category switch labels read by a11y.js. Carried here too so a
+				// client-side language swap does not leave them in the server's
+				// language next to a translated category name (#424).
+				/* translators: {name} is replaced with the cookie category name (appears twice, do not translate {name}) */
+				'a11y_checkbox_enabled'               => __( '{name} enabled, disable {name}', 'faz-cookie-manager' ),
+				/* translators: {name} is replaced with the cookie category name (appears twice, do not translate {name}) */
+				'a11y_checkbox_disabled'              => __( '{name} disabled, enable {name}', 'faz-cookie-manager' ),
 			),
 			'_rtl'          => $this->is_rtl(),
 			'_language'     => faz_current_language(),
@@ -4359,6 +4366,10 @@ class Frontend {
 			'_defaultLanguage'    => faz_default_language(),
 			'_languageMap'        => function_exists( 'faz_get_lang_map' ) ? faz_get_lang_map() : array(),
 			'_browserDetect'      => function_exists( 'faz_browser_detect_enabled' ) ? faz_browser_detect_enabled() : false,
+			// 'browser' or 'page' (#424): with _browserDetect on, script.js
+			// matches either navigator.languages or the page's <html lang>.
+			'_languageDetection'  => function_exists( 'faz_language_detection_mode' ) ? faz_language_detection_mode() : 'browser',
+			'_bannerTemplateGeneration' => faz_banner_template_generation(),
 			'_bannerEndpoint'     => esc_url_raw( rest_url( 'faz/v1/banner/' ) ),
 			// Vouches for a signed park that arrived under another response's
 			// key (see Park_Proof and _fazQueueParkVerify()).
@@ -4587,15 +4598,7 @@ class Frontend {
 					}
 					$store['_iabVendors'] = $vendor_data;
 				}
-				$purposes = $gvl->get_purposes( faz_current_language() );
-				$purpose_data = array();
-				foreach ( $purposes as $pid => $p ) {
-					$purpose_data[] = array(
-						'id'   => isset( $p['id'] ) ? $p['id'] : absint( $pid ),
-						'name' => isset( $p['name'] ) ? $p['name'] : '',
-					);
-				}
-				$store['_iabPurposes'] = $purpose_data;
+				$store['_iabPurposes'] = self::iab_purpose_data( faz_current_language() );
 			}
 		}
 
@@ -12165,7 +12168,41 @@ class Frontend {
 			$language = faz_current_language();
 		}
 
-		return in_array( $language, array( 'ar', 'az', 'dv', 'he', 'ku', 'fa', 'ur' ), true );
+		return self::is_rtl_language( $language );
+	}
+
+	/**
+	 * Whether a banner language is written right to left.
+	 *
+	 * Static so the /banner/{lang} payload can say it for the language it
+	 * returns: a client-side swap (browser or page language, #424) changes the
+	 * language after the store printed `_rtl` for the server's.
+	 *
+	 * @param string $language Plugin language code.
+	 * @return bool
+	 */
+	public static function is_rtl_language( $language ) {
+		return in_array( (string) $language, array( 'ar', 'az', 'dv', 'he', 'ku', 'fa', 'ur' ), true );
+	}
+
+	/**
+	 * IAB TCF purposes (id, name) in a language, for the preference centre.
+	 *
+	 * Shared by the inline store and the /banner/{lang} payload, so that a
+	 * client-side language swap shows them in the swapped language too.
+	 *
+	 * @param string $language Plugin language code.
+	 * @return array<int, array{id: int, name: string}>
+	 */
+	public static function iab_purpose_data( $language ) {
+		$purpose_data = array();
+		foreach ( Gvl::get_instance()->get_purposes( $language ) as $pid => $p ) {
+			$purpose_data[] = array(
+				'id'   => isset( $p['id'] ) ? $p['id'] : absint( $pid ),
+				'name' => isset( $p['name'] ) ? $p['name'] : '',
+			);
+		}
+		return $purpose_data;
 	}
 
 	/**
@@ -14423,6 +14460,11 @@ class Frontend {
 		// multilingual plugin, (b) 2+ languages selected, and (c) the
 		// faz_disable_browser_language_detection filter escape hatch.
 		if ( ! function_exists( 'faz_browser_detect_enabled' ) || ! faz_browser_detect_enabled() ) {
+			return;
+		}
+		// Following the page language (#424) reads <html lang>, never the
+		// browser's: nothing about the response depends on Accept-Language.
+		if ( function_exists( 'faz_language_detection_mode' ) && 'page' === faz_language_detection_mode() ) {
 			return;
 		}
 		/**

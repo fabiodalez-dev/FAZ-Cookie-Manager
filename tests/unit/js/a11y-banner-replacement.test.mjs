@@ -114,5 +114,60 @@ for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'span', 'scri
   check(`${tag}: language replacement keeps custom tag`, w.document.getElementById('faz-banner-title').localName === (valid ? tag : 'h2'));
   check(`${tag}: language replacement does not nest wrappers`, w.document.querySelectorAll('.faz-accordion-heading').length === 1);
 }
+// Switch labels follow the swapped language (#424): fazA11yConfig is printed
+// in the server's language; the banner store's _i18n is replaced by the
+// language-swap payload, so its templates win.
+{
+  const testDom = new JSDOM(`<!doctype html><body>${bannerMarkup('en')}</body>`, { runScripts: 'outside-only', url: 'https://example.test/' });
+  const w = testDom.window;
+  w.fazA11yConfig = { checkboxEnabled: '{name} enabled, disable {name}', checkboxDisabled: '{name} disabled, enable {name}' };
+  w._fazConfig = { _i18n: {} };
+  w._fazBannerLoaded = true;
+  w.eval(readFileSync(A11Y_PATH, 'utf8'));
+  const label = () => w.document.querySelector('[data-faz-tag="detail-category-toggle"] input').getAttribute('aria-label');
+  check('i18n: without store templates the localized config is used', label() === 'Analytics disabled, enable Analytics');
+  w._fazConfig._i18n = { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' };
+  const replacement = w.document.createElement('div');
+  replacement.innerHTML = bannerMarkup('de').replace(/Analytics/g, 'Statistik');
+  w.document.querySelector('.faz-consent-container').replaceWith(replacement.firstElementChild);
+  await new Promise((r) => w.setTimeout(r, 0));
+  check('i18n: after a swap the label is wholly in the swapped language', label() === 'Statistik deaktiviert, Statistik aktivieren');
+  const box = w.document.querySelector('[data-faz-tag="detail-category-toggle"] input');
+  box.checked = true;
+  box.dispatchEvent(new w.Event('change'));
+  check('i18n: the state change keeps the swapped language', label() === 'Statistik aktiviert, Statistik deaktivieren');
+}
+
+// The templates belong to the banner instance they were read for. A swap
+// that was not applied (the visitor answered while it was in flight) still
+// updates the store; the banner on screen stays in its own language.
+{
+  const testDom = new JSDOM(`<!doctype html><body>${bannerMarkup('en')}</body>`, { runScripts: 'outside-only', url: 'https://example.test/' });
+  const w = testDom.window;
+  w.fazA11yConfig = { checkboxEnabled: '{name} enabled, disable {name}', checkboxDisabled: '{name} disabled, enable {name}' };
+  w._fazConfig = { _i18n: {} };
+  w._fazBannerLoaded = true;
+  w.eval(readFileSync(A11Y_PATH, 'utf8'));
+  w._fazConfig._i18n = { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' };
+  const box = w.document.querySelector('[data-faz-tag="detail-category-toggle"] input');
+  box.checked = true;
+  box.dispatchEvent(new w.Event('change'));
+  check('i18n: an unswapped banner keeps its own language on change', box.getAttribute('aria-label') === 'Analytics enabled, disable Analytics');
+}
+
+// a11y.js arriving late, after a swap updated the store but not the banner:
+// the templates stored on the banner when it rendered win.
+{
+  const testDom = new JSDOM(`<!doctype html><body>${bannerMarkup('en')}</body>`, { runScripts: 'outside-only', url: 'https://example.test/' });
+  const w = testDom.window;
+  w.fazA11yConfig = {};
+  w._fazConfig = { _i18n: { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' } };
+  w.document.querySelector('.faz-consent-container')._fazA11yLabels = { enabled: '{name} enabled, disable {name}', disabled: '{name} disabled, enable {name}' };
+  w._fazBannerLoaded = true;
+  w.eval(readFileSync(A11Y_PATH, 'utf8'));
+  const label = w.document.querySelector('[data-faz-tag="detail-category-toggle"] input').getAttribute('aria-label');
+  check('i18n: a late a11y.js uses the templates the banner was rendered with', label === 'Analytics disabled, enable Analytics');
+}
+
 console.log(`\n  a11y-banner-replacement: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

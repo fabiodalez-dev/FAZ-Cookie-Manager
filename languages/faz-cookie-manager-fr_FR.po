@@ -1262,6 +1262,10 @@ msgid "Failed to load languages."
 msgstr "Échec du chargement des langues."
 
 #: admin/class-admin.php:1000
+msgid "Try loading again"
+msgstr "Réessayer le chargement"
+
+#: admin/class-admin.php:1000
 msgid "No languages selected. Add one below."
 msgstr "Aucune langue sélectionnée. Ajoutez-en une ci-dessous."
 
@@ -9805,6 +9809,26 @@ msgstr "Bouton"
 #: includes/blocks/editor.js:105
 msgid "Link"
 msgstr "Lien"
+
+#: admin/views/languages.php:56
+msgid "Banner language follows"
+msgstr ""
+
+#: admin/views/languages.php:58
+msgid "The visitor's browser language"
+msgstr ""
+
+#: admin/views/languages.php:59
+msgid "The language of the page"
+msgstr ""
+
+#: admin/views/languages.php:61
+msgid "Choose \"The language of the page\" when your site is translated by a plugin that serves each language under its own address (for example /de/ or /it/) and is not WPML, Polylang, TranslatePress, Weglot or qTranslate. The banner and its privacy policy link then use the language set in the page's lang attribute; pages in a language not listed above use the default language. With one of those five plugins active the banner follows their language and this setting is ignored. With Cache Compatibility Mode on, a language that one of them passes only as a query parameter (qTranslate's ?lang= mode, WPML's language-parameter mode) cannot be read on a shared cached page, and the banner uses the default language there."
+msgstr ""
+
+#: admin/views/languages.php:52
+msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
+msgstr ""
 
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
