@@ -24,7 +24,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
@@ -135,6 +135,20 @@ function deploymentDrift(deployPath: string): string[] {
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => ITEMIZED.test(l));
+}
+
+// Publish the record and the PHP file whole. An interrupted write must
+// leave either the old copy or the new one for the next run to recognize.
+function replaceFile(path: string, contents: string): void {
+  const staging = mkdtempSync(join(dirname(path), '.faz-e2e-write-'));
+  const pending = join(staging, 'pending');
+  try {
+    const mode = existsSync(path) ? statSync(path).mode & 0o777 : undefined;
+    writeFileSync(pending, contents, { mode });
+    renameSync(pending, path);
+  } finally {
+    try { rmSync(staging, { recursive: true, force: true }); } catch { /* Publication has its own outcome. */ }
+  }
 }
 
 /** Everything the suite needs, asserted before the first spec runs. */
@@ -383,19 +397,17 @@ export async function assertPrerequisites(baseURL: string): Promise<(() => void)
         const installed = [...new Set([...(leftover ? leftover.installed : []), wanted])];
         // Replaced whole by rename: a write that fails halfway must not leave
         // a truncated record and lose the original it carries.
-        const pending = `${stateFile}.tmp-${process.pid}`;
-        writeFileSync(pending, JSON.stringify({ target, original, installed }));
-        renameSync(pending, stateFile);
+        replaceFile(stateFile, JSON.stringify({ target, original, installed }));
         if (present !== wanted) {
           mkdirSync(muDir, { recursive: true });
-          writeFileSync(target, wanted);
+          replaceFile(target, wanted);
         }
         restoreGeoFixture = () => {
           // A separate run or the developer may have replaced our copy: theirs
           // stays, and so does nothing of ours to undo.
           if (existsSync(target) && readFileSync(target, 'utf8') === wanted) {
             if (original === null) unlinkSync(target);
-            else writeFileSync(target, original);
+            else replaceFile(target, original);
           }
           rmSync(stateFile, { force: true });
         };
