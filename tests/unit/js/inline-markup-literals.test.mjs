@@ -73,10 +73,10 @@ for (const [src, expected, samples] of [
 // Templates: what is a tag and what is not.
 assert.equal(escapeInlineMarkup('if(ok)`<b>`'), 'if(ok)`\\x3cb>`');
 ok('a template after an if (…) head is untagged and escaped');
-for (const src of ['this`<b>`', 'f()`<b>`', 'a[0]`<b>`']) {
+for (const src of ['this`<b>`', 'f()`<b>`', 'a[0]`<b>`', 'a.default`<b>`', 'a.true`<b>`']) {
   assert.throws(() => escapeInlineMarkup(src), /tagged template/, src);
 }
-ok('this, a call and a member access tag a template, which is refused');
+ok('this, calls and member accesses tag templates, including keyword property names');
 
 for (const src of ['if(a<b)c()', 'for(var i=0;i<n;i++);', 'x=a<script', '"a < b"', '"a<1"']) {
   assert.equal(escapeInlineMarkup(src), src, src);

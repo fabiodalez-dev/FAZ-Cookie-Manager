@@ -23,7 +23,7 @@
  * Runs after terser in `npm run build:min` (terser prints \x3c back as "<").
  * Idempotent. Usage: node scripts/escape-inline-markup.mjs <file.js>...
  */
-import { tokenizer, tokTypes as tt } from 'acorn';
+import { parse } from 'acorn';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -89,49 +89,39 @@ function escapeRegex(raw) {
 
 export function escapeInlineMarkup(src) {
 	const edits = [];
-	const stack = []; // 'T' = inside a template (tagged flag alongside), '{' = brace / ${
-	const parens = []; // per open "(": does it hold an if/for/while/with head?
-	let lastParenControl = false;
-	let prev = null;
-	for (const tok of tokenizer(src, { ecmaVersion: 'latest', sourceType: 'script', allowHashBang: true })) {
-		if (tok.type === tt.backQuote) {
-			const top = stack[stack.length - 1];
-			if (top && top.kind === 'T') {
-				stack.pop();
-			} else {
-				// A tag is any expression: a name, this, super, a call, a member
-				// access, another template. A ")" closing an if/for/while/with
-				// head ends a statement header instead: `if(ok)\`<b>\`` is untagged.
-				const tagged = !!prev && (
-					[tt.name, tt._this, tt._super, tt.bracketR, tt.backQuote].includes(prev.type)
-					|| (prev.type === tt.parenR && !lastParenControl)
-				);
-				stack.push({ kind: 'T', tagged });
-			}
-		} else if (tok.type === tt.dollarBraceL || tok.type === tt.braceL) {
-			stack.push({ kind: '{' });
-		} else if (tok.type === tt.braceR) {
-			stack.pop();
-		} else if (tok.type === tt.parenL) {
-			parens.push(!!prev && [tt._if, tt._for, tt._while, tt._with].includes(prev.type));
-		} else if (tok.type === tt.parenR) {
-			lastParenControl = parens.length ? parens.pop() : false;
+	const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'script', allowHashBang: true });
+
+	function rewrite(node, escape, tagged = false) {
+		const raw = src.slice(node.start, node.end);
+		const next = escape(raw);
+		if (next === raw) return;
+		if (tagged) {
+			throw new Error('escape-inline-markup: markup "<" in a tagged template at offset ' + node.start + '; spell it differently in the source');
 		}
-		const isTemplate = tok.type === tt.template || tok.type === tt.invalidTemplate;
-		if (tok.type === tt.string || tok.type === tt.regexp || isTemplate) {
-			const raw = src.slice(tok.start, tok.end);
-			const next = tok.type === tt.regexp ? escapeRegex(raw) : escapeString(raw);
-			if (next !== raw) {
-				const top = stack[stack.length - 1];
-				if (isTemplate && top && top.tagged) {
-					// A tag function reads the raw text, where \x3c is four characters.
-					throw new Error('escape-inline-markup: markup "<" in a tagged template at offset ' + tok.start + '; spell it differently in the source');
-				}
-				edits.push([tok.start, tok.end, next]);
-			}
-		}
-		prev = tok;
+		edits.push([node.start, node.end, next]);
 	}
+
+	function visit(node, parent) {
+		if (node.type === 'Literal') {
+			if (node.regex) rewrite(node, escapeRegex);
+			else if (typeof node.value === 'string') rewrite(node, escapeString);
+		} else if (node.type === 'TemplateElement') {
+			rewrite(node, escapeString, parent && parent.type === 'TaggedTemplateExpression');
+			return;
+		}
+		for (const value of Object.values(node)) {
+			if (Array.isArray(value)) {
+				for (const child of value) {
+					if (child && typeof child.type === 'string') visit(child, child.type === 'TemplateElement' ? parent : node);
+				}
+			} else if (value && typeof value.type === 'string') {
+				visit(value, node);
+			}
+		}
+	}
+
+	visit(ast, null);
+	edits.sort((a, b) => a[0] - b[0]);
 	let out = src;
 	for (let k = edits.length - 1; k >= 0; k--) {
 		const [s, e, text] = edits[k];
