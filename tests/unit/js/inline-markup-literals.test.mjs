@@ -56,6 +56,14 @@ for (const [label, src, expected] of [
   ok('regex syntax (?<name>, (?<=, (?<!, \\k<name> left alone');
 }
 
+{
+  // A named group, with or without u, makes "\k<name>" a back-reference.
+  const src = '/(?<style>a)\\k<style>/';
+  assert.equal(escapeInlineMarkup(src), src);
+  assert.equal(value(src).test('aa'), true);
+  ok('\\k<name> beside a named group stays a back-reference without u');
+}
+
 // Regex text that only looks like syntax: an escaped "\(", a "(" inside a
 // class, an escaped backslash before "k<", and the identity escape "\<!".
 for (const [src, expected, samples] of [
@@ -63,6 +71,9 @@ for (const [src, expected, samples] of [
   ['/[(?<style>]/', '/[(?\\x3cstyle>]/', ['(', '<', 's', 'x']],
   ['/\\\\k<style/', '/\\\\k\\x3cstyle/', ['\\k<style', 'k<style']],
   ['/\\<!--/', '/\\x3c!--/', ['<!--', '!--']],
+  // No u/v flag and no named group: "\k" is a plain "k" (Annex B).
+  ['/\\k<style>/', '/\\k\\x3cstyle>/', ['k<style>', '<style>', 'kstyle>']],
+  ['/(?<=a)\\k<style>/', '/(?<=a)\\k\\x3cstyle>/', ['ak<style>', 'k<style>']],
 ]) {
   const out = escapeInlineMarkup(src);
   assert.equal(out, expected, src);

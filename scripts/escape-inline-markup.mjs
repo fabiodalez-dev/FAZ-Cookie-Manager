@@ -18,7 +18,8 @@
  * without the u/v flags), so the bundle behaves identically, and no "<tag"
  * text is left for an optimiser to find. Code (`a<b`) is never touched, nor
  * the "<" of regex syntax: (?<name>, (?<=, (?<! and \k<name> (an escaped "\("
- * or a "(" inside a character class is text, not syntax).
+ * or a "(" inside a character class is text, not syntax; "\k" is a
+ * back-reference only under u/v or beside a named group, else it is a "k").
  *
  * Runs after terser in `npm run build:min` (terser prints \x3c back as "<").
  * Idempotent. Usage: node scripts/escape-inline-markup.mjs <file.js>...
@@ -52,9 +53,33 @@ function escapeString(raw) {
 // character class runs to its unescaped "]", and only an unescaped "(" outside
 // a class followed by "?<" opens group syntax ((?<name>, (?<=, (?<!), as only
 // "\k<" outside a class names a back-reference. Every other markup "<" is text.
+// Does the pattern declare a named group? Walked with the same grammar as
+// escapeRegex, so an escaped "\(" or a "(" inside a class does not count.
+function hasNamedGroup(raw) {
+	let inClass = false;
+	for (let i = 0; i < raw.length; i++) {
+		const ch = raw[i];
+		if (ch === '\\') {
+			i++;
+		} else if (inClass) {
+			if (ch === ']') inClass = false;
+		} else if (ch === '[') {
+			inClass = true;
+		} else if (ch === '(' && raw[i + 1] === '?' && raw[i + 2] === '<' && raw[i + 3] !== '=' && raw[i + 3] !== '!') {
+			return true;
+		}
+	}
+	return false;
+}
+
 function escapeRegex(raw) {
 	let out = '';
 	let inClass = false;
+	// "\k<" names a back-reference only under the u/v flags or when the pattern
+	// declares a named group. Otherwise (Annex B) "\k" is an identity escape of
+	// "k" and the "<" after it is text, escaped like any other.
+	const flags = raw.slice(raw.lastIndexOf('/') + 1);
+	const namedRefs = /[uv]/.test(flags) || hasNamedGroup(raw.slice(1, raw.lastIndexOf('/')));
 	for (let i = 0; i < raw.length; i++) {
 		const ch = raw[i];
 		if (ch === '\\') {
@@ -64,7 +89,7 @@ function escapeRegex(raw) {
 				i++;
 				continue;
 			}
-			if (next === 'k' && raw[i + 2] === '<' && !inClass) {
+			if (next === 'k' && raw[i + 2] === '<' && !inClass && namedRefs) {
 				out += '\\k<';
 				i += 2;
 				continue;
