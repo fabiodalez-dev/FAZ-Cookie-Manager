@@ -954,34 +954,6 @@ test.describe('Banner settings: persistence and frontend reflection', () => {
     const readMore = '#1a8a00';     // green — Read More / Cookie Policy link
     const toggleActive = '#ff7a00'; // orange — category toggle active (inline + modal)
 
-    // The Show More control is BUILT AT RUNTIME and only when there is something
-    // to truncate: script.js requires the category description to exceed the
-    // length limit AND to contain more than one <p> (it returns early on
-    // `innerElements.length <= 1`). The shipped copy is a single paragraph, so
-    // without this the element never exists and the colour assertion below
-    // times out against a perfectly healthy banner. Seeded here rather than
-    // inherited from whatever an earlier test in this serial group happened to
-    // leave behind.
-    const longDesc = wpEval(`
-      global $wpdb;
-      $table = $wpdb->prefix . 'faz_cookie_categories';
-      $row = $wpdb->get_row( $wpdb->prepare( "SELECT category_id, description FROM {$table} WHERE slug = %s LIMIT 1", 'analytics' ) );
-      if ( ! $row ) { echo wp_json_encode( array( 'id' => 0 ) ); return; }
-      $prev = $row->description;
-      $long = '<p>' . str_repeat( 'Analytics cookies help us understand how visitors use this website. ', 6 ) . '</p>'
-            . '<p>' . str_repeat( 'A second paragraph so the truncation logic has more than one block to work with. ', 6 ) . '</p>';
-      $decoded = json_decode( (string) $prev, true );
-      $langs = is_array( $decoded ) ? array_keys( $decoded ) : array( 'en' );
-      $next = array();
-      foreach ( $langs as $lang ) { $next[ $lang ] = $long; }
-      $wpdb->update( $table, array( 'description' => wp_json_encode( $next ) ), array( 'category_id' => (int) $row->category_id ) );
-      \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Category_Controller::get_instance()->delete_cache();
-      if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
-      echo wp_json_encode( array( 'id' => (int) $row->category_id, 'prev' => $prev ) );
-    `).trim();
-    const seededCategory = JSON.parse(longDesc || '{}');
-    expect(seededCategory.id, 'analytics category fixture must exist').toBeGreaterThan(0);
-
     await setColorHex(page, 'faz-b-showdesc-color-hex', showDesc);
     await setColorHex(page, 'faz-b-readmore-color-hex', readMore);
     await setColorHex(page, 'faz-b-catprev-toggle-active-hex', toggleActive);
@@ -993,6 +965,39 @@ test.describe('Banner settings: persistence and frontend reflection', () => {
     expect(await getInputValue(page, 'faz-b-showdesc-color-hex')).toBe(showDesc);
     expect(await getInputValue(page, 'faz-b-readmore-color-hex')).toBe(readMore);
     expect(await getInputValue(page, 'faz-b-catprev-toggle-active-hex')).toBe(toggleActive);
+
+    // The Show More control is BUILT AT RUNTIME, from the preference centre's
+    // own description ([data-faz-tag="detail-description"]): script.js walks
+    // its paragraphs and adds the control where they pass 300 characters — but
+    // never on the last one, so the limit has to be crossed before it. Short of
+    // that the control is never built and the colour assertion below times out
+    // against a healthy banner. This test used to seed a CATEGORY description instead, which that
+    // code never reads, so it passed only while the banner happened to carry the
+    // long shipped text. Seed it on the
+    // banner the visitor is served — after saveBanner(), which would otherwise
+    // write back the contents the admin page loaded before the seed.
+    const seededBanner = JSON.parse(wpEval(`
+      global $wpdb;
+      $banner = \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->get_active_banner();
+      if ( ! $banner ) { echo wp_json_encode( array( 'id' => 0 ) ); return; }
+      $id   = (int) $banner->get_id();
+      $prev = (string) $wpdb->get_var( $wpdb->prepare( "SELECT contents FROM {$wpdb->prefix}faz_banners WHERE banner_id = %d", $id ) );
+      $contents = json_decode( $prev, true );
+      if ( ! is_array( $contents ) ) { echo wp_json_encode( array( 'id' => 0 ) ); return; }
+      $long = '<p>' . str_repeat( 'We use cookies to help you navigate efficiently and perform certain functions. ', 3 ) . '</p>'
+            . '<p>' . str_repeat( 'Each consent category below lists the cookies it covers and what they do. ', 3 ) . '</p>'
+            . '<p>' . str_repeat( 'You can change these choices at any time from the preferences icon. ', 3 ) . '</p>';
+      foreach ( $contents as $lang => $content ) {
+        if ( is_array( $content ) ) {
+          $contents[ $lang ]['preferenceCenter']['elements']['description'] = $long;
+        }
+      }
+      $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => wp_json_encode( $contents ) ), array( 'banner_id' => $id ) );
+      \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
+      if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
+      echo wp_json_encode( array( 'id' => $id, 'prev' => base64_encode( $prev ) ) );
+    `).trim().split('\n').pop() || '{}');
+    expect(seededBanner.id, 'the active banner must exist').toBeGreaterThan(0);
 
     // Frontend reflection
     const visitor = await openVisitorPage(browser, wpBaseURL);
@@ -1024,15 +1029,11 @@ test.describe('Banner settings: persistence and frontend reflection', () => {
       expect(toggleBg).toBe('rgb(255, 122, 0)'); // #ff7a00 — modal toggle driven by the catprev picker
     } finally {
       await visitor.ctx.close();
-      // Put the category description back. Leaving a seeded fixture behind is
-      // how a later test inherits state it never asked for — the failure mode
-      // this precondition exists to escape.
-      if (seededCategory.id) {
-        const prev = Buffer.from(String(seededCategory.prev ?? ''), 'utf8').toString('base64');
+      if (seededBanner.id) {
         wpEval(`
           global $wpdb;
-          $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'description' => base64_decode( '${prev}' ) ), array( 'category_id' => ${seededCategory.id} ) );
-          \\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Category_Controller::get_instance()->delete_cache();
+          $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => base64_decode( '${seededBanner.prev}' ) ), array( 'banner_id' => ${seededBanner.id} ) );
+          \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
         `);
       }
