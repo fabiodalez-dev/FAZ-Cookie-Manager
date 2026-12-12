@@ -89,6 +89,8 @@ $client_i18n_keys = array(
 	'iab_legitimate_interest_note',
 	'iab_vendor_consent',
 	'iab_vendor_legitimate_interest_label',
+	'a11y_checkbox_enabled',
+	'a11y_checkbox_disabled',
 );
 
 banner_rest_i18n_eq(

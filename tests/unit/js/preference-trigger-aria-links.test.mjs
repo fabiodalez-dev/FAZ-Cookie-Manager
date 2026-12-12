@@ -44,10 +44,12 @@ function eq(label, actual, expected) {
  * @param {boolean} opts.optout  render the CCPA opt-out panel
  * @param {string}  opts.law     active law
  */
-function link({ detail = true, optout = true, law = 'gdpr' } = {}) {
+function link({ detail = true, optout = true, law = 'gdpr', shippedMarkup = false, pushdownWrapper = false } = {}) {
+  // shippedMarkup: both panels carry .faz-preference-center, as in the shipped
+  // templates, and the render-time step that names the panel runs first.
   const panels =
     (detail ? '<div data-faz-tag="detail" class="faz-preference-center">detail</div>' : '') +
-    (optout ? '<div data-faz-tag="optout-popup" class="faz-optout-popup">opt-out</div>' : '');
+    (optout ? `<div data-faz-tag="optout-popup" class="${shippedMarkup ? 'faz-preference-center' : 'faz-optout-popup'}">opt-out</div>` : '');
   const dom = new JSDOM(
     `<!DOCTYPE html><html><body>
        <div class="faz-consent-container" id="faz-consent">
@@ -79,7 +81,18 @@ function link({ detail = true, optout = true, law = 'gdpr' } = {}) {
 
   window.eval(readFileSync(SCRIPT_PATH, 'utf8'));
   window.document.addEventListener = realAdd;
+  if (shippedMarkup) window._fazAddPreferenceCenterClass();
   window.fazcookie._fazLinkPreferenceTriggers();
+  // What opening a pushdown preference centre does: the dialog attributes go
+  // on the .faz-preference-center wrapped around the `detail` panel.
+  if (pushdownWrapper) {
+    const panel = window.document.querySelector('[data-faz-tag="detail"]');
+    const wrapper = window.document.createElement('div');
+    wrapper.className = 'faz-preference-center';
+    panel.parentNode.insertBefore(wrapper, panel);
+    wrapper.appendChild(panel);
+    window._fazSetPreferenceCenterAccessibility(wrapper);
+  }
 
   const read = (tag) => {
     const btn = window.document.querySelector(`[data-faz-tag="${tag}"]`);
@@ -91,7 +104,12 @@ function link({ detail = true, optout = true, law = 'gdpr' } = {}) {
       targetTag: target ? target.getAttribute('data-faz-tag') : null,
     };
   };
-  return { settings: read('settings-button'), donotsell: read('donotsell-button') };
+  const ids = Array.from(window.document.querySelectorAll('[id]'), (el) => el.id);
+  return {
+    settings: read('settings-button'),
+    donotsell: read('donotsell-button'),
+    duplicateIds: ids.filter((id, index) => ids.indexOf(id) !== index),
+  };
 }
 
 function run() {
@@ -132,6 +150,29 @@ function run() {
     eq('ccpa-only: settings gets no dangling aria-controls', r.settings.controls, null);
     eq('ccpa-only: settings does not announce a dialog either', r.settings.haspopup, null);
     eq('ccpa-only: donotsell points at the stable opt-out id', r.donotsell.controls, 'fazOptoutPreferenceCenter');
+  }
+
+  // 4. A CCPA banner on a template that carries both panels (every shipped
+  //    type but classic). The render names "the" preference centre before the
+  //    triggers are linked, and it finds the detail panel first: naming it
+  //    after the active panel gave it the opt-out id, the real opt-out panel
+  //    then got the same one, and Do-Not-Sell pointed at the hidden detail
+  //    panel. Found by page-language-mode.spec.ts in a real browser.
+  {
+    const r = link({ detail: true, optout: true, law: 'ccpa', shippedMarkup: true });
+    eq('ccpa, both panels: no id is used twice', r.duplicateIds.join(','), '');
+    eq('ccpa, both panels: donotsell resolves to the opt-out panel', r.donotsell.targetTag, 'optout-popup');
+    eq('ccpa, both panels: donotsell points at the stable opt-out id', r.donotsell.controls, 'fazOptoutPreferenceCenter');
+    eq('ccpa, both panels: settings resolves to the detail panel', r.settings.targetTag, 'detail');
+  }
+
+  // 5. Pushdown: the dialog is the wrapper around the detail panel, and the
+  //    panel already has the id. Naming the wrapper too repeated it.
+  {
+    const r = link({ detail: true, optout: false, pushdownWrapper: true });
+    eq('pushdown: no id is used twice', r.duplicateIds.join(','), '');
+    eq('pushdown: settings still resolves to the detail panel', r.settings.targetTag, 'detail');
+    eq('pushdown: settings points at the stable panel id', r.settings.controls, 'fazPreferenceCenter');
   }
 
   console.log(`\n  preference-trigger-aria-links: ${passed} passed, ${failed} failed`);

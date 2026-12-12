@@ -148,6 +148,8 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
       'iab_legitimate_interest_note',
       'iab_vendor_consent',
       'iab_vendor_legitimate_interest_label',
+      'a11y_checkbox_enabled',
+      'a11y_checkbox_disabled',
     ]);
     // The IAB section is rendered client-side too, so its labels have to ride
     // the same payload or a swapped banner shows them in the old language.
@@ -158,6 +160,11 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
     expect(payload.i18n.cookie_consent_label).toBe('Consenso ai cookie');
     // #327: the consent ID shown in the preferences rides the payload as well.
     expect(payload.i18n.consent_id).toBe('ID consenso');
+    // #424: the switch label templates a11y.js reads, so a swapped banner does
+    // not mix a translated category name into a server-language label.
+    expect(payload.i18n.a11y_checkbox_enabled).toBe('{name} abilitato, disabilita {name}');
+    // #424: the text direction of the requested language travels with it.
+    expect(payload.rtl).toBe(false);
     expect(payload.i18n.third_party_cookie_note).toContain('non possono essere rimossi singolarmente');
   });
 });

@@ -22,18 +22,32 @@
 	var allLangs = window.fazAllLanguages || {};
 	var selected = [];
 	var defaultLang = 'en';
+	var detection = 'browser';
 
 	FAZ.ready(function () {
+		// Editing and saving wait for the stored settings: a choice made
+		// before they arrive would otherwise be overwritten by them.
+		setControlsEnabled(false);
 		loadLanguages();
 		initSearch();
 		document.getElementById('faz-lang-save').addEventListener('click', saveLanguages);
 	});
+
+	function setControlsEnabled(enabled) {
+		['faz-lang-save', 'faz-lang-search', 'faz-default-lang', 'faz-lang-detection'].forEach(function (id) {
+			var el = document.getElementById(id);
+			if (el) el.disabled = !enabled;
+		});
+	}
 
 	function loadLanguages() {
 		FAZ.get('settings').then(function (data) {
 			var langs = data.languages || {};
 			selected = langs.selected || langs.selected_languages || ['en'];
 			defaultLang = langs['default'] || langs.default_language || 'en';
+			detection = langs.language_detection === 'page' ? 'page' : 'browser';
+			var detectionSel = document.getElementById('faz-lang-detection');
+			if (detectionSel) detectionSel.value = detection;
 
 			// Ensure default is in selected
 			if (selected.indexOf(defaultLang) === -1) {
@@ -42,9 +56,39 @@
 
 			renderTags();
 			renderDefaultSelect();
+			setControlsEnabled(true);
+			removeRetry();
 		}).catch(function () {
 			FAZ.notify(fazI18n('languages.loadFailed', 'Failed to load languages.'), 'error');
+			// Saving stays disabled (it would store values never loaded); a
+			// retry is offered so the page does not need a reload.
+			showRetry();
 		});
+	}
+
+	function showRetry() {
+		var existing = document.getElementById('faz-lang-retry');
+		if (existing) {
+			existing.disabled = false;
+			return;
+		}
+		var save = document.getElementById('faz-lang-save');
+		if (!save || !save.parentNode) return;
+		var retry = document.createElement('button');
+		retry.type = 'button';
+		retry.id = 'faz-lang-retry';
+		retry.className = 'faz-btn faz-btn-secondary';
+		retry.textContent = fazI18n('languages.retryLoad', 'Try loading again');
+		retry.addEventListener('click', function () {
+			retry.disabled = true;
+			loadLanguages();
+		});
+		save.parentNode.insertBefore(retry, save);
+	}
+
+	function removeRetry() {
+		var retry = document.getElementById('faz-lang-retry');
+		if (retry && retry.parentNode) retry.parentNode.removeChild(retry);
 	}
 
 	function renderTags() {
@@ -207,16 +251,25 @@
 		FAZ.btnLoading(btn, true);
 
 		defaultLang = document.getElementById('faz-default-lang').value || selected[0] || 'en';
+		var detectionSel = document.getElementById('faz-lang-detection');
+		if (detectionSel) detection = detectionSel.value === 'page' ? 'page' : 'browser';
 
+		// The default language is always one of the selected ones, also in
+		// what is saved: guard first, then snapshot.
 		if (selected.indexOf(defaultLang) === -1) {
 			selected.unshift(defaultLang);
 		}
 
+		// Taken now, before the request below: nothing that resolves while it
+		// is in flight can change what this click saves.
+		var payload = {
+			selected: selected.slice(),
+			'default': defaultLang,
+			language_detection: detection,
+		};
+
 		FAZ.get('settings').then(function (current) {
-			current.languages = {
-				selected: selected,
-				'default': defaultLang,
-			};
+			current.languages = payload;
 			return FAZ.post('settings', current);
 		}).then(function () {
 			FAZ.btnLoading(btn, false);
