@@ -594,7 +594,7 @@ class AMP_Consent {
 
 		?>
 		<amp-consent id="faz-amp-consent" layout="nodisplay">
-			<script type="application/json"><?php echo wp_json_encode( $amp_config ); ?></script>
+			<script type="application/json"><?php echo wp_json_encode( $amp_config, JSON_HEX_TAG ); ?></script>
 
 			<div id="faz-amp-consent-ui" class="faz-amp-banner">
 				<div class="faz-amp-banner-inner">
