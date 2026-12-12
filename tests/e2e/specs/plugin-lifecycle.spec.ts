@@ -6,7 +6,9 @@ import {
   readdirSync,
   statSync,
   mkdtempSync,
+  mkdirSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import {
   deactivatePluginsExcept,
@@ -995,12 +997,25 @@ test.describe.serial('Plugin lifecycle — deep paths', () => {
       // 4. Invoked with a syntactically-valid --version but no matching ZIP →
       // must fail with the "wp.org-shape ZIP not found" pre-flight error.
       // This proves the early-return logic still gates the release path.
+      // The svn binary is pre-flight check 1 and the ZIP check 2, so on a host
+      // without Subversion the script stopped at "svn not found" and this
+      // assertion never reached the gate it exists to pin. A stub on PATH
+      // answers the one call that comes before the ZIP check
+      // (`svn --version --quiet`) and refuses anything else, so a script that
+      // ever got past the gate could not touch a repository through it.
+      const stubBin = joinPath(tmpdir, 'bin');
+      mkdirSync(stubBin);
+      writeFileSync(
+        joinPath(stubBin, 'svn'),
+        '#!/bin/sh\n[ "$1" = "--version" ] && { echo "1.14.0-e2e-stub"; exit 0; }\necho "svn stub: refused $*" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
       let preflightExitCode = 0;
       let preflightStderr = '';
       try {
         execFileSync('bash', [svnRelease, '--version=99.99.99', '--dry-run'], {
           stdio: 'pipe',
-          env: { ...process.env, PROJECT_ROOT: tmpdir },
+          env: { ...process.env, PROJECT_ROOT: tmpdir, PATH: `${stubBin}:${process.env.PATH ?? ''}` },
         });
       } catch (err) {
         const e = err as { status?: number; stderr?: Buffer; stdout?: Buffer };

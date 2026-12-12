@@ -25,6 +25,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
   let optionSnapshot = '';
   let checkoutUrl = '';
   let checkoutSlug = '';
+  let productId = 0;
 
   test.beforeAll(async ({ browser: _browser }, testInfo) => {
     testInfo.setTimeout(180_000);
@@ -43,6 +44,23 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
         )
       );
     `);
+
+    // A product of its own to put in the cart. The test used to add product
+    // 48, an ID that existed only in one developer's database: anywhere else
+    // the cart stayed empty and the checkout assertion never ran.
+    productId = Number(wpEval(`
+      $product = new WC_Product_Simple();
+      $product->set_name( 'FAZ E2E block checkout product' );
+      $product->set_slug( '${checkoutSlug}-product' );
+      $product->set_status( 'publish' );
+      $product->set_regular_price( '10' );
+      $product->set_virtual( true );
+      $product->set_stock_status( 'instock' );
+      echo (int) $product->save();
+    `).trim());
+    if (!productId) {
+      throw new Error('Could not create the WooCommerce product the checkout test adds to the cart.');
+    }
 
     checkoutUrl = wpEval(`
       $existing = get_page_by_path( '${checkoutSlug}', OBJECT, 'page' );
@@ -106,6 +124,9 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
           }
         }
         delete_option( 'faz_e2e_woo_lab_lookalike' );
+        if ( ${productId} > 0 ) {
+          wp_delete_post( ${productId}, true );
+        }
         $fixture = get_page_by_path( '${checkoutSlug}', OBJECT, 'page' );
         if ( $fixture instanceof WP_Post ) {
           wp_delete_post( (int) $fixture->ID, true );
@@ -123,7 +144,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
     const context = await browser.newContext();
     try {
       const page = await context.newPage();
-      await page.goto(new URL('/?add-to-cart=48', checkoutUrl).toString(), { waitUntil: 'domcontentloaded' });
+      await page.goto(new URL(`/?add-to-cart=${productId}`, checkoutUrl).toString(), { waitUntil: 'domcontentloaded' });
       await expect
         .poll(async () => {
           return page.evaluate(async () => {
