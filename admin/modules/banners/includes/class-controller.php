@@ -209,6 +209,11 @@ class Controller extends Base_Controller {
 		}
 		$id = $wpdb->insert_id;
 		$banner->set_id( $id );
+		// The row exists now. Banner::save() refuses to update a banner that
+		// was never loaded (a PUT for an id with no row must fail), and only
+		// set_data() marks one loaded, so without this every create would
+		// skip update_item() and land in the recovery branch below.
+		$banner->set_loaded( true );
 		$banner->set_slug( $banner->get_name() );
 		$slug = $banner->get_slug() . '-' . $id; // Append ID to the slug of the each banner.
 		$banner->set_slug( $slug );
