@@ -187,31 +187,55 @@
      * Re-syncs on every change event.
      */
     function initCheckboxAriaLabels() {
+        // Read once per banner instance: the labels belong to the language
+        // this DOM was rendered in. A language swap that is not applied (the
+        // visitor answered while it was in flight) still updates the store,
+        // and reading it on every change would put that language into an
+        // interface that never switched.
+        var templates = checkboxLabelTemplates( currentBanner );
         var accordions = document.querySelectorAll( '.faz-accordion' );
         accordions.forEach( function ( accordion ) {
             var button   = accordion.querySelector( '[data-faz-tag="detail-category-title"]' );
             var checkbox = accordion.querySelector( '[data-faz-tag="detail-category-toggle"] input[type="checkbox"], [data-faz-tag="detail-category-preview-toggle"] input[type="checkbox"]' );
             if ( ! button || ! checkbox ) return;
 
-            syncCheckboxAriaLabel( button, checkbox );
+            syncCheckboxAriaLabel( button, checkbox, templates );
 
             // Update the label whenever the checkbox state changes.
             checkbox.addEventListener( 'change', function () {
-                syncCheckboxAriaLabel( button, checkbox );
+                syncCheckboxAriaLabel( button, checkbox, templates );
             } );
         } );
+    }
+
+    /**
+     * The enabled/disabled label templates for the banner being initialised.
+     * The banner store's strings first: a client-side language swap (browser
+     * or page language, #424) replaces them before it renders the swapped
+     * banner, while fazA11yConfig stays in the server's language.
+     */
+    function checkboxLabelTemplates( banner ) {
+        var config = window.fazA11yConfig || {};
+        // The templates script.js stored on the banner when it rendered it
+        // first: a11y.js can run after a swap that changed the store but not
+        // this banner. The store is the fallback for a script.js that does
+        // not store them.
+        var own    = banner && banner._fazA11yLabels ? banner._fazA11yLabels : null;
+        var store  = own ? { a11y_checkbox_enabled: own.enabled, a11y_checkbox_disabled: own.disabled }
+            : ( window._fazConfig && window._fazConfig._i18n ? window._fazConfig._i18n : {} );
+        return {
+            enabled:  store.a11y_checkbox_enabled  || config.checkboxEnabled  || '{name} enabled, disable {name}',
+            disabled: store.a11y_checkbox_disabled || config.checkboxDisabled || '{name} disabled, enable {name}'
+        };
     }
 
     /**
      * Update a single checkbox's aria-label based on its current checked state.
      * Uses the translatable LABEL_ENABLED / LABEL_DISABLED templates from fazA11yConfig.
      */
-    function syncCheckboxAriaLabel( button, checkbox ) {
-		var config = window.fazA11yConfig || {};
-		var LABEL_ENABLED  = config.checkboxEnabled  || '{name} enabled, disable {name}';
-		var LABEL_DISABLED = config.checkboxDisabled || '{name} disabled, enable {name}';
+    function syncCheckboxAriaLabel( button, checkbox, templates ) {
         var name     = ( button.getAttribute( 'aria-label' ) || button.textContent || '' ).trim();
-        var template = checkbox.checked ? LABEL_ENABLED : LABEL_DISABLED;
+        var template = checkbox.checked ? templates.enabled : templates.disabled;
         checkbox.setAttribute( 'aria-label', template.replace( /\{name\}/g, name ) );
     }
 

@@ -541,8 +541,22 @@ if ( ! function_exists( 'faz_current_language' ) ) {
 			// visitor on a site with selected langs ["en","it"] sees the
 			// `it` content even though the URL is /en/.
 			$current_language = faz_default_language();
-			if (
-				! $cache_compatibility
+			// "Follow the page language" (#424): a site translated by a plugin
+			// FAZ does not detect (URL-prefix languages such as /de/) renders
+			// each page in its own locale. Read it here so the first render is
+			// already in that language. Skipped under Cache Compatibility Mode,
+			// where only URL-stable sources may be read and an unknown plugin's
+			// locale could come from a cookie; script.js then reads the
+			// rendered <html lang> and swaps the banner, which is cache-safe.
+			$page_mode = 'page' === faz_language_detection_mode();
+			if ( $page_mode && ! $cache_compatibility ) {
+				$page_language = faz_page_language();
+				if ( '' !== $page_language ) {
+					$current_language = $page_language;
+				}
+			} elseif (
+				! $page_mode
+				&& ! $cache_compatibility
 				&& class_exists( '\\FazCookie\\Includes\\Geolocation' )
 				&& apply_filters( 'faz_use_country_language_fallback', false )
 			) {
@@ -815,9 +829,14 @@ if ( ! function_exists( 'faz_browser_detect_enabled' ) ) {
 	 * and fetches the banner in the matching language if it differs from the
 	 * server-rendered (cacheable) default.
 	 *
+	 * In "follow the page language" mode (faz_language_detection_mode() ===
+	 * 'page', #424) the same client-side path reads the page's `<html lang>`
+	 * instead of `navigator.languages`.
+	 *
 	 * Site owners with aggressive CDN configurations can short-circuit
-	 * detection entirely by returning false via the
-	 * `faz_disable_browser_language_detection` filter.
+	 * detection entirely by returning true from the
+	 * `faz_disable_browser_language_detection` filter: the banner then keeps
+	 * the language the server rendered.
 	 *
 	 * @return bool
 	 */
@@ -839,6 +858,98 @@ if ( ! function_exists( 'faz_browser_detect_enabled' ) ) {
 			return false;
 		}
 		return true;
+	}
+}
+
+if ( ! function_exists( 'faz_language_detection_mode' ) ) {
+	/**
+	 * Where the banner language comes from when no supported multilingual
+	 * plugin (WPML, Polylang, TranslatePress, Weglot, qTranslate) is active.
+	 *
+	 *  - 'browser' (default): the visitor's browser languages
+	 *    (navigator.languages, resolved client-side in script.js).
+	 *  - 'page': the language of the page itself, i.e. its `<html lang>`.
+	 *    For sites translated by a plugin FAZ does not detect, which serves
+	 *    each language under its own URL (#424). The privacy-policy link,
+	 *    stored per language, follows along.
+	 *
+	 * Set under Languages → "Banner language", or with the
+	 * `faz_language_detection_mode` filter.
+	 *
+	 * @since 1.42.0
+	 * @return string 'browser' or 'page'.
+	 */
+	function faz_language_detection_mode() {
+		$settings = get_option( 'faz_settings' );
+		$mode     = ( isset( $settings['languages']['language_detection'] ) && is_string( $settings['languages']['language_detection'] ) )
+			? $settings['languages']['language_detection']
+			: 'browser';
+		/**
+		 * Filter where the banner language comes from.
+		 *
+		 * @since 1.42.0
+		 * @param string $mode 'browser' or 'page'.
+		 */
+		$mode = apply_filters( 'faz_language_detection_mode', $mode );
+		return 'page' === $mode ? 'page' : 'browser';
+	}
+}
+
+if ( ! function_exists( 'faz_match_selected_language' ) ) {
+	/**
+	 * The selected FAZ language that a language tag or locale stands for.
+	 *
+	 * Accepts `de`, `de-DE`, `de_DE`, `pt-BR`…: the exact form is tried
+	 * first (so `pt-br` wins when selected), then the base language. Same
+	 * rules as _fazMatchLanguage() in script.js.
+	 *
+	 * @since 1.42.0
+	 * @param string $code Language tag or WordPress locale.
+	 * @return string Selected language code, '' when none matches.
+	 */
+	function faz_match_selected_language( $code ) {
+		$code = is_string( $code ) ? strtolower( str_replace( '_', '-', trim( $code ) ) ) : '';
+		if ( '' === $code ) {
+			return '';
+		}
+		$selected   = faz_selected_languages();
+		$map        = faz_get_lang_map();
+		$normalized = isset( $map[ $code ] ) ? $map[ $code ] : $code;
+		if ( in_array( $normalized, $selected, true ) ) {
+			return $normalized;
+		}
+		$parts = explode( '-', $code );
+		$base  = $parts[0];
+		$base  = isset( $map[ $base ] ) ? $map[ $base ] : $base;
+		return in_array( $base, $selected, true ) ? $base : '';
+	}
+}
+
+if ( ! function_exists( 'faz_page_language' ) ) {
+	/**
+	 * The selected FAZ language of the page being rendered, from the value
+	 * WordPress prints in `<html lang>` (get_bloginfo( 'language' ), i.e. the
+	 * locale a translation plugin set for this URL).
+	 *
+	 * A plugin that rewrites `<html lang>` in the output instead of switching
+	 * the locale is not seen here; script.js reads the rendered attribute and
+	 * corrects the banner on those sites.
+	 *
+	 * @since 1.42.0
+	 * @return string Selected language code, '' when the page language is not
+	 *                one of the selected languages.
+	 */
+	function faz_page_language() {
+		$tag = function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'language' ) : '';
+		/**
+		 * Filter the page language tag FAZ matches against the selected
+		 * languages in "follow the page language" mode.
+		 *
+		 * @since 1.42.0
+		 * @param string $tag Language tag, e.g. `de-DE`.
+		 */
+		$tag = (string) apply_filters( 'faz_page_language', $tag );
+		return faz_match_selected_language( $tag );
 	}
 }
 

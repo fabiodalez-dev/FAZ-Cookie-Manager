@@ -49,7 +49,16 @@ foreach ( $all_languages as $name => $code ) {
 				<select class="faz-select" id="faz-default-lang" style="width:auto;max-width:300px;">
 					<!-- JS populates from selected languages -->
 				</select>
-				<div class="faz-help"><?php esc_html_e( 'The language used when the visitor\'s browser language does not match any of the active languages above.', 'faz-cookie-manager' ); ?></div>
+				<div class="faz-help"><?php esc_html_e( 'The language used when the visitor\'s browser language does not match any of the active languages above.', 'faz-cookie-manager' ); ?> <?php esc_html_e( 'With "The language of the page" below, it is used for pages whose language is not one of them.', 'faz-cookie-manager' ); ?></div>
+			</div>
+
+			<div class="faz-form-group">
+				<label for="faz-lang-detection"><?php esc_html_e( 'Banner language follows', 'faz-cookie-manager' ); ?></label>
+				<select class="faz-select" id="faz-lang-detection" style="width:auto;max-width:300px;">
+					<option value="browser"><?php esc_html_e( 'The visitor\'s browser language', 'faz-cookie-manager' ); ?></option>
+					<option value="page"><?php esc_html_e( 'The language of the page', 'faz-cookie-manager' ); ?></option>
+				</select>
+				<div class="faz-help"><?php esc_html_e( 'Choose "The language of the page" when your site is translated by a plugin that serves each language under its own address (for example /de/ or /it/) and is not WPML, Polylang, TranslatePress, Weglot or qTranslate. The banner and its privacy policy link then use the language set in the page\'s lang attribute; pages in a language not listed above use the default language. With one of those five plugins active the banner follows their language and this setting is ignored. With Cache Compatibility Mode on, a language that one of them passes only as a query parameter (qTranslate\'s ?lang= mode, WPML\'s language-parameter mode) cannot be read on a shared cached page, and the banner uses the default language there.', 'faz-cookie-manager' ); ?></div>
 			</div>
 		</div>
 		<div class="faz-card-footer">

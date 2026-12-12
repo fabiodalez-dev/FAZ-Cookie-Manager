@@ -103,8 +103,13 @@ class Settings extends Store {
 				'retention' => 24,
 			),
 			'languages'    => array(
-				'selected' => array( 'en' ),
-				'default'  => 'en',
+				'selected'           => array( 'en' ),
+				'default'            => 'en',
+				// Where the banner language comes from when no supported
+				// multilingual plugin is active (#424): 'browser' reads the
+				// visitor's browser languages, 'page' follows the page's own
+				// language (the <html lang> of the rendered page).
+				'language_detection' => 'browser',
 			),
 			'onboarding'   => array(
 				// Legacy CookieYes-fork leftover; preserved but unread.
@@ -416,6 +421,10 @@ class Settings extends Store {
 			// 'comfortable' for the layout and 'widget' for the withdrawal path.
 			'mobile_layout',
 			'withdrawal_path',
+			// languages.language_detection: a whitelisted scalar, same reason
+			// as above. Named specifically, not 'detection': get_excludes() and
+			// sanitize_option() match leaf names across every group.
+			'language_detection',
 			'missing_law_banner',
 			'sites',
 			'custom_rules',
@@ -681,6 +690,12 @@ class Settings extends Store {
 				// two layouts that exist.
 				$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
 				$value = in_array( $value, array( 'comfortable', 'compact' ), true ) ? $value : 'comfortable';
+				break;
+			case 'language_detection':
+				// languages.language_detection (#424). Whitelist: anything else falls
+				// back to the browser detection every install had before.
+				$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+				$value = in_array( $value, array( 'browser', 'page' ), true ) ? $value : 'browser';
 				break;
 			case 'status':
 			case 'subdomain_sharing':

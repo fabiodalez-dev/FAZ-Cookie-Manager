@@ -863,11 +863,24 @@ function _fazCurrentLaw() {
     }
     return "";
 }
+/**
+ * Set only while _fazInit() waits for the page-language request before it
+ * mounts a notice (#424), and only for a visitor who has a stored record. The
+ * record's grants are in the store since start-up but have not been reconciled
+ * yet: a GPC signal switched on since the last visit, a Do Not Sell request,
+ * the administrator's banner test. Nothing they allow may run during the wait,
+ * so the wait is read like the geo bootstrap below: fail-closed for everything
+ * optional. What is parked meanwhile is restored by _fazInitOperations() once
+ * the record has been reconciled. A network request a tracker sends in that
+ * window is refused, not replayed.
+ */
+var _fazPreMountHold = false;
 function _fazGeoBootstrapPending() {
     return !!(
-        _fazStore &&
-        _fazStore._geoBootstrap &&
-        !_fazStore._geoBootstrapResolved
+        _fazStore && (
+            (_fazStore._geoBootstrap && !_fazStore._geoBootstrapResolved) ||
+            _fazPreMountHold
+        )
     );
 }
 // Scope-tracking keys live under a `__scope.` prefix to avoid colliding
@@ -1212,7 +1225,7 @@ function _fazSetConsentID() {
     _fazStore._resetConsentID = true;
 }
 
-var _revisitFazConsent = function () {
+var _fazDoRevisitConsent = function () {
     // CCPA 1-click revisit (1.14.4+): when the visitor has already made
     // an opt-out choice in CCPA mode, skip the banner and open the
     // opt-out preferences popup DIRECTLY. Matches the modern CCPA UX
@@ -1255,6 +1268,14 @@ var _revisitFazConsent = function () {
     // the banner, as for any dialog that opens. The opt-out popup path above
     // already does this through _fazShowPreferenceCenter().
     if (openedBanner) _fazFocusFirstControl(_fazGetBanner());
+};
+// Every reopen route (revisit widget, .faz-consent-trigger, placeholders,
+// window.revisitFazConsent) lands here. In "follow the page language" mode a
+// visitor with a stored decision mounts the hidden UI in the server's language
+// without waiting (#424), so it is localized first; anywhere else the gate
+// runs the reopen synchronously, as before.
+var _revisitFazConsent = function (control) {
+    _fazWhenHiddenUiLocalized(_fazDoRevisitConsent, control);
 };
 /**
  * Search an element by it's data-faz-tag attribute
@@ -1479,6 +1500,40 @@ function _fazRemoveBanner() {
 }
 
 /**
+ * Whether a stored record is one a privacy signal wrote and the visitor has
+ * not answered, so the notice keeps being offered. The reasoning lives where
+ * _fazInitOperations() reads it.
+ *
+ * @param {string|null} storedAction The stored "action", after invalidation.
+ * @returns {boolean}
+ */
+function _fazIsUndecidedRecord(storedAction) {
+    return !!storedAction &&
+        _fazRef._fazGetFromStore("undecided") === "1" &&
+        _fazGetLaw() !== "ccpa" &&
+        _fazRef._fazGetFromStore("dnsmpi") !== "1";
+}
+
+/**
+ * Whether _fazInitOperations() will put the notice on screen for this page
+ * load. Reads the same inputs in the same order and changes nothing: no
+ * stored action, a record it is about to invalidate, preview, or an undecided
+ * record show the notice; any other stored decision keeps it hidden behind
+ * the revisit widget. Every branch of _fazInitOperations() (Do Not Sell, GPC,
+ * default) reduces to this, so keep the two in step.
+ *
+ * @returns {boolean}
+ */
+function _fazNoticeShownOnLoad() {
+    var storedAction = _fazRef._fazGetFromStore("action");
+    if (!storedAction) return true;
+    if (_fazConsentScopeChanged() ||
+        _fazVendorRecordStale(storedAction, _fazRef._fazGetFromStore("undecided"))) return true;
+    if (_fazPreviewEnabled()) return true;
+    return _fazIsUndecidedRecord(storedAction);
+}
+
+/**
  * Initialize the plugin front-end operations.
  *
  * @returns {boolean}
@@ -1523,10 +1578,7 @@ function _fazInitOperations() {
     // act even on an opt-in site — re-offering the banner to them on every
     // page would be nagging someone who has already answered. GPC alone is
     // different: the browser sent it, the visitor answered nothing.
-    var _fazUndecided = !!_fazStoredAction &&
-        _fazRef._fazGetFromStore("undecided") === "1" &&
-        _fazGetLaw() !== "ccpa" &&
-        _fazRef._fazGetFromStore("dnsmpi") !== "1";
+    var _fazUndecided = _fazIsUndecidedRecord(_fazStoredAction);
     // Honour a standing [faz_do_not_sell] opt-out before anything unblocks.
     // Runs regardless of a stored action — the form opt-out postdates the
     // stored consent — and no-ops once the store already reflects it.
@@ -2121,17 +2173,87 @@ function _fazResolveBrowserLanguage(available, langMap) {
         ? navigator.languages
         : (navigator.language ? [navigator.language] : []);
     if (!preferred.length) return null;
-    var map = (langMap && typeof langMap === 'object') ? langMap : {};
     for (var i = 0; i < preferred.length; i++) {
-        var code = String(preferred[i] || '').toLowerCase();
-        if (!code) continue;
-        var normalized = Object.prototype.hasOwnProperty.call(map, code) ? map[code] : code;
-        if (available.indexOf(normalized) !== -1) return normalized;
-        var base = code.split('-')[0];
-        var baseNorm = Object.prototype.hasOwnProperty.call(map, base) ? map[base] : base;
-        if (available.indexOf(baseNorm) !== -1) return baseNorm;
+        var match = _fazMatchLanguage(preferred[i], available, langMap);
+        if (match) return match;
     }
     return null;
+}
+
+/**
+ * The language in `available` that a language tag stands for: the exact
+ * form first ("pt-br"), then the base language ("de-DE" → "de"). Accepts the
+ * WordPress locale form too ("de_DE"). Same rules as the PHP
+ * faz_match_selected_language().
+ *
+ * @param {string}   code      Language tag or locale.
+ * @param {string[]} available Selected plugin languages.
+ * @param {Object}   langMap   Code normalization map.
+ * @returns {string|null}
+ */
+function _fazMatchLanguage(code, available, langMap) {
+    var map = (langMap && typeof langMap === 'object') ? langMap : {};
+    code = String(code || '').trim().toLowerCase().replace(/_/g, '-');
+    if (!code || !Array.isArray(available)) return null;
+    var normalized = Object.prototype.hasOwnProperty.call(map, code) ? map[code] : code;
+    if (available.indexOf(normalized) !== -1) return normalized;
+    var base = code.split('-')[0];
+    var baseNorm = Object.prototype.hasOwnProperty.call(map, base) ? map[base] : base;
+    if (available.indexOf(baseNorm) !== -1) return baseNorm;
+    return null;
+}
+
+/**
+ * "Follow the page language" (#424): the page's own <html lang>, for sites
+ * translated by a plugin the server does not detect (URL-prefix languages).
+ * The attribute is part of the cached document, so reading it is as
+ * cache-safe as the URL itself. An unconfigured tag uses the default
+ * language. A missing tag leaves the server-rendered language in place.
+ *
+ * @param {string[]} available Selected plugin languages.
+ * @param {Object}   langMap   Code normalization map.
+ * @param {string}   defaultLanguage Fallback for an unconfigured page tag.
+ * @returns {string|null}
+ */
+function _fazResolvePageLanguage(available, langMap, defaultLanguage) {
+    if (!Array.isArray(available) || available.length < 2) return null;
+    if (typeof document === 'undefined' || !document.documentElement) return null;
+    var root = document.documentElement;
+    var tag = root.getAttribute('lang') || root.getAttribute('xml:lang') || '';
+    if (!tag) return null;
+    return _fazMatchLanguage(tag, available, langMap) || defaultLanguage || null;
+}
+
+/**
+ * The client-side banner language for the configured source: the page's
+ * <html lang> when _languageDetection is "page", the browser otherwise.
+ *
+ * @param {string[]} available Selected plugin languages.
+ * @param {Object}   langMap   Code normalization map.
+ * @returns {string|null}
+ */
+function _fazResolveClientLanguage(available, langMap) {
+    if (_fazIsPageLanguageMode()) {
+        return _fazResolvePageLanguage(available, langMap, _fazStore._defaultLanguage);
+    }
+    return _fazResolveBrowserLanguage(available, langMap);
+}
+
+/**
+ * Upper bound, in ms, of the page-language request: the one _fazInit() awaits
+ * before mounting a notice that will be on screen
+ * (_fazScheduleBannerWatchdog() adds it to its delay), and the one a reopen
+ * waits for when the UI was mounted hidden (_fazLocalizeHiddenUi()).
+ */
+var _fazPageLanguageBudgetMs = 1500;
+
+/**
+ * Whether the banner follows the page's <html lang> (#424).
+ *
+ * @returns {boolean}
+ */
+function _fazIsPageLanguageMode() {
+    return !!(_fazStore && _fazStore._languageDetection === 'page');
 }
 
 /**
@@ -2141,32 +2263,54 @@ function _fazResolveBrowserLanguage(available, langMap) {
  * @param {string} endpoint Base URL of /faz/v1/banner/.
  * @param {string} lang     Target language code.
  * @param {number} timeoutMs Abort threshold in milliseconds.
+ * @param {string} [cacheMode] fetch() cache mode. 'no-store' (default) for
+ *     the jurisdiction lookup, whose answer is per visitor; 'default' lets the
+ *     endpoint's own Cache-Control decide (public, max-age=300 when the banner
+ *     is not country-dependent, no-store when it is).
  * @returns {Promise<Object|null>}
  */
-function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs) {
-    if (!endpoint || !lang) return Promise.resolve(null);
-    var url = endpoint.replace(/\/+$/, '') + '/' + encodeURIComponent(lang);
+async function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs, cacheMode) {
+    if (!endpoint || !lang) return null;
+    var url = new URL(endpoint, window.location.href);
+    var route = url.searchParams.get('rest_route');
+    var suffix = '/' + encodeURIComponent(lang);
+    if (route) {
+        url.searchParams.set('rest_route', route.replace(/\/+$/, '') + suffix);
+    } else {
+        url.pathname = url.pathname.replace(/\/+$/, '') + suffix;
+    }
     if (_fazStore && _fazStore._bannerSlug) {
-        url += '?banner=' + encodeURIComponent(String(_fazStore._bannerSlug));
+        url.searchParams.set('banner', String(_fazStore._bannerSlug));
+    }
+    if (cacheMode === 'default') {
+        // Keep a fresh page from reusing a translation cached before an edit.
+        url.searchParams.set('template_generation', _fazStore._bannerTemplateGeneration || '0');
     }
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timer = (controller && timeoutMs > 0)
-        ? window.setTimeout(function () { controller.abort(); }, timeoutMs)
-        : null;
-    return fetch(url, {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Accept': 'application/json' },
-        signal: controller ? controller.signal : undefined
-    }).then(function (res) {
-        if (timer) window.clearTimeout(timer);
-        if (!res.ok) return null;
-        return res.json();
-    }).catch(function () {
-        if (timer) window.clearTimeout(timer);
+    var timer;
+    try {
+        var request = fetch(url.href, {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: cacheMode || 'no-store',
+            headers: { 'Accept': 'application/json' },
+            signal: controller ? controller.signal : undefined
+        }).then(function (res) { return res.ok ? res.json() : null; });
+        if (!(timeoutMs > 0)) return await request;
+        // Bound both the response and its body, even if abort is unavailable
+        // or a fetch wrapper ignores the signal.
+        var deadline = new Promise(function (resolve) {
+            timer = window.setTimeout(function () {
+                resolve(null);
+                if (controller) controller.abort();
+            }, timeoutMs);
+        });
+        return await Promise.race([request, deadline]);
+    } catch (err) {
         return null;
-    });
+    } finally {
+        if (timer !== undefined) window.clearTimeout(timer);
+    }
 }
 
 /**
@@ -2180,8 +2324,9 @@ function _fazFetchBannerForLanguage(endpoint, lang, timeoutMs) {
  * in the form that element needs.
  *
  * @param {Object} payload Response body from /faz/v1/banner/{lang}.
+ * @param {boolean} [translationOnly] Preserve the current page's consent configuration.
  */
-function _fazApplyBannerPayload(payload) {
+function _fazApplyBannerPayload(payload, translationOnly) {
     if (!payload || typeof payload !== 'object') return;
     if (payload.language) _fazStore._language = payload.language;
     if (Array.isArray(payload.shortCodes)) _fazStore._shortCodes = payload.shortCodes;
@@ -2190,16 +2335,52 @@ function _fazApplyBannerPayload(payload) {
         // the REST payload does not provide them, so consent defaults are
         // not reset by a language swap.
         var original = Array.isArray(_fazStore._categories) ? _fazStore._categories : [];
-        var bySlug = {};
-        original.forEach(function (c) { if (c && c.slug) bySlug[c.slug] = c; });
-        _fazStore._categories = payload.categories.map(function (c) {
-            var prev = (c && c.slug && bySlug[c.slug]) ? bySlug[c.slug] : {};
-            return Object.assign({}, prev, c);
-        });
+        if (translationOnly) {
+            var localized = new Map(payload.categories.filter(function (c) { return c && c.slug; })
+                .map(function (c) { return [c.slug, c]; }));
+            _fazStore._categories = original.map(function (c) {
+                var copy = localized.get(c.slug);
+                if (!copy) return c;
+                return Object.assign({}, c, {
+                    name: typeof copy.name === 'string' ? copy.name : c.name,
+                    description: typeof copy.description === 'string' ? copy.description : c.description
+                });
+            });
+        } else {
+            var bySlug = {};
+            original.forEach(function (c) { if (c && c.slug) bySlug[c.slug] = c; });
+            _fazStore._categories = payload.categories.map(function (c) {
+                var prev = (c && c.slug && bySlug[c.slug]) ? bySlug[c.slug] : {};
+                return Object.assign({}, prev, c);
+            });
+        }
     }
     if (payload.i18n && typeof payload.i18n === 'object') {
         _fazStore._i18n = Object.assign({}, _fazStore._i18n || {}, payload.i18n);
     }
+    // Properties of the language, so they follow it in both modes: the store
+    // printed them for the server's language.
+    if (typeof payload.rtl === 'boolean') _fazStore._rtl = payload.rtl;
+    if (Array.isArray(payload.iabPurposes)) _fazStore._iabPurposes = payload.iabPurposes;
+    if (!translationOnly) _fazApplyBannerConsentConfiguration(payload);
+    if (typeof payload.html === 'string' && payload.html !== '') {
+        var tpl = _fazFindBannerTemplate();
+        if (tpl) _fazWriteBannerTemplate(tpl, payload.html);
+    }
+    if (typeof payload.styles === 'string' && payload.styles !== '') {
+        var style = document.getElementById('faz-jurisdiction-bootstrap-styles');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'faz-jurisdiction-bootstrap-styles';
+            style.setAttribute('data-no-optimize', '1');
+            style.setAttribute('data-noptimize', '1');
+            (document.head || document.documentElement).appendChild(style);
+        }
+        style.textContent = payload.styles;
+    }
+}
+
+function _fazApplyBannerConsentConfiguration(payload) {
     if (payload.bannerSlug) {
         _fazStore._bannerSlug = String(payload.bannerSlug);
     }
@@ -2228,21 +2409,6 @@ function _fazApplyBannerPayload(payload) {
     // shipped 'optin' even when the live payload resolves a CCPA banner.
     if (payload.wpConsentType === 'optin' || payload.wpConsentType === 'optout') {
         _fazStore._wpConsentType = payload.wpConsentType;
-    }
-    if (typeof payload.html === 'string' && payload.html !== '') {
-        var tpl = _fazFindBannerTemplate();
-        if (tpl) _fazWriteBannerTemplate(tpl, payload.html);
-    }
-    if (typeof payload.styles === 'string' && payload.styles !== '') {
-        var style = document.getElementById('faz-jurisdiction-bootstrap-styles');
-        if (!style) {
-            style = document.createElement('style');
-            style.id = 'faz-jurisdiction-bootstrap-styles';
-            style.setAttribute('data-no-optimize', '1');
-            style.setAttribute('data-noptimize', '1');
-            (document.head || document.documentElement).appendChild(style);
-        }
-        style.textContent = payload.styles;
     }
 }
 
@@ -2286,7 +2452,7 @@ async function _fazBootstrapJurisdiction() {
         var langMap = (_fazStore._languageMap && typeof _fazStore._languageMap === 'object')
             ? _fazStore._languageMap
             : {};
-        var detected = _fazResolveBrowserLanguage(available, langMap);
+        var detected = _fazResolveClientLanguage(available, langMap);
         if (detected) lang = detected;
     }
 
@@ -2324,42 +2490,315 @@ async function _fazBootstrapJurisdiction() {
 }
 
 /**
- * Run client-side language detection when the server could not reliably
- * pick a language (no URL-based multilingual plugin). If the detected
- * language differs from the server-rendered default, fetch the matching
- * banner payload and swap it into the DOM before the banner renders.
+ * The language the client should request a banner payload for, or null when
+ * detection is off, fewer than two languages are selected, the mounted
+ * language already matches, or there is no endpoint to ask.
  *
- * Bounded by `timeoutMs` so the banner is never delayed indefinitely.
- *
- * @returns {Promise<void>}
+ * @returns {string|null}
  */
-async function _fazMaybeSwapLanguage() {
+function _fazClientLanguageToFetch() {
     // wp_localize_script stringifies booleans: true becomes "1", false
     // becomes "". Treat the field as a truthy flag so the JS works with
     // whatever wire format ends up in the page.
-    if (!_fazStore || !_fazStore._browserDetect) return false;
+    if (!_fazStore || !_fazStore._browserDetect) return null;
+    if (_fazIsPageLanguageMode() && typeof _fazStore._bannerTemplateGeneration !== 'string') return null;
     var available = Array.isArray(_fazStore._availableLanguages) ? _fazStore._availableLanguages : [];
-    if (available.length < 2) return false;
+    if (available.length < 2) return null;
     var langMap = (_fazStore._languageMap && typeof _fazStore._languageMap === 'object') ? _fazStore._languageMap : {};
-    var detected = _fazResolveBrowserLanguage(available, langMap);
-    if (!detected || detected === _fazStore._language) return false;
-    if (!_fazStore._bannerEndpoint) return false;
+    var detected = _fazResolveClientLanguage(available, langMap);
+    if (!detected || detected === _fazStore._language) return null;
+    if (!_fazStore._bannerEndpoint) return null;
+    return detected;
+}
+
+/**
+ * Run client-side language detection when the server could not reliably
+ * pick a language (no URL-based multilingual plugin), from the browser or,
+ * in "follow the page language" mode, from <html lang>. If the detected
+ * language differs from the server-rendered default, fetch the matching
+ * banner payload and apply it to the store and template.
+ *
+ * Bounded by `timeoutMs` so the banner is never delayed indefinitely.
+ *
+ * @param {number} timeoutMs Maximum request time in milliseconds.
+ * @param {string} [cacheMode] fetch() cache mode, see _fazFetchBannerForLanguage().
+ * @returns {Promise<boolean>} true when the payload was applied.
+ */
+async function _fazMaybeSwapLanguage(timeoutMs = 4000, cacheMode) {
+    var detected = _fazClientLanguageToFetch();
+    if (!detected) return false;
     try {
-        // The swap runs after paint, with the default-language banner already
-        // visible and interactive, and _fazInit() re-checks that no choice was
-        // made before re-rendering. So the wait protects nothing: a 500 ms cap
-        // only dropped the translation on hosts whose REST round trip is
-        // slower (one uncached WordPress REST call is ~0.4 s on its own).
-        var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, 4000);
-        if (payload) {
-            _fazApplyBannerPayload(payload);
-            return true; // caller re-renders the visible banner in the new language
+        var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, detected, timeoutMs, cacheMode);
+        var pageLanguage = _fazIsPageLanguageMode();
+        if (payload && (!pageLanguage || _fazPageLanguagePayloadMatches(payload, detected))) {
+            _fazApplyBannerPayload(payload, pageLanguage);
+            return true;
         }
     } catch (err) {
-        // Silent degrade: if the swap fails we just keep the default language.
+        // Keep the server-rendered language if the swap fails.
     }
     return false;
 }
+
+/**
+ * Page-language localization of a UI that was mounted hidden (#424).
+ *
+ * A visitor with a stored decision has nothing on screen at load, so
+ * _fazInit() does not hold _fazInitOperations() — and the unblock of what they
+ * consented to — behind the page-language request. It mounts the server's
+ * language, arms this state, and the request runs off the critical path:
+ * once in the background right after init (the revisit widget's tooltip and
+ * accessible name are template text too, and the request is the HTTP-cached
+ * one the pre-mount path would have made), and every reopen route waits for
+ * that same request before revealing anything.
+ *
+ * state: 'off' (never armed: browser mode, geo bootstrap, pre-mount path),
+ * 'armed', 'pending' (the one request in flight), 'done' (one attempt per
+ * page load, as for the pre-mount request). queued: the reopen to run when
+ * the request settles; the latest click wins, so clicks do not stack.
+ */
+var _fazHiddenUiLocale = { state: 'off', queued: null, clickTimer: null, busyControl: null, trigger: null, triggerInRevisit: false };
+
+/**
+ * How long, in ms, a reopen waits for the page-language request before it
+ * opens the UI in the server's language anyway. The request itself may take up
+ * to _fazPageLanguageBudgetMs; a click is not left unanswered that long. A
+ * late answer then finds the UI open and changes nothing (see
+ * _fazHiddenUiIsRebuildable()).
+ */
+var _fazHiddenUiClickWaitMs = 600;
+
+/**
+ * Show that a reopen is waiting: aria-busy on the revisit control and a
+ * progress cursor on the page (the click may come from a shortcode button or a
+ * placeholder, not only the widget). Restores the page's own cursor after.
+ *
+ * @param {boolean} busy
+ */
+function _fazSetReopenBusy(busy) {
+    var state = _fazHiddenUiLocale;
+    var root = document.documentElement;
+    if (busy) {
+        var control = typeof _fazGetRevisitButton === 'function' ? _fazGetRevisitButton() : null;
+        if (control && control !== state.busyControl) {
+            if (state.busyControl) state.busyControl.removeAttribute('aria-busy');
+            control.setAttribute('aria-busy', 'true');
+            state.busyControl = control;
+        }
+        if (root && !root.hasAttribute('data-faz-busy')) {
+            root.setAttribute('data-faz-busy', root.style.cursor || '');
+            root.style.cursor = 'progress';
+        }
+        return;
+    }
+    // The node that was marked, visible or not: a widget hidden while the
+    // click waited (a withdrawal control came into view) must not come back
+    // still announcing that it is busy.
+    if (state.busyControl) {
+        state.busyControl.removeAttribute('aria-busy');
+        state.busyControl = null;
+    }
+    if (root && root.hasAttribute('data-faz-busy')) {
+        root.style.cursor = root.getAttribute('data-faz-busy');
+        root.removeAttribute('data-faz-busy');
+    }
+}
+
+/**
+ * Run the queued reopen now, once: the request settled, or the click has
+ * waited _fazHiddenUiClickWaitMs.
+ */
+function _fazRunQueuedReopen() {
+    var state = _fazHiddenUiLocale;
+    if (state.clickTimer) {
+        window.clearTimeout(state.clickTimer);
+        state.clickTimer = null;
+    }
+    var queued = state.queued;
+    var trigger = state.trigger;
+    var triggerInRevisit = state.triggerInRevisit;
+    state.queued = null;
+    state.trigger = null;
+    state.triggerInRevisit = false;
+    _fazSetReopenBusy(false);
+    if (queued) {
+        // The opened panel records the focused element as the one to return
+        // to on close. The visitor may have tabbed away while the click
+        // waited, and a rebuild may have replaced the widget they pressed:
+        // give focus back to the control that asked, or to its rebuilt twin.
+        var target = trigger && trigger.isConnected ? trigger : (triggerInRevisit ? _fazGetRevisitButton() : null);
+        if (target && document.activeElement !== target && typeof target.focus === 'function') {
+            try { target.focus(); } catch (err) { /* not focusable any more */ }
+        }
+        try { queued(); } catch (err) { console.error(err); }
+    }
+}
+
+/**
+ * Whether the consent UI is mounted, fully hidden and owned by a visitor with
+ * a stored decision: the only state in which it can be rebuilt unseen.
+ *
+ * @returns {boolean}
+ */
+function _fazHiddenUiIsRebuildable() {
+    if (!_fazRef._fazGetFromStore('action')) return false;
+    if (!Array.isArray(_fazRenderedNodes) || !_fazRenderedNodes.length || !_fazFindBannerTemplate()) return false;
+    var banner = _fazGetBanner();
+    if (!banner || !banner.classList.contains('faz-hide')) return false;
+    if (banner.classList.contains('faz-consent-bar-expand')) return false;
+    if (document.querySelector('.faz-modal.faz-modal-open')) return false;
+    return true;
+}
+
+/**
+ * A translation must belong to the same template generation and consent
+ * scope as the page, whether it will be mounted now or rebuilt later.
+ *
+ * @param {Object|null} payload Response body from /faz/v1/banner/{lang}.
+ * @param {string} language Requested banner language.
+ * @returns {boolean}
+ */
+function _fazPageLanguagePayloadMatches(payload, language) {
+    if (!payload || typeof payload !== 'object') return false;
+    if (payload.language !== language ||
+        payload.templateGeneration !== _fazStore._bannerTemplateGeneration ||
+        payload.bannerSlug !== _fazCurrentBannerSlug() ||
+        payload.activeLaw !== _fazCurrentLaw() ||
+        payload.scopeFingerprint !== _fazCurrentScopeFingerprint()) return false;
+    if (typeof payload.html !== 'string' || payload.html === '') return false;
+    var doc = new DOMParser().parseFromString(payload.html, 'text/html');
+    return !!doc.querySelector('[data-faz-tag="notice"]');
+}
+
+/**
+ * Rebuild the hidden consent UI from the (already swapped) template, leaving
+ * everything but its language as it was: the notice stays hidden, the revisit
+ * widget keeps its visibility, the toggles are drawn from the stored consent
+ * by the same _fazRenderBanner() helpers that drew them at init. Nothing here
+ * seeds or writes consent, fires a consent event, or unblocks/blocks anything.
+ *
+ * The old nodes go first: nothing is on screen to flicker, and it leaves no
+ * moment with two banners, two sets of ids or two sets of listeners.
+ */
+function _fazRebuildHiddenUi() {
+    var oldNodes = _fazRenderedNodes.slice();
+    var oldRevisit = _fazGetRevisit();
+    var revisitShown = !!oldRevisit && !oldRevisit.classList.contains('faz-revisit-hide');
+    var focusInRevisit = !!(oldRevisit && document.activeElement && oldRevisit.contains(document.activeElement));
+    var hoverReady = oldNodes.some(function (n) {
+        return n && n.nodeType === 1 && n.classList.contains('faz-hover-ready');
+    });
+    oldNodes.forEach(function (n) {
+        if (n && n.parentNode) n.parentNode.removeChild(n);
+    });
+    ['_bannerTriggerElement', '_prefTriggerElement'].forEach(function (key) {
+        var el = _fazStore[key];
+        if (el && el.isConnected === false) _fazStore[key] = null;
+    });
+    _fazRenderBanner();
+    // What _fazInitOperations() runs after its own render.
+    [_fazAttachShortCodeStyles, _fazSetShowMoreLess].forEach(function (fn) {
+        try { fn(); } catch (e) { console.error('[FAZ] banner render step failed:', e); }
+    });
+    if (hoverReady) {
+        _fazRenderedNodes.forEach(function (n) {
+            if (n && n.nodeType === 1) n.classList.add('faz-hover-ready');
+        });
+    }
+    // Back to the state the old nodes were in. _fazRenderBanner() re-injects
+    // the soft cookie wall, which _fazRemoveBanner() had taken away at init.
+    _fazHideBanner();
+    _fazRemoveCookieWall();
+    if (revisitShown) _fazShowRevisit();
+    else _fazHideRevisit();
+    if (focusInRevisit) {
+        var control = _fazGetRevisitButton();
+        if (control) control.focus();
+    }
+}
+
+/**
+ * Start the one page-language request for a hidden UI, if it is armed.
+ * On a usable payload, and only while the UI is still hidden, apply it and
+ * rebuild; on anything else the server language stays. Then run the queued
+ * reopen. A no-op in every other state.
+ */
+async function _fazLocalizeHiddenUi() {
+    var state = _fazHiddenUiLocale;
+    if (state.state !== 'armed') return;
+    state.state = 'pending';
+    try {
+        var lang = _fazClientLanguageToFetch();
+        if (lang) {
+            var payload = await _fazFetchBannerForLanguage(_fazStore._bannerEndpoint, lang, _fazPageLanguageBudgetMs, 'default');
+            if (_fazHiddenUiIsRebuildable() && _fazPageLanguagePayloadMatches(payload, lang)) {
+                _fazApplyBannerPayload(payload, true);
+                _fazRebuildHiddenUi();
+            }
+        }
+    } catch (err) {
+        console.error(err);
+    } finally {
+        state.state = 'done';
+        if (_fazStore && typeof _fazStore === 'object') _fazStore._swapResolved = true;
+        _fazRunQueuedReopen();
+    }
+}
+
+/**
+ * Run a reopen (revisit widget, [faz_cookie_settings] trigger, …) once the
+ * hidden UI is in the page language. Synchronous unless the page-language
+ * request of a stored-decision visitor is still due or in flight AND the UI
+ * is hidden; then the reopen runs when that request settles, in the page
+ * language on success and in the server language on failure or timeout.
+ *
+ * @param {Function} reopen The normal reopen path.
+ * @param {Element} [control] The control the listener identified, if any; a
+ *     call without one (window.revisitFazConsent()) uses the focused element.
+ */
+function _fazWhenHiddenUiLocalized(reopen, control) {
+    var state = _fazHiddenUiLocale;
+    // Before the first mount (_fazInit() waiting for the page-language
+    // request) there is no UI to open yet: keep the request and run it once
+    // the notice is mounted, translated or not (see _fazPreMountWaiting).
+    if (_fazPreMountWaiting) {
+        _fazQueueReopen(state, reopen, control);
+        _fazSetReopenBusy(true);
+        return;
+    }
+    if ((state.state !== 'armed' && state.state !== 'pending') || !_fazHiddenUiIsRebuildable()) {
+        reopen();
+        return;
+    }
+    // The latest click wins; the wait is measured from the first one.
+    var firstClick = !state.queued;
+    _fazQueueReopen(state, reopen, control);
+    _fazSetReopenBusy(true);
+    if (firstClick) {
+        state.clickTimer = window.setTimeout(_fazRunQueuedReopen, _fazHiddenUiClickWaitMs);
+    }
+    _fazLocalizeHiddenUi();
+}
+
+/**
+ * Queue a reopen and remember who asked for it: the control the listener
+ * identified, or else the focused element. The latest request wins.
+ */
+function _fazQueueReopen(state, reopen, control) {
+    state.queued = reopen;
+    var active = control && control.nodeType === 1 ? control : document.activeElement;
+    state.trigger = active && active !== document.body && active !== document.documentElement ? active : null;
+    var revisit = _fazGetRevisit();
+    state.triggerInRevisit = !!(state.trigger && revisit && revisit.contains(state.trigger));
+}
+
+/**
+ * True while _fazInit() waits for the page-language request before the first
+ * mount (#424). Reopen triggers that live in the page ([faz_cookie_settings])
+ * are bound before that wait, so a click during it is kept and run after the
+ * mount instead of being lost.
+ */
+var _fazPreMountWaiting = false;
 
 /**
  * Initialize the plugin operations.
@@ -2383,14 +2822,54 @@ async function _fazInit() {
         if (_fazStore && _fazStore._geoBootstrap) {
             await _fazBootstrapJurisdiction();
         }
-        // Non-bootstrap pages still render immediately from their normal
-        // server-selected template. Bootstrap pages render only after the
-        // bounded decision above, preventing a GDPR→CCPA UI flash.
+        var pageLanguage = _fazIsPageLanguageMode();
+        var localizeHiddenUi = false;
+        var preMountQueued = false;
+        if (pageLanguage && !_fazStore._geoBootstrap && _fazFindBannerTemplate()) {
+            if (_fazStore._adminBannerTest || _fazNoticeShownOnLoad()) {
+                // The notice is about to be on screen: localize the template
+                // before mounting it. Nothing is unblocked for this visitor
+                // yet (no decision, or one _fazInitOperations() is about to
+                // discard or re-offer), and the wait applies only on a page
+                // whose <html lang> differs from the server's language (Cache
+                // Compatibility Mode, or a plugin that rewrites the
+                // attribute). The request goes through the browser's HTTP
+                // cache for the current template generation, when the
+                // endpoint marks the response cacheable.
+                // A stored record's grants stay held until it is reconciled
+                // (see _fazPreMountHold).
+                _fazPreMountHold = !!_fazRef._fazGetFromStore('action');
+                _fazPreMountWaiting = true;
+                // Bound now, not after the mount: a click on an in-page
+                // settings button during the wait is queued, not lost.
+                _fazRegisterShortcodeTriggers();
+                try {
+                    await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
+                } finally {
+                    _fazPreMountHold = false;
+                    _fazPreMountWaiting = false;
+                }
+                preMountQueued = true;
+            } else {
+                // A stored decision keeps the notice hidden. Holding
+                // _fazInitOperations() here would delay the unblock of what
+                // the visitor consented to for a UI nobody is looking at, so
+                // mount the server's language now and localize the hidden UI
+                // off the critical path. See _fazHiddenUiLocale.
+                localizeHiddenUi = true;
+            }
+        }
         _fazInitOperations();
         // The administrator explicitly asked to inspect the real visitor
         // banner. Reopen only its UI after normal consent/GPC reconciliation;
         // never clear the cookie, seed new defaults or relax enforcement.
         if (_fazStore && _fazStore._adminBannerTest) _fazShowBanner();
+        // A reopen asked for while the first mount waited runs now.
+        if (preMountQueued && _fazHiddenUiLocale.queued) _fazRunQueuedReopen();
+        if (localizeHiddenUi) {
+            _fazHiddenUiLocale.state = 'armed';
+            _fazLocalizeHiddenUi();
+        }
         // Second pass, intentionally not redundant with the pre-paint one at the
         // top: _fazInitOperations() restores server-allowed services (svc.*:yes)
         // and can unblock iframes that immediately set cookies, so re-run the
@@ -2403,13 +2882,13 @@ async function _fazInit() {
         // unless the server emitted _adblockResilience (default off). #adblock
         _fazScheduleAdblockGuard();
         _fazScheduleDeadCookieCleanup();
-        // Language swap is now a progressive enhancement applied AFTER paint, and
+        // Browser language swap is a progressive enhancement applied AFTER paint, and
         // only when the first-visit banner is actually on screen. Returning / GPC
         // visitors have no visible banner to re-localize, so they skip the fetch
         // entirely.
         try {
             var _fazBannerEl = _fazGetBanner();
-            if (!_fazStore._geoBootstrap && _fazBannerEl && !_fazBannerEl.classList.contains('faz-hide')) {
+            if (!pageLanguage && !_fazStore._geoBootstrap && _fazBannerEl && !_fazBannerEl.classList.contains('faz-hide')) {
                 var _fazSwapped = await _fazMaybeSwapLanguage();
                 // Re-validate AFTER the await: the banner is fully interactive
                 // while the swap fetch is in flight, so the visitor may have
@@ -2431,7 +2910,9 @@ async function _fazInit() {
         } finally {
             // Deterministic marker so tests can wait for the client-side
             // language-swap decision instead of sleeping on a fixed timeout.
-            if (_fazStore && typeof _fazStore === 'object') {
+            // While the hidden-UI request is in flight the decision is not
+            // made yet; _fazLocalizeHiddenUi() sets the marker when it is.
+            if (_fazStore && typeof _fazStore === 'object' && _fazHiddenUiLocale.state !== 'pending') {
                 _fazStore._swapResolved = true;
             }
         }
@@ -2467,6 +2948,12 @@ function _fazScheduleBannerWatchdog() {
     // step it exists to guard. Derive the delay from the same budget instead.
     // Non-bootstrap pages keep the original 2500ms unchanged.
     var _fazWatchdogDelay = 2500;
+    if (_fazStore && !_fazStore._geoBootstrap && _fazIsPageLanguageMode()) {
+        // Same reasoning for the page-language request _fazInit() awaits
+        // before mounting (#424): a 2500ms net would be spent while the banner
+        // is not even in the DOM yet.
+        _fazWatchdogDelay = Math.max(2500, _fazPageLanguageBudgetMs + _fazBannerCssWaitMs + 1000);
+    }
     if (_fazStore && _fazStore._geoBootstrap) {
         // Mirror the parse/clamp _fazBootstrapJurisdiction() applies, so the
         // two never disagree about how long the await can actually run.
@@ -2800,35 +3287,45 @@ function _fazRegisterShortcodeTriggers() {
             : null;
         if (!trigger) return;
         e.preventDefault();
-        if (_fazShowPreferenceCenter() === false) {
-            // No preference-center DOM to open (e.g. an opt-out law resolved
-            // for this visitor on a template without the optout-popup panel).
-            // Fall back to re-showing the banner — mirrors the fallback in
-            // _revisitFazConsent() — so the button still surfaces SOME consent
-            // UI whenever one exists; warn only when there is none at all.
-            if (_fazGetBanner()) {
-                _fazShowBanner();
-            } else if (window.console && console.warn) {
-                console.warn('FAZ Cookie Manager: [faz_cookie_settings] was clicked but no consent preference center is available on this page (the banner UI may be disabled for this visitor).');
-            }
-        } else {
-            // Last parity gap with the revisit widget (#253): _revisitFazConsent()
-            // refreshes the IAB vendor switches from the stored consent before the
-            // panel is seen, honouring this function's documented contract ("when
-            // reopening the preference center"). The shortcode handler did not, so
-            // a panel opened this way showed the server-rendered defaults — and
-            // because the save path reads those switches
-            // (_fazAcceptCookies -> _fazSaveVendorConsent), pressing "Save my
-            // preferences" wrote the defaults back, silently discarding vendor
-            // choices the visitor had already made. No-op unless IAB TCF is on.
-            _fazUpdateVendorCheckboxStates();
-        }
+        // Localize a hidden server-language UI first (page-language mode with
+        // a stored decision, #424); synchronous everywhere else.
+        _fazWhenHiddenUiLocalized(_fazOpenPreferencesFromTrigger, trigger);
     // Capture phase: a theme / page-builder click handler that calls
     // stopPropagation() on an ancestor (smooth-scroll, mega-menu, accordion
     // wrappers…) would otherwise swallow the bubbled event before it reached
     // this document-level listener, leaving the shortcode button dead while
     // the directly-bound revisit widget kept working (#253).
     }, true);
+}
+
+/**
+ * Open the preference centre for a [faz_cookie_settings] /
+ * [data-faz-open-preferences] trigger.
+ */
+function _fazOpenPreferencesFromTrigger() {
+    if (_fazShowPreferenceCenter() === false) {
+        // No preference-center DOM to open (e.g. an opt-out law resolved
+        // for this visitor on a template without the optout-popup panel).
+        // Fall back to re-showing the banner — mirrors the fallback in
+        // _revisitFazConsent() — so the button still surfaces SOME consent
+        // UI whenever one exists; warn only when there is none at all.
+        if (_fazGetBanner()) {
+            _fazShowBanner();
+        } else if (window.console && console.warn) {
+            console.warn('FAZ Cookie Manager: [faz_cookie_settings] was clicked but no consent preference center is available on this page (the banner UI may be disabled for this visitor).');
+        }
+    } else {
+        // Last parity gap with the revisit widget (#253): _revisitFazConsent()
+        // refreshes the IAB vendor switches from the stored consent before the
+        // panel is seen, honouring this function's documented contract ("when
+        // reopening the preference center"). The shortcode handler did not, so
+        // a panel opened this way showed the server-rendered defaults — and
+        // because the save path reads those switches
+        // (_fazAcceptCookies -> _fazSaveVendorConsent), pressing "Save my
+        // preferences" wrote the defaults back, silently discarding vendor
+        // choices the visitor had already made. No-op unless IAB TCF is on.
+        _fazUpdateVendorCheckboxStates();
+    }
 }
 
 function _fazRegisterListeners() {
@@ -2866,7 +3363,9 @@ function _fazRegisterListeners() {
     _fazAttachListener("=detail-category-preview-save-button", _fazAcceptReject());
     _fazAttachListener("=optout-confirm-button", _fazHandleOptoutConfirm());
     _fazAttachListener("=detail-reject-button", _fazAcceptReject("reject"));
-    _fazAttachListener("=revisit-consent", () => _revisitFazConsent());
+    _fazAttachListener("=revisit-consent", (event) => _revisitFazConsent(
+        event && event.target && event.target.closest ? event.target.closest('button, a[href], [tabindex]') : null
+    ));
     _fazAttachListener("=optout-close", () => _fazHandleOptoutPopupClose());
 
     // NOTE: the [faz_cookie_settings] / [data-faz-open-preferences] delegated
@@ -3837,6 +4336,17 @@ function _fazRenderBanner() {
     // duplicating the preference center. See _fazReRenderVisibleBanner().
     _fazRenderedNodes = Array.prototype.slice.call(fragment.childNodes);
     document.body.insertBefore(fragment, document.body.firstChild);
+    // The switch-label templates of the language this banner is rendered in,
+    // kept on the banner itself: a11y.js may run later, after a swap that
+    // updated the store but not this DOM (#424).
+    var renderedBanner = _fazGetBanner();
+    if (renderedBanner) {
+        var i18n = _fazStore._i18n || {};
+        renderedBanner._fazA11yLabels = {
+            enabled: i18n.a11y_checkbox_enabled || '',
+            disabled: i18n.a11y_checkbox_disabled || ''
+        };
+    }
     _fazWatchWithdrawalControl();
     if (_fazIsPushdown()) _fazToggleAriaExpandStatus("=settings-button", "false");
     // Run each decoration helper in isolation: the banner template is already
@@ -3915,10 +4425,23 @@ function _fazSetPreferenceCenterAccessibility(preferenceCenter) {
     // Two ids, because a CCPA banner opens the opt-out panel and a GDPR one the
     // detail panel — pointing both at a single id would name an element that is
     // hidden on the other law.
+    //
+    // A panel takes the id of what it IS, not of what is active. A CCPA banner
+    // on a template that carries both panels reaches here with the detail
+    // panel (the first .faz-preference-center in the modal) while the opt-out
+    // one is active: named by the active tag it took the opt-out id,
+    // _fazLinkPreferenceTriggers() then gave the real opt-out panel the same
+    // one, and the Do-Not-Sell control's aria-controls resolved to the hidden
+    // detail panel. And an element that is not a panel at all (the pushdown
+    // .faz-preference-center wrapped around `detail`) is named only when the
+    // panel itself is missing; otherwise the panel takes the id below, and
+    // naming the wrapper as well put the same id on both.
     if (!preferenceCenter.id) {
-        preferenceCenter.id = _fazActivePreferenceTag() === 'optout-popup'
-            ? 'fazOptoutPreferenceCenter'
-            : 'fazPreferenceCenter';
+        var ownTag = preferenceCenter.getAttribute('data-faz-tag');
+        var panelTag = (ownTag === 'optout-popup' || ownTag === 'detail') ? ownTag : _fazActivePreferenceTag();
+        if (ownTag === panelTag || !_fazGetElementByTag(panelTag)) {
+            preferenceCenter.id = panelTag === 'optout-popup' ? 'fazOptoutPreferenceCenter' : 'fazPreferenceCenter';
+        }
     }
     _fazLinkPreferenceTriggers();
 }
@@ -10422,6 +10945,11 @@ function _fazGetYoutubeID(src) {
     return false;
 }
 
+/** Placeholders that already carry the reopen listener (see _fazSetPlaceHolder()). */
+var _fazPlaceholderReopenBound = typeof WeakSet === 'function'
+    ? new WeakSet()
+    : { has: function (el) { return !!el._fazReopenBound; }, add: function (el) { el._fazReopenBound = true; } };
+
 function _fazSetPlaceHolder(container) {
     const status = _fazStore._bannerConfig.config.videoPlaceholder.status;
     const styles = _fazStore._bannerConfig.config.videoPlaceholder.styles;
@@ -10433,9 +10961,16 @@ function _fazSetPlaceHolder(container) {
     if (placeHolders.length < 1) return;
     Array.from(placeHolders).forEach((placeHolder) => {
         placeHolder.classList.remove('faz-hidden');
-        placeHolder.addEventListener("click", () => {
-            if (_fazRef._fazGetFromStore("action")) _revisitFazConsent();
-        });
+        // _fazSetPlaceHolder() runs on every banner render, and a language
+        // swap renders again; the placeholders live in the page content, not
+        // in the banner, so they would collect one more listener each time
+        // and a click would reopen the UI once per render.
+        if (!_fazPlaceholderReopenBound.has(placeHolder)) {
+            _fazPlaceholderReopenBound.add(placeHolder);
+            placeHolder.addEventListener("click", () => {
+                if (_fazRef._fazGetFromStore("action")) _revisitFazConsent(placeHolder);
+            });
+        }
         for (const style in styles) {
             if (!styles[style]) continue;
             placeHolder.style[style] = styles[style];
@@ -10503,7 +11038,7 @@ function _fazWatchBannerElement() {
         var trigger = event.target.closest(".faz-consent-trigger");
         if (!trigger) return;
         event.preventDefault();
-        _revisitFazConsent();
+        _revisitFazConsent(trigger);
     });
 
     // Delegate clicks on placeholder "Accept cookies" buttons. Prefer the

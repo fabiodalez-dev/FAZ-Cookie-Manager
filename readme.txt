@@ -86,7 +86,7 @@ The older `[faz_cookie_policy]` and `[faz_cookie_table]` shortcodes and the `faz
 
 Two orthogonal features that combine freely: the visitor's **country** decides which banner is served, the visitor's **browser language** decides the translation shown inside it.
 
-Geo-routing picks a banner per country — typically a strict GDPR banner for the EU/EEA/UK and a CCPA opt-out banner for California — resolving the country from Cloudflare's `CF-IPCountry` header (opt-in), then a server GeoIP module or extension, then the self-hosted MaxMind GeoLite2 database. All four are local to your server or your CDN edge; no visitor IP is sent to a third party for country resolution. When none of them is available the most-protective GDPR ruleset is applied to every visitor. Translations live inside each banner and are resolved **client-side** from `navigator.languages`, so a country-targeted banner still works behind a full-page cache.
+Geo-routing picks a banner per country — typically a strict GDPR banner for the EU/EEA/UK and a CCPA opt-out banner for California — resolving the country from Cloudflare's `CF-IPCountry` header (opt-in), then a server GeoIP module or extension, then the self-hosted MaxMind GeoLite2 database. All four are local to your server or your CDN edge; no visitor IP is sent to a third party for country resolution. When none of them is available the most-protective GDPR ruleset is applied to every visitor. Translations live inside each banner and are resolved **client-side** from `navigator.languages` (or from the page's own language, see "Banner language follows" on the Languages page), so a country-targeted banner still works behind a full-page cache.
 
 In practice that means two banner rows rather than eight: one EU banner holding English, Italian, German, French and Polish, one US banner holding English and Spanish.
 
@@ -298,7 +298,21 @@ Yes. Every consent action (accept, reject, customize) is recorded in a local dat
 
 = Does it support multiple languages? =
 
-Yes. The Languages page lets you select from 180+ available languages. Each banner you create carries its own translations for every language you enable — the banner text (title, description, button labels) is stored per-language inside the banner row, and the language displayed to the visitor is resolved client-side from `navigator.languages`. WPML / Polylang URL-based language switching is auto-detected and always cache-safe.
+Yes. The Languages page lets you select from 180+ available languages. Each banner you create carries its own translations for every language you enable — the banner text (title, description, button labels) is stored per-language inside the banner row, and the language displayed to the visitor is resolved client-side from `navigator.languages`. WPML, Polylang, TranslatePress, Weglot and qTranslate are auto-detected: the banner follows their language, and URL-based language switching is always cache-safe.
+
+= My site is translated by another plugin (for example /de/, /it/ addresses) and the banner shows the browser language =
+
+Set **Languages → Banner language follows** to **The language of the page**. The banner then uses the language of the page the visitor is on — the `lang` attribute of its `<html>` element — instead of the browser's, and the privacy policy link, which is stored per language, follows it. This is meant for translation plugins the banner does not detect on its own (for example Phox Translate for Breakdance, or any plugin that serves each language under its own URL prefix). Pages in a language that is not selected on the Languages page use the default language. The setting has no effect while WPML, Polylang, TranslatePress, Weglot or qTranslate is active.
+
+With a page cache, or with Cache Compatibility Mode on, the server can render the banner in one language for a page in another. The browser then translates it from a request it caches for a few minutes. A translation is used only if it was built from the same banner configuration as the page. A page cached before the banner was last changed therefore keeps the default language until the cached copy expires or is purged. Changes that count are a banner, cookie or settings edit, a change of site address and a plugin update. The cache plugins the banner works with are purged on banner, cookie and settings edits. For the other changes, or with a host or CDN cache, purge the page cache yourself.
+
+The same can be done in code:
+
+`add_filter( 'faz_language_detection_mode', function () { return 'page'; } );` follows the page language.
+
+`add_filter( 'faz_current_language', function ( $lang ) { return 'de'; } );` forces the language the server renders (it runs last, so it overrides every other source).
+
+`add_filter( 'faz_disable_browser_language_detection', '__return_true' );` keeps the language the server rendered and turns off the client-side switch (browser or page language).
 
 = Does it work with GTranslate or another translation proxy that serves my site on other domains? =
 
