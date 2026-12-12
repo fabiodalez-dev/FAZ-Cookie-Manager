@@ -103,4 +103,21 @@ let checks = 0;
     assert.equal(w.document.activeElement, opener, 'focus back to the opener after ' + label); checks++;
   }
 }
+// A confirmation opened from an editor closes independently of that editor.
+{
+  const w = load({});
+  const editor = w.FAZ.modal({ title: 'Editor' });
+  const control = editor.modal.querySelector('button');
+  const answer = w.FAZ.confirm('Delete?');
+  const escape = () => w.document.activeElement.dispatchEvent(
+    new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+  );
+  escape();
+  assert.equal(await answer, false); checks++;
+  assert.equal(editor.el.classList.contains('active'), true); checks++;
+  assert.equal(w.document.activeElement, control); checks++;
+  escape();
+  assert.equal(editor.el.classList.contains('active'), false); checks++;
+  w.close();
+}
 console.log(`admin-confirm-dialog: ${checks} passed, 0 failed`);

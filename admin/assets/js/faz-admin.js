@@ -214,12 +214,16 @@
 
 		var closed = false;
 		var escHandler = function (e) {
-			if (e.key === 'Escape') close();
+			if (e.key !== 'Escape' || e.defaultPrevented) return;
+			var dialogs = document.querySelectorAll('.faz-modal-backdrop.active');
+			if (dialogs[dialogs.length - 1] !== backdrop) return;
+			e.preventDefault();
+			close();
 		};
 		var trapTab = function (e) {
 			if (e.key !== 'Tab') return;
 			var items = Array.prototype.filter.call(modal.querySelectorAll(FOCUSABLE), function (el) {
-				return !el.closest('[hidden]');
+				return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden], [inert]');
 			});
 			if (!items.length) return;
 			var first = items[0];
