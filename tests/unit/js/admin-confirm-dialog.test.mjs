@@ -72,4 +72,35 @@ let checks = 0;
   assert.equal(await answer, false, 'Escape answers no'); checks++;
   assert.equal(w.document.activeElement, opener, 'and focus returns to the button that opened it'); checks++;
 }
+// FAZ.modal() without initialFocus (the cookie and banner editors): focus
+// goes to the first control of the body, else the first footer button,
+// else the close button.
+{
+  const w = load({});
+  const opener = w.document.createElement('button');
+  w.document.body.appendChild(opener);
+  const cases = [
+    ['a control in the body', () => {
+      const body = w.document.createElement('div');
+      body.innerHTML = '<p>Text</p><input id="first-field"><button type="button">Later</button>';
+      const footer = w.document.createElement('div');
+      footer.innerHTML = '<button type="button">Footer</button>';
+      return { body, footer, expect: (d) => d.querySelector('#first-field') };
+    }],
+    ['only a footer button', () => {
+      const footer = w.document.createElement('div');
+      footer.innerHTML = '<button type="button" disabled>Off</button><button type="button" id="footer-on">On</button>';
+      return { body: 'Just text', footer, expect: (d) => d.querySelector('#footer-on') };
+    }],
+    ['only the close button', () => ({ body: 'Just text', footer: null, expect: (d) => d.querySelector('.faz-modal-close') })],
+  ];
+  for (const [label, make] of cases) {
+    opener.focus();
+    const spec = make();
+    const m = w.FAZ.modal({ title: 'T', body: spec.body, footer: spec.footer });
+    assert.equal(w.document.activeElement, spec.expect(m.modal), 'default focus with ' + label); checks++;
+    m.close();
+    assert.equal(w.document.activeElement, opener, 'focus back to the opener after ' + label); checks++;
+  }
+}
 console.log(`admin-confirm-dialog: ${checks} passed, 0 failed`);
