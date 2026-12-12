@@ -269,6 +269,15 @@ defined( 'ABSPATH' ) || exit;
 				<input type="number" class="faz-input faz-input-sm" data-path="pageviews.retention" value="6" min="0" max="120" style="width:120px;">
 				<div class="faz-help"><?php esc_html_e( 'How long aggregate pageview and banner-interaction records are kept before automatic deletion. Enter 0 to disable automatic deletion; choose and document a period appropriate to your analytics purpose. Default is 6 months.', 'faz-cookie-manager' ); ?></div>
 			</div>
+			<div class="faz-form-group">
+				<button type="button" class="faz-btn faz-btn-danger" id="faz-clear-pageview-stats"
+					data-confirm="<?php esc_attr_e( 'Permanently delete all stored pageviews and banner interactions for this site?', 'faz-cookie-manager' ); ?>"
+					data-loading="<?php esc_attr_e( 'Clearing stats…', 'faz-cookie-manager' ); ?>"
+					aria-describedby="faz-clear-pageview-stats-help">
+					<?php esc_html_e( 'Clear pageview and interaction stats', 'faz-cookie-manager' ); ?>
+				</button>
+				<div class="faz-help" id="faz-clear-pageview-stats-help"><?php esc_html_e( 'Consent logs are kept. If tracking is enabled, new stats will still be collected.', 'faz-cookie-manager' ); ?></div>
+			</div>
 		</div>
 	</div>
 

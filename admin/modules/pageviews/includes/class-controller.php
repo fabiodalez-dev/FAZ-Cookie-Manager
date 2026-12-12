@@ -204,6 +204,72 @@ class Controller {
 	}
 
 	/**
+	 * Delete the current site's stored analytics events, in batches.
+	 *
+	 * Batched for the reason cleanup_old_records() is: one unbounded DELETE
+	 * holds a long InnoDB lock on a large table, and every visitor's pageview
+	 * write waits behind it. Select-then-delete, not `DELETE … LIMIT`, which
+	 * SQLite rejects. One call works for at most the time budget and reports
+	 * whether the table is empty; the caller repeats until it is, so a large
+	 * table never runs one request into the PHP or proxy timeout.
+	 *
+	 * @return array{deleted: int, done: bool}|false False on a database error.
+	 */
+	public function clear_stats() {
+		global $wpdb;
+		$table = $this->get_table_name();
+
+		// Same batch size, and filter, as the retention purge: the same
+		// question about the same host.
+		$batch_size = (int) apply_filters( 'faz_retention_batch_size', 1000 );
+		$batch_size = max( 100, min( 10000, $batch_size ) );
+		/**
+		 * Seconds one "clear stats" request may spend deleting before it
+		 * answers and lets the admin screen ask again.
+		 *
+		 * @since 1.42.0
+		 * @param float $seconds Default 10.
+		 */
+		$budget  = max( 0.0, (float) apply_filters( 'faz_clear_stats_time_budget', 10.0 ) );
+		$started = microtime( true );
+		$deleted = 0;
+		$stalled = 0;
+
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is plugin-prefix; the limit is bound via prepare(%d). Delete read — caching irrelevant.
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} LIMIT %d", $batch_size ) );
+			if ( '' !== $wpdb->last_error ) {
+				return false;
+			}
+			// Decimal strings, never integers: see cleanup_old_records() on
+			// BIGINT ids and 32-bit PHP.
+			$ids = array_values( array_filter( array_map( 'strval', (array) $ids ), static function ( $id ) {
+				return '' !== $id && ctype_digit( $id ) && '0' !== $id;
+			} ) );
+			if ( empty( $ids ) ) {
+				return array( 'deleted' => $deleted, 'done' => true );
+			}
+
+			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is plugin-prefix; ids are bound via prepare(%s) as decimal strings. DELETE write — caching irrelevant.
+			$batch = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids ) );
+			if ( false === $batch ) {
+				return false;
+			}
+			// Rows that are read but never go: a concurrent purge can empty
+			// one batch, but two in a row means the DELETE cannot remove what
+			// the SELECT returns, and the caller would ask again for ever.
+			$stalled = 0 === (int) $batch ? $stalled + 1 : 0;
+			if ( $stalled >= 2 ) {
+				return false;
+			}
+			$deleted += (int) $batch;
+		} while ( microtime( true ) - $started < $budget );
+
+		return array( 'deleted' => $deleted, 'done' => false );
+	}
+
+	/**
 	 * Build a date-range WHERE clause and params array.
 	 *
 	 * @param int         $days Number of days to look back. 0 = all time.

@@ -268,6 +268,16 @@ class Api extends Rest_Controller {
 			)
 		);
 
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/stats',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => array( $this, 'clear_stats' ),
+				'permission_callback' => array( $this, 'delete_item_permissions_check' ),
+			)
+		);
+
 		// Admin: get daily trend data for charts.
 		register_rest_route(
 			$this->namespace,
@@ -287,6 +297,35 @@ class Api extends Rest_Controller {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Clear the stored analytics for the current site.
+	 *
+	 * One call deletes for a bounded time (Controller::clear_stats()). While
+	 * `done` is false the table is not empty yet and the client asks again;
+	 * the message comes with the call that finishes.
+	 *
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function clear_stats() {
+		$result = Controller::get_instance()->clear_stats();
+		if ( false === $result ) {
+			return new WP_Error(
+				'faz_pageview_clear_failed',
+				__( 'Could not clear pageview and banner interaction stats.', 'faz-cookie-manager' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		$response = array(
+			'done'    => (bool) $result['done'],
+			'deleted' => (int) $result['deleted'],
+		);
+		if ( $result['done'] ) {
+			$response['message'] = __( 'Pageview and banner interaction stats cleared.', 'faz-cookie-manager' );
+		}
+		return rest_ensure_response( $response );
 	}
 
 	/**

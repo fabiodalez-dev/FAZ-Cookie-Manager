@@ -9807,6 +9807,30 @@ msgstr "Knop"
 msgid "Link"
 msgstr "Link"
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "De statistieken voor paginaweergaven en bannerinteracties konden niet worden gewist."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "De statistieken voor paginaweergaven en bannerinteracties zijn gewist."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Alle opgeslagen paginaweergaven en bannerinteracties voor deze site definitief verwijderen?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Statistieken wissen…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Statistieken voor paginaweergaven en interacties wissen"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "Toestemmingslogboeken worden bewaard. Als tracking is ingeschakeld, worden er nog steeds nieuwe statistieken verzameld."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"
@@ -10149,3 +10173,19 @@ msgstr "Link"
 
 #~ msgid "FAZ Cookie Manager consent logs use anonymized IP hashes and cannot be linked to email addresses; they auto-purge after the configured retention period."
 #~ msgstr "Toestemmingslogs van FAZ Cookie Manager gebruiken geanonimiseerde IP-hashes en kunnen niet worden gekoppeld aan e-mailadressen; ze worden automatisch opgeruimd na de geconfigureerde bewaartermijn."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Bevestigen"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "De cookiebanner bij het volgende bezoek tonen aan ALLE terugkerende bezoekers? Dit kan niet ongedaan worden gemaakt via de interface."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Alle toestemmingen zijn ongeldig gemaakt. De banner verschijnt opnieuw voor terugkerende bezoekers."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Toestemmingen ongeldig maken is mislukt."
