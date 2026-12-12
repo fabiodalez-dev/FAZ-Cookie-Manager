@@ -24,9 +24,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
+import { siteStatePath } from './shared-wordpress-lock';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -41,6 +43,10 @@ const BASELINE_FIXTURES = [
   'faz-e2e-audit-lab',
   'faz-e2e-woo-lab',
 ];
+
+/** The developer's own fake-CF mu-plugin, and the repository's stand-in. */
+const GEO_DEV_FAKE = 'faz-geo-dev-fake-cf.php';
+const GEO_FIXTURE = 'faz-e2e-geo-fake-cf.php';
 
 /**
  * The deploy exclusions, read from the deploy script rather than restated.
@@ -131,8 +137,38 @@ function deploymentDrift(deployPath: string): string[] {
     .filter((l) => ITEMIZED.test(l));
 }
 
+// Publish the record and the PHP file whole. An interrupted write must
+// leave either the old copy or the new one for the next run to recognize.
+function replaceFile(path: string, contents: string): void {
+  const staging = mkdtempSync(join(dirname(path), '.faz-e2e-write-'));
+  const pending = join(staging, 'pending');
+  try {
+    const mode = existsSync(path) ? statSync(path).mode & 0o777 : undefined;
+    writeFileSync(pending, contents);
+    if (mode !== undefined) chmodSync(pending, mode);
+    renameSync(pending, path);
+  } finally {
+    try { rmSync(staging, { recursive: true, force: true }); } catch { /* Publication has its own outcome. */ }
+  }
+}
+
 /** Everything the suite needs, asserted before the first spec runs. */
-export async function assertPrerequisites(baseURL: string): Promise<void> {
+/** The geo fixture record a previous run left, or null when there is none. */
+function readGeoFixtureState(stateFile: string): { original: string | null; installed: string[] } | null {
+  if (!existsSync(stateFile)) return null;
+  const value = JSON.parse(readFileSync(stateFile, 'utf8')) as { original?: unknown; installed?: unknown };
+  const installed = typeof value.installed === 'string' ? [value.installed] : value.installed;
+  if (
+    (value.original !== null && typeof value.original !== 'string')
+    || !Array.isArray(installed)
+    || !installed.every((copy) => typeof copy === 'string')
+  ) {
+    throw new Error(`${stateFile} is not a geo fixture record; remove it after checking ${GEO_FIXTURE}`);
+  }
+  return { original: value.original, installed };
+}
+
+export async function assertPrerequisites(baseURL: string): Promise<(() => void) | undefined> {
   if (process.env.FAZ_E2E_SKIP_PREFLIGHT === '1') {
     console.log('\n  E2E preflight skipped (FAZ_E2E_SKIP_PREFLIGHT=1)\n');
     return;
@@ -322,6 +358,75 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
     `);
     repaired.push('payment gateway "stripe": off → on');
   }
+
+  // A country source. The geo specs (CCPA mode, region presets, the
+  // country-dependent cache bypass) were written against faz-test's dev
+  // fake-CF mu-plugin, which lived only on that machine: anywhere else they
+  // failed for want of a country, not for a product reason. A developer's own
+  // copy wins and is never touched; otherwise the repository's copy is put in
+  // place for the suite and the previous state is restored on teardown.
+  let restoreGeoFixture: (() => void) | undefined;
+  try {
+    const muDir = wpEval('echo WPMU_PLUGIN_DIR;').trim();
+    if (existsSync(join(muDir, GEO_DEV_FAKE))) {
+      ok.push(`${OK} country source: developer's ${GEO_DEV_FAKE}`);
+    } else {
+      const source = join(REPO_ROOT, 'tests', 'e2e', 'fixtures', GEO_FIXTURE);
+      const target = join(muDir, GEO_FIXTURE);
+      const wanted = readFileSync(source, 'utf8');
+      const present = existsSync(target) ? readFileSync(target, 'utf8') : null;
+      // What was there before the suite installed its copy, kept on disk
+      // rather than in this process: a run killed before its teardown leaves
+      // the fixture behind, and the next run (holding the same run lock) finds
+      // this record and restores the real original instead of adopting the
+      // leftover as the site's own file.
+      // The record also keeps every copy the suite installed, which can be
+      // older revisions of the fixture than this checkout's: the file is a
+      // leftover while it matches one of them, and someone's own otherwise.
+      const stateFile = `${siteStatePath('geo-fixture')}.json`;
+      const record = readGeoFixtureState(stateFile);
+      const leftover = record && present !== null && record.installed.includes(present) ? record : null;
+      const original = leftover ? leftover.original : present;
+      if (present === wanted && !leftover) {
+        // A record whose copy was since replaced has nothing left to undo.
+        if (record) rmSync(stateFile, { force: true });
+        ok.push(`${OK} country source: ${GEO_FIXTURE}`);
+      } else {
+        // Written before the fixture, so a kill in between is still undone.
+        // Every copy installed since the original is kept: killed mid-update,
+        // the file may still be the earlier copy, and it is still ours.
+        const installed = [...new Set([...(leftover ? leftover.installed : []), wanted])];
+        // Replaced whole by rename: a write that fails halfway must not leave
+        // a truncated record and lose the original it carries.
+        replaceFile(stateFile, JSON.stringify({ target, original, installed }));
+        if (present !== wanted) {
+          mkdirSync(muDir, { recursive: true });
+          replaceFile(target, wanted);
+        }
+        restoreGeoFixture = () => {
+          // A separate run or the developer may have replaced our copy: theirs
+          // stays, and so does nothing of ours to undo.
+          if (existsSync(target) && readFileSync(target, 'utf8') === wanted) {
+            if (original === null) unlinkSync(target);
+            else replaceFile(target, original);
+          }
+          rmSync(stateFile, { force: true });
+        };
+        repaired.push(
+          leftover
+            ? `country source ${GEO_FIXTURE}: left by an interrupted run → will be restored at teardown`
+            : `country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`,
+        );
+      }
+    }
+  } catch (err) {
+    fail(
+      'no country source could be installed',
+      `Every geo spec would run against a plugin that cannot resolve a country.\n\n  ${(err as Error).message.split('\n')[0]}`,
+      `cp tests/e2e/fixtures/${GEO_FIXTURE} "$(wp --path=${process.env.WP_PATH} eval 'echo WPMU_PLUGIN_DIR;')/"`,
+    );
+  }
+
   console.log('\n  E2E preflight');
   ok.forEach((line) => console.log(`  ${line}`));
   repaired.forEach((line) => console.log(`  ${FIX} repaired ${line}`));
@@ -332,4 +437,5 @@ export async function assertPrerequisites(baseURL: string): Promise<void> {
     );
   }
   console.log('');
+  return restoreGeoFixture;
 }

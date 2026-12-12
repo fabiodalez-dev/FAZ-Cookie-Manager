@@ -119,6 +119,23 @@
     var nativeSet = Element.prototype.setAttribute;
     var nativeHas = Element.prototype.hasAttribute;
     var nativeRemove = Element.prototype.removeAttribute;
+    // Read natively for the same reason: resources() skips its subtree query
+    // on an element with no element children, and an own or inherited
+    // `firstElementChild` the page defined must not be able to claim that.
+    var nativeFirstElement = (function () {
+        var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'firstElementChild');
+        return desc && typeof desc.get === 'function' ? desc.get : null;
+    })();
+    // The same for the DOM backstop's walk dedup (see observed()), which asks
+    // for a node's parent: a form answers any property by the name of one of
+    // its fields, so `<input form="f" name="parentNode">` makes `f.parentNode`
+    // an input anywhere in the document. And the Set it keeps is captured
+    // here, before page code can replace the global.
+    var nativeParent = (function () {
+        var desc = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode');
+        return desc && typeof desc.get === 'function' ? desc.get : null;
+    })();
+    var NativeSet = typeof w.Set === 'function' ? w.Set : null;
     // The legacy SVG `xlink:href` is a NAMESPACED attribute, and the engine
     // resolves it by namespace and local name, not by its qualified name: a
     // library may write it as `setAttributeNS(XLINK, 'p:href', url)` with any
@@ -500,10 +517,22 @@
         }
         return list;
     }
+    // The DOM backstop calls this once for every element the parser inserts —
+    // tens of thousands on a page-builder layout — and nearly all of them are
+    // inserted before their children, so the subtree query has nothing to
+    // find. An ELEMENT with no element child cannot have a descendant matching
+    // RESOURCES, so the query is skipped there; anything else (a document, a
+    // fragment, an engine without the getter) still runs it. Same result,
+    // without a native call and an array copy per parsed element.
+    function hasElementChild(node) {
+        if (!nativeFirstElement || node.nodeType !== 1) return true;
+        try { return nativeFirstElement.call(node) !== null; } catch (e) { return true; }
+    }
     function resources(node) {
         if (!node || !node.querySelectorAll) return [];
-        var found = Array.prototype.slice.call(node.querySelectorAll(RESOURCES));
+        var found = hasElementChild(node) ? Array.prototype.slice.call(node.querySelectorAll(RESOURCES)) : [];
         if (node.matches && node.matches(RESOURCES)) found.unshift(node);
+        if (!found.length) return found;
         return found.filter(function (el) {
             // An INPUT only fetches as type=image; every other input would be
             // held for nothing.
@@ -3424,13 +3453,41 @@
     if (typeof w.MutationObserver === 'function') {
         observer = new w.MutationObserver(function (records) { observed(records); });
         function observed(records) {
+            // Parser elements whose whole subtree was already walked in this
+            // delivery. The parser's records arrive in batches, by which time
+            // each element already holds its parsed children, and every one of
+            // those children has a record of its own: without this, each
+            // resource was walked once per ancestor, which made the backstop
+            // cost grow with nesting depth on page-builder layouts. A child
+            // whose parent is in the set is, right now, inside a subtree that
+            // was just walked, and walking it again could only find elements
+            // the first walk already recorded.
+            //
+            // The set only spans parser elements recorded back to back. Anything
+            // in this file that could run page code or move a node in between —
+            // guard(), which writes attributes and so can fire a custom
+            // element's attributeChangedCallback, a stylesheet park, an
+            // attribute record, a script-built node — clears it, so a skip
+            // never rests on a walk older than the last thing this file did
+            // that could have changed the tree. The parent is read through the
+            // native getter and the Set is the one captured at startup, so
+            // markup and replaced globals cannot fake a skip either.
+            //
+            // What a skip can cost, if that ever fails: the parser branch grants
+            // the served exemption, which a wrong skip only withholds (stricter,
+            // not freer), and it guards admitted copies, which a wrong skip
+            // would miss. That second case is why every guard() clears the set
+            // and the dedup does not rely on anything the page can redefine.
+            // A page that has replaced the builtins the walk itself calls can
+            // run code mid-walk on main as well; this does not change that.
+            var scanned = null;
             for (var i = 0; i < records.length; i++) {
                 var record = records[i];
                 // Unconditional, including while parsing: the parser sets a
                 // resource's attributes before it inserts the element, so it
                 // never produces an attribute record. One of these is a script
                 // rewriting a URL — exactly what must not slip through.
-                if (record.type === 'attributes') { guard(record.target); continue; }
+                if (record.type === 'attributes') { scanned = null; guard(record.target); continue; }
                 for (var j = 0; j < record.addedNodes.length; j++) {
                     var node = record.addedNodes[j];
                     if (!node || node.nodeType !== 1) continue;
@@ -3442,16 +3499,26 @@
                         // back and moves it would run it with no verdict. A
                         // moved image, frame or media element fetches nothing
                         // its current attributes did not already fetch.
-                        if (served) resources(node).forEach(function (el) {
+                        if (!served) continue;
+                        if (scanned && nativeParent) {
+                            var parent = null;
+                            try { parent = nativeParent.call(node); } catch (e) { parent = null; }
+                            if (parent && scanned.has(parent)) { scanned.add(node); continue; }
+                        }
+                        var guarded = false;
+                        resources(node).forEach(function (el) {
                             var script = tagKey(el) === 'SCRIPT', judged = script ? servedScripts : served;
                             if (judged.has(el)) return;
-                            if (admitted && admitted.has(el)) return guard(el);
+                            if (admitted && admitted.has(el)) { guarded = true; return guard(el); }
                             var signature = urls(el);
                             judged.set(el, signature);
                             if (!script && servedKeys) servedKeys.add(servedKey(el, signature));
                         });
+                        if (guarded) scanned = null;
+                        else if (NativeSet) (scanned || (scanned = new NativeSet())).add(node);
                         continue;
                     }
+                    scanned = null;
                     resources(node).forEach(guard);
                     // Tagged means a script sink built it; untagged here means
                     // the parser did (or a wrapper above already judged it).

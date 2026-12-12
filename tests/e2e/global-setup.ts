@@ -4,12 +4,39 @@ import { assertPrerequisites } from './utils/preflight';
 import { getWpLoginPath } from './utils/wp-auth';
 import { wpEval } from './utils/wp-env';
 import { resetBaseline } from './utils/seed-defaults';
+import { acquireRunLock, releaseRunLock } from './utils/shared-wordpress-lock';
 
-async function globalSetup(config: FullConfig): Promise<void> {
-  // Reject CLI overrides before login, preflight repair or any fixture mutation.
+/**
+ * One run at a time per WordPress. Every run resets the banner, options and
+ * fixtures it starts from, so a second run on the same site — another
+ * developer, another agent, a single spec next to a batch run — rewrites the
+ * state the first one is asserting on, and the first one's specs fail for no
+ * product reason. The lock is held by this runner process until teardown.
+ */
+async function globalSetup(config: FullConfig): Promise<() => void> {
+  // Reject CLI overrides before waiting on the lock, login, preflight repair or
+  // any fixture mutation: this one is wrong whoever holds the site.
   if (config.workers !== 1) {
     throw new Error('Single-site E2E projects share a WordPress database. Run with --workers=1; parallel projects need separate WordPress installations.');
   }
+  await acquireRunLock();
+  let restoreGeoFixture: (() => void) | undefined;
+  try {
+    restoreGeoFixture = await prepareRun();
+  } catch (error) {
+    releaseRunLock();
+    throw error;
+  }
+  return () => {
+    try {
+      restoreGeoFixture?.();
+    } finally {
+      releaseRunLock();
+    }
+  };
+}
+
+async function prepareRun(): Promise<(() => void) | undefined> {
   const baseURL = process.env.WP_BASE_URL ?? 'http://127.0.0.1:9998';
   const adminUser = process.env.WP_ADMIN_USER ?? 'admin';
   const adminPass = process.env.WP_ADMIN_PASS ?? 'admin';
@@ -66,8 +93,45 @@ async function globalSetup(config: FullConfig): Promise<void> {
   // WP_DEBUG, fixtures, and the plugin settings specs presume — so a dirty
   // or stale environment fails here, named, instead of surfacing later as a
   // handful of assertions that look like product regressions.
-  await assertPrerequisites(baseURL);
+  const restoreGeoFixture = await assertPrerequisites(baseURL);
+  try {
+    if (process.env.FAZ_E2E_BATCH_RESET === '1') resetBatchState();
+    resetTestSite();
+  } catch (error) {
+    try {
+      restoreGeoFixture?.();
+    } catch (restoreError) {
+      // Both causes matter: the reset is why the run stopped, the restore is
+      // why the site still carries the fixture.
+      const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+      throw new AggregateError(
+        [error, restoreError],
+        `Site reset failed (${text(error)}), and restoring the geo fixture failed too (${text(restoreError)}).`,
+      );
+    }
+    throw error;
+  }
+  return restoreGeoFixture;
+}
 
+/**
+ * What scripts/run-e2e-batches.sh used to clear with wp-cli before starting
+ * each batch's runner — before this process held the run lock, so a batch
+ * could wipe options and caches under a run already in progress. The script
+ * now asks for it here, inside the lock.
+ */
+function resetBatchState(): void {
+  wpEval(`
+    global $wpdb;
+    foreach ( array( 'faz_banner_template', 'faz_httponly_scan_urls', 'faz_httponly_scan_lock', 'faz_cookie_missed_scans', 'faz_cookies_recycle_bin' ) as $option ) {
+      delete_option( $option );
+    }
+    $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_faz\\_%' OR option_name LIKE '\\_transient\\_timeout\\_faz\\_%' OR option_name LIKE '\\_site\\_transient\\_faz\\_%' OR option_name LIKE '\\_site\\_transient\\_timeout\\_faz\\_%' OR option_name LIKE 'faz\\_boosted\\_css\\_%'" );
+    wp_cache_flush();
+  `);
+}
+
+function resetTestSite(): void {
   // Put the site on a known baseline — but only after assertPrerequisites()
   // above has confirmed the target and the deployed build, because a reset is a
   // mutation and mutating a site you have not validated is how a misconfigured

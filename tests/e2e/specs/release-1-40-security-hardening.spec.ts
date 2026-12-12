@@ -56,8 +56,12 @@ test.describe('post markup cannot take over the consent runtime', () => {
     await acquireSharedWordPressLock();
     pages.template = createPage('FAZ E2E forged banner template',
       '<div id="fazBannerTemplate" hidden><div class="faz-e2e-forged"><p>Forged banner</p><button type="button">Reject</button></div></div><p>Post text</p>');
+    // Pinned to the top right, clear of the banner. In flow, the button sat
+    // below the theme's page list, which grows with every page a run leaves
+    // behind; once that pushed it under the box banner, the click could not
+    // land and the test failed without saying anything about forged buttons.
     pages.accept = createPage('FAZ E2E forged accept button',
-      '<p><button type="button" id="faz-e2e-forged-accept" data-faz-accept="marketing" data-faz-accept-service="youtube">Watch the video</button></p>');
+      '<p><button type="button" id="faz-e2e-forged-accept" data-faz-accept="marketing" data-faz-accept-service="youtube" style="position:fixed;top:8px;right:8px;z-index:2147483647">Watch the video</button></p>');
     pages.clobber = createPage('FAZ E2E fazcookie clobbering',
       '<p><a id="fazcookie" href="#one">one</a> <a id="fazcookie" name="_fazInitDone" href="#two">two</a></p>');
   });
