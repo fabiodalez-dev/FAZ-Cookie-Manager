@@ -49,10 +49,6 @@ function escapeString(raw) {
 	return out;
 }
 
-// A regex literal is walked with its own grammar: an escape is a pair, a
-// character class runs to its unescaped "]", and only an unescaped "(" outside
-// a class followed by "?<" opens group syntax ((?<name>, (?<=, (?<!), as only
-// "\k<" outside a class names a back-reference. Every other markup "<" is text.
 // Does the pattern declare a named group? Walked with the same grammar as
 // escapeRegex, so an escaped "\(" or a "(" inside a class does not count.
 function hasNamedGroup(raw) {
@@ -72,6 +68,10 @@ function hasNamedGroup(raw) {
 	return false;
 }
 
+// A regex literal is walked with its own grammar: an escape is a pair, a
+// character class runs to its unescaped "]", and only an unescaped "(" outside
+// a class followed by "?<" opens group syntax ((?<name>, (?<=, (?<!), as only
+// "\k<" outside a class names a back-reference. Every other markup "<" is text.
 function escapeRegex(raw) {
 	let out = '';
 	let inClass = false;

@@ -74,6 +74,9 @@ for (const [src, expected, samples] of [
   // No u/v flag and no named group: "\k" is a plain "k" (Annex B).
   ['/\\k<style>/', '/\\k\\x3cstyle>/', ['k<style>', '<style>', 'kstyle>']],
   ['/(?<=a)\\k<style>/', '/(?<=a)\\k\\x3cstyle>/', ['ak<style>', 'k<style>']],
+  // Group-looking text that declares nothing: "\k" stays a plain "k".
+  ['/\\(?<style>\\k<style>/', '/\\(?\\x3cstyle>\\k\\x3cstyle>/', ['(<style>k<style>', '<style>k<style>', 'style>k<style>']],
+  ['/[(?<style>]\\k<style>/', '/[(?\\x3cstyle>]\\k\\x3cstyle>/', ['(k<style>', '<k<style>', 'sk<style>', 'k<style>']],
 ]) {
   const out = escapeInlineMarkup(src);
   assert.equal(out, expected, src);

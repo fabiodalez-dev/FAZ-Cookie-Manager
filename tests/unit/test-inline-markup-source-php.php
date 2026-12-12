@@ -13,7 +13,9 @@
  *   - read_inline_source() keeps a clean file, swaps a markup-carrying
  *     readable source (SCRIPT_DEBUG) for its escaped .min.js sibling, keeps
  *     the file when there is no clean sibling, and returns '' when unreadable;
- *   - deferred_bootstrap_js() and enqueue_inline_bundle() read through it;
+ *   - deferred_bootstrap_js() and enqueue_inline_bundle() read through it,
+ *     and print the escaped sibling of a markup-carrying source (or nothing
+ *     when the source is missing);
  *   - every shipped bundle printed inline reads back markup-free, in both the
  *     .min and the readable (SCRIPT_DEBUG) selection;
  *   - the JSON FAZ builds into inline scripts is encoded with JSON_HEX_TAG.
@@ -26,6 +28,13 @@
 
 define( 'ABSPATH', __DIR__ . '/' );
 function faz_asset_suffix( $asset ) { return ''; }
+// Plugin directory and script API, so the two callers that print a bundle
+// inline can run on fixtures: faz_asset_suffix() above selects the readable
+// source, as SCRIPT_DEBUG does.
+function plugin_dir_path( $file ) { return $GLOBALS['faz_inline_dir'] . '/'; }
+function wp_register_script() { return true; }
+function wp_enqueue_script() {}
+function wp_add_inline_script( $handle, $code ) { $GLOBALS['faz_inline_added'][] = array( $handle, $code ); return true; }
 require_once dirname( __DIR__, 2 ) . '/frontend/class-frontend.php';
 
 use FazCookie\Frontend\Frontend;
@@ -87,6 +96,32 @@ foreach ( array( 'private function deferred_bootstrap_js(', 'private function en
 	check( false !== strpos( $body, 'self::read_inline_source(' ), $signature . ' reads through read_inline_source()' );
 	check( false === strpos( $body, 'file_get_contents(' ), $signature . ' does not read the file directly' );
 }
+
+// Both callers print what read_inline_source() picks: run them on a readable
+// source that carries markup next to an escaped .min.js sibling.
+$GLOBALS['faz_inline_dir'] = sys_get_temp_dir() . '/faz-inline-callers-' . getmypid();
+@mkdir( $GLOBALS['faz_inline_dir'] . '/js', 0777, true );
+$dirty = '/* <style> */ var r=/<style\\b/i;';
+$clean = 'var r=/\\x3cstyle\\b/i;';
+foreach ( array( 'bootstrap', 'bundle' ) as $name ) {
+	file_put_contents( $GLOBALS['faz_inline_dir'] . "/js/$name.js", $dirty );
+	file_put_contents( $GLOBALS['faz_inline_dir'] . "/js/$name.min.js", $clean );
+}
+$frontend = ( new ReflectionClass( Frontend::class ) )->newInstanceWithoutConstructor();
+$bootstrap = new ReflectionMethod( $frontend, 'deferred_bootstrap_js' );
+$bootstrap->setAccessible( true );
+check( $clean === $bootstrap->invoke( $frontend ), 'deferred_bootstrap_js() returns the escaped sibling of a markup-carrying source' );
+$inline = new ReflectionMethod( $frontend, 'enqueue_inline_bundle' );
+$inline->setAccessible( true );
+$GLOBALS['faz_inline_added'] = array();
+check( true === $inline->invoke( $frontend, 'faz-probe', 'js/bundle.js' ), 'enqueue_inline_bundle() prints a readable bundle' );
+check( array( array( 'faz-probe', $clean ) ) === $GLOBALS['faz_inline_added'], 'enqueue_inline_bundle() hands wp_add_inline_script() the escaped sibling' );
+$GLOBALS['faz_inline_added'] = array();
+check( false === $inline->invoke( $frontend, 'faz-missing', 'js/missing.js' ), 'enqueue_inline_bundle() reports a missing source' );
+check( array() === $GLOBALS['faz_inline_added'], 'a missing source adds no inline script' );
+array_map( 'unlink', glob( $GLOBALS['faz_inline_dir'] . '/js/*' ) );
+@rmdir( $GLOBALS['faz_inline_dir'] . '/js' );
+@rmdir( $GLOBALS['faz_inline_dir'] );
 
 // JSON built into inline scripts is HEX_TAG-encoded.
 $src = file_get_contents( dirname( __DIR__, 2 ) . '/frontend/class-frontend.php' );
