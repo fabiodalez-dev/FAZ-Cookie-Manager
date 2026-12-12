@@ -304,6 +304,8 @@ Yes. The Languages page lets you select from 180+ available languages. Each bann
 
 Set **Languages → Banner language follows** to **The language of the page**. The banner then uses the language of the page the visitor is on — the `lang` attribute of its `<html>` element — instead of the browser's, and the privacy policy link, which is stored per language, follows it. This is meant for translation plugins the banner does not detect on its own (for example Phox Translate for Breakdance, or any plugin that serves each language under its own URL prefix). Pages in a language that is not selected on the Languages page use the default language. The setting has no effect while WPML, Polylang, TranslatePress, Weglot or qTranslate is active.
 
+With a page cache, or with Cache Compatibility Mode on, the server can render the banner in one language for a page in another. The browser then translates it from a request it caches for a few minutes. A translation is used only if it was built from the same banner configuration as the page. A page cached before the banner was last changed therefore keeps the default language until the cached copy expires or is purged. Changes that count are a banner, cookie or settings edit, a change of site address and a plugin update. The cache plugins the banner works with are purged on banner, cookie and settings edits. For the other changes, or with a host or CDN cache, purge the page cache yourself.
+
 The same can be done in code:
 
 `add_filter( 'faz_language_detection_mode', function () { return 'page'; } );` follows the page language.

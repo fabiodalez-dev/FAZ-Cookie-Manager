@@ -611,5 +611,149 @@ for (const stall of ['request without AbortController', 'response body']) {
   window.close();
 }
 
+// 7. Pre-mount failures: init ends, mounts once, in the server language,
+//    with the server's template untouched.
+for (const label of ['request rejected', 'HTTP error']) {
+  const window = load(config());
+  if (label === 'request rejected') window.fetch = () => Promise.reject(new TypeError('offline'));
+  const done = window.__fazTestInit();
+  await tick();
+  if (label === 'HTTP error') window.__release(false);
+  await done;
+  check(`[pre-mount, ${label}] init finishes and mounts once, in the server language`,
+    window.__fazInitOperationsCalls.length === 1 && window.__fazInitOperationsCalls[0].language === 'en');
+  check(`[pre-mount, ${label}] the server template is left as it was`,
+    window.document.getElementById('fazBannerTemplate').innerHTML.includes('/en/privacy'));
+  window.close();
+}
+
+// 8. Each scope field on its own: one divergent field refuses the payload.
+for (const [field, value] of [
+  ['language', 'fr'], ['bannerSlug', 'other'], ['activeLaw', 'ccpa'],
+  ['scopeFingerprint', 'other-fp'], ['templateGeneration', 'old-ui'],
+]) {
+  const window = load(config());
+  const done = window.__fazTestInit();
+  await tick();
+  window.__release(Object.assign(payload('de'), { [field]: value }));
+  await done;
+  check(`[scope: ${field}] a payload differing only in ${field} is refused`,
+    window._fazConfig._language === 'en' && window.__fazInitOperationsCalls.length === 1
+    && window.__fazInitOperationsCalls[0].language === 'en'
+    && window.document.getElementById('fazBannerTemplate').innerHTML.includes('/en/privacy'));
+  window.close();
+}
+
+// 9. A stored record waiting for the pre-mount request (here the admin's
+//    banner test) holds its grants until _fazInitOperations() has reconciled
+//    it: a GPC signal turned on since the last visit must be applied before
+//    anything the old record allowed can run.
+{
+  const MARKETING_YES = DECIDED.replace('marketing:no', 'marketing:yes');
+  const cats = CATEGORIES.map((c) => (c.slug === 'marketing' ? { ...c, ccpaDoNotSell: true } : c));
+  const window = load(fullConfig({ _adminBannerTest: true, _categories: cats }), MARKETING_YES, {
+    template: ui('en'), realOperations: true, answer: (lang) => fullPayload(lang, { categories: cats }),
+  });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  Object.defineProperty(window.navigator, 'globalPrivacyControl', { value: true, configurable: true });
+  const done = window.__fazTestInit();
+  await tick();
+  check('[hold] while the request is pending, the stored marketing grant is not live',
+    window.__fazInitOperationsCalls.length === 0 && window.__fazTestConsent('marketing') === 'yes'
+    && window.eval('_fazIsCategoryToBeBlocked("marketing")') === true);
+  check('[hold] … and a script tagged with it is held', (() => {
+    const s = window.document.createElement('script');
+    s.setAttribute('data-fazcookie', 'fazcookie-marketing');
+    s.src = 'https://tracker.test/t.js';
+    return s.getAttribute('type') === 'javascript/blocked';
+  })());
+  window.__release();
+  await done;
+  check('[hold] after init the GPC opt-out applies: marketing stays blocked',
+    window.__fazTestConsent('marketing') === 'no' && window.eval('_fazIsCategoryToBeBlocked("marketing")') === true);
+  window.close();
+}
+{
+  // Without a signal to apply the hold lifts with init: a consented
+  // category is live again.
+  const MARKETING_YES = DECIDED.replace('marketing:no', 'marketing:yes');
+  const window = load(config({ _adminBannerTest: true }), MARKETING_YES);
+  const done = window.__fazTestInit();
+  await tick();
+  const held = window.eval('_fazIsCategoryToBeBlocked("marketing")') === true;
+  window.__release();
+  await done;
+  check('[hold] it lasts only for the wait: a consented category is live after init',
+    held && window.eval('_fazIsCategoryToBeBlocked("marketing")') === false);
+  window.close();
+}
+{
+  // A first visit has no grants to hold: nothing changes for it.
+  const window = load(config());
+  const done = window.__fazTestInit();
+  await tick();
+  check('[hold] not armed without a stored record', window.eval('_fazPreMountHold') === false);
+  window.__release();
+  await done;
+  window.close();
+}
+
+// 10. Direction and IAB purposes follow the swapped language.
+for (const [label, cfg, answer, rtl] of [
+  ['en → ar', config({ _rtl: '', _availableLanguages: ['en', 'ar'] }), { rtl: true }, true],
+  ['ar → en', config({ _rtl: '1', _language: 'ar', _availableLanguages: ['en', 'ar'] }), { rtl: false }, false],
+]) {
+  const window = load(cfg);
+  window.document.documentElement.setAttribute('lang', label === 'en → ar' ? 'ar' : 'en');
+  window._fazConfig._iabPurposes = [{ id: 1, name: 'Store information' }];
+  const done = window.__fazTestInit();
+  await tick();
+  const target = label === 'en → ar' ? 'ar' : 'en';
+  window.__release(Object.assign(payload(target), answer, { iabPurposes: [{ id: 1, name: 'purpose-' + target }] }));
+  await done;
+  check(`[${label}] the text direction follows the swapped language`, window._fazConfig._rtl === rtl);
+  check(`[${label}] so do the IAB purposes`, window._fazConfig._iabPurposes[0].name === 'purpose-' + target);
+  window.close();
+}
+
+// 11. aria-busy is cleared on the node that was marked, even if the widget
+//     was hidden while the click waited.
+{
+  const window = await returning();
+  const button = revisitButton(window);
+  button.click();
+  check('[busy node] the clicked control is marked busy', button.getAttribute('aria-busy') === 'true');
+  button.closest('[data-faz-tag="revisit-consent"]').classList.add('faz-revisit-hide');
+  await new Promise((r) => setTimeout(r, 700));
+  check('[busy node] hidden while waiting, it is still cleared', !button.hasAttribute('aria-busy'));
+  window.close();
+}
+
+// 12. The control that asked gets focus back before the reopen, so closing
+//     returns there, even if the visitor tabbed away while it waited.
+{
+  const window = await returning({}, '<button type="button" id="elsewhere">x</button>');
+  revisitButton(window).focus();
+  revisitButton(window).click();
+  window.document.getElementById('elsewhere').focus();
+  window.__release();
+  await tick();
+  check('[trigger] the reopened notice returns focus to the rebuilt revisit control',
+    view(window).noticeShown && window._fazConfig._bannerTriggerElement === revisitButton(window));
+  window.close();
+}
+{
+  const window = await returning({}, '<button type="button" id="elsewhere">x</button><button type="button" data-faz-open-preferences>Cookie settings</button>');
+  const trigger = window.document.querySelector('[data-faz-open-preferences]');
+  trigger.focus();
+  trigger.click();
+  window.document.getElementById('elsewhere').focus();
+  window.__release();
+  await tick();
+  check('[trigger] the preference centre returns focus to the shortcode button that opened it',
+    view(window).modalOpen && window._fazConfig._prefTriggerElement === trigger);
+  window.close();
+}
+
 console.log(`page-language-init: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

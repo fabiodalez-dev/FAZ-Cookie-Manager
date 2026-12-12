@@ -138,5 +138,22 @@ for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'span', 'scri
   check('i18n: the state change keeps the swapped language', label() === 'Statistik aktiviert, Statistik deaktivieren');
 }
 
+// The templates belong to the banner instance they were read for. A swap
+// that was not applied (the visitor answered while it was in flight) still
+// updates the store; the banner on screen stays in its own language.
+{
+  const testDom = new JSDOM(`<!doctype html><body>${bannerMarkup('en')}</body>`, { runScripts: 'outside-only', url: 'https://example.test/' });
+  const w = testDom.window;
+  w.fazA11yConfig = { checkboxEnabled: '{name} enabled, disable {name}', checkboxDisabled: '{name} disabled, enable {name}' };
+  w._fazConfig = { _i18n: {} };
+  w._fazBannerLoaded = true;
+  w.eval(readFileSync(A11Y_PATH, 'utf8'));
+  w._fazConfig._i18n = { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' };
+  const box = w.document.querySelector('[data-faz-tag="detail-category-toggle"] input');
+  box.checked = true;
+  box.dispatchEvent(new w.Event('change'));
+  check('i18n: an unswapped banner keeps its own language on change', box.getAttribute('aria-label') === 'Analytics enabled, disable Analytics');
+}
+
 console.log(`\n  a11y-banner-replacement: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

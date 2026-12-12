@@ -863,11 +863,24 @@ function _fazCurrentLaw() {
     }
     return "";
 }
+/**
+ * Set only while _fazInit() waits for the page-language request before it
+ * mounts a notice (#424), and only for a visitor who has a stored record. The
+ * record's grants are in the store since start-up but have not been reconciled
+ * yet: a GPC signal switched on since the last visit, a Do Not Sell request,
+ * the administrator's banner test. Nothing they allow may run during the wait,
+ * so the wait is read like the geo bootstrap below: fail-closed for everything
+ * optional. What is parked meanwhile is restored by _fazInitOperations() once
+ * the record has been reconciled. A network request a tracker sends in that
+ * window is refused, not replayed.
+ */
+var _fazPreMountHold = false;
 function _fazGeoBootstrapPending() {
     return !!(
-        _fazStore &&
-        _fazStore._geoBootstrap &&
-        !_fazStore._geoBootstrapResolved
+        _fazStore && (
+            (_fazStore._geoBootstrap && !_fazStore._geoBootstrapResolved) ||
+            _fazPreMountHold
+        )
     );
 }
 // Scope-tracking keys live under a `__scope.` prefix to avoid colliding
@@ -2340,6 +2353,10 @@ function _fazApplyBannerPayload(payload, translationOnly) {
     if (payload.i18n && typeof payload.i18n === 'object') {
         _fazStore._i18n = Object.assign({}, _fazStore._i18n || {}, payload.i18n);
     }
+    // Properties of the language, so they follow it in both modes: the store
+    // printed them for the server's language.
+    if (typeof payload.rtl === 'boolean') _fazStore._rtl = payload.rtl;
+    if (Array.isArray(payload.iabPurposes)) _fazStore._iabPurposes = payload.iabPurposes;
     if (!translationOnly) _fazApplyBannerConsentConfiguration(payload);
     if (typeof payload.html === 'string' && payload.html !== '') {
         var tpl = _fazFindBannerTemplate();
@@ -2535,7 +2552,7 @@ async function _fazMaybeSwapLanguage(timeoutMs = 4000, cacheMode) {
  * page load, as for the pre-mount request). queued: the reopen to run when
  * the request settles; the latest click wins, so clicks do not stack.
  */
-var _fazHiddenUiLocale = { state: 'off', queued: null, clickTimer: null };
+var _fazHiddenUiLocale = { state: 'off', queued: null, clickTimer: null, busyControl: null, trigger: null, triggerInRevisit: false };
 
 /**
  * How long, in ms, a reopen waits for the page-language request before it
@@ -2554,17 +2571,28 @@ var _fazHiddenUiClickWaitMs = 600;
  * @param {boolean} busy
  */
 function _fazSetReopenBusy(busy) {
+    var state = _fazHiddenUiLocale;
     var root = document.documentElement;
-    var control = typeof _fazGetRevisitButton === 'function' ? _fazGetRevisitButton() : null;
     if (busy) {
-        if (control) control.setAttribute('aria-busy', 'true');
+        var control = typeof _fazGetRevisitButton === 'function' ? _fazGetRevisitButton() : null;
+        if (control && control !== state.busyControl) {
+            if (state.busyControl) state.busyControl.removeAttribute('aria-busy');
+            control.setAttribute('aria-busy', 'true');
+            state.busyControl = control;
+        }
         if (root && !root.hasAttribute('data-faz-busy')) {
             root.setAttribute('data-faz-busy', root.style.cursor || '');
             root.style.cursor = 'progress';
         }
         return;
     }
-    if (control) control.removeAttribute('aria-busy');
+    // The node that was marked, visible or not: a widget hidden while the
+    // click waited (a withdrawal control came into view) must not come back
+    // still announcing that it is busy.
+    if (state.busyControl) {
+        state.busyControl.removeAttribute('aria-busy');
+        state.busyControl = null;
+    }
     if (root && root.hasAttribute('data-faz-busy')) {
         root.style.cursor = root.getAttribute('data-faz-busy');
         root.removeAttribute('data-faz-busy');
@@ -2582,9 +2610,21 @@ function _fazRunQueuedReopen() {
         state.clickTimer = null;
     }
     var queued = state.queued;
+    var trigger = state.trigger;
+    var triggerInRevisit = state.triggerInRevisit;
     state.queued = null;
+    state.trigger = null;
+    state.triggerInRevisit = false;
     _fazSetReopenBusy(false);
     if (queued) {
+        // The opened panel records the focused element as the one to return
+        // to on close. The visitor may have tabbed away while the click
+        // waited, and a rebuild may have replaced the widget they pressed:
+        // give focus back to the control that asked, or to its rebuilt twin.
+        var target = trigger && trigger.isConnected ? trigger : (triggerInRevisit ? _fazGetRevisitButton() : null);
+        if (target && document.activeElement !== target && typeof target.focus === 'function') {
+            try { target.focus(); } catch (err) { /* not focusable any more */ }
+        }
         try { queued(); } catch (err) { console.error(err); }
     }
 }
@@ -2718,6 +2758,10 @@ function _fazWhenHiddenUiLocalized(reopen) {
     // The latest click wins; the wait is measured from the first one.
     var firstClick = !state.queued;
     state.queued = reopen;
+    var active = document.activeElement;
+    state.trigger = active && active !== document.body && active !== document.documentElement ? active : null;
+    var revisit = _fazGetRevisit();
+    state.triggerInRevisit = !!(state.trigger && revisit && revisit.contains(state.trigger));
     _fazSetReopenBusy(true);
     if (firstClick) {
         state.clickTimer = window.setTimeout(_fazRunQueuedReopen, _fazHiddenUiClickWaitMs);
@@ -2760,7 +2804,14 @@ async function _fazInit() {
                 // attribute). The request goes through the browser's HTTP
                 // cache for the current template generation, when the
                 // endpoint marks the response cacheable.
-                await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
+                // A stored record's grants stay held until it is reconciled
+                // (see _fazPreMountHold).
+                _fazPreMountHold = !!_fazRef._fazGetFromStore('action');
+                try {
+                    await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
+                } finally {
+                    _fazPreMountHold = false;
+                }
             } else {
                 // A stored decision keeps the notice hidden. Holding
                 // _fazInitOperations() here would delay the unblock of what

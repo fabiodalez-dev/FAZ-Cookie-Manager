@@ -163,6 +163,8 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
     // #424: the switch label templates a11y.js reads, so a swapped banner does
     // not mix a translated category name into a server-language label.
     expect(payload.i18n.a11y_checkbox_enabled).toBe('{name} abilitato, disabilita {name}');
+    // #424: the text direction of the requested language travels with it.
+    expect(payload.rtl).toBe(false);
     expect(payload.i18n.third_party_cookie_note).toContain('non possono essere rimossi singolarmente');
   });
 });

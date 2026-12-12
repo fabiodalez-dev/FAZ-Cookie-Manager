@@ -82,6 +82,8 @@ for (const [htmlLang, serverLanguage, expectedLanguage] of [
       _bannerEndpoint: '/faz/v1/banner/', _bannerSlug: 'test', _activeLaw: 'gdpr',
       _scopeFingerprint: 'test-scope', _bannerTemplateGeneration: 'current-ui'
     };
+    var _fazRef = { _fazGetFromStore: function () { return ''; } };
+    var _fazPreMountHold = false;
     function _fazCurrentBannerSlug() { return _fazStore._bannerSlug; }
     function _fazCurrentLaw() { return _fazStore._activeLaw; }
     function _fazCurrentScopeFingerprint() { return _fazStore._scopeFingerprint; }

@@ -313,7 +313,16 @@ class Banner_Rest {
 			'shortCodes'       => $short_codes,
 			'categories'       => $categories,
 			'i18n'             => $i18n,
+			// Properties of the language, not of the consent configuration:
+			// a swapped banner needs them whatever else it keeps (#424).
+			'rtl'              => Frontend::is_rtl_language( $lang ),
 		);
+		$faz_settings = $this->get_faz_settings();
+		if ( ! empty( $faz_settings['iab']['enabled'] )
+			&& absint( isset( $faz_settings['iab']['cmp_id'] ) ? $faz_settings['iab']['cmp_id'] : 0 ) >= 2
+			&& \FazCookie\Includes\Gvl::get_instance()->has_data() ) {
+			$payload['iabPurposes'] = Frontend::iab_purpose_data( $lang );
+		}
 
 		$response = new WP_REST_Response( $payload, 200 );
 		// The runtime ruleset varies the payload (defaultConsent, activeLaw,

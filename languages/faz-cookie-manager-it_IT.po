@@ -1262,6 +1262,10 @@ msgid "Failed to load languages."
 msgstr "Caricamento delle lingue non riuscito."
 
 #: admin/class-admin.php:1000
+msgid "Try loading again"
+msgstr "Riprova a caricare"
+
+#: admin/class-admin.php:1000
 msgid "No languages selected. Add one below."
 msgstr "Nessuna lingua selezionata. Aggiungerne una qui sotto."
 
@@ -9835,8 +9839,8 @@ msgid "The language of the page"
 msgstr "La lingua della pagina"
 
 #: admin/views/languages.php:61
-msgid "Choose \"The language of the page\" when your site is translated by a plugin that serves each language under its own address (for example /de/ or /it/) and is not WPML, Polylang, TranslatePress, Weglot or qTranslate. The banner and its privacy policy link then use the language set in the page's lang attribute; pages in a language not listed above use the default language. With one of those five plugins active the banner always follows their language and this setting is ignored."
-msgstr "Scegli \"La lingua della pagina\" se il sito è tradotto con un plugin che usa un indirizzo per ogni lingua (per esempio /de/ o /it/) e non è WPML, Polylang, TranslatePress, Weglot o qTranslate. Il banner e il link all’informativa sulla privacy seguono la lingua indicata dall’attributo lang della pagina. Se la lingua della pagina non è tra quelle elencate sopra, viene usata quella predefinita. Quando è attivo uno di questi cinque plugin, il banner segue la lingua del plugin e questa impostazione viene ignorata."
+msgid "Choose \"The language of the page\" when your site is translated by a plugin that serves each language under its own address (for example /de/ or /it/) and is not WPML, Polylang, TranslatePress, Weglot or qTranslate. The banner and its privacy policy link then use the language set in the page's lang attribute; pages in a language not listed above use the default language. With one of those five plugins active the banner follows their language and this setting is ignored. With Cache Compatibility Mode on, a language that one of them passes only as a query parameter (qTranslate's ?lang= mode, WPML's language-parameter mode) cannot be read on a shared cached page, and the banner uses the default language there."
+msgstr "Scegli \"La lingua della pagina\" se il sito è tradotto con un plugin che usa un indirizzo per ogni lingua (per esempio /de/ o /it/) e non è WPML, Polylang, TranslatePress, Weglot o qTranslate. Il banner e il link all’informativa sulla privacy seguono la lingua indicata dall’attributo lang della pagina. Se la lingua della pagina non è tra quelle elencate sopra, viene usata quella predefinita. Quando è attivo uno di questi cinque plugin, il banner segue la lingua del plugin e questa impostazione viene ignorata. Con la Modalità compatibilità cache attiva, la lingua che uno di questi plugin indica solo come parametro dell’indirizzo (la modalità ?lang= di qTranslate, la modalità con parametro di lingua di WPML) non può essere letta su una pagina servita dalla cache condivisa: lì il banner usa la lingua predefinita."
 
 #: admin/views/languages.php:52
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."

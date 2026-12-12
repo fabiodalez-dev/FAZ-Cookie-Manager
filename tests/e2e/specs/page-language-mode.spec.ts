@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { completeAdminLogin, expect, test } from '../fixtures/wp-fixture';
@@ -65,6 +65,12 @@ const DE = {
 };
 
 const BANNER_ROUTE = /\/faz\/v1\/banner\//;
+// A different privacy-policy address per language, so a swap is checked on
+// where the link goes and not only on what it says (#424).
+const POLICY = {
+  en: 'https://legal.example/en/cookie-policy',
+  de: 'https://legal.example/de/cookie-richtlinie',
+};
 const VIEWPORT = { width: 1280, height: 900 };
 
 type Detection = 'browser' | 'page';
@@ -305,6 +311,8 @@ test.describe('Follow the page language (#424) in a real browser', () => {
   // default banner's settings JSON. Empty until taken.
   let settingsSnapshot = '';
   let bannerSnapshot = '';
+  // The default banner's per-language contents (base64), put back in afterAll.
+  let contentsSnapshot = '';
   let originalBannerControl: Record<string, unknown> = {};
   // The audit-lab fixture's "jurisdiction runtime off" lever, base64 of the
   // serialized option (null = absent). Set only by the Cache Compatibility test.
@@ -345,6 +353,23 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       ${shape}
       if ( false === $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => wp_json_encode( $s ) ), array( 'banner_default' => 1 ) ) ) {
         WP_CLI::error( 'the banner was not updated: ' . $wpdb->last_error );
+      }
+      ${clearBannerCaches}
+      // A different policy address per language. Each slot is complete (a
+      // link-only slot would skip the bundled wording) and built for the law
+      // just set, so the CCPA shape keeps its own copy.
+      $table = $wpdb->prefix . 'faz_banners';
+      $id = (int) $wpdb->get_var( "SELECT banner_id FROM {$table} WHERE banner_default = 1" );
+      $banner = new \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Banner( $id );
+      $contents = json_decode( base64_decode( '${contentsSnapshot}' ), true );
+      if ( ! is_array( $contents ) ) { $contents = array(); }
+      foreach ( array( 'en' => '${POLICY.en}', 'de' => '${POLICY.de}' ) as $lang => $url ) {
+        $slot = isset( $contents[ $lang ] ) && is_array( $contents[ $lang ] ) && $contents[ $lang ] ? $contents[ $lang ] : $banner->get_translations( $lang );
+        $slot['notice']['elements']['privacyLink'] = $url;
+        $contents[ $lang ] = $slot;
+      }
+      if ( false === $wpdb->update( $table, array( 'contents' => wp_json_encode( $contents ) ), array( 'banner_id' => $id ) ) ) {
+        WP_CLI::error( 'the banner contents were not updated: ' . $wpdb->last_error );
       }
       ${clearBannerCaches}
     `);
@@ -398,7 +423,12 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     runtimeOffSnapshot = (wpEval(`echo "\n" . base64_encode( serialize( get_option( 'faz_e2e_geo_runtime_off', null ) ) );`).trim().split('\n').pop() || '');
     expect(settingsSnapshot, 'faz_settings has a value to put back').not.toBe('');
     expect(bannerSnapshot, 'the default banner has settings to put back').not.toBe('');
+    contentsSnapshot = (wpEval(`
+      global $wpdb;
+      echo "\n" . base64_encode( (string) $wpdb->get_var( "SELECT contents FROM {$wpdb->prefix}faz_banners WHERE banner_default = 1" ) );
+    `).trim().split('\n').pop() || '');
 
+    mkdirSync(dirname(MU_DEST), { recursive: true });
     copyFileSync(FIXTURE_SRC, MU_DEST);
 
     adminContext = await browser.newContext();
@@ -431,10 +461,11 @@ test.describe('Follow the page language (#424) in a real browser', () => {
           }
         `);
       }],
-      ['banner (type, preference centre, law)', () => {
+      ['banner (type, preference centre, law, policy addresses)', () => {
         if (!bannerSnapshot) return;
         restoreSite(`
           $check( 'banner settings', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSnapshot}' ) ), array( 'banner_default' => 1 ) ) );
+          $check( 'banner contents', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => base64_decode( '${contentsSnapshot}' ) ), array( 'banner_default' => 1 ) ) );
           $drop_option( 'faz_banner_template' );
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
@@ -503,6 +534,7 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       await expect(container.locator('[data-faz-tag="settings-button"]'), 'Customize is German').toHaveText(DE.settings);
       const policy = container.locator('[data-faz-tag="readmore-button"]');
       await expect(policy, 'the privacy link is German').toHaveText(DE.readMore);
+      await expect(policy, 'and goes to the German policy').toHaveAttribute('href', POLICY.de);
       await expect(policy, 'the privacy link is visible').toBeVisible();
       await expect(policy).toHaveAttribute('aria-label', DE.readMore);
       await expect(container.locator('[data-faz-tag="accept-button"]')).toBeVisible();
@@ -545,6 +577,7 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       await expect(title, 'the notice title is German').toHaveText(DE.title);
       await expect(container.locator('[data-faz-tag="accept-button"]'), 'Accept is German').toHaveText(DE.accept);
       await expect(container.locator('[data-faz-tag="readmore-button"]'), 'the privacy link is German').toHaveText(DE.readMore);
+      await expect(container.locator('[data-faz-tag="readmore-button"]'), 'and goes to the German policy').toHaveAttribute('href', POLICY.de);
       await expectInsideViewport(container, 'the notice');
       await languageSettled(page);
       await page.waitForTimeout(750);
@@ -575,6 +608,7 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       await expect(english.title, 'the notice is English').toHaveText(EN.title);
       await expect(english.container.locator('[data-faz-tag="accept-button"]')).toHaveText(EN.accept);
       await expect(english.container.locator('[data-faz-tag="readmore-button"]')).toHaveText(EN.readMore);
+      await expect(english.container.locator('[data-faz-tag="readmore-button"]'), 'the English policy address').toHaveAttribute('href', POLICY.en);
       await languageSettled(english.page);
       await english.page.waitForTimeout(750);
       const rec = await readRecording(english.page);
@@ -683,23 +717,36 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     try {
       await decideAnalyticsOnly(visitor, 'box');
       const stored = await consentCookie(context);
+      // The real answer is fetched at once and held until the click has
+      // landed: the click is always first, whatever the speed of the stack,
+      // and the answer is let through well inside the 600 ms click wait.
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      let ready = false;
       await page.route(BANNER_ROUTE, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 350));
-        await route.continue().catch(() => {});
+        const response = await route.fetch();
+        const body = await response.text();
+        ready = true;
+        await gate;
+        await route.fulfill({ response, body }).catch(() => {});
       });
       await load(page, ATTR_PAGE);
+      await expect(revisitButton).toBeVisible();
+      await expect.poll(() => ready, { message: 'the answer is ready to be let through' }).toBe(true);
       await revisitButton.click();
-      // Whichever came first, the click or the answer, the notice is German.
+      await expect(revisitButton, 'the click waits for the answer, and says so').toHaveAttribute('aria-busy', 'true');
+      await expect(container, 'nothing opens in the server language meanwhile').toBeHidden();
+      release();
       await expect(title, 'the reopened notice is German').toHaveText(DE.title);
       await expect(container).toBeVisible();
       await languageSettled(page);
       const rec = await readRecording(page);
       expect(titlesShown(rec), 'the English notice was never on screen').toEqual([DE.title]);
       expect(rec.fetches.length, 'one request').toBe(1);
-      // When the click did land first, the wait was announced and then cleared.
-      if (rec.busy.length > 0) {
-        expect(rec.busy.map((entry) => entry.busy), 'aria-busy was set, then removed').toEqual([true, false]);
-      }
+      expect(rec.busy.map((entry) => entry.busy), 'aria-busy was set, then removed').toEqual([true, false]);
+      const clickedAt = rec.revisitClicks[0];
+      const opened = rec.titles.find((entry) => entry.text !== null && entry.t >= clickedAt);
+      expect((opened as { t: number }).t - clickedAt, 'it opened on the answer, before the click wait ran out').toBeLessThan(600);
       expect(await page.evaluate(() => document.documentElement.hasAttribute('data-faz-busy')), 'no busy marker is left').toBe(false);
       expect(await page.evaluate(() => document.documentElement.style.cursor), 'the page cursor is back').toBe('');
       expect((await consentCookie(context)).value, 'the consent cookie kept its value').toBe(stored.value);
@@ -717,21 +764,28 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       await decideAnalyticsOnly(visitor, 'box');
       const stored = await consentCookie(context);
 
-      // Hold the request until the test lets go, well past the click wait.
+      // The real answer is fetched at once and held past the click wait.
       let release: () => void = () => {};
       const gate = new Promise<void>((resolve) => { release = resolve; });
-      let heldSince = 0;
+      let ready = false;
       await page.route(BANNER_ROUTE, async (route) => {
-        heldSince = Date.now();
+        const response = await route.fetch();
+        const body = await response.text();
+        ready = true;
         await gate;
-        await route.continue().catch(() => {});
+        await route.fulfill({ response, body }).catch(() => {});
       });
       visitor.bannerRequests.length = 0;
       await load(page, ATTR_PAGE);
       await expect(revisitButton).toBeVisible();
+      await expect.poll(() => ready, { message: 'the answer is ready to be let through' }).toBe(true);
       await revisitButton.click();
       await expect(title, 'the notice opens without the answer').toBeVisible({ timeout: 5_000 });
       await expect(title, 'in the server language').toHaveText(EN.title);
+      // Now a valid answer goes through, inside the request's own 1.5 s
+      // budget: what keeps it off the screen must be the guard for an open
+      // UI, not an aborted request.
+      release();
       await expect(container.locator('[data-faz-tag="accept-button"]')).toHaveText(EN.accept);
       await expectInsideViewport(container, 'the notice');
       await expect(revisit, 'the widget gave way to the notice').toBeHidden();
@@ -759,13 +813,12 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       expect(await page.evaluate(() => document.documentElement.style.cursor), 'the page cursor is back').toBe('');
       await expect(revisitButton, 'aria-busy is gone').not.toHaveAttribute('aria-busy', /.*/);
 
-      // Let the answer through, more than a second after it was asked for. It
-      // finds the notice open and must change nothing.
-      const heldFor = Date.now() - heldSince;
-      if (heldFor < 1_100) await page.waitForTimeout(1_100 - heldFor);
-      release();
+      // The answer that was let through arrived, valid, after the notice had
+      // opened, and changed nothing.
       await languageSettled(page);
-      await page.waitForTimeout(300);
+      const answered = await readRecording(page);
+      expect(answered.fetches[0].ok, 'a valid answer did arrive').toBe(true);
+      expect(answered.fetches[0].end as number, 'after the notice had opened').toBeGreaterThan((opened as { t: number }).t);
       await expect(title, 'the open notice keeps its language').toHaveText(EN.title);
       await expect(container, 'and stays open').toBeVisible();
       const after = await readRecording(page);

@@ -67,4 +67,49 @@ for (const storedMode of [undefined, 'browser', 'page']) {
   assert.equal('detection' in posts[0].languages, false, 'the old key name is not written'); checks++;
   window.close();
 }
+// The default language is always among the selected ones in what is saved:
+// the guard runs before the snapshot that is posted.
+{
+  const { window, gets, posts } = load();
+  const $ = (id) => window.document.getElementById(id);
+  gets[0].resolve({ languages: { selected: ['en', 'de'], default: 'en' } });
+  await tick();
+  const fr = window.document.createElement('option');
+  fr.value = 'fr';
+  $('faz-default-lang').appendChild(fr);
+  $('faz-default-lang').value = 'fr';
+  $('faz-lang-save').click();
+  gets[1].resolve({ languages: { selected: ['en', 'de'], default: 'en' } });
+  await tick();
+  assert.equal(posts.length, 1); checks++;
+  assert.deepEqual(posts[0].languages.selected, ['fr', 'en', 'de'], 'a default missing from the list is saved in it'); checks++;
+  assert.equal(posts[0].languages.default, 'fr'); checks++;
+  window.close();
+}
+
+// A failed load offers a retry; saving stays disabled until a load succeeds.
+{
+  const { window, gets } = load();
+  const $ = (id) => window.document.getElementById(id);
+  gets[0].promise.catch(() => {});
+  const failing = gets[0];
+  // Reject the first GET.
+  failing.resolve(Promise.reject(new Error('offline')));
+  await tick(); await tick();
+  assert.ok($('faz-lang-retry'), 'a retry control is offered after a failed load'); checks++;
+  assert.equal($('faz-lang-save').disabled, true, 'save stays disabled after a failed load'); checks++;
+  $('faz-lang-retry').click();
+  assert.equal(gets.length, 2, 'the retry asks for the settings again'); checks++;
+  assert.equal($('faz-lang-retry').disabled, true, 'the retry control is disabled while it runs'); checks++;
+  gets[1].resolve(Promise.reject(new Error('still offline')));
+  await tick(); await tick();
+  assert.equal($('faz-lang-retry').disabled, false, 'a second failure re-enables the retry'); checks++;
+  assert.equal($('faz-lang-save').disabled, true, 'and save is still disabled'); checks++;
+  $('faz-lang-retry').click();
+  gets[2].resolve({ languages: { selected: ['en', 'de'], default: 'en' } });
+  await tick();
+  assert.equal($('faz-lang-retry'), null, 'a successful load removes the retry control'); checks++;
+  assert.equal($('faz-lang-save').disabled, false, 'and enables saving'); checks++;
+  window.close();
+}
 console.log(`languages-detection-setting: ${checks} passed, 0 failed`);

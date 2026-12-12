@@ -4598,15 +4598,7 @@ class Frontend {
 					}
 					$store['_iabVendors'] = $vendor_data;
 				}
-				$purposes = $gvl->get_purposes( faz_current_language() );
-				$purpose_data = array();
-				foreach ( $purposes as $pid => $p ) {
-					$purpose_data[] = array(
-						'id'   => isset( $p['id'] ) ? $p['id'] : absint( $pid ),
-						'name' => isset( $p['name'] ) ? $p['name'] : '',
-					);
-				}
-				$store['_iabPurposes'] = $purpose_data;
+				$store['_iabPurposes'] = self::iab_purpose_data( faz_current_language() );
 			}
 		}
 
@@ -12176,7 +12168,41 @@ class Frontend {
 			$language = faz_current_language();
 		}
 
-		return in_array( $language, array( 'ar', 'az', 'dv', 'he', 'ku', 'fa', 'ur' ), true );
+		return self::is_rtl_language( $language );
+	}
+
+	/**
+	 * Whether a banner language is written right to left.
+	 *
+	 * Static so the /banner/{lang} payload can say it for the language it
+	 * returns: a client-side swap (browser or page language, #424) changes the
+	 * language after the store printed `_rtl` for the server's.
+	 *
+	 * @param string $language Plugin language code.
+	 * @return bool
+	 */
+	public static function is_rtl_language( $language ) {
+		return in_array( (string) $language, array( 'ar', 'az', 'dv', 'he', 'ku', 'fa', 'ur' ), true );
+	}
+
+	/**
+	 * IAB TCF purposes (id, name) in a language, for the preference centre.
+	 *
+	 * Shared by the inline store and the /banner/{lang} payload, so that a
+	 * client-side language swap shows them in the swapped language too.
+	 *
+	 * @param string $language Plugin language code.
+	 * @return array<int, array{id: int, name: string}>
+	 */
+	public static function iab_purpose_data( $language ) {
+		$purpose_data = array();
+		foreach ( Gvl::get_instance()->get_purposes( $language ) as $pid => $p ) {
+			$purpose_data[] = array(
+				'id'   => isset( $p['id'] ) ? $p['id'] : absint( $pid ),
+				'name' => isset( $p['name'] ) ? $p['name'] : '',
+			);
+		}
+		return $purpose_data;
 	}
 
 	/**

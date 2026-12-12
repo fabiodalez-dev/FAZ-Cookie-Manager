@@ -997,6 +997,7 @@ class Admin {
 					// Languages page.
 					'languages'                => array(
 						'loadFailed'               => __( 'Failed to load languages.', 'faz-cookie-manager' ),
+						'retryLoad'                => __( 'Try loading again', 'faz-cookie-manager' ),
 						'noLanguages'              => __( 'No languages selected. Add one below.', 'faz-cookie-manager' ),
 						'atLeastOne'               => __( 'At least one language must be selected.', 'faz-cookie-manager' ),
 						'added'                    => __( 'Added', 'faz-cookie-manager' ),
