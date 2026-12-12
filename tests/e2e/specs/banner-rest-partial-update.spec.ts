@@ -68,6 +68,24 @@ test.describe('banner REST partial update', () => {
     const nonce = await getAdminNonce(page);
     expect(nonce, 'admin nonce').not.toBe('');
 
+    const readRawContents = () => wpEval(`
+      global $wpdb;
+      echo base64_encode( (string) $wpdb->get_var( "SELECT contents FROM {$wpdb->prefix}faz_banners WHERE banner_id = 1" ) );
+    `).trim();
+    wpEval(`
+      global $wpdb;
+      $table = $wpdb->prefix . 'faz_banners';
+      $contents = json_decode( (string) $wpdb->get_var( "SELECT contents FROM {$table} WHERE banner_id = 1" ), true );
+      $contents = is_array( $contents ) ? $contents : array();
+      $contents['zz-e2e'] = array( 'notice' => array( 'elements' => array( 'title' => 'Inactive translation' ) ) );
+      if ( false === $wpdb->update( $table, array( 'contents' => wp_json_encode( $contents ) ), array( 'banner_id' => 1 ) ) ) {
+        WP_CLI::error( 'Could not seed an inactive translation' );
+      }
+      \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
+    `);
+    const rawBefore = readRawContents();
+    expect(Buffer.from(rawBefore, 'base64').toString('utf8')).toContain('Inactive translation');
+
     const before = await fazApiGet<BannerResponse>(page, nonce, 'banners/1');
     expect(before.status).toBe(200);
     expect(before.data.name, 'the stored banner has a name to lose').not.toBe('');
@@ -77,6 +95,7 @@ test.describe('banner REST partial update', () => {
     // request did not carry.
     const put = await fazApiPut<BannerResponse>(page, nonce, 'banners/1', { status: before.data.status });
     expect(put.status).toBe(200);
+    expect(readRawContents(), 'raw contents also keep the inactive translation').toBe(rawBefore);
 
     const after = await fazApiGet<BannerResponse>(page, nonce, 'banners/1');
     expect(after.status).toBe(200);
