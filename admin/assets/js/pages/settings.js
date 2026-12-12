@@ -59,6 +59,8 @@
 		if (gvlBtn) gvlBtn.addEventListener('click', updateGvl);
 		var invalidateBtn = document.getElementById('faz-invalidate-consents');
 		if (invalidateBtn) invalidateBtn.addEventListener('click', invalidateConsents);
+		var clearStatsBtn = document.getElementById('faz-clear-pageview-stats');
+		if (clearStatsBtn) clearStatsBtn.addEventListener('click', clearPageviewStats);
 		var withdrawalBtn = document.getElementById('faz-withdrawal-verify');
 		if (withdrawalBtn) withdrawalBtn.addEventListener('click', verifyWithdrawalLink);
 		var bootstrapToggle = form.querySelector('input[data-path="geolocation.cache_geo_bootstrap"]');
@@ -134,8 +136,12 @@
 			'settings.invalidateConfirm',
 			'Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI.'
 		);
-		if (!window.confirm(message)) return;
+		FAZ.confirm(message, { confirmLabel: btn.textContent.trim() }).then(function (ok) {
+			if (ok) runInvalidateConsents(btn);
+		});
+	}
 
+	function runInvalidateConsents(btn) {
 		FAZ.btnLoading(btn, true);
 		FAZ.post('settings/invalidate-consents', {}).then(function (resp) {
 			FAZ.btnLoading(btn, false);
@@ -149,6 +155,35 @@
 		}).catch(function () {
 			FAZ.btnLoading(btn, false);
 			FAZ.notify(fazI18n('settings.invalidateFail', 'Failed to invalidate consents.'), 'error');
+		});
+	}
+
+	function clearPageviewStats(event) {
+		var btn = event.currentTarget;
+		// The plugin's own dialog, with the action named on its button.
+		return FAZ.confirm(btn.dataset.confirm, { confirmLabel: btn.textContent.trim() }).then(function (ok) {
+			if (ok) return runClearPageviewStats(btn);
+		});
+	}
+
+	function runClearPageviewStats(btn) {
+		// One clear at a time, whatever opened a second dialog.
+		if (btn.getAttribute('aria-busy') === 'true') return;
+		FAZ.btnLoading(btn, true, btn.dataset.loading);
+		// The server deletes in time-bounded slices and says when the table is
+		// empty; ask again until it is.
+		var clearSlice = function () {
+			return FAZ.del('pageviews/stats').then(function (response) {
+				if (response && response.done === false) return clearSlice();
+				return response;
+			});
+		};
+		return clearSlice().then(function (response) {
+			FAZ.notify(response.message);
+		}).catch(function (error) {
+			FAZ.notify(error.message, 'error');
+		}).finally(function () {
+			FAZ.btnLoading(btn, false);
 		});
 	}
 

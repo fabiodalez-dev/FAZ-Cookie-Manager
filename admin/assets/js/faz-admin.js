@@ -143,6 +143,14 @@
 	};
 
 	// ── Modal ────────────────────────────────────────────────
+	// A dialog in the accessibility sense: role and name, focus moved in on
+	// open (opts.initialFocus, else the first control of the body and footer),
+	// Tab kept inside, focus given back to the opener on close. Without it a
+	// keyboard user stayed on the button behind the backdrop, and pressing
+	// Enter again opened a second dialog over the first.
+	var modalCount = 0;
+	var FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 	FAZ.modal = function (options) {
 		var opts = Object.assign({
 			title: '',
@@ -150,23 +158,31 @@
 			size: '',
 			footer: null,
 			onClose: null,
+			initialFocus: null,
 		}, options);
+		var opener = document.activeElement;
+		var titleId = 'faz-modal-title-' + (++modalCount);
 
 		var backdrop = document.createElement('div');
 		backdrop.className = 'faz-modal-backdrop active';
 
 		var modal = document.createElement('div');
 		modal.className = 'faz-modal' + (opts.size ? ' faz-modal-' + opts.size : '');
+		modal.setAttribute('role', 'dialog');
+		modal.setAttribute('aria-modal', 'true');
+		modal.setAttribute('aria-labelledby', titleId);
 
 		// Header
 		var header = document.createElement('div');
 		header.className = 'faz-modal-header';
 		var h3 = document.createElement('h3');
+		h3.id = titleId;
 		h3.textContent = opts.title;
 		var closeBtn = document.createElement('button');
 		closeBtn.className = 'faz-modal-close';
 		closeBtn.textContent = '\u00D7';
 		closeBtn.type = 'button';
+		closeBtn.setAttribute('aria-label', (window.fazConfig && window.fazConfig.i18n && window.fazConfig.i18n.close) || 'Close');
 		header.appendChild(h3);
 		header.appendChild(closeBtn);
 		modal.appendChild(header);
@@ -196,17 +212,44 @@
 
 		backdrop.appendChild(modal);
 
+		var closed = false;
 		var escHandler = function (e) {
-			if (e.key === 'Escape') close();
+			if (e.key !== 'Escape' || e.defaultPrevented) return;
+			var dialogs = document.querySelectorAll('.faz-modal-backdrop.active');
+			if (dialogs[dialogs.length - 1] !== backdrop) return;
+			e.preventDefault();
+			close();
+		};
+		var trapTab = function (e) {
+			if (e.key !== 'Tab') return;
+			var items = Array.prototype.filter.call(modal.querySelectorAll(FOCUSABLE), function (el) {
+				return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden], [inert]');
+			});
+			if (!items.length) return;
+			var first = items[0];
+			var last = items[items.length - 1];
+			if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+				e.preventDefault();
+				first.focus();
+			}
 		};
 
 		function close() {
+			if (closed) return;
+			closed = true;
 			backdrop.classList.remove('active');
 			document.removeEventListener('keydown', escHandler);
+			modal.removeEventListener('keydown', trapTab);
 			setTimeout(function () {
 				if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
 			}, 200);
 			if (opts.onClose) opts.onClose();
+			if (opener && opener.isConnected && typeof opener.focus === 'function') {
+				try { opener.focus(); } catch (e) { /* not focusable any more */ }
+			}
 		}
 
 		closeBtn.addEventListener('click', close);
@@ -214,8 +257,17 @@
 			if (e.target === backdrop) close();
 		});
 		document.addEventListener('keydown', escHandler);
+		modal.addEventListener('keydown', trapTab);
 
 		document.body.appendChild(backdrop);
+
+		var target = opts.initialFocus;
+		if (!target) {
+			target = modal.querySelector('.faz-modal-body ' + FOCUSABLE.split(', ').join(', .faz-modal-body '))
+				|| modal.querySelector('.faz-modal-footer button:not([disabled])')
+				|| closeBtn;
+		}
+		try { target.focus(); } catch (e) { /* not focusable */ }
 
 		return {
 			el: backdrop,
@@ -226,19 +278,26 @@
 	};
 
 	// ── Confirm dialog ───────────────────────────────────────
-	FAZ.confirm = function (msg) {
+	// Labels come from the localized admin strings (confirmTitle, confirmOk,
+	// confirmCancel); a caller can name the action on the button instead, as
+	// in { confirmLabel: 'Clear stats' }. English only as the last fallback.
+	FAZ.confirm = function (msg, options) {
+		var opts = options || {};
+		var i18n = (window.fazConfig && window.fazConfig.i18n) || {};
 		return new Promise(function (resolve) {
 			var footer = document.createElement('div');
-			footer.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;width:100%';
+			// Wraps: a confirm button that names a long action (and longer
+			// still in translation) must not push Cancel out of the dialog.
+			footer.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;width:100%';
 
 			var cancelBtn = document.createElement('button');
 			cancelBtn.className = 'faz-btn faz-btn-outline';
-			cancelBtn.textContent = 'Cancel';
+			cancelBtn.textContent = opts.cancelLabel || i18n.confirmCancel || 'Cancel';
 			cancelBtn.type = 'button';
 
 			var confirmBtn = document.createElement('button');
 			confirmBtn.className = 'faz-btn faz-btn-danger';
-			confirmBtn.textContent = 'Confirm';
+			confirmBtn.textContent = opts.confirmLabel || i18n.confirmOk || 'Confirm';
 			confirmBtn.type = 'button';
 
 			footer.appendChild(cancelBtn);
@@ -250,10 +309,13 @@
 
 			var resolved = false;
 			var m = FAZ.modal({
-				title: 'Confirm',
+				title: opts.title || i18n.confirmTitle || 'Confirm',
 				body: msgEl,
 				size: 'sm',
 				footer: footer,
+				// The safe answer first: Enter on a dialog opened by accident
+				// must not run a destructive action.
+				initialFocus: cancelBtn,
 				onClose: function () { if (!resolved) { resolved = true; resolve(false); } },
 			});
 

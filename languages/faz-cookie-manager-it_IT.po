@@ -9846,6 +9846,46 @@ msgstr "Scegli \"La lingua della pagina\" se il sito è tradotto con un plugin c
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr "Con \"La lingua della pagina\" qui sotto, viene usata per le pagine in una lingua che non è tra queste."
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "Impossibile cancellare le statistiche delle visualizzazioni e delle interazioni con il banner."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "Statistiche delle visualizzazioni e delle interazioni con il banner cancellate."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Vuoi eliminare definitivamente tutte le visualizzazioni e le interazioni con il banner registrate per questo sito?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Cancellazione delle statistiche…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Cancella le statistiche di visualizzazioni e interazioni"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "I registri dei consensi vengono conservati. Se il tracciamento è attivo, continueranno a essere raccolte nuove statistiche."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Conferma"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Mostrare il banner dei cookie a TUTTI i visitatori di ritorno alla loro prossima visita? Non si può annullare dall’interfaccia."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Tutti i consensi sono stati invalidati. Il banner ricomparirà ai visitatori di ritorno."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Impossibile invalidare i consensi."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"

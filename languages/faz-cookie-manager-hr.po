@@ -9841,6 +9841,46 @@ msgstr ""
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr ""
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "Nije moguće izbrisati statistiku pregleda stranica i interakcija s bannerom."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "Statistika pregleda stranica i interakcija s bannerom je izbrisana."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Trajno izbrisati sve pohranjene preglede stranica i interakcije s bannerom za ovo web-mjesto?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Brisanje statistike…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Izbriši statistiku pregleda i interakcija"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "Zapisi o privolama se zadržavaju. Ako je praćenje uključeno, nove će se statistike i dalje prikupljati."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Potvrdi"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Prikazati banner o kolačićima SVIM posjetiteljima koji se vraćaju pri sljedećem posjetu? Ovo se ne može poništiti iz sučelja."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Svi pristanci su poništeni. Banner će se ponovno prikazati posjetiteljima koji se vraćaju."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Poništavanje pristanaka nije uspjelo."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"

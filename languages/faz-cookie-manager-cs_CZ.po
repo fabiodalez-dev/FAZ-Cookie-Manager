@@ -9847,6 +9847,46 @@ msgstr ""
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr ""
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "Statistiky zobrazení stránek a interakcí s bannerem se nepodařilo vymazat."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "Statistiky zobrazení stránek a interakcí s bannerem byly vymazány."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Trvale odstranit všechna uložená zobrazení stránek a interakce s bannerem pro tento web?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Mazání statistik…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Vymazat statistiky zobrazení a interakcí"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "Záznamy o souhlasech zůstanou zachovány. Pokud je sledování zapnuté, budou se nadále shromažďovat nové statistiky."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Potvrdit"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Zobrazit cookie banner VŠEM vracejícím se návštěvníkům při jejich příštím přístupu? Tuto akci nelze v rozhraní vrátit zpět."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Všechny souhlasy byly zneplatněny. Banner se vracejícím se návštěvníkům znovu zobrazí."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Souhlasy se nepodařilo zneplatnit."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"
