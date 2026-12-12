@@ -1,6 +1,8 @@
 <?php
 /**
- * A banner Controller::create_item() has just inserted goes through
+ * What the banner Controller writes when a banner is saved.
+ *
+ * 1. A banner Controller::create_item() has just inserted goes through
  * update_item(), not through the recovery branch for failed UPDATEs.
  *
  * Banner::save() refuses to update a banner that was never loaded from the
@@ -13,10 +15,14 @@
  * slug and fires faz_after_update_banner even inside a bulk request, once per
  * created banner and inside the open bulk transaction.
  *
+ * 2. A partial update writes only the columns the request supplied, each with
+ * its own format, and a write the database refuses is reported as false so the
+ * REST API can answer with an error instead of a success.
+ *
  * The Controller here is the real one, minus its cache epoch bump; the Banner
  * stand-in applies the real save() rule (no id: create; not loaded or a failed update: false).
  *
- * Run: php tests/unit/test-banner-create-loaded-php.php
+ * Run: php tests/unit/test-banner-controller-save-php.php
  *
  * @package FazCookie\Tests\Unit
  */
@@ -63,7 +69,9 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public function set_id( $id ) { $this->id = (int) $id; }
 		public function get_loaded() { return $this->loaded; }
 		public function set_loaded( $loaded = true ) { $this->loaded = (bool) $loaded; }
-		public function get_update_columns() { return null; }
+		private $columns = null;
+		public function set_update_columns( array $columns ) { $this->columns = $columns; }
+		public function get_update_columns() { return $this->columns; }
 		public function set_name( $v ) { $this->data['name'] = $v; }
 		public function set_slug( $v ) { $this->data['slug'] = strtolower( preg_replace( '/[^A-Za-z0-9]+/', '-', (string) $v ) ); }
 		public function set_date_created( $v ) { $this->data['date_created'] = $v; }
@@ -101,6 +109,8 @@ namespace {
 		public $insert_id = 0;
 		public $rows      = array();
 		public $updates   = array();
+		public $formats   = array();
+		public $refuse    = false;
 		public function insert( $table, $data, $format = null ) {
 			$this->insert_id                = 7;
 			$this->rows[ $this->insert_id ] = $data;
@@ -108,7 +118,11 @@ namespace {
 		}
 		public function update( $table, $data, $where, $format = null, $where_format = null ) {
 			$this->updates[] = array_keys( $data );
-			$id              = (int) $where['banner_id'];
+			$this->formats[] = $format;
+			if ( $this->refuse ) {
+				return false;
+			}
+			$id = (int) $where['banner_id'];
 			if ( ! isset( $this->rows[ $id ] ) ) {
 				return 0;
 			}
@@ -186,6 +200,44 @@ namespace {
 	bcl_check( 7 === $id && 'bulk-banner-7' === $GLOBALS['wpdb']->rows[7]['slug'], 'the bulk create stores the name-{id} slug' );
 	bcl_check( array( $full_row ) === $GLOBALS['wpdb']->updates, 'the bulk create goes through update_item() as well' );
 	bcl_check( 0 === bcl_after_update_hooks(), 'faz_after_update_banner waits for the end of the bulk request' );
+
+	echo "\n== Partial update ==\n";
+	function bcl_stored_banner() {
+		$GLOBALS['wpdb']->rows    = array( 3 => array( 'name' => 'Stored', 'slug' => 'stored-3', 'priority' => 1 ) );
+		$GLOBALS['wpdb']->updates = array();
+		$GLOBALS['wpdb']->formats = array();
+		$GLOBALS['wpdb']->refuse  = false;
+		return new Banner( 3 );
+	}
+	$banner = bcl_stored_banner();
+	$banner->set_update_columns( array( 'priority' ) );
+	bcl_check(
+		3 === $banner->save()
+			&& array( array( 'priority' ) ) === $GLOBALS['wpdb']->updates
+			&& array( array( '%d' ) ) === $GLOBALS['wpdb']->formats,
+		'a save limited to priority writes priority alone, as an integer'
+	);
+	$banner = bcl_stored_banner();
+	$banner->set_update_columns( array( 'name', 'priority' ) );
+	bcl_check(
+		3 === $banner->save()
+			&& array( array( 'name', 'priority' ) ) === $GLOBALS['wpdb']->updates
+			&& array( array( '%s', '%d' ) ) === $GLOBALS['wpdb']->formats,
+		'each written column keeps its own format'
+	);
+	$banner = bcl_stored_banner();
+	$banner->set_update_columns( array() );
+	bcl_check(
+		3 === $banner->save() && array() === $GLOBALS['wpdb']->updates,
+		'a save with no supplied column writes nothing and still succeeds'
+	);
+	$banner = bcl_stored_banner();
+	$banner->set_update_columns( array( 'priority' ) );
+	$GLOBALS['wpdb']->refuse = true;
+	bcl_check(
+		false === Banner::$controller->update_item( $banner ) && false === $banner->save(),
+		'a write the database refuses is reported as a failure'
+	);
 
 	echo "\n== Update of an id that does not exist ==\n";
 	$GLOBALS['wpdb']->rows    = array();

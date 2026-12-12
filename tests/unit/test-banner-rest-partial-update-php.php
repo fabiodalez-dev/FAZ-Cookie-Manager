@@ -58,6 +58,10 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public static $rows = array();
 		/** @var int Next id handed out on create. */
 		public static $next_id = 10;
+		/** @var int[] Ids whose save the database refuses. */
+		public static $fail_ids = array();
+		/** @var bool[] Whether a caller owned the transaction at each save(). */
+		public static $tx_owned = array();
 
 		private $id   = 0;
 		private $columns = null;
@@ -100,6 +104,10 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public function get_target_countries() { return $this->data['target_countries']; }
 		public function get_priority() { return $this->data['priority']; }
 		public function save() {
+			self::$tx_owned[] = ! empty( $GLOBALS['faz_external_db_transaction'] );
+			if ( in_array( $this->id, self::$fail_ids, true ) ) {
+				return false;
+			}
 			if ( ! $this->id ) {
 				$this->id = self::$next_id++;
 			}
@@ -161,15 +169,20 @@ namespace {
 		}
 	}
 	class Bpu_Wpdb {
-		public $prefix = 'wp_';
+		public $prefix  = 'wp_';
+		public $queries = array();
 		public function query( $sql ) {
+			$this->queries[] = $sql;
 			return true;
 		}
 	}
 	$GLOBALS['wpdb'] = new Bpu_Wpdb();
 
 	function add_action( $hook, $callback = null, $priority = 10, $args = 1 ) {}
-	function do_action( $hook ) {}
+	$GLOBALS['bpu_hooks'] = array();
+	function do_action( $hook ) {
+		$GLOBALS['bpu_hooks'][] = $hook;
+	}
 	function absint( $value ) {
 		return abs( (int) $value );
 	}
@@ -218,8 +231,12 @@ namespace {
 		);
 	}
 	function bpu_reset() {
-		Banner::$rows    = array( 1 => bpu_stored() );
-		Banner::$next_id = 10;
+		Banner::$rows             = array( 1 => bpu_stored() );
+		Banner::$next_id          = 10;
+		Banner::$fail_ids         = array();
+		Banner::$tx_owned         = array();
+		$GLOBALS['wpdb']->queries = array();
+		$GLOBALS['bpu_hooks']     = array();
 	}
 	/** Every stored field except the ones named, compared with the seed. */
 	function bpu_unchanged_except( array $changed ) {
@@ -357,6 +374,59 @@ namespace {
 				&& ! isset( Banner::$rows[999] );
 		},
 		'a PUT for an absent banner answers with a not-found error'
+	);
+
+	bpu_reset();
+	bpu_check(
+		function () {
+			Banner::$fail_ids = array( 1 );
+			$response         = bpu_api()->update_item( new Bpu_Request( array( 'id' => 1, 'status' => false ) ) );
+			return $response instanceof WP_Error && 'fazcookie_rest_db_error' === $response->code;
+		},
+		'a PUT whose write the database refuses answers with an error'
+	);
+
+	echo "\n== POST banners/bulk transaction ==\n";
+	bpu_reset();
+	Banner::$rows[2] = bpu_stored();
+	bpu_check(
+		function () {
+			Banner::$fail_ids = array( 2 );
+			$response         = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ), array( 'id' => 2, 'priority' => 9 ) ) ) ) );
+			return $response instanceof WP_Error
+				&& array( 'START TRANSACTION', 'ROLLBACK' ) === $GLOBALS['wpdb']->queries
+				&& array( true, true ) === Banner::$tx_owned;
+		},
+		'a bulk save that fails on its second banner rolls back a transaction that every save ran inside'
+	);
+	bpu_check(
+		function () {
+			return ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ) && array() === $GLOBALS['bpu_hooks'];
+		},
+		'... leaves no transaction flag behind and fires no hook, since nothing was written'
+	);
+	bpu_reset();
+	bpu_check(
+		function () {
+			$response = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ) ) ) ) );
+			return is_array( $response )
+				&& array( 'START TRANSACTION', 'COMMIT' ) === $GLOBALS['wpdb']->queries
+				&& array( true ) === Banner::$tx_owned
+				&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS )
+				&& array( 'faz_after_update_banner' ) === $GLOBALS['bpu_hooks'];
+		},
+		'a bulk save that succeeds commits once, then fires the hook once'
+	);
+	bpu_reset();
+	bpu_check(
+		function () {
+			$GLOBALS['faz_external_db_transaction'] = 'outer';
+			bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ) ) ) ) );
+			$kept = isset( $GLOBALS['faz_external_db_transaction'] ) && 'outer' === $GLOBALS['faz_external_db_transaction'];
+			unset( $GLOBALS['faz_external_db_transaction'] );
+			return $kept;
+		},
+		'a bulk save puts back a transaction flag a caller had already set'
 	);
 
 	echo "\n== POST banners (create) ==\n";

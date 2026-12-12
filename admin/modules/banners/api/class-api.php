@@ -362,7 +362,9 @@ class Api extends Rest_Controller {
 		} else {
 			$clear = filter_var( $clear, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
 		}
-		$tx_started = false;
+		$tx_started  = false;
+		$had_tx_flag = false;
+		$tx_flag     = null;
 		try {
 			if ( ! isset( $request['banners'] ) ) {
 				return new WP_Error( 'fazcookie_rest_invalid_data', __( 'No data specified to create/edit banners', 'faz-cookie-manager' ), array( 'status' => 404 ) );
@@ -386,20 +388,31 @@ class Api extends Rest_Controller {
 			// a partial save would publish an inconsistent banner set (e.g. two
 			// banners both flagged default, or a half-applied geo-routing
 			// reshuffle). Either every banner in the batch is saved or none is.
+			//
+			// The bulk owns that transaction. Controller::update_item() opens
+			// its own unless faz_external_db_transaction is set, and MySQL's
+			// START TRANSACTION commits the one already open, so without the
+			// flag each banner was committed on its own and the ROLLBACK below
+			// undid nothing.
 			$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$tx_started = true;
+			$tx_started  = true;
+			$had_tx_flag = array_key_exists( 'faz_external_db_transaction', $GLOBALS );
+			$tx_flag     = $had_tx_flag ? $GLOBALS['faz_external_db_transaction'] : null;
+			$GLOBALS['faz_external_db_transaction'] = true;
 			foreach ( $data as $_banner ) {
 				$object = $this->prepare_item_for_database( $_banner );
 				$result = $object->save();
 				if ( false === $result ) {
 					$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 					$tx_started = false;
+					$this->restore_transaction_flag( $had_tx_flag, $tx_flag );
 					return new WP_Error( 'fazcookie_rest_db_error', __( 'Failed to save banner during bulk update.', 'faz-cookie-manager' ), array( 'status' => 500 ) );
 				}
 				$item_objects[] = $object;
 			}
 			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$tx_started = false;
+			$this->restore_transaction_flag( $had_tx_flag, $tx_flag );
 			foreach ( $item_objects as $item ) {
 				$response  = $this->prepare_item_for_response( $item, $request );
 				$objects[] = $this->prepare_response_for_collection( $response );
@@ -413,8 +426,24 @@ class Api extends Rest_Controller {
 			if ( $tx_started ) {
 				global $wpdb;
 				$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$this->restore_transaction_flag( $had_tx_flag, $tx_flag );
 			}
 			return new WP_Error( $e->getCode(), $e->getMessage(), array( 'status' => $e->getCode() ) );
+		}
+	}
+
+	/**
+	 * Put faz_external_db_transaction back as it was before bulk() set it.
+	 *
+	 * @param bool  $had_flag Whether the flag was set before.
+	 * @param mixed $value    Its value then.
+	 * @return void
+	 */
+	private function restore_transaction_flag( $had_flag, $value ) {
+		if ( $had_flag ) {
+			$GLOBALS['faz_external_db_transaction'] = $value;
+		} else {
+			unset( $GLOBALS['faz_external_db_transaction'] );
 		}
 	}
 
