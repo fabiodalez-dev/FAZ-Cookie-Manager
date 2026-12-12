@@ -60,6 +60,8 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public static $next_id = 10;
 
 		private $id   = 0;
+		private $columns = null;
+		public function set_update_columns( array $columns ) { $this->columns = $columns; }
 		private $data = array(
 			'name'             => '',
 			'slug'             => '',
@@ -100,7 +102,17 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			if ( ! $this->id ) {
 				$this->id = self::$next_id++;
 			}
-			self::$rows[ $this->id ] = $this->data;
+			if ( null === $this->columns ) {
+				self::$rows[ $this->id ] = $this->data;
+			} else {
+				$fields = array_map( static function ( $column ) {
+					return 'banner_default' === $column ? 'default' : $column;
+				}, $this->columns );
+				self::$rows[ $this->id ] = array_replace(
+					self::$rows[ $this->id ],
+					array_intersect_key( $this->data, array_flip( $fields ) )
+				);
+			}
 			return $this->id;
 		}
 	}
@@ -322,6 +334,17 @@ namespace {
 			return is_array( $response ) && 9 === Banner::$rows[1]['priority'] && bpu_unchanged_except( array( 'priority' ) );
 		},
 		'a bulk item carrying only priority keeps the rest of the stored banner'
+	);
+
+	bpu_reset();
+	bpu_check(
+		function () {
+			$object = bpu_api()->prepare_item_for_database( array( 'id' => 1, 'priority' => 9 ) );
+			Banner::$rows[1]['contents']['it'] = array( 'title' => 'Lingua inattiva' );
+			$object->save();
+			return 9 === Banner::$rows[1]['priority'] && isset( Banner::$rows[1]['contents']['it'] );
+		},
+		'an omitted column keeps changes made after the banner was read'
 	);
 
 	echo "\n== POST banners (create) ==\n";

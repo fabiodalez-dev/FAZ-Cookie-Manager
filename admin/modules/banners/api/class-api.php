@@ -754,18 +754,23 @@ class Api extends Rest_Controller {
 		$id     = isset( $request['id'] ) ? absint( $request['id'] ) : 0;
 		$object = new Banner( $id );
 		$fields = array(
-			'name'             => 'set_name',
-			'default'          => 'set_default',
-			'status'           => 'set_status',
-			'properties'       => 'set_settings',
-			'contents'         => 'set_contents',
-			'target_countries' => 'set_target_countries',
-			'priority'         => 'set_priority',
+			'name'             => array( 'set_name', 'name' ),
+			'default'          => array( 'set_default', 'banner_default' ),
+			'status'           => array( 'set_status', 'status' ),
+			'properties'       => array( 'set_settings', 'settings' ),
+			'contents'         => array( 'set_contents', 'contents' ),
+			'target_countries' => array( 'set_target_countries', 'target_countries' ),
+			'priority'         => array( 'set_priority', 'priority' ),
 		);
-		foreach ( $fields as $field => $setter ) {
+		$columns = array();
+		foreach ( $fields as $field => list( $setter, $column ) ) {
 			if ( isset( $request[ $field ] ) ) {
 				$object->{$setter}( $request[ $field ] );
+				$columns[] = $column;
 			}
+		}
+		if ( $id ) {
+			$object->set_update_columns( $columns );
 		}
 		return $object;
 	}
