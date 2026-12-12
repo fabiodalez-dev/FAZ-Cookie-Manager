@@ -44,6 +44,13 @@ if [[ -z "${VERSION}" || ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
+# In-place sed that works with both BSD (macOS) and GNU sed: BSD needs a suffix
+# argument after -i, GNU reads a separate '' as the script. A suffix glued to
+# -i is accepted by both; the backup is removed right after.
+sed_in_place() {
+    sed -i.faz-bak -E "$1" "$2" && rm -f "$2.faz-bak"
+}
+
 changelog_words() {
     awk '/^== Changelog ==/{f=1} f' "${README_TXT}" | wc -w | tr -d ' '
 }
@@ -52,16 +59,16 @@ changelog_words() {
 if [[ "${CHECK_ONLY}" == "false" ]]; then
     cyan "Setting version to ${VERSION}"
     # Four literal sites; anchored so a stray match elsewhere cannot be hit.
-    sed -i '' -E "s/^( \* Version:[[:space:]]*)[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?$/\1${VERSION}/" "${MAIN_FILE}"
-    sed -i '' -E "s/^( \* Stable tag:[[:space:]]*)[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?$/\1${VERSION}/" "${MAIN_FILE}"
-    sed -i '' -E "s/(define\( 'FAZ_VERSION', ')[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?('  *\);)/\1${VERSION}\4/" "${MAIN_FILE}"
-    sed -i '' -E "s/^(Stable tag: )[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?$/\1${VERSION}/" "${README_TXT}"
+    sed_in_place "s/^( \* Version:[[:space:]]*)[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?$/\1${VERSION}/" "${MAIN_FILE}"
+    sed_in_place "s/^( \* Stable tag:[[:space:]]*)[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?$/\1${VERSION}/" "${MAIN_FILE}"
+    sed_in_place "s/(define\( 'FAZ_VERSION', ')[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?('  *\);)/\1${VERSION}\4/" "${MAIN_FILE}"
+    sed_in_place "s/^(Stable tag: )[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)[0-9]+)?$/\1${VERSION}/" "${README_TXT}"
     # The runtime build marker's numeric prefix is compared with FAZ_VERSION
     # by script.js (console warning) and System Status (Runtime Bundle row) to
     # detect a plugin directory mixing two releases; left behind, every
     # correct install of a PHP-only release would be told to reinstall. The
     # suffix after `+` stays whatever the last runtime change named it.
-    sed -i '' -E "s/^(const _FAZ_BUILD = ')[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)\.?[0-9]+)?(\+)/\1${VERSION}\4/" "${RUNTIME_JS}"
+    sed_in_place "s/^(const _FAZ_BUILD = ')[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|alpha)\.?[0-9]+)?(\+)/\1${VERSION}\4/" "${RUNTIME_JS}"
     # The marker just changed in the source, so the minified bundle sites run
     # is stale until rebuilt; rebuild it here rather than fail the verify
     # below on every ordinary bump. Needs the dev dependencies (npm ci).

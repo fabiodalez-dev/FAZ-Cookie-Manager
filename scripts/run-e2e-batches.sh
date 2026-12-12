@@ -12,7 +12,9 @@ set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WP="${WP_PATH:-/Users/fabio/Sites/faz-test}"
 BASE_URL="${WP_BASE_URL:-http://127.0.0.1:9998}"
-OUT="${E2E_BATCH_OUT:-/private/tmp/faz-e2e-batch}"
+TMP_ROOT=/private/tmp
+[ -d "$TMP_ROOT" ] || TMP_ROOT=/tmp
+OUT="${E2E_BATCH_OUT:-$TMP_ROOT/faz-e2e-batch}"
 BATCH_SIZE="${BATCH_SIZE:-1}"
 E2E_WORKERS="${E2E_WORKERS:-1}"
 if [ "$E2E_WORKERS" != "1" ]; then

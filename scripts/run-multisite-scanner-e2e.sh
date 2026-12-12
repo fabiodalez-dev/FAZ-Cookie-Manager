@@ -8,7 +8,10 @@ if [ -z "${WP_PATH:-}" ] || [ ! -f "${WP_PATH}/wp-config.php" ]; then
 	exit 2
 fi
 SOURCE_WP="${WP_PATH}"
-RUN_DIR="$(mktemp -d /private/tmp/faz-multisite-e2e.XXXXXX)"
+# macOS keeps /tmp behind the /private/tmp symlink; elsewhere /tmp is real.
+TMP_ROOT=/private/tmp
+[ -d "$TMP_ROOT" ] || TMP_ROOT=/tmp
+RUN_DIR="$(mktemp -d "${TMP_ROOT}/faz-multisite-e2e.XXXXXX")"
 WP_DIR="${RUN_DIR}/wordpress"
 DB_NAME="faz_multisite_e2e_$(date +%s)_${RANDOM}"
 PORT="${FAZ_MULTISITE_PORT:-10001}"
@@ -23,7 +26,7 @@ cleanup() {
 	fi
 	wp --path="${SOURCE_WP}" db query "DROP DATABASE IF EXISTS \`${DB_NAME}\`" >/dev/null 2>&1 || true
 	case "${RUN_DIR}" in
-		/private/tmp/faz-multisite-e2e.*) rm -rf -- "${RUN_DIR}" ;;
+		"${TMP_ROOT}"/faz-multisite-e2e.*) rm -rf -- "${RUN_DIR}" ;;
 		*) echo "Refusing to remove unexpected multisite temp path: ${RUN_DIR}" >&2 ;;
 	esac
 }

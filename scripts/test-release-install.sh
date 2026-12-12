@@ -7,7 +7,10 @@ PREVIOUS="${2:?previous published version is required}"
 SOURCE_WP="${WP_PATH:?WP_PATH must identify the reference WordPress}"
 [[ -f "$SOURCE_WP/wp-config.php" && -f "$ZIP" ]] || exit 2
 ZIP="$(cd "$(dirname "$ZIP")" && pwd)/$(basename "$ZIP")"
-RUN_DIR="$(mktemp -d /private/tmp/faz-install-gate.XXXXXX)"
+# macOS keeps /tmp behind the /private/tmp symlink; elsewhere /tmp is real.
+TMP_ROOT=/private/tmp
+[ -d "$TMP_ROOT" ] || TMP_ROOT=/tmp
+RUN_DIR="$(mktemp -d "${TMP_ROOT}/faz-install-gate.XXXXXX")"
 WP_DIR="$RUN_DIR/wordpress"
 DB_NAME="faz_install_gate_$(date +%s)_${RANDOM}"
 PORT="${FAZ_INSTALL_PORT:-10002}"
@@ -23,7 +26,7 @@ cleanup() {
     # Report it and still remove the directory: one failure must not accumulate.
     wp --path="$SOURCE_WP" db query "DROP DATABASE IF EXISTS \`${DB_NAME}\`" >/dev/null \
         || echo "cleanup: could not drop ${DB_NAME}; remove it by hand" >&2
-    case "$RUN_DIR" in /private/tmp/faz-install-gate.*) rm -rf -- "$RUN_DIR" ;; esac
+    case "$RUN_DIR" in "${TMP_ROOT}"/faz-install-gate.*) rm -rf -- "$RUN_DIR" ;; esac
 }
 trap cleanup EXIT
 if curl -fsS --max-time 1 "$URL/" >/dev/null 2>&1; then
