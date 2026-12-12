@@ -209,6 +209,11 @@ class Controller extends Base_Controller {
 		}
 		$id = $wpdb->insert_id;
 		$banner->set_id( $id );
+		// The row exists now. Banner::save() refuses to update a banner that
+		// was never loaded (a PUT for an id with no row must fail), and only
+		// set_data() marks one loaded, so without this every create would
+		// skip update_item() and land in the recovery branch below.
+		$banner->set_loaded( true );
 		$banner->set_slug( $banner->get_name() );
 		$slug = $banner->get_slug() . '-' . $id; // Append ID to the slug of the each banner.
 		$banner->set_slug( $slug );
@@ -292,17 +297,22 @@ class Controller extends Base_Controller {
 	 * Update an existing banner locally.
 	 *
 	 * @param object $banner Banner object.
-	 * @return void
+	 * @return bool
 	 */
 	public function update_item( $banner ) {
 		global $wpdb;
+		$columns = $banner->get_update_columns();
+		if ( array() === $columns ) {
+			return true;
+		}
+		$update_default = null === $columns || in_array( 'banner_default', $columns, true );
 		// Capture the pre-update default state so we can detect the
 		// "was default → now not" transition AFTER the UPDATE succeeds.
 		// Without this, an admin un-toggling the flag on the only
 		// banner_default=1 row leaves the DB with zero defaults, breaking
 		// the picker's status_default fallback.
 		$was_default = false;
-		if ( $banner->get_id() > 0 ) {
+		if ( $update_default && $banner->get_id() > 0 ) {
 			$existing    = new Banner( $banner->get_id() );
 			$was_default = (bool) $existing->get_default();
 		}
@@ -316,6 +326,14 @@ class Controller extends Base_Controller {
 			'target_countries' => wp_json_encode( $banner->get_target_countries() ),
 			'priority'         => $banner->get_priority(),
 		);
+		$formats = array_combine( array_keys( $data ), array( '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d' ) );
+		if ( null !== $columns ) {
+			// Getters may normalize stored values (e.g. contents only includes
+			// selected languages). Writing omitted columns can lose that data
+			// or overwrite another request's changes since the model was read.
+			$data = array_intersect_key( $data, array_flip( $columns ) );
+		}
+
 		// R4-S001 fix (1.14.4): wrap UPDATE + invariant branches in
 		// a transaction so the FOR UPDATE lock that
 		// promote_fallback_default acquires actually serializes
@@ -337,23 +355,14 @@ class Controller extends Base_Controller {
 			$wpdb->prefix . 'faz_banners',
 			$data,
 			array( 'banner_id' => $banner->get_id() ),
-			array(
-				'%s',
-				'%s',
-				'%d',
-				'%s',
-				'%d',
-				'%s',
-				'%s',
-				'%d',
-			)
+			array_values( array_intersect_key( $formats, $data ) )
 		);
 		if ( false === $updated ) {
 			if ( $owns_transaction ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( 'ROLLBACK' );
 			}
-			return;
+			return false;
 		}
 		// Default-flag invariants. Both branches run AFTER the current
 		// row's UPDATE so a failed UPDATE never leaves the DB in a worse
@@ -370,7 +379,7 @@ class Controller extends Base_Controller {
 		// but the current row's UPDATE was a no-op ($updated === 0
 		// from $wpdb->update means "identical data, 0 rows affected").
 		$invariant_fired = false;
-		if ( true === $banner->get_default() ) {
+		if ( $update_default && true === $banner->get_default() ) {
 			$this->clear_default_on_others( $banner->get_id() );
 			$invariant_fired = true;
 		} elseif ( $was_default ) {
@@ -384,10 +393,10 @@ class Controller extends Base_Controller {
 		if ( $updated > 0 || $invariant_fired ) {
 			$this->delete_cache();
 		}
-		if ( defined( 'FAZ_BULK_REQUEST' ) && FAZ_BULK_REQUEST ) {
-			return;
+		if ( ! defined( 'FAZ_BULK_REQUEST' ) || ! FAZ_BULK_REQUEST ) {
+			do_action( 'faz_after_update_banner' );
 		}
-		do_action( 'faz_after_update_banner' );
+		return true;
 	}
 
 	/**

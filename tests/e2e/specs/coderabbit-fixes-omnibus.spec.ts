@@ -320,14 +320,14 @@ test.describe('CodeRabbit PR #79 omnibus', () => {
     const nonce = await openAdminSettings(page);
 
     // Both probes below issue authenticated UPDATE requests against the
-    // banner-1 REST endpoint with a body that does NOT carry `status` or
-    // `default`. The REST controller writes every field it is not given:
-    // status and banner_default become 0, the name becomes empty, the
-    // settings and the contents go back to the defaults. Restoring only
-    // status and banner_default left the default banner nameless until
-    // plugin-lifecycle recreated the table, so a run stopped in between
-    // made the next one fail in every spec that opens the banner editor.
-    // Snapshot the whole row and put the whole row back in `finally`.
+    // banner-1 REST endpoint with a body that carries no banner field.
+    // Until the partial-update fix (banner-rest-partial-update.spec.ts) the
+    // REST controller wrote every field it was not given: status and
+    // banner_default became 0, the name empty, the settings and the
+    // contents the defaults. The API now keeps omitted fields, but the
+    // whole row is still snapshotted and put back in `finally`, so a
+    // regression there cannot leave the default banner broken for every
+    // spec that runs after this one.
     const beforeRow = wpEval(`
       global $wpdb;
       $r = $wpdb->get_row( "SELECT * FROM {$wpdb->prefix}faz_banners WHERE banner_id = 1", ARRAY_A );
