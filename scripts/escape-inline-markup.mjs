@@ -17,7 +17,8 @@
  * "\x3c" is the same character in a string, a template and a regex (with or
  * without the u/v flags), so the bundle behaves identically, and no "<tag"
  * text is left for an optimiser to find. Code (`a<b`) is never touched, nor
- * the "<" of regex syntax: (?<name>, (?<=, (?<! and \k<name>.
+ * the "<" of regex syntax: (?<name>, (?<=, (?<! and \k<name> (an escaped "\("
+ * or a "(" inside a character class is text, not syntax).
  *
  * Runs after terser in `npm run build:min` (terser prints \x3c back as "<").
  * Idempotent. Usage: node scripts/escape-inline-markup.mjs <file.js>...
@@ -28,32 +29,60 @@ import { fileURLToPath } from 'node:url';
 
 const MARKUP_NEXT = /[A-Za-z\/!?]/;
 
-function escapeSlice(raw, isRegex) {
+function escapeString(raw) {
 	let out = '';
 	for (let i = 0; i < raw.length; i++) {
 		const ch = raw[i];
 		if (ch === '\\') {
 			// "\<" is an identity escape of "<": rewrite it whole, never split.
-			if (raw[i + 1] === '<' && MARKUP_NEXT.test(raw[i + 2] || '') && !(isRegex && /^[!=]/.test(raw[i + 2]))) {
+			if (raw[i + 1] === '<' && MARKUP_NEXT.test(raw[i + 2] || '')) {
+				out += '\\x3c';
+			} else {
+				out += ch + (raw[i + 1] === undefined ? '' : raw[i + 1]);
+			}
+			i++;
+			continue;
+		}
+		out += ch === '<' && MARKUP_NEXT.test(raw[i + 1] || '') ? '\\x3c' : ch;
+	}
+	return out;
+}
+
+// A regex literal is walked with its own grammar: an escape is a pair, a
+// character class runs to its unescaped "]", and only an unescaped "(" outside
+// a class followed by "?<" opens group syntax ((?<name>, (?<=, (?<!), as only
+// "\k<" outside a class names a back-reference. Every other markup "<" is text.
+function escapeRegex(raw) {
+	let out = '';
+	let inClass = false;
+	for (let i = 0; i < raw.length; i++) {
+		const ch = raw[i];
+		if (ch === '\\') {
+			const next = raw[i + 1];
+			if (next === '<' && MARKUP_NEXT.test(raw[i + 2] || '')) {
 				out += '\\x3c';
 				i++;
 				continue;
 			}
-			out += ch + (raw[i + 1] === undefined ? '' : raw[i + 1]);
+			if (next === 'k' && raw[i + 2] === '<' && !inClass) {
+				out += '\\k<';
+				i += 2;
+				continue;
+			}
+			out += ch + (next === undefined ? '' : next);
 			i++;
 			continue;
 		}
-		if (ch === '<' && MARKUP_NEXT.test(raw[i + 1] || '')) {
-			// Regex syntax, not text: (?<name>, (?<=, (?<!, and \k<name>
-			// (the "\k" was copied as a pair just above).
-			if (isRegex && (out.endsWith('(?') || out.endsWith('\\k'))) {
-				out += ch;
-				continue;
-			}
-			out += '\\x3c';
+		if (inClass) {
+			if (ch === ']') inClass = false;
+		} else if (ch === '[') {
+			inClass = true;
+		} else if (ch === '(' && raw[i + 1] === '?' && raw[i + 2] === '<') {
+			out += '(?<';
+			i += 2;
 			continue;
 		}
-		out += ch;
+		out += ch === '<' && MARKUP_NEXT.test(raw[i + 1] || '') ? '\\x3c' : ch;
 	}
 	return out;
 }
@@ -61,6 +90,8 @@ function escapeSlice(raw, isRegex) {
 export function escapeInlineMarkup(src) {
 	const edits = [];
 	const stack = []; // 'T' = inside a template (tagged flag alongside), '{' = brace / ${
+	const parens = []; // per open "(": does it hold an if/for/while/with head?
+	let lastParenControl = false;
 	let prev = null;
 	for (const tok of tokenizer(src, { ecmaVersion: 'latest', sourceType: 'script', allowHashBang: true })) {
 		if (tok.type === tt.backQuote) {
@@ -68,18 +99,28 @@ export function escapeInlineMarkup(src) {
 			if (top && top.kind === 'T') {
 				stack.pop();
 			} else {
-				const tagged = !!prev && [tt.name, tt.parenR, tt.bracketR, tt.backQuote].includes(prev.type);
+				// A tag is any expression: a name, this, super, a call, a member
+				// access, another template. A ")" closing an if/for/while/with
+				// head ends a statement header instead: `if(ok)\`<b>\`` is untagged.
+				const tagged = !!prev && (
+					[tt.name, tt._this, tt._super, tt.bracketR, tt.backQuote].includes(prev.type)
+					|| (prev.type === tt.parenR && !lastParenControl)
+				);
 				stack.push({ kind: 'T', tagged });
 			}
 		} else if (tok.type === tt.dollarBraceL || tok.type === tt.braceL) {
 			stack.push({ kind: '{' });
 		} else if (tok.type === tt.braceR) {
 			stack.pop();
+		} else if (tok.type === tt.parenL) {
+			parens.push(!!prev && [tt._if, tt._for, tt._while, tt._with].includes(prev.type));
+		} else if (tok.type === tt.parenR) {
+			lastParenControl = parens.length ? parens.pop() : false;
 		}
 		const isTemplate = tok.type === tt.template || tok.type === tt.invalidTemplate;
 		if (tok.type === tt.string || tok.type === tt.regexp || isTemplate) {
 			const raw = src.slice(tok.start, tok.end);
-			const next = escapeSlice(raw, tok.type === tt.regexp);
+			const next = tok.type === tt.regexp ? escapeRegex(raw) : escapeString(raw);
 			if (next !== raw) {
 				const top = stack[stack.length - 1];
 				if (isTemplate && top && top.tagged) {

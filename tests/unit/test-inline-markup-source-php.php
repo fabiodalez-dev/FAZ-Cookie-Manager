@@ -13,6 +13,7 @@
  *   - read_inline_source() keeps a clean file, swaps a markup-carrying
  *     readable source (SCRIPT_DEBUG) for its escaped .min.js sibling, keeps
  *     the file when there is no clean sibling, and returns '' when unreadable;
+ *   - deferred_bootstrap_js() and enqueue_inline_bundle() read through it;
  *   - every shipped bundle printed inline reads back markup-free, in both the
  *     .min and the readable (SCRIPT_DEBUG) selection;
  *   - the JSON FAZ builds into inline scripts is encoded with JSON_HEX_TAG.
@@ -42,7 +43,7 @@ function check( $cond, $label ) {
 }
 
 // has_markup_text().
-foreach ( array( 'var r=/<style\\b/i;', 'x="</style>"', 'x="<script src=a>"', 'x="<!--"', 'x="<IMG src=a>"', 'x="<link rel=x>"' ) as $js ) {
+foreach ( array( 'var r=/<style\\b/i;', 'x="</style>"', 'x="<script src=a>"', 'x="<!--"', 'x="<IMG src=a>"', 'x="<link rel=x>"', 'x="</div>"', 'x="</P>"' ) as $js ) {
 	check( Frontend::has_markup_text( $js ), 'flags ' . $js );
 }
 foreach ( array( 'if(a<b)c()', 'for(i=0;i<n;i++);', 'x="\\x3cstyle>"', 'x="a<1"', 'x=a<styles' ) as $js ) {
@@ -74,6 +75,17 @@ foreach ( array( 'bootstrap', 'script', 'gcm', 'tcf-cmp', 'a11y', 'wca', 'micros
 		check( '' !== $code, $name . $suffix . ' is readable' );
 		check( ! Frontend::has_markup_text( $code ), $name . $suffix . ' prints inline without markup-looking text' );
 	}
+}
+
+// The two places that print a bundle inline read it through read_inline_source(),
+// and neither reads the file directly any more.
+$frontend_src = file_get_contents( dirname( __DIR__, 2 ) . '/frontend/class-frontend.php' );
+foreach ( array( 'private function deferred_bootstrap_js(', 'private function enqueue_inline_bundle(' ) as $signature ) {
+	$at   = strpos( $frontend_src, $signature );
+	$next = false === $at ? false : strpos( $frontend_src, "\n\t}\n", $at );
+	$body = false === $next ? '' : substr( $frontend_src, $at, $next - $at );
+	check( false !== strpos( $body, 'self::read_inline_source(' ), $signature . ' reads through read_inline_source()' );
+	check( false === strpos( $body, 'file_get_contents(' ), $signature . ' does not read the file directly' );
 }
 
 // JSON built into inline scripts is HEX_TAG-encoded.

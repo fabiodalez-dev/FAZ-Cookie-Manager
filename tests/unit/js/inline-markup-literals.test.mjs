@@ -56,6 +56,28 @@ for (const [label, src, expected] of [
   ok('regex syntax (?<name>, (?<=, (?<!, \\k<name> left alone');
 }
 
+// Regex text that only looks like syntax: an escaped "\(", a "(" inside a
+// class, an escaped backslash before "k<", and the identity escape "\<!".
+for (const [src, expected, samples] of [
+  ['/\\(?<style>/', '/\\(?\\x3cstyle>/', ['(<style>', '<style>', 'style>']],
+  ['/[(?<style>]/', '/[(?\\x3cstyle>]/', ['(', '<', 's', 'x']],
+  ['/\\\\k<style/', '/\\\\k\\x3cstyle/', ['\\k<style', 'k<style']],
+  ['/\\<!--/', '/\\x3c!--/', ['<!--', '!--']],
+]) {
+  const out = escapeInlineMarkup(src);
+  assert.equal(out, expected, src);
+  for (const s of samples) assert.equal(value(out).test(s), value(src).test(s), src + ' on ' + s);
+  ok('regex text, not syntax: ' + src);
+}
+
+// Templates: what is a tag and what is not.
+assert.equal(escapeInlineMarkup('if(ok)`<b>`'), 'if(ok)`\\x3cb>`');
+ok('a template after an if (…) head is untagged and escaped');
+for (const src of ['this`<b>`', 'f()`<b>`', 'a[0]`<b>`']) {
+  assert.throws(() => escapeInlineMarkup(src), /tagged template/, src);
+}
+ok('this, a call and a member access tag a template, which is refused');
+
 for (const src of ['if(a<b)c()', 'for(var i=0;i<n;i++);', 'x=a<script', '"a < b"', '"a<1"']) {
   assert.equal(escapeInlineMarkup(src), src, src);
 }

@@ -1662,15 +1662,13 @@ class Frontend {
 	 * containing ad-blocker keywords. Every FAZ frontend bundle must therefore
 	 * use the same delivery path, not just the main and accessibility bundles.
 	 *
-	 * Known limit: an inline bundle is exposed to page rewriters that parse
-	 * the document as HTML4 (DOMDocument::loadHTML(), e.g. WPSpeed's image
-	 * optimiser). libxml ends a <script> at the first `</` followed by a
-	 * letter, so a `</` inside the bundle's string literals truncates the
-	 * script. The banner template avoids this by being a <template> rather
-	 * than a script; a bundle cannot, and rewriting `</` in JavaScript source
-	 * would corrupt regex literals and other code where `<\/` is not
-	 * equivalent. A site that combines this option with such a rewriter
-	 * should leave this option off.
+	 * An inline bundle is exposed to page rewriters that read the document
+	 * with regular expressions or as HTML4 (DOMDocument::loadHTML(), e.g.
+	 * WPSpeed's image optimiser, where libxml ends a <script> at the first
+	 * `</` followed by a letter). The built .min.js files carry no such text:
+	 * scripts/escape-inline-markup.mjs spells every markup "<" in their
+	 * literals as \x3c. read_inline_source() prints that escaped sibling when
+	 * SCRIPT_DEBUG selects a readable source that carries markup-looking text.
 	 *
 	 * @param string $handle        Script handle.
 	 * @param string $relative_path Path relative to frontend/.
@@ -1697,13 +1695,14 @@ class Frontend {
 	 * not an HTML parser, so "<style" inside a script body is a stylesheet to
 	 * them. One such pass cut the inline bootstrap from its "<style" literal to
 	 * its "</style>" literal, printed that part in <head> as visible text and
-	 * left the bootstrap a syntax error.
+	 * left the bootstrap a syntax error. Any `</` followed by a letter counts
+	 * too: libxml (DOMDocument::loadHTML()) ends a <script> there.
 	 *
 	 * @param string $code JavaScript source.
 	 * @return bool
 	 */
 	public static function has_markup_text( $code ) {
-		return 1 === preg_match( '#<(?:/?(?:style|script|link|iframe|img|noscript|template|textarea|video|audio|source|picture)\b|!--)#i', (string) $code );
+		return 1 === preg_match( '#<(?:(?:style|script|link|iframe|img|noscript|template|textarea|video|audio|source|picture)\b|/[a-z]|!--)#i', (string) $code );
 	}
 
 	/**
