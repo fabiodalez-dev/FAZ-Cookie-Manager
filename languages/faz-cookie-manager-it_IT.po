@@ -9822,6 +9822,30 @@ msgstr "Pulsante"
 msgid "Link"
 msgstr "Collegamento"
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "Impossibile cancellare le statistiche delle visualizzazioni e delle interazioni con il banner."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "Statistiche delle visualizzazioni e delle interazioni con il banner cancellate."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Vuoi eliminare definitivamente tutte le visualizzazioni e le interazioni con il banner registrate per questo sito?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Cancellazione delle statistiche…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Cancella le statistiche di visualizzazioni e interazioni"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "I registri dei consensi vengono conservati. Se il tracciamento è attivo, continueranno a essere raccolte nuove statistiche."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"

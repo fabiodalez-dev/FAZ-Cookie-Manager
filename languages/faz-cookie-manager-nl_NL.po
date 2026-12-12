@@ -9807,6 +9807,30 @@ msgstr "Knop"
 msgid "Link"
 msgstr "Link"
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "De statistieken voor paginaweergaven en bannerinteracties konden niet worden gewist."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "De statistieken voor paginaweergaven en bannerinteracties zijn gewist."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Alle opgeslagen paginaweergaven en bannerinteracties voor deze site definitief verwijderen?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Statistieken wissen…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Statistieken voor paginaweergaven en interacties wissen"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "Toestemmingslogboeken worden bewaard. Als tracking is ingeschakeld, worden er nog steeds nieuwe statistieken verzameld."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"

@@ -9713,3 +9713,27 @@ msgstr ""
 #: includes/blocks/editor.js:105
 msgid "Link"
 msgstr ""
+
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr ""
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr ""
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr ""
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr ""
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr ""
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr ""

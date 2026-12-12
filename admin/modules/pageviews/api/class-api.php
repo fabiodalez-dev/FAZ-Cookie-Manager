@@ -268,6 +268,16 @@ class Api extends Rest_Controller {
 			)
 		);
 
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/stats',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => array( $this, 'clear_stats' ),
+				'permission_callback' => array( $this, 'delete_item_permissions_check' ),
+			)
+		);
+
 		// Admin: get daily trend data for charts.
 		register_rest_route(
 			$this->namespace,
@@ -287,6 +297,23 @@ class Api extends Rest_Controller {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Clear the stored analytics for the current site.
+	 *
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function clear_stats() {
+		if ( ! Controller::get_instance()->clear_stats() ) {
+			return new WP_Error(
+				'faz_pageview_clear_failed',
+				__( 'Could not clear pageview and banner interaction stats.', 'faz-cookie-manager' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		return rest_ensure_response( array( 'message' => __( 'Pageview and banner interaction stats cleared.', 'faz-cookie-manager' ) ) );
 	}
 
 	/**

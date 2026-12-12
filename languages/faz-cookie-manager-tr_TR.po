@@ -9905,6 +9905,30 @@ msgstr "Düğme"
 msgid "Link"
 msgstr "Bağlantı"
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "Sayfa görüntüleme ve banner etkileşimi istatistikleri temizlenemedi."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "Sayfa görüntüleme ve banner etkileşimi istatistikleri temizlendi."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Bu site için kaydedilen tüm sayfa görüntülemeleri ve banner etkileşimleri kalıcı olarak silinsin mi?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "İstatistikler temizleniyor…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Görüntüleme ve etkileşim istatistiklerini temizle"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "Onay kayıtları saklanır. İzleme etkinse yeni istatistikler toplanmaya devam eder."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"

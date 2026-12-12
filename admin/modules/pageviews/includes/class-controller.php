@@ -204,6 +204,19 @@ class Controller {
 	}
 
 	/**
+	 * Delete the current site's stored analytics events.
+	 *
+	 * @return bool Whether the deletion succeeded.
+	 */
+	public function clear_stats() {
+		global $wpdb;
+		$table = $this->get_table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table with the current site's prefix.
+		return false !== $wpdb->query( "DELETE FROM {$table}" );
+	}
+
+	/**
 	 * Build a date-range WHERE clause and params array.
 	 *
 	 * @param int         $days Number of days to look back. 0 = all time.

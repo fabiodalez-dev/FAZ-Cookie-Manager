@@ -59,6 +59,8 @@
 		if (gvlBtn) gvlBtn.addEventListener('click', updateGvl);
 		var invalidateBtn = document.getElementById('faz-invalidate-consents');
 		if (invalidateBtn) invalidateBtn.addEventListener('click', invalidateConsents);
+		var clearStatsBtn = document.getElementById('faz-clear-pageview-stats');
+		if (clearStatsBtn) clearStatsBtn.addEventListener('click', clearPageviewStats);
 		var withdrawalBtn = document.getElementById('faz-withdrawal-verify');
 		if (withdrawalBtn) withdrawalBtn.addEventListener('click', verifyWithdrawalLink);
 		var bootstrapToggle = form.querySelector('input[data-path="geolocation.cache_geo_bootstrap"]');
@@ -149,6 +151,20 @@
 		}).catch(function () {
 			FAZ.btnLoading(btn, false);
 			FAZ.notify(fazI18n('settings.invalidateFail', 'Failed to invalidate consents.'), 'error');
+		});
+	}
+
+	function clearPageviewStats(event) {
+		var btn = event.currentTarget;
+		if (!window.confirm(btn.dataset.confirm)) return;
+
+		FAZ.btnLoading(btn, true, btn.dataset.loading);
+		FAZ.del('pageviews/stats').then(function (response) {
+			FAZ.notify(response.message);
+		}).catch(function (error) {
+			FAZ.notify(error.message, 'error');
+		}).finally(function () {
+			FAZ.btnLoading(btn, false);
 		});
 	}
 

@@ -9823,6 +9823,30 @@ msgstr "Tlačítko"
 msgid "Link"
 msgstr "Odkaz"
 
+#: admin/modules/pageviews/api/class-api.php:311
+msgid "Could not clear pageview and banner interaction stats."
+msgstr "Statistiky zobrazení stránek a interakcí s bannerem se nepodařilo vymazat."
+
+#: admin/modules/pageviews/api/class-api.php:316
+msgid "Pageview and banner interaction stats cleared."
+msgstr "Statistiky zobrazení stránek a interakcí s bannerem byly vymazány."
+
+#: admin/views/settings.php:274
+msgid "Permanently delete all stored pageviews and banner interactions for this site?"
+msgstr "Trvale odstranit všechna uložená zobrazení stránek a interakce s bannerem pro tento web?"
+
+#: admin/views/settings.php:275
+msgid "Clearing stats…"
+msgstr "Mazání statistik…"
+
+#: admin/views/settings.php:277
+msgid "Clear pageview and interaction stats"
+msgstr "Vymazat statistiky zobrazení a interakcí"
+
+#: admin/views/settings.php:279
+msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
+msgstr "Záznamy o souhlasech zůstanou zachovány. Pokud je sledování zapnuté, budou se nadále shromažďovat nové statistiky."
+
 #~ msgctxt "Cookie policy template: ccpa-california / section-2"
 #~ msgid ""
 #~ "## Categories of Personal Information collected\n"
