@@ -1274,8 +1274,8 @@ var _fazDoRevisitConsent = function () {
 // visitor with a stored decision mounts the hidden UI in the server's language
 // without waiting (#424), so it is localized first; anywhere else the gate
 // runs the reopen synchronously, as before.
-var _revisitFazConsent = function () {
-    _fazWhenHiddenUiLocalized(_fazDoRevisitConsent);
+var _revisitFazConsent = function (control) {
+    _fazWhenHiddenUiLocalized(_fazDoRevisitConsent, control);
 };
 /**
  * Search an element by it's data-faz-tag attribute
@@ -2748,26 +2748,52 @@ async function _fazLocalizeHiddenUi() {
  * language on success and in the server language on failure or timeout.
  *
  * @param {Function} reopen The normal reopen path.
+ * @param {Element} [control] The control the listener identified, if any; a
+ *     call without one (window.revisitFazConsent()) uses the focused element.
  */
-function _fazWhenHiddenUiLocalized(reopen) {
+function _fazWhenHiddenUiLocalized(reopen, control) {
     var state = _fazHiddenUiLocale;
+    // Before the first mount (_fazInit() waiting for the page-language
+    // request) there is no UI to open yet: keep the request and run it once
+    // the notice is mounted, translated or not (see _fazPreMountWaiting).
+    if (_fazPreMountWaiting) {
+        _fazQueueReopen(state, reopen, control);
+        _fazSetReopenBusy(true);
+        return;
+    }
     if ((state.state !== 'armed' && state.state !== 'pending') || !_fazHiddenUiIsRebuildable()) {
         reopen();
         return;
     }
     // The latest click wins; the wait is measured from the first one.
     var firstClick = !state.queued;
-    state.queued = reopen;
-    var active = document.activeElement;
-    state.trigger = active && active !== document.body && active !== document.documentElement ? active : null;
-    var revisit = _fazGetRevisit();
-    state.triggerInRevisit = !!(state.trigger && revisit && revisit.contains(state.trigger));
+    _fazQueueReopen(state, reopen, control);
     _fazSetReopenBusy(true);
     if (firstClick) {
         state.clickTimer = window.setTimeout(_fazRunQueuedReopen, _fazHiddenUiClickWaitMs);
     }
     _fazLocalizeHiddenUi();
 }
+
+/**
+ * Queue a reopen and remember who asked for it: the control the listener
+ * identified, or else the focused element. The latest request wins.
+ */
+function _fazQueueReopen(state, reopen, control) {
+    state.queued = reopen;
+    var active = control && control.nodeType === 1 ? control : document.activeElement;
+    state.trigger = active && active !== document.body && active !== document.documentElement ? active : null;
+    var revisit = _fazGetRevisit();
+    state.triggerInRevisit = !!(state.trigger && revisit && revisit.contains(state.trigger));
+}
+
+/**
+ * True while _fazInit() waits for the page-language request before the first
+ * mount (#424). Reopen triggers that live in the page ([faz_cookie_settings])
+ * are bound before that wait, so a click during it is kept and run after the
+ * mount instead of being lost.
+ */
+var _fazPreMountWaiting = false;
 
 /**
  * Initialize the plugin operations.
@@ -2793,6 +2819,7 @@ async function _fazInit() {
         }
         var pageLanguage = _fazIsPageLanguageMode();
         var localizeHiddenUi = false;
+        var preMountQueued = false;
         if (pageLanguage && !_fazStore._geoBootstrap && _fazFindBannerTemplate()) {
             if (_fazStore._adminBannerTest || _fazNoticeShownOnLoad()) {
                 // The notice is about to be on screen: localize the template
@@ -2807,11 +2834,17 @@ async function _fazInit() {
                 // A stored record's grants stay held until it is reconciled
                 // (see _fazPreMountHold).
                 _fazPreMountHold = !!_fazRef._fazGetFromStore('action');
+                _fazPreMountWaiting = true;
+                // Bound now, not after the mount: a click on an in-page
+                // settings button during the wait is queued, not lost.
+                _fazRegisterShortcodeTriggers();
                 try {
                     await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
                 } finally {
                     _fazPreMountHold = false;
+                    _fazPreMountWaiting = false;
                 }
+                preMountQueued = true;
             } else {
                 // A stored decision keeps the notice hidden. Holding
                 // _fazInitOperations() here would delay the unblock of what
@@ -2826,6 +2859,8 @@ async function _fazInit() {
         // banner. Reopen only its UI after normal consent/GPC reconciliation;
         // never clear the cookie, seed new defaults or relax enforcement.
         if (_fazStore && _fazStore._adminBannerTest) _fazShowBanner();
+        // A reopen asked for while the first mount waited runs now.
+        if (preMountQueued && _fazHiddenUiLocale.queued) _fazRunQueuedReopen();
         if (localizeHiddenUi) {
             _fazHiddenUiLocale.state = 'armed';
             _fazLocalizeHiddenUi();
@@ -3249,7 +3284,7 @@ function _fazRegisterShortcodeTriggers() {
         e.preventDefault();
         // Localize a hidden server-language UI first (page-language mode with
         // a stored decision, #424); synchronous everywhere else.
-        _fazWhenHiddenUiLocalized(_fazOpenPreferencesFromTrigger);
+        _fazWhenHiddenUiLocalized(_fazOpenPreferencesFromTrigger, trigger);
     // Capture phase: a theme / page-builder click handler that calls
     // stopPropagation() on an ancestor (smooth-scroll, mega-menu, accordion
     // wrappers…) would otherwise swallow the bubbled event before it reached
@@ -3323,7 +3358,9 @@ function _fazRegisterListeners() {
     _fazAttachListener("=detail-category-preview-save-button", _fazAcceptReject());
     _fazAttachListener("=optout-confirm-button", _fazHandleOptoutConfirm());
     _fazAttachListener("=detail-reject-button", _fazAcceptReject("reject"));
-    _fazAttachListener("=revisit-consent", () => _revisitFazConsent());
+    _fazAttachListener("=revisit-consent", (event) => _revisitFazConsent(
+        event && event.target && event.target.closest ? event.target.closest('button, a[href], [tabindex]') : null
+    ));
     _fazAttachListener("=optout-close", () => _fazHandleOptoutPopupClose());
 
     // NOTE: the [faz_cookie_settings] / [data-faz-open-preferences] delegated
@@ -4294,6 +4331,17 @@ function _fazRenderBanner() {
     // duplicating the preference center. See _fazReRenderVisibleBanner().
     _fazRenderedNodes = Array.prototype.slice.call(fragment.childNodes);
     document.body.insertBefore(fragment, document.body.firstChild);
+    // The switch-label templates of the language this banner is rendered in,
+    // kept on the banner itself: a11y.js may run later, after a swap that
+    // updated the store but not this DOM (#424).
+    var renderedBanner = _fazGetBanner();
+    if (renderedBanner) {
+        var i18n = _fazStore._i18n || {};
+        renderedBanner._fazA11yLabels = {
+            enabled: i18n.a11y_checkbox_enabled || '',
+            disabled: i18n.a11y_checkbox_disabled || ''
+        };
+    }
     _fazWatchWithdrawalControl();
     if (_fazIsPushdown()) _fazToggleAriaExpandStatus("=settings-button", "false");
     // Run each decoration helper in isolation: the banner template is already
@@ -10915,7 +10963,7 @@ function _fazSetPlaceHolder(container) {
         if (!_fazPlaceholderReopenBound.has(placeHolder)) {
             _fazPlaceholderReopenBound.add(placeHolder);
             placeHolder.addEventListener("click", () => {
-                if (_fazRef._fazGetFromStore("action")) _revisitFazConsent();
+                if (_fazRef._fazGetFromStore("action")) _revisitFazConsent(placeHolder);
             });
         }
         for (const style in styles) {
@@ -10985,7 +11033,7 @@ function _fazWatchBannerElement() {
         var trigger = event.target.closest(".faz-consent-trigger");
         if (!trigger) return;
         event.preventDefault();
-        _revisitFazConsent();
+        _revisitFazConsent(trigger);
     });
 
     // Delegate clicks on placeholder "Accept cookies" buttons. Prefer the

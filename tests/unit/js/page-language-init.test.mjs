@@ -755,5 +755,56 @@ for (const [label, cfg, answer, rtl] of [
   window.close();
 }
 
+// 13. A programmatic click names its control: it is the one remembered, not
+//     whatever had focus at the time.
+{
+  const window = await returning({}, '<button type="button" id="elsewhere">x</button><button type="button" data-faz-open-preferences>Cookie settings</button>');
+  const trigger = window.document.querySelector('[data-faz-open-preferences]');
+  window.document.getElementById('elsewhere').focus();
+  trigger.click();
+  window.__release();
+  await tick();
+  check('[trigger] an integration\'s click() on a button is remembered as that button, not the focused one',
+    view(window).modalOpen && window._fazConfig._prefTriggerElement === trigger);
+  window.close();
+}
+
+// 14. First visit: a click on an in-page settings button while the first
+//     mount waits for the page-language request is kept, and runs after it.
+{
+  const window = load(fullConfig(), '', {
+    template: ui('en'), realOperations: true, answer: fullPayload,
+    body: '<button type="button" data-faz-open-preferences>Cookie settings</button>',
+  });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  const done = window.__fazTestInit();
+  await tick();
+  window.document.querySelector('[data-faz-open-preferences]').click();
+  check('[first mount] the click during the wait opens nothing yet, and nothing is mounted',
+    window.__fazInitOperationsCalls.length === 0 && !window.document.querySelector('.faz-modal.faz-modal-open'));
+  window.__release();
+  await done;
+  check('[first mount] after the mount the preference centre opens, in German',
+    view(window).modalOpen && view(window).save === TEXT.de.save);
+  check('[first mount] the busy state is cleared', !window.document.documentElement.hasAttribute('data-faz-busy'));
+  window.close();
+}
+{
+  // The same with a failed request: it opens in the server language.
+  const window = load(fullConfig(), '', {
+    template: ui('en'), realOperations: true, answer: fullPayload,
+    body: '<button type="button" data-faz-open-preferences>Cookie settings</button>',
+  });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  const done = window.__fazTestInit();
+  await tick();
+  window.document.querySelector('[data-faz-open-preferences]').click();
+  window.__release(false);
+  await done;
+  check('[first mount] a failed request still opens it, in the server language',
+    view(window).modalOpen && view(window).save === TEXT.en.save);
+  window.close();
+}
+
 console.log(`page-language-init: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -155,5 +155,19 @@ for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'span', 'scri
   check('i18n: an unswapped banner keeps its own language on change', box.getAttribute('aria-label') === 'Analytics enabled, disable Analytics');
 }
 
+// a11y.js arriving late, after a swap updated the store but not the banner:
+// the templates stored on the banner when it rendered win.
+{
+  const testDom = new JSDOM(`<!doctype html><body>${bannerMarkup('en')}</body>`, { runScripts: 'outside-only', url: 'https://example.test/' });
+  const w = testDom.window;
+  w.fazA11yConfig = {};
+  w._fazConfig = { _i18n: { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' } };
+  w.document.querySelector('.faz-consent-container')._fazA11yLabels = { enabled: '{name} enabled, disable {name}', disabled: '{name} disabled, enable {name}' };
+  w._fazBannerLoaded = true;
+  w.eval(readFileSync(A11Y_PATH, 'utf8'));
+  const label = w.document.querySelector('[data-faz-tag="detail-category-toggle"] input').getAttribute('aria-label');
+  check('i18n: a late a11y.js uses the templates the banner was rendered with', label === 'Analytics disabled, enable Analytics');
+}
+
 console.log(`\n  a11y-banner-replacement: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

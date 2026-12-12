@@ -192,7 +192,7 @@
         // visitor answered while it was in flight) still updates the store,
         // and reading it on every change would put that language into an
         // interface that never switched.
-        var templates = checkboxLabelTemplates();
+        var templates = checkboxLabelTemplates( currentBanner );
         var accordions = document.querySelectorAll( '.faz-accordion' );
         accordions.forEach( function ( accordion ) {
             var button   = accordion.querySelector( '[data-faz-tag="detail-category-title"]' );
@@ -214,9 +214,15 @@
      * or page language, #424) replaces them before it renders the swapped
      * banner, while fazA11yConfig stays in the server's language.
      */
-    function checkboxLabelTemplates() {
+    function checkboxLabelTemplates( banner ) {
         var config = window.fazA11yConfig || {};
-        var store  = window._fazConfig && window._fazConfig._i18n ? window._fazConfig._i18n : {};
+        // The templates script.js stored on the banner when it rendered it
+        // first: a11y.js can run after a swap that changed the store but not
+        // this banner. The store is the fallback for a script.js that does
+        // not store them.
+        var own    = banner && banner._fazA11yLabels ? banner._fazA11yLabels : null;
+        var store  = own ? { a11y_checkbox_enabled: own.enabled, a11y_checkbox_disabled: own.disabled }
+            : ( window._fazConfig && window._fazConfig._i18n ? window._fazConfig._i18n : {} );
         return {
             enabled:  store.a11y_checkbox_enabled  || config.checkboxEnabled  || '{name} enabled, disable {name}',
             disabled: store.a11y_checkbox_disabled || config.checkboxDisabled || '{name} disabled, enable {name}'

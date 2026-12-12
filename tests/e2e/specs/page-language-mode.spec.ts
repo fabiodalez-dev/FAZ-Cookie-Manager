@@ -206,6 +206,23 @@ async function load(page: Page, path: string): Promise<string> {
   return response.text();
 }
 
+/**
+ * The German answer, taken from the server before the page that will ask for
+ * it is loaded. A route can then let it through at once, so the request's own
+ * 1.5 s budget measures the browser only, never the server's round trip.
+ */
+async function germanAnswer(visitor: Visitor): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+  const url = visitor.bannerRequests.find((u) => /\/faz\/v1\/banner\/de(?:[?&]|$)/.test(decodeURIComponent(u)));
+  expect(url, 'the first visit asked for the German banner').toBeTruthy();
+  const response = await visitor.context.request.get(url as string);
+  expect(response.status(), 'the German answer is served').toBe(200);
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(response.headers())) {
+    if (!/^(content-encoding|content-length|transfer-encoding)$/i.test(name)) headers[name] = value;
+  }
+  return { status: response.status(), headers, body: await response.text() };
+}
+
 /** The banner language the server rendered into the document. */
 function serverLanguage(html: string): string {
   const match = html.match(/"_language":"([^"]*)"/);
@@ -311,8 +328,9 @@ test.describe('Follow the page language (#424) in a real browser', () => {
   // default banner's settings JSON. Empty until taken.
   let settingsSnapshot = '';
   let bannerSnapshot = '';
-  // The default banner's per-language contents (base64), put back in afterAll.
-  let contentsSnapshot = '';
+  // The default banner's per-language contents (base64), put back in afterAll;
+  // null until it has been read (an empty column reads as '').
+  let contentsSnapshot: string | null = null;
   let originalBannerControl: Record<string, unknown> = {};
   // The audit-lab fixture's "jurisdiction runtime off" lever, base64 of the
   // serialized option (null = absent). Set only by the Cache Compatibility test.
@@ -329,6 +347,7 @@ test.describe('Follow the page language (#424) in a real browser', () => {
    * starting from the snapshot so the shapes do not accumulate.
    */
   function setBanner(variant: BannerVariant): void {
+    if (contentsSnapshot === null) throw new Error('The banner contents were not read: nothing would put them back.');
     const shape = {
       box: '',
       // Full-width banner whose preference centre opens inside the bar.
@@ -361,7 +380,7 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       $table = $wpdb->prefix . 'faz_banners';
       $id = (int) $wpdb->get_var( "SELECT banner_id FROM {$table} WHERE banner_default = 1" );
       $banner = new \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Banner( $id );
-      $contents = json_decode( base64_decode( '${contentsSnapshot}' ), true );
+      $contents = json_decode( base64_decode( '${contentsSnapshot ?? ''}' ), true );
       if ( ! is_array( $contents ) ) { $contents = array(); }
       foreach ( array( 'en' => '${POLICY.en}', 'de' => '${POLICY.de}' ) as $lang => $url ) {
         $slot = isset( $contents[ $lang ] ) && is_array( $contents[ $lang ] ) && $contents[ $lang ] ? $contents[ $lang ] : $banner->get_translations( $lang );
@@ -423,10 +442,12 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     runtimeOffSnapshot = (wpEval(`echo "\n" . base64_encode( serialize( get_option( 'faz_e2e_geo_runtime_off', null ) ) );`).trim().split('\n').pop() || '');
     expect(settingsSnapshot, 'faz_settings has a value to put back').not.toBe('');
     expect(bannerSnapshot, 'the default banner has settings to put back').not.toBe('');
-    contentsSnapshot = (wpEval(`
+    const contentsRead = wpEval(`
       global $wpdb;
-      echo "\n" . base64_encode( (string) $wpdb->get_var( "SELECT contents FROM {$wpdb->prefix}faz_banners WHERE banner_default = 1" ) );
-    `).trim().split('\n').pop() || '');
+      echo "\ncontents:" . base64_encode( (string) $wpdb->get_var( "SELECT contents FROM {$wpdb->prefix}faz_banners WHERE banner_default = 1" ) );
+    `).trim().split('\n').pop() || '';
+    expect(contentsRead.startsWith('contents:'), 'the banner contents were read, to be put back').toBe(true);
+    contentsSnapshot = contentsRead.slice('contents:'.length);
 
     mkdirSync(dirname(MU_DEST), { recursive: true });
     copyFileSync(FIXTURE_SRC, MU_DEST);
@@ -465,7 +486,7 @@ test.describe('Follow the page language (#424) in a real browser', () => {
         if (!bannerSnapshot) return;
         restoreSite(`
           $check( 'banner settings', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'settings' => base64_decode( '${bannerSnapshot}' ) ), array( 'banner_default' => 1 ) ) );
-          $check( 'banner contents', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => base64_decode( '${contentsSnapshot}' ) ), array( 'banner_default' => 1 ) ) );
+          ${contentsSnapshot === null ? '' : `$check( 'banner contents', $wpdb->update( $wpdb->prefix . 'faz_banners', array( 'contents' => base64_decode( '${contentsSnapshot}' ) ), array( 'banner_default' => 1 ) ) );`}
           $drop_option( 'faz_banner_template' );
           \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
           if ( function_exists( 'faz_clear_banner_template_cache' ) ) { faz_clear_banner_template_cache(); }
@@ -717,22 +738,18 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     try {
       await decideAnalyticsOnly(visitor, 'box');
       const stored = await consentCookie(context);
-      // The real answer is fetched at once and held until the click has
-      // landed: the click is always first, whatever the speed of the stack,
-      // and the answer is let through well inside the 600 ms click wait.
+      // The real German answer, taken beforehand and held until the click has
+      // landed: the click is always first, and the answer is let through well
+      // inside the 600 ms click wait, whatever the speed of the stack.
+      const answer = await germanAnswer(visitor);
       let release: () => void = () => {};
       const gate = new Promise<void>((resolve) => { release = resolve; });
-      let ready = false;
       await page.route(BANNER_ROUTE, async (route) => {
-        const response = await route.fetch();
-        const body = await response.text();
-        ready = true;
         await gate;
-        await route.fulfill({ response, body }).catch(() => {});
+        await route.fulfill(answer).catch(() => {});
       });
       await load(page, ATTR_PAGE);
       await expect(revisitButton).toBeVisible();
-      await expect.poll(() => ready, { message: 'the answer is ready to be let through' }).toBe(true);
       await revisitButton.click();
       await expect(revisitButton, 'the click waits for the answer, and says so').toHaveAttribute('aria-busy', 'true');
       await expect(container, 'nothing opens in the server language meanwhile').toBeHidden();
@@ -764,21 +781,17 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       await decideAnalyticsOnly(visitor, 'box');
       const stored = await consentCookie(context);
 
-      // The real answer is fetched at once and held past the click wait.
+      // The real German answer, taken beforehand and held past the click wait.
+      const answer = await germanAnswer(visitor);
       let release: () => void = () => {};
       const gate = new Promise<void>((resolve) => { release = resolve; });
-      let ready = false;
       await page.route(BANNER_ROUTE, async (route) => {
-        const response = await route.fetch();
-        const body = await response.text();
-        ready = true;
         await gate;
-        await route.fulfill({ response, body }).catch(() => {});
+        await route.fulfill(answer).catch(() => {});
       });
       visitor.bannerRequests.length = 0;
       await load(page, ATTR_PAGE);
       await expect(revisitButton).toBeVisible();
-      await expect.poll(() => ready, { message: 'the answer is ready to be let through' }).toBe(true);
       await revisitButton.click();
       await expect(title, 'the notice opens without the answer').toBeVisible({ timeout: 5_000 });
       await expect(title, 'in the server language').toHaveText(EN.title);
@@ -802,6 +815,10 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       expect(fetchEnd === null || fetchEnd > (opened as { t: number }).t,
         'and was still unanswered when the notice opened (ended at ' + fetchEnd + ')').toBe(true);
       const waited = (opened as { t: number }).t - clickedAt;
+      // The test's premise, stated so a slow machine fails here and says why:
+      // the answer let through at the opening must still be inside the
+      // request's 1.5 s budget, which started with the request.
+      expect(clickedAt - rec.fetches[0].start, 'premise: the click came early enough in the 1.5 s request budget').toBeLessThan(700);
       expect(waited, 'not before the 600 ms click wait').toBeGreaterThanOrEqual(550);
       expect(waited, 'and not long after it').toBeLessThanOrEqual(1_100);
       // aria-busy on the control and the busy marker on <html>: on at the
