@@ -4,7 +4,7 @@ Donate link: https://buymeacoffee.com/fabiodalez
 Tags: cookie, gdpr, ccpa, consent, privacy
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 1.41.0
+Stable tag: 1.42.0
 Requires PHP: 7.4
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -522,6 +522,14 @@ The full changelog (every release back to 1.0.0) lives at:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/blob/main/CHANGELOG.md
 and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
+
+= 1.42.0 =
+* Added: the banner can follow the language of the page instead of the browser's, for sites translated by a plugin FAZ does not detect (Languages → Banner language follows) (#424).
+* Added: a button under Settings → Pageview Tracking clears the stored pageview and interaction stats, in batches; consent logs are kept (#427).
+* Changed: on page-builder layouts the consent bootstrap checks each parsed element once instead of once per ancestor, about half the cost on deeply nested pages (#425).
+* Changed: admin confirmations use the plugin's own translated, keyboard-accessible dialog.
+* Fixed: optimisers and themes that move `<style>` blocks with a regular expression no longer break the inline consent bootstrap and show its code as text (#429).
+* Fixed: a REST PUT to a banner wiped the fields it did not carry; a bulk update is now applied completely or not at all (#423).
 
 = 1.41.0 =
 * Please check: a brand logo or revisit-widget image hosted on another domain is no longer shown, because loading it would contact a third party before consent. Images of your Media Library still are, also when a CDN serves them. The banner editor tells you; the faz_banner_image_hosts filter can allow another host. With ipinfo.io enabled, a VPN lookup that cannot be made gives the most-protective rules instead of opt-out ones. A generated California cookie policy changes its text, and so its version, on update.

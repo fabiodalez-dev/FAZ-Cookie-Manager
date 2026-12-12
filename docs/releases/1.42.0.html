@@ -1,0 +1,33 @@
+<p>FAZ Cookie Manager 1.42.0 è una versione nata quasi tutta da segnalazioni: un sito che mostrava il codice del plugin al posto della home, un banner in inglese su pagine tedesche, una tabella di statistiche da quarantamila righe che nessuno sapeva come svuotare. Insieme alle risposte arriva un banner più leggero sulle pagine costruite con i page builder.</p>
+
+<h2>Trentotto kilobyte di codice in prima pagina</h2>
+
+<p>La segnalazione più seria è arrivata con uno screenshot: la home di un sito mostrava, come testo, circa 38 KB del JavaScript del plugin. E il problema non era solo estetico: in quella pagina, prima del consenso, non veniva bloccato niente.</p>
+
+<p>Il plugin stampa una piccola parte del suo codice direttamente nella pagina, perché deve partire prima di qualunque tracker. Dentro quel codice c'erano le stringhe <code>&lt;style</code> e <code>&lt;/style&gt;</code>, che servono a riconoscere i fogli di stile. Alcuni ottimizzatori, e in questo caso un tema, spostano i blocchi <code>&lt;style&gt;</code> nell'intestazione della pagina cercandoli con un'espressione regolare, senza chiedersi dove si trovano. Hanno visto un foglio di stile dove c'era uno script, lo hanno spostato e hanno lasciato il resto del codice spezzato a metà.</p>
+
+<p>All'inizio davo la colpa all'unione dei CSS di LiteSpeed Cache, che fa proprio questo genere di operazione. Era spenta. Il responsabile era un filtro del tema, che lavora sull'HTML ancora prima della cache. La lezione è che non posso sapere chi leggerà la pagina dopo di me, quindi la pagina non deve contenere niente che somigli a un tag dove un tag non c'è. Ora una fase della build riscrive ogni <code>&lt;</code> che apre del markup dentro stringhe ed espressioni regolari nella forma equivalente <code>\x3c</code>. Per il browser è lo stesso carattere, per un'espressione regolare che cerca tag non c'è più niente da trovare.</p>
+
+<h2>La lingua della pagina, non quella del browser</h2>
+
+<p>Un utente con un sito tradotto in tedesco e italiano mi ha scritto che il banner compariva in inglese sulle pagine tedesche. Il suo plugin di traduzione non è fra quelli che FAZ riconosce, quindi la lingua del banner veniva dal browser del visitatore, e con lei il link alla privacy policy: un tedesco con il browser in inglese leggeva la policy inglese.</p>
+
+<p>Ora nelle impostazioni delle lingue si può scegliere che il banner segua la lingua della pagina, cioè quella scritta nell'attributo <code>lang</code> del documento. Sembra una modifica piccola, e la prima versione lo era. Poi sono arrivati i casi difficili: la pagina in cache, servita uguale a tutti, dove il server non può sapere niente e il banner deve cambiare lingua nel browser con una sola richiesta, anch'essa in cache; il visitatore che torna, ha già scelto, e riapre le preferenze mentre la traduzione è ancora in viaggio; il clic che arriva in quel mezzo secondo e non deve aprire il pannello nella lingua sbagliata né perdersi. Su questa parte la review automatica mi ha fatto riaprire il codice più volte di quante vorrei ammettere, e ogni volta aveva ragione.</p>
+
+<h2>Svuotare le statistiche</h2>
+
+<p>Un'altra domanda era semplicissima: ho usato le statistiche per un po', non mi servono più, la tabella ha 43.390 righe, posso cancellarle? Si poteva, ma con phpMyAdmin. Adesso nelle impostazioni c'è un pulsante che le cancella dopo una conferma, a blocchi, così una tabella grande non blocca il database e la richiesta non scade a metà. I registri dei consensi restano dove sono: sono un'altra cosa, e servono a dimostrare il consenso.</p>
+
+<p>La conferma usa la finestra del plugin invece di quella grigia del browser, tradotta e usabile da tastiera. L'ho estesa anche al pulsante che invalida tutti i consensi, che finora si affidava a un <code>confirm()</code> in inglese per un'azione che non si può annullare.</p>
+
+<h2>Meno lavoro per il browser</h2>
+
+<p>Qualcuno mi ha detto che il banner rallenta il sito. Ho misurato, e il peso dei file c'entrava poco: il costo vero era il processore. La parte del plugin che sorveglia la pagina mentre il browser la costruisce controllava ogni elemento annidato una volta per ogni contenitore che lo racchiudeva. Su un layout da page builder, con dieci o quindici livelli di contenitori, lo stesso script veniva esaminato dieci o quindici volte.</p>
+
+<p>Ora ogni elemento viene controllato una volta sola. Su una pagina di prova con quattromila blocchi annidati il costo del plugin è sceso da 294 a 138 millisecondi. Non ho spostato niente e non ho rimandato niente: un controllo del consenso che parte più tardi è un controllo che lascia passare qualcosa, e non è un prezzo che sono disposto a far pagare per qualche millisecondo.</p>
+
+<h2>Cosa ho incontrato lungo la strada</h2>
+
+<p>Durante il rilascio della 1.41.0 una prova lasciava il banner principale senza nome. Cercando il perché ho trovato un difetto vero nell'API: una modifica che conteneva solo lo stato del banner cancellava tutto il resto, nome, impostazioni e testi, e poteva perfino spostare il ruolo di banner predefinito su un banner disattivato. L'editor manda sempre tutti i campi, quindi chi usa l'interfaccia non se n'è mai accorto. Ora un campo che la richiesta non porta resta com'era, e una modifica di più banner insieme o riesce tutta o non cambia niente.</p>
+
+<p>E un errore mio, nel modo di testare la correzione dei 38 KB. Il controllo che riscrive i <code>&lt;</code> distingueva bene le stringhe dalle espressioni regolari, ma trattava ogni <code>\k&lt;</code> come il richiamo a un gruppo con nome. Senza gruppi con nome, però, quella <code>\k</code> è solo una lettera, e il <code>&lt;</code> che la segue è testo da riscrivere. Nessun file del plugin contiene quella sequenza, quindi non ha mai fatto danni. Ma una protezione che ha un buco noto non è una protezione, e ora anche quel caso ha la sua prova.</p>

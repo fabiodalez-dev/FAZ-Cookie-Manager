@@ -2,10 +2,19 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
-## [Unreleased]
+## [1.42.0] - 2026-12-12
+
+### Added
+- **The banner can follow the language of the page** (#424). Languages → *Banner language follows* now offers *The language of the page* next to *The visitor's browser language* (the default, unchanged). For sites translated by a plugin FAZ does not detect, such as one that serves each language under its own address (`/de/`, `/it/`), the banner, its privacy policy link and the reopened preference centre use the language in the page's `lang` attribute instead of the browser's. The first render already uses the page language. With Cache Compatibility Mode on, the banner switches in the browser, through a single cacheable request. `Vary: Accept-Language` is never sent. The setting has no effect while WPML, Polylang, TranslatePress, Weglot or qTranslate is active, and the `faz_language_detection_mode` and `faz_page_language` filters can set it. The readme's FAQ explains the setting and the `faz_current_language` and `faz_disable_browser_language_detection` filters.
+- **Clear pageview and interaction stats** (#427). A button under Settings → Pageview Tracking deletes the stored page views and banner interaction stats of the current site after a confirmation. Large tables are emptied in batches, so the request does not hold long locks or time out. Consent logs and settings are kept. With tracking still on, new stats keep being collected. The REST route (`DELETE /faz/v1/pageviews/stats`) requires the `manage_options` capability and a REST nonce.
+
+### Changed
+- Confirmation dialogs in the admin (clearing stats, invalidating all consents) use the plugin's own dialog, translated, instead of the browser's. It can be used from the keyboard: focus moves into the dialog, stays there and returns to the button that opened it, and Escape closes only the topmost dialog.
+- **Less work on the main thread** (#425). The consent bootstrap watches the markup the browser parses, so it can hold trackers the server did not catch. It used to check a nested element once for every ancestor that contained it, and now checks it once. On page-builder layouts with deep nesting, the plugin's own cost on the page dropped by about half in our measurements (4,000 nested blocks: +294 ms → +138 ms). Nothing loads in a different order, and the bootstrap stays inline.
 
 ### Fixed
-- On some sites the home page showed about 38 KB of the plugin's JavaScript as text, and nothing was held before consent. The consent bootstrap is printed inline, and it contained the text `<style` and `</style>`: an optimiser or theme that moves `<style>` blocks into `<head>` with a regular expression (seen on a ThemeREX site behind LiteSpeed Cache, with CSS combine off) took that part of the script for a stylesheet, moved it out and left the bootstrap broken. The built scripts no longer contain anything such a pass reads as a tag, debug builds (`SCRIPT_DEBUG`) print the escaped copy inline, and the JSON the plugin writes into inline scripts escapes `<` and `>`.
+- On some sites the home page showed about 38 KB of the plugin's JavaScript as text, and nothing was held before consent (#429). The consent bootstrap is printed inline and contained the text `<style` and `</style>`. Optimisers and themes that move `<style>` blocks into `<head>` with a regular expression read that part of the script as a stylesheet, moved it and broke the bootstrap. This was seen on a ThemeREX site behind LiteSpeed Cache with CSS combine off. The built scripts no longer contain anything such a pass reads as a tag. Debug builds (`SCRIPT_DEBUG`) print the escaped copy inline. The JSON the plugin writes into inline scripts escapes `<` and `>`.
+- A REST `PUT` to a banner wiped every field it did not carry (#423). A body holding only `status` left the banner without a name, with default settings and contents, and could move the default flag to another banner, even an inactive one. A field the request omits now keeps its stored value, and the same applies to each item of `POST banners/bulk` and to the banner preview. `false` and `''` are still written. A bulk update is now applied completely or not at all. The admin editor always sends every field, so its behaviour does not change.
 
 ## [1.41.0] - 2026-12-08
 

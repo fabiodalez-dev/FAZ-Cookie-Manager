@@ -717,6 +717,15 @@ add_filter( 'faz_load_shortcode_assets_everywhere', function ( $everywhere, $ass
 
 Only the most recent release is listed here. The complete history is in [CHANGELOG.md](CHANGELOG.md) (Keep-a-Changelog format) and on the [GitHub Releases page](https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases).
 
+### 1.42.0 — 2026-12-12
+
+- **The banner can follow the language of the page** instead of the browser's, for sites translated by a plugin FAZ does not detect: Languages → Banner language follows (#424).
+- **Clear pageview and interaction stats** from Settings → Pageview Tracking, in batches, keeping the consent logs (#427).
+- **Less main-thread work** on page-builder layouts: the consent bootstrap checks each parsed element once instead of once per ancestor, about half the cost on deeply nested pages (#425).
+- Optimisers and themes that move `<style>` blocks with a regular expression no longer break the inline consent bootstrap (#429).
+- A REST `PUT` to a banner keeps the fields it does not carry, and a bulk update is applied completely or not at all (#423).
+- Admin confirmations use the plugin's own translated, keyboard-accessible dialog.
+
 ### 1.41.0 — 2026-12-08
 
 **Before you update:** a brand logo or revisit-widget image hosted on another domain is no longer shown (loading it would contact a third party before consent). Images of your Media Library still are, also when a CDN serves them; for any other host, see the banner editor or use the `faz_banner_image_hosts` filter. With ipinfo.io enabled, a VPN lookup that cannot be made gives the most-protective rules instead of opt-out ones. A generated California cookie policy changes its text, and so its version, on update.
