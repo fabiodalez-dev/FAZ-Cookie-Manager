@@ -60,6 +60,8 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public static $next_id = 10;
 		/** @var int[] Ids whose save the database refuses. */
 		public static $fail_ids = array();
+		/** Ids whose save() throws, as a database layer can. */
+		public static $throw_ids = array();
 		/** @var bool[] Whether a caller owned the transaction at each save(). */
 		public static $tx_owned = array();
 
@@ -108,6 +110,9 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			if ( in_array( $this->id, self::$fail_ids, true ) ) {
 				return false;
 			}
+			if ( in_array( $this->id, self::$throw_ids, true ) ) {
+				throw new \Exception( 'Simulated save failure', 500 );
+			}
 			if ( ! $this->id ) {
 				$this->id = self::$next_id++;
 			}
@@ -138,8 +143,10 @@ namespace {
 	}
 	class WP_Error {
 		public $code;
+		public $data;
 		public function __construct( $code = '', $message = '', $data = array() ) {
 			$this->code = $code;
+			$this->data = $data;
 		}
 	}
 	/** Request readable the ways the API reads one (ArrayAccess and get_param). */
@@ -234,6 +241,7 @@ namespace {
 		Banner::$rows             = array( 1 => bpu_stored() );
 		Banner::$next_id          = 10;
 		Banner::$fail_ids         = array();
+		Banner::$throw_ids        = array();
 		Banner::$tx_owned         = array();
 		$GLOBALS['wpdb']->queries = array();
 		$GLOBALS['bpu_hooks']     = array();
@@ -427,6 +435,42 @@ namespace {
 			return $kept;
 		},
 		'a bulk save puts back a transaction flag a caller had already set'
+	);
+	foreach ( array( 'absent' => null, 'set by a caller' => 'outer' ) as $flag_label => $flag_before ) {
+		bpu_reset();
+		Banner::$rows[2] = bpu_stored();
+		bpu_check(
+			function () use ( $flag_before ) {
+				if ( null !== $flag_before ) {
+					$GLOBALS['faz_external_db_transaction'] = $flag_before;
+				}
+				Banner::$throw_ids = array( 2 );
+				$response          = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ), array( 'id' => 2, 'priority' => 9 ) ) ) ) );
+				$restored          = null === $flag_before
+					? ! array_key_exists( 'faz_external_db_transaction', $GLOBALS )
+					: ( isset( $GLOBALS['faz_external_db_transaction'] ) && $flag_before === $GLOBALS['faz_external_db_transaction'] );
+				unset( $GLOBALS['faz_external_db_transaction'] );
+				return $response instanceof WP_Error
+					&& array( 'START TRANSACTION', 'ROLLBACK' ) === $GLOBALS['wpdb']->queries
+					&& array( true, true ) === Banner::$tx_owned
+					&& array() === $GLOBALS['bpu_hooks']
+					&& $restored;
+			},
+			'a save that throws on the second banner rolls back, fires no hook and restores a flag that was ' . $flag_label
+		);
+	}
+	bpu_reset();
+	bpu_check(
+		function () {
+			$response = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ), 'oops' ) ) ) );
+			return $response instanceof WP_Error
+				&& 'fazcookie_rest_invalid_data' === $response->code
+				&& array( 'status' => 400 ) === $response->data
+				&& array() === $GLOBALS['wpdb']->queries
+				&& array() === Banner::$tx_owned
+				&& bpu_unchanged_except( array() );
+		},
+		'a bulk item that is not an object is refused with 400 before any transaction or save'
 	);
 
 	echo "\n== POST banners (create) ==\n";

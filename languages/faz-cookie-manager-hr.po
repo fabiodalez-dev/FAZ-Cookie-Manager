@@ -2648,6 +2648,10 @@ msgstr "Nisu navedeni podaci za stvaranje/uređivanje bannera"
 msgid "Invalid banners payload: expected an array."
 msgstr "Neispravan payload bannera: očekuje se niz."
 
+#: admin/modules/banners/api/class-api.php:387
+msgid "Invalid banners payload: every banner must be an object."
+msgstr "Neispravan payload bannera: svaki banner mora biti objekt."
+
 #: admin/modules/banners/api/class-api.php:394
 msgid "Failed to save banner during bulk update."
 msgstr "Spremanje bannera tijekom masovnog ažuriranja nije uspjelo."
