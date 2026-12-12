@@ -1041,7 +1041,7 @@ class Frontend {
 				// Single source of truth for the dataLayer array name so gcm.js
 				// and print_gcm_default_inline() push to the same array (#165 F4).
 				$gcm['data_layer_name'] = $this->gcm_datalayer_name();
-				$gcm_json               = wp_json_encode( $gcm );
+				$gcm_json               = wp_json_encode( $gcm, JSON_HEX_TAG ); // Inside an inline <script>: no "<tag" text for HTML-regex passes.
 				wp_add_inline_script( $script_handle, 'var _fazGcm = ' . $gcm_json . ';', 'before' );
 				$gcm_suffix = $this->get_script_suffix( 'js/gcm' );
 				$gcm_handle = $script_handle . '-gcm';
@@ -1153,7 +1153,7 @@ class Frontend {
 
 				wp_add_inline_script(
 					$tcf_handle,
-					'window._fazTcfConfig=' . wp_json_encode( $tcf_config ) . ';',
+					'window._fazTcfConfig=' . wp_json_encode( $tcf_config, JSON_HEX_TAG ) . ';',
 					'before'
 				);
 			}
@@ -1550,8 +1550,8 @@ class Frontend {
 	private function deferred_bootstrap_js() {
 		if ( null === $this->bootstrap_js ) {
 			$path = plugin_dir_path( __FILE__ ) . 'js/bootstrap' . $this->get_script_suffix( 'js/bootstrap' ) . '.js';
-			$code = is_readable( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin asset, not a remote request.
-			$this->bootstrap_js = ( is_string( $code ) && '' !== trim( $code ) ) ? $code : '';
+			$code = self::read_inline_source( $path );
+			$this->bootstrap_js = '' !== trim( $code ) ? $code : '';
 		}
 		return $this->bootstrap_js;
 	}
@@ -1662,15 +1662,13 @@ class Frontend {
 	 * containing ad-blocker keywords. Every FAZ frontend bundle must therefore
 	 * use the same delivery path, not just the main and accessibility bundles.
 	 *
-	 * Known limit: an inline bundle is exposed to page rewriters that parse
-	 * the document as HTML4 (DOMDocument::loadHTML(), e.g. WPSpeed's image
-	 * optimiser). libxml ends a <script> at the first `</` followed by a
-	 * letter, so a `</` inside the bundle's string literals truncates the
-	 * script. The banner template avoids this by being a <template> rather
-	 * than a script; a bundle cannot, and rewriting `</` in JavaScript source
-	 * would corrupt regex literals and other code where `<\/` is not
-	 * equivalent. A site that combines this option with such a rewriter
-	 * should leave this option off.
+	 * An inline bundle is exposed to page rewriters that read the document
+	 * with regular expressions or as HTML4 (DOMDocument::loadHTML(), e.g.
+	 * WPSpeed's image optimiser, where libxml ends a <script> at the first
+	 * `</` followed by a letter). The built .min.js files carry no such text:
+	 * scripts/escape-inline-markup.mjs spells every markup "<" in their
+	 * literals as \x3c. read_inline_source() prints that escaped sibling when
+	 * SCRIPT_DEBUG selects a readable source that carries markup-looking text.
 	 *
 	 * @param string $handle        Script handle.
 	 * @param string $relative_path Path relative to frontend/.
@@ -1685,9 +1683,57 @@ class Frontend {
 		if ( ! file_exists( $path ) ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- trusted local bundle.
-		wp_add_inline_script( $handle, file_get_contents( $path ) );
+		wp_add_inline_script( $handle, self::read_inline_source( $path ) );
 		return true;
+	}
+
+	/**
+	 * Whether JavaScript text holds something an HTML-regex pass reads as a tag.
+	 *
+	 * Optimisers (LiteSpeed, WP Rocket, Autoptimize) and themes that move
+	 * <style> blocks into <head> scan the raw page with regular expressions,
+	 * not an HTML parser, so "<style" inside a script body is a stylesheet to
+	 * them. One such pass cut the inline bootstrap from its "<style" literal to
+	 * its "</style>" literal, printed that part in <head> as visible text and
+	 * left the bootstrap a syntax error. Any `</` followed by a letter counts
+	 * too: libxml (DOMDocument::loadHTML()) ends a <script> there.
+	 *
+	 * @param string $code JavaScript source.
+	 * @return bool
+	 */
+	public static function has_markup_text( $code ) {
+		return 1 === preg_match( '#<(?:(?:style|script|link|iframe|img|noscript|template|textarea|video|audio|source|picture)\b|/[a-z]|!--)#i', (string) $code );
+	}
+
+	/**
+	 * A bundle's source for printing inline, or '' when it cannot be read.
+	 *
+	 * The built .min.js files are escaped by scripts/escape-inline-markup.mjs
+	 * and carry no markup-looking text. The readable sources do (comments and
+	 * literals), and SCRIPT_DEBUG selects them; printed inline, an optimiser
+	 * can tear them apart as described in has_markup_text(). In that case the
+	 * escaped .min.js sibling is printed instead. The readable file still loads
+	 * everywhere it is enqueued by URL.
+	 *
+	 * @param string $path Absolute path of the .js file.
+	 * @return string
+	 */
+	public static function read_inline_source( $path ) {
+		$path = (string) $path;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- trusted local bundle.
+		$code = is_readable( $path ) ? file_get_contents( $path ) : false;
+		if ( ! is_string( $code ) ) {
+			return '';
+		}
+		if ( self::has_markup_text( $code ) && '.min.js' !== substr( $path, -7 ) && '.js' === substr( $path, -3 ) ) {
+			$min = substr( $path, 0, -3 ) . '.min.js';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- trusted local bundle.
+			$min_code = is_readable( $min ) ? file_get_contents( $min ) : false;
+			if ( is_string( $min_code ) && '' !== trim( $min_code ) && ! self::has_markup_text( $min_code ) ) {
+				return $min_code;
+			}
+		}
+		return $code;
 	}
 
 	/**
@@ -3593,9 +3639,9 @@ class Frontend {
 		// `faz_blocking_rules` code signature such as `gtag(` that happens to
 		// match this body cannot re-type it to text/plain while the gtag stack
 		// it was written for stays exempted.
-		$dl    = wp_json_encode( $this->gcm_datalayer_name() );
+		$dl    = wp_json_encode( $this->gcm_datalayer_name(), JSON_HEX_TAG );
 		$js    = 'window[' . $dl . ']=window[' . $dl . ']||[];function gtag(){window[' . $dl . '].push(arguments);}';
-		$js   .= "gtag('consent','default'," . wp_json_encode( $default ) . ');';
+		$js   .= "gtag('consent','default'," . wp_json_encode( $default, JSON_HEX_TAG ) . ');';
 		if ( $npa_fallback ) {
 			// ad_storage is denied in the baseline → request non-personalized ads.
 			$js .= "gtag('set',{npa:1});";
