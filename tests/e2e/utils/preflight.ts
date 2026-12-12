@@ -24,7 +24,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
@@ -144,7 +144,8 @@ function replaceFile(path: string, contents: string): void {
   const pending = join(staging, 'pending');
   try {
     const mode = existsSync(path) ? statSync(path).mode & 0o777 : undefined;
-    writeFileSync(pending, contents, { mode });
+    writeFileSync(pending, contents);
+    if (mode !== undefined) chmodSync(pending, mode);
     renameSync(pending, path);
   } finally {
     try { rmSync(staging, { recursive: true, force: true }); } catch { /* Publication has its own outcome. */ }
