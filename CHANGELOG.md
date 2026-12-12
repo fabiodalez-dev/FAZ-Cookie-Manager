@@ -2,6 +2,11 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- On some sites the home page showed about 38 KB of the plugin's JavaScript as text, and nothing was held before consent. The consent bootstrap is printed inline, and it contained the text `<style` and `</style>`: an optimiser or theme that moves `<style>` blocks into `<head>` with a regular expression (seen on a ThemeREX site behind LiteSpeed Cache, with CSS combine off) took that part of the script for a stylesheet, moved it out and left the bootstrap broken. The built scripts no longer contain anything such a pass reads as a tag, debug builds (`SCRIPT_DEBUG`) print the escaped copy inline, and the JSON the plugin writes into inline scripts escapes `<` and `>`.
+
 ## [1.41.0] - 2026-12-08
 
 ### Before you update
