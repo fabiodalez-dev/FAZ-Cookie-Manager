@@ -521,6 +521,7 @@ All endpoints under `faz/v1`. Admin endpoints require authentication (WordPress 
 | GET | `/pageviews/chart` | Pageview chart data |
 | GET | `/pageviews/banner-stats` | Banner interaction stats |
 | GET | `/pageviews/daily` | Daily pageview breakdown |
+| DELETE | `/pageviews/stats` | Clear pageview and banner interaction stats (admin; consent logs are kept) |
 
 ### Banners
 
