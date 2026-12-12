@@ -290,6 +290,9 @@ class Api extends Rest_Controller {
 		}
 		$registered = $this->get_collection_params();
 		$object     = $this->prepare_item_for_database( $request );
+		if ( ! $object->get_loaded() ) {
+			return new WP_Error( 'fazcookie_rest_invalid_id', __( 'Banner not found.', 'faz-cookie-manager' ), array( 'status' => 404 ) );
+		}
 		if ( isset( $registered['language'], $request['language'] ) ) {
 			$object->set_language( sanitize_text_field( $request['language'] ) );
 		}
@@ -739,25 +742,38 @@ class Api extends Rest_Controller {
 	/**
 	 * Prepare a single item for create or update.
 	 *
-	 * @param  WP_REST_Request $request Request object.
+	 * The request is merged into the banner: a field it carries replaces the
+	 * stored one, a field it omits keeps what the banner already has (the
+	 * stored row on update, the model defaults on create). Calling every
+	 * setter unconditionally turned an omitted field into null, and null into
+	 * an empty name, default settings and contents, and a cleared status and
+	 * default flag — a PUT that only meant to change the status wiped the
+	 * banner. A field sent as false or '' is a value, and is written.
+	 *
+	 * @param  WP_REST_Request|array $request Request object, or one item of a bulk request.
 	 * @return Banner
 	 */
 	public function prepare_item_for_database( $request ) {
 		$id     = isset( $request['id'] ) ? absint( $request['id'] ) : 0;
 		$object = new Banner( $id );
-		$object->set_name( $request['name'] );
-		$object->set_default( $request['default'] );
-		$object->set_status( $request['status'] );
-		$object->set_settings( $request['properties'] );
-		$object->set_contents( $request['contents'] );
-		// Multi-banner geo-routing (1.13.18+). Both fields are optional in the
-		// request — un-supplied means "leave as-is on update / default on
-		// create", so legacy clients that don't send them keep working.
-		if ( isset( $request['target_countries'] ) ) {
-			$object->set_target_countries( $request['target_countries'] );
+		$fields = array(
+			'name'             => array( 'set_name', 'name' ),
+			'default'          => array( 'set_default', 'banner_default' ),
+			'status'           => array( 'set_status', 'status' ),
+			'properties'       => array( 'set_settings', 'settings' ),
+			'contents'         => array( 'set_contents', 'contents' ),
+			'target_countries' => array( 'set_target_countries', 'target_countries' ),
+			'priority'         => array( 'set_priority', 'priority' ),
+		);
+		$columns = array();
+		foreach ( $fields as $field => list( $setter, $column ) ) {
+			if ( isset( $request[ $field ] ) ) {
+				$object->{$setter}( $request[ $field ] );
+				$columns[] = $column;
+			}
 		}
-		if ( isset( $request['priority'] ) ) {
-			$object->set_priority( $request['priority'] );
+		if ( $id ) {
+			$object->set_update_columns( $columns );
 		}
 		return $object;
 	}

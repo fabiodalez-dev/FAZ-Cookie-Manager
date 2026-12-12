@@ -25,6 +25,23 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Banner extends Store {
 
+	/** @var string[]|null Columns to save for a partial update. */
+	private $update_columns = null;
+
+	/**
+	 * Limit the next model update to the columns sent by the caller.
+	 *
+	 * @param string[] $columns Database column names.
+	 */
+	public function set_update_columns( array $columns ) {
+		$this->update_columns = $columns;
+	}
+
+	/** @return string[]|null */
+	public function get_update_columns() {
+		return $this->update_columns;
+	}
+
 	/**
 	 * The notice button orders an admin may choose (#367).
 	 *
@@ -172,13 +189,28 @@ class Banner extends Store {
 		$this->controller->create_item( $banner );
 	}
 	/**
-	 * Update banner data
+	 * Save a banner while propagating update failures to the REST API.
 	 *
-	 * @param object $banner Instance of Banner.
-	 * @return void
+	 * @return int|false Banner ID on success.
+	 */
+	public function save() {
+		if ( ! $this->get_id() ) {
+			return parent::save();
+		}
+		if ( ! $this->get_loaded() || ! $this->update( $this ) ) {
+			return false;
+		}
+		return $this->get_id();
+	}
+
+	/**
+	 * Update banner data.
+	 *
+	 * @param Banner $banner Instance of Banner.
+	 * @return bool Whether the database update succeeded.
 	 */
 	public function update( $banner ) {
-		$this->controller->update_item( $banner );
+		return $this->controller->update_item( $banner );
 	}
 	/**
 	 * Set banner settings
