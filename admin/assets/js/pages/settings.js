@@ -136,8 +136,12 @@
 			'settings.invalidateConfirm',
 			'Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI.'
 		);
-		if (!window.confirm(message)) return;
+		FAZ.confirm(message, { confirmLabel: btn.textContent.trim() }).then(function (ok) {
+			if (ok) runInvalidateConsents(btn);
+		});
+	}
 
+	function runInvalidateConsents(btn) {
 		FAZ.btnLoading(btn, true);
 		FAZ.post('settings/invalidate-consents', {}).then(function (resp) {
 			FAZ.btnLoading(btn, false);
@@ -156,8 +160,13 @@
 
 	function clearPageviewStats(event) {
 		var btn = event.currentTarget;
-		if (!window.confirm(btn.dataset.confirm)) return;
+		// The plugin's own dialog, with the action named on its button.
+		return FAZ.confirm(btn.dataset.confirm, { confirmLabel: btn.textContent.trim() }).then(function (ok) {
+			if (ok) return runClearPageviewStats(btn);
+		});
+	}
 
+	function runClearPageviewStats(btn) {
 		FAZ.btnLoading(btn, true, btn.dataset.loading);
 		// The server deletes in time-bounded slices and says when the table is
 		// empty; ask again until it is.
@@ -167,7 +176,7 @@
 				return response;
 			});
 		};
-		clearSlice().then(function (response) {
+		return clearSlice().then(function (response) {
 			FAZ.notify(response.message);
 		}).catch(function (error) {
 			FAZ.notify(error.message, 'error');

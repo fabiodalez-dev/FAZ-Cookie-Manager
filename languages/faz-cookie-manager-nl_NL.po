@@ -10173,3 +10173,19 @@ msgstr "Toestemmingslogboeken worden bewaard. Als tracking is ingeschakeld, word
 
 #~ msgid "FAZ Cookie Manager consent logs use anonymized IP hashes and cannot be linked to email addresses; they auto-purge after the configured retention period."
 #~ msgstr "Toestemmingslogs van FAZ Cookie Manager gebruiken geanonimiseerde IP-hashes en kunnen niet worden gekoppeld aan e-mailadressen; ze worden automatisch opgeruimd na de geconfigureerde bewaartermijn."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Bevestigen"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "De cookiebanner bij het volgende bezoek tonen aan ALLE terugkerende bezoekers? Dit kan niet ongedaan worden gemaakt via de interface."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Alle toestemmingen zijn ongeldig gemaakt. De banner verschijnt opnieuw voor terugkerende bezoekers."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Toestemmingen ongeldig maken is mislukt."

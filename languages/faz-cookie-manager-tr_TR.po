@@ -10066,3 +10066,19 @@ msgstr "Onay kayıtları saklanır. İzleme etkinse yeni istatistikler toplanmay
 
 #~ msgid "PharData extension is required to extract the database."
 #~ msgstr "Veritabanını çıkarmak için PharData uzantısı gereklidir."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Onayla"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Çerez banner'ı geri dönen TÜM ziyaretçilere bir sonraki ziyaretlerinde gösterilsin mi? Bu işlem arayüzden geri alınamaz."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Tüm onaylar geçersiz kılındı. Banner, geri dönen ziyaretçilere yeniden gösterilecek."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Onaylar geçersiz kılınamadı."

@@ -12,7 +12,7 @@
  * The site's own pageview rows are copied aside in beforeAll and put back in
  * afterAll.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/wp-fixture';
@@ -26,6 +26,18 @@ const ROUTE = '/?rest_route=/faz/v1/pageviews/stats';
 const SLICES_MU = WP_PATH ? join(WP_PATH, 'wp-content', 'mu-plugins', 'faz-e2e-clear-stats-slices.php') : '';
 const EDITOR = { login: 'faz_e2e_427_editor', pass: 'Faz-e2e-427-Editor!pw' };
 const CLEARED = 'Pageview and banner interaction stats cleared.';
+
+/** The Italian of an msgid, as shipped in languages/faz-cookie-manager-it_IT.po. */
+const IT_PO = readFileSync(new URL('../../../languages/faz-cookie-manager-it_IT.po', import.meta.url), 'utf8');
+function italian(msgid: string): string {
+  const key = '\nmsgid "' + msgid.replace(/"/g, '\\"') + '"\nmsgstr "';
+  const at = IT_PO.indexOf(key);
+  if (at < 0) throw new Error('No Italian translation for: ' + msgid);
+  const start = at + key.length;
+  const value = IT_PO.slice(start, IT_PO.indexOf('"\n', start));
+  if (!value) throw new Error('Empty Italian translation for: ' + msgid);
+  return value.replace(/\\"/g, '"');
+}
 
 const lastLine = (out: string): string => out.trim().split('\n').pop() || '';
 
@@ -184,8 +196,14 @@ test.describe('Clear pageview and interaction stats (#427)', () => {
     expect(pageviewCount(), 'no row was deleted by a refused request').toBe(before);
   });
 
-  test('Settings: cancel sends nothing; confirm empties the table in several slices and keeps the consent logs', async ({ page, loginAsAdmin }) => {
+  test('Settings, in Italian: the plugin dialog asks; cancel sends nothing; confirm empties the table in several slices and keeps the consent logs', async ({ page, loginAsAdmin, adminUser }) => {
     test.setTimeout(3 * 60_000);
+    // The administrator works in Italian for this test, so the dialog, the
+    // button and the outcome are checked in a translated admin.
+    const previousLocale = lastLine(wpEval(`$u = get_user_by( 'login', '${adminUser}' ); echo "\\n" . ( $u ? (string) get_user_meta( $u->ID, 'locale', true ) : '' );`));
+    wpEval(`$u = get_user_by( 'login', '${adminUser}' ); update_user_meta( $u->ID, 'locale', 'it_IT' );`);
+    test.info().annotations.push({ type: 'restore', description: 'admin locale ' + (previousLocale || '(site default)') });
+    try {
     // Every request deletes one batch of 100 and answers: a 350-row table
     // needs several requests, which the admin screen must chain on its own.
     mkdirSync(dirname(SLICES_MU), { recursive: true });
@@ -203,26 +221,45 @@ add_filter( 'faz_clear_stats_time_budget', static function () { return 0; } );
 
     await openSettingsPage(page, loginAsAdmin);
     const button = page.locator('#faz-clear-pageview-stats');
-    await expect(button, 'the button is on the settings page').toBeVisible();
+    await expect(button, 'the button is on the settings page, in Italian').toHaveText(italian('Clear pageview and interaction stats'));
     const requests: string[] = [];
     page.on('request', (r) => { if (r.url().includes('pageviews/stats')) requests.push(r.method()); });
+    // The browser's own dialog must not appear: the plugin's does.
+    page.on('dialog', (dialog) => { throw new Error('a native dialog appeared: ' + dialog.message()); });
+    const dialog = page.locator('.faz-modal');
 
-    page.once('dialog', (dialog) => dialog.dismiss());
     await button.click();
+    await expect(dialog, 'the plugin dialog opens').toBeVisible();
+    await expect(dialog.locator('h3'), 'its title is Italian').toHaveText(italian('Confirm'));
+    await expect(dialog.locator('.faz-modal-body'), 'so is the question').toHaveText(italian('Permanently delete all stored pageviews and banner interactions for this site?'));
+    await expect(dialog.locator('.faz-btn-outline'), 'cancel is Italian').toHaveText(italian('Cancel'));
+    await expect(dialog.locator('.faz-btn-danger'), 'the confirm button names the action').toHaveText(italian('Clear pageview and interaction stats'));
+    await dialog.locator('.faz-btn-outline').click();
+    await expect(dialog).toHaveCount(0);
     await page.waitForTimeout(500);
     expect(requests, 'cancelling sends no request').toEqual([]);
     expect(pageviewCount(), 'and deletes nothing').toBe(before);
 
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toContain('Permanently delete');
-      void dialog.accept();
-    });
+    // "Invalidate all consents" asks through the same, translated dialog.
+    const revision = lastLine(wpEval(`$s = get_option( 'faz_settings' ); echo "\\n" . (int) ( $s['general']['consent_revision'] ?? 0 );`));
+    await page.locator('#faz-invalidate-consents').click();
+    await expect(dialog.locator('.faz-modal-body'), 'the invalidation question is Italian')
+      .toHaveText(italian('Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI.'));
+    await dialog.locator('.faz-btn-outline').click();
+    await expect(dialog).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(lastLine(wpEval(`$s = get_option( 'faz_settings' ); echo "\\n" . (int) ( $s['general']['consent_revision'] ?? 0 );`)), 'cancelling it changes nothing').toBe(revision);
+
     await button.click();
-    await expect(page.locator('.faz-toast').filter({ hasText: CLEARED }), 'the outcome is announced').toBeVisible({ timeout: 60_000 });
+    await dialog.locator('.faz-btn-danger').click();
+    await expect(page.locator('.faz-toast').filter({ hasText: italian(CLEARED) }), 'the outcome is announced, in Italian').toBeVisible({ timeout: 60_000 });
     await expect(button, 'the button is released').toBeEnabled();
     expect(requests.length, 'the work took several requests (one batch each)').toBeGreaterThanOrEqual(4);
     expect(pageviewCount(), 'the table is empty').toBe(0);
     expect(consentLogCount(), 'the consent logs are untouched').toBe(consentLogs);
     expect(consentProbePresent(), 'the consent record this spec added is still there').toBe(true);
+    } finally {
+      wpEval(`$u = get_user_by( 'login', '${adminUser}' ); update_user_meta( $u->ID, 'locale', '${previousLocale}' );`);
+    }
   });
 });

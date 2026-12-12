@@ -620,6 +620,10 @@ class Admin {
 					// when a call site passes no explicit label.
 					'saving'                   => __( 'Saving…', 'faz-cookie-manager' ),
 					'confirmDelete'            => __( 'Are you sure you want to delete this?', 'faz-cookie-manager' ),
+					// FAZ.confirm() dialog (faz-admin.js).
+					'confirmTitle'             => __( 'Confirm', 'faz-cookie-manager' ),
+					'confirmOk'                => __( 'Confirm', 'faz-cookie-manager' ),
+					'confirmCancel'            => __( 'Cancel', 'faz-cookie-manager' ),
 					// (banner-status toggle strings live in the consolidated 'banner'
 				// sub-array further down — kept together to avoid PHP's last-key-wins
 				// silently dropping these entries when a later `'banner' => array(…)`
@@ -895,6 +899,11 @@ class Admin {
 					),
 					// Settings page.
 					'settings'                 => array(
+						// "Invalidate all consents": settings.js asked for these
+						// keys, none was passed, and the dialog was always English.
+						'invalidateConfirm'        => __( 'Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI.', 'faz-cookie-manager' ),
+						'invalidateOk'             => __( 'All consents invalidated. Banner will reappear for returning visitors.', 'faz-cookie-manager' ),
+						'invalidateFail'           => __( 'Failed to invalidate consents.', 'faz-cookie-manager' ),
 						'loadFailed'               => __( 'Failed to load settings.', 'faz-cookie-manager' ),
 						'saved'                    => __( 'Settings saved successfully.', 'faz-cookie-manager' ),
 						'saveFailed'               => __( 'Failed to save settings.', 'faz-cookie-manager' ),

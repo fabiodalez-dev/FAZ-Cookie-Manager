@@ -10172,3 +10172,19 @@ msgstr "Einwilligungsprotokolle bleiben erhalten. Bei aktiviertem Tracking werde
 
 #~ msgid "FAZ Cookie Manager consent logs use anonymized IP hashes and cannot be linked to email addresses; they auto-purge after the configured retention period."
 #~ msgstr "Die Einwilligungsprotokolle von FAZ Cookie Manager verwenden anonymisierte IP-Hashes und können nicht mit E-Mail-Adressen verknüpft werden; sie werden nach der konfigurierten Aufbewahrungsfrist automatisch gelöscht."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Bestätigen"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Das Cookie-Banner ALLEN wiederkehrenden Besuchern beim nächsten Besuch anzeigen? Dies kann in der Oberfläche nicht rückgängig gemacht werden."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Alle Einwilligungen wurden ungültig gemacht. Das Banner erscheint wiederkehrenden Besuchern erneut."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Die Einwilligungen konnten nicht ungültig gemacht werden."

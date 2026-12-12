@@ -226,19 +226,26 @@
 	};
 
 	// ── Confirm dialog ───────────────────────────────────────
-	FAZ.confirm = function (msg) {
+	// Labels come from the localized admin strings (confirmTitle, confirmOk,
+	// confirmCancel); a caller can name the action on the button instead, as
+	// in { confirmLabel: 'Clear stats' }. English only as the last fallback.
+	FAZ.confirm = function (msg, options) {
+		var opts = options || {};
+		var i18n = (window.fazConfig && window.fazConfig.i18n) || {};
 		return new Promise(function (resolve) {
 			var footer = document.createElement('div');
-			footer.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;width:100%';
+			// Wraps: a confirm button that names a long action (and longer
+			// still in translation) must not push Cancel out of the dialog.
+			footer.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;width:100%';
 
 			var cancelBtn = document.createElement('button');
 			cancelBtn.className = 'faz-btn faz-btn-outline';
-			cancelBtn.textContent = 'Cancel';
+			cancelBtn.textContent = opts.cancelLabel || i18n.confirmCancel || 'Cancel';
 			cancelBtn.type = 'button';
 
 			var confirmBtn = document.createElement('button');
 			confirmBtn.className = 'faz-btn faz-btn-danger';
-			confirmBtn.textContent = 'Confirm';
+			confirmBtn.textContent = opts.confirmLabel || i18n.confirmOk || 'Confirm';
 			confirmBtn.type = 'button';
 
 			footer.appendChild(cancelBtn);
@@ -250,7 +257,7 @@
 
 			var resolved = false;
 			var m = FAZ.modal({
-				title: 'Confirm',
+				title: opts.title || i18n.confirmTitle || 'Confirm',
 				body: msgEl,
 				size: 'sm',
 				footer: footer,

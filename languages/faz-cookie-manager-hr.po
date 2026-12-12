@@ -10183,3 +10183,19 @@ msgstr "Zapisi o privolama se zadržavaju. Ako je praćenje uključeno, nove će
 
 #~ msgid "FAZ Cookie Manager consent logs use anonymized IP hashes and cannot be linked to email addresses; they auto-purge after the configured retention period."
 #~ msgstr "Zapisi privola FAZ Cookie Managera koriste anonimizirane IP hash vrijednosti i ne mogu se povezati s e-mail adresama; automatski se brišu nakon konfiguriranog razdoblja čuvanja."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Potvrdi"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Prikazati banner o kolačićima SVIM posjetiteljima koji se vraćaju pri sljedećem posjetu? Ovo se ne može poništiti iz sučelja."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Svi pristanci su poništeni. Banner će se ponovno prikazati posjetiteljima koji se vraćaju."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Poništavanje pristanaka nije uspjelo."

@@ -1,8 +1,9 @@
 /**
  * "Clear pageview and interaction stats" button (#427), in the real settings
- * script: nothing happens without confirmation; with it, the DELETE is
- * repeated while the server reports the table not empty yet, and the
- * outcome is announced once.
+ * script: it asks through the plugin's own dialog (FAZ.confirm) with the
+ * action named on its button; nothing happens without confirmation; with
+ * it, the DELETE is repeated while the server reports the table not empty
+ * yet, and the outcome is announced once.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,13 +20,15 @@ function run({ confirm, answers }) {
   const calls = [];
   const notes = [];
   const loading = [];
+  const asked = [];
   const queue = answers.slice();
   const sandbox = {
     console,
-    window: { fazConfig: { i18n: {} }, confirm: () => confirm },
+    window: { fazConfig: { i18n: {} }, confirm: () => { throw new Error('the native confirm() must not be used'); } },
     document: { getElementById: () => null },
     FAZ: {
       ready() {},
+      confirm: (message, options) => { asked.push([message, options && options.confirmLabel]); return Promise.resolve(confirm); },
       del: (endpoint) => {
         calls.push(endpoint);
         const next = queue.shift();
@@ -37,9 +40,9 @@ function run({ confirm, answers }) {
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: settingsPath.pathname });
-  const btn = { dataset: { confirm: 'Sure?', loading: 'Clearing…' } };
+  const btn = { dataset: { confirm: 'Sure?', loading: 'Clearing…' }, textContent: '\n  Clear stats\n' };
   const done = sandbox.window.__fazTestClearPageviewStats({ currentTarget: btn });
-  return { calls, notes, loading, done };
+  return { calls, notes, loading, asked, done };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -50,6 +53,7 @@ let checks = 0;
   await settle();
   assert.deepEqual(r.calls, [], 'cancelling the confirmation sends nothing'); checks++;
   assert.deepEqual(r.loading, [], 'and shows no loading state'); checks++;
+  assert.deepEqual(r.asked, [['Sure?', 'Clear stats']], 'it asked once, in the plugin dialog, with the action on its button'); checks++;
 }
 {
   const r = run({ confirm: true, answers: [

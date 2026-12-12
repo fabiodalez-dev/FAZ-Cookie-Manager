@@ -9737,3 +9737,19 @@ msgstr ""
 #: admin/views/settings.php:279
 msgid "Consent logs are kept. If tracking is enabled, new stats will still be collected."
 msgstr ""
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr ""
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr ""
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr ""
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr ""

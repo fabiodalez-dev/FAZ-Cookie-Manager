@@ -10300,3 +10300,19 @@ msgstr "I registri dei consensi vengono conservati. Se il tracciamento è attivo
 
 #~ msgid "Note: Cache Compatibility Mode is also on, so server-side geo gating is bypassed — the same cached page is served to every region."
 #~ msgstr "Nota: è attiva anche la modalità compatibilità cache, quindi il filtro geografico lato server viene bypassato — la stessa pagina in cache viene servita a ogni regione."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Conferma"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Mostrare il banner dei cookie a TUTTI i visitatori di ritorno alla loro prossima visita? Non si può annullare dall’interfaccia."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Tutti i consensi sono stati invalidati. Il banner ricomparirà ai visitatori di ritorno."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Impossibile invalidare i consensi."

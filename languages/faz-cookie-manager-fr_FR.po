@@ -10172,3 +10172,19 @@ msgstr "Les journaux de consentement sont conservés. Si le suivi est activé, d
 
 #~ msgid "FAZ Cookie Manager consent logs use anonymized IP hashes and cannot be linked to email addresses; they auto-purge after the configured retention period."
 #~ msgstr "Les journaux de consentement de FAZ Cookie Manager utilisent des hachages d'IP anonymisés et ne peuvent pas être reliés à des adresses e-mail. Les enregistrements sont automatiquement purgés après la période de conservation configurée."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Confirmer"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Afficher la bannière de cookies à TOUS les visiteurs récurrents lors de leur prochaine visite ? Cette action ne peut pas être annulée depuis l’interface."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Tous les consentements ont été invalidés. La bannière réapparaîtra pour les visiteurs récurrents."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Impossible d’invalider les consentements."

@@ -10211,3 +10211,19 @@ msgstr "Záznamy o souhlasech zůstanou zachovány. Pokud je sledování zapnut�
 
 #~ msgid "FAZ Cookie Manager consent logs use anonymized IP hashes and cannot be linked to email addresses; they auto-purge after the configured retention period."
 #~ msgstr "Protokoly souhlasu FAZ Cookie Manageru používají anonymizované hashe IP adres a nelze je propojit s e-mailovými adresami; po uplynutí nastavené doby uchovávání se automaticky vymažou."
+
+#: admin/class-admin.php:624 admin/class-admin.php:625
+msgid "Confirm"
+msgstr "Potvrdit"
+
+#: admin/class-admin.php:904
+msgid "Show the cookie banner to ALL returning visitors on their next visit? This cannot be undone from the UI."
+msgstr "Zobrazit cookie banner VŠEM vracejícím se návštěvníkům při jejich příštím přístupu? Tuto akci nelze v rozhraní vrátit zpět."
+
+#: admin/class-admin.php:905
+msgid "All consents invalidated. Banner will reappear for returning visitors."
+msgstr "Všechny souhlasy byly zneplatněny. Banner se vracejícím se návštěvníkům znovu zobrazí."
+
+#: admin/class-admin.php:906
+msgid "Failed to invalidate consents."
+msgstr "Souhlasy se nepodařilo zneplatnit."
