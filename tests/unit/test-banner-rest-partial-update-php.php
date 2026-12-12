@@ -80,6 +80,7 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			}
 		}
 		public function get_id() { return $this->id; }
+		public function get_loaded() { return isset( self::$rows[ $this->id ] ); }
 		public function set_name( $v ) { $this->data['name'] = trim( (string) $v ); }
 		public function set_status( $v = false ) { $this->data['status'] = (bool) $v; }
 		public function set_default( $v = false ) { $this->data['default'] = (bool) $v; }
@@ -345,6 +346,17 @@ namespace {
 			return 9 === Banner::$rows[1]['priority'] && isset( Banner::$rows[1]['contents']['it'] );
 		},
 		'an omitted column keeps changes made after the banner was read'
+	);
+
+	bpu_reset();
+	bpu_check(
+		function () {
+			$response = bpu_api()->update_item( new Bpu_Request( array( 'id' => 999, 'status' => false ) ) );
+			return $response instanceof WP_Error
+				&& 'fazcookie_rest_invalid_id' === $response->code
+				&& ! isset( Banner::$rows[999] );
+		},
+		'a PUT for an absent banner answers with a not-found error'
 	);
 
 	echo "\n== POST banners (create) ==\n";

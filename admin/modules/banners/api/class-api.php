@@ -290,6 +290,9 @@ class Api extends Rest_Controller {
 		}
 		$registered = $this->get_collection_params();
 		$object     = $this->prepare_item_for_database( $request );
+		if ( ! $object->get_loaded() ) {
+			return new WP_Error( 'fazcookie_rest_invalid_id', __( 'Banner not found.', 'faz-cookie-manager' ), array( 'status' => 404 ) );
+		}
 		if ( isset( $registered['language'], $request['language'] ) ) {
 			$object->set_language( sanitize_text_field( $request['language'] ) );
 		}

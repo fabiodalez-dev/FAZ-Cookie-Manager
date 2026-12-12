@@ -292,13 +292,13 @@ class Controller extends Base_Controller {
 	 * Update an existing banner locally.
 	 *
 	 * @param object $banner Banner object.
-	 * @return void
+	 * @return bool
 	 */
 	public function update_item( $banner ) {
 		global $wpdb;
 		$columns = $banner->get_update_columns();
 		if ( array() === $columns ) {
-			return;
+			return true;
 		}
 		$update_default = null === $columns || in_array( 'banner_default', $columns, true );
 		// Capture the pre-update default state so we can detect the
@@ -357,7 +357,7 @@ class Controller extends Base_Controller {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( 'ROLLBACK' );
 			}
-			return;
+			return false;
 		}
 		// Default-flag invariants. Both branches run AFTER the current
 		// row's UPDATE so a failed UPDATE never leaves the DB in a worse
@@ -388,10 +388,10 @@ class Controller extends Base_Controller {
 		if ( $updated > 0 || $invariant_fired ) {
 			$this->delete_cache();
 		}
-		if ( defined( 'FAZ_BULK_REQUEST' ) && FAZ_BULK_REQUEST ) {
-			return;
+		if ( ! defined( 'FAZ_BULK_REQUEST' ) || ! FAZ_BULK_REQUEST ) {
+			do_action( 'faz_after_update_banner' );
 		}
-		do_action( 'faz_after_update_banner' );
+		return true;
 	}
 
 	/**

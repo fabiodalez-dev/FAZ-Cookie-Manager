@@ -189,13 +189,28 @@ class Banner extends Store {
 		$this->controller->create_item( $banner );
 	}
 	/**
-	 * Update banner data
+	 * Save a banner while propagating update failures to the REST API.
 	 *
-	 * @param object $banner Instance of Banner.
-	 * @return void
+	 * @return int|false Banner ID on success.
+	 */
+	public function save() {
+		if ( ! $this->get_id() ) {
+			return parent::save();
+		}
+		if ( ! $this->get_loaded() || ! $this->update( $this ) ) {
+			return false;
+		}
+		return $this->get_id();
+	}
+
+	/**
+	 * Update banner data.
+	 *
+	 * @param Banner $banner Instance of Banner.
+	 * @return bool Whether the database update succeeded.
 	 */
 	public function update( $banner ) {
-		$this->controller->update_item( $banner );
+		return $this->controller->update_item( $banner );
 	}
 	/**
 	 * Set banner settings
