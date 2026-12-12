@@ -75,13 +75,14 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			'default'          => false,
 			// Set in the constructor: a property default cannot call bpu_settings().
 			'settings'         => array(),
-			'contents'         => array( 'en' => array( 'title' => 'We value your privacy' ) ),
+			'contents'         => array(), // Set in the constructor, like settings.
 			'target_countries' => array(),
 			'priority'         => 0,
 		);
 
 		public function __construct( $id = 0 ) {
 			$this->data['settings'] = \bpu_settings( array( 'type' => 'box', 'theme' => 'light' ) );
+			$this->data['contents'] = \bpu_contents( 'en', array( 'title' => 'We value your privacy' ) );
 			$this->id = (int) $id;
 			if ( $this->id && isset( self::$rows[ $this->id ] ) ) {
 				$this->data = array_merge( $this->data, self::$rows[ $this->id ] );
@@ -233,10 +234,17 @@ namespace {
 	function bpu_settings( array $inner ) {
 		return array(
 			'settings'   => $inner,
-			'behaviours' => array( 'reloadBannerOnAccept' => false ),
+			'behaviours' => array( 'reloadBannerOnAccept' => array( 'status' => false ) ),
 			'config'     => array( 'notice' => array( 'status' => true ) ),
 			'meta'       => array( 'customCSS' => '' ),
 		);
+	}
+	/**
+	 * A contents value shaped like contents/en.json: per language, the notice
+	 * block with its text under elements.
+	 */
+	function bpu_contents( $lang, array $elements ) {
+		return array( $lang => array( 'notice' => array( 'elements' => $elements ) ) );
 	}
 	/** The stored default banner every case starts from. */
 	function bpu_stored() {
@@ -246,7 +254,7 @@ namespace {
 			'status'           => true,
 			'default'          => true,
 			'settings'         => bpu_settings( array( 'type' => 'banner', 'theme' => 'dark', 'position' => 'bottom' ) ),
-			'contents'         => array( 'en' => array( 'title' => 'Cookies on this site', 'description' => 'Custom text' ) ),
+			'contents'         => bpu_contents( 'en', array( 'title' => 'Cookies on this site', 'description' => 'Custom text' ) ),
 			'target_countries' => array( 'IT' ),
 			'priority'         => 5,
 		);
@@ -340,7 +348,7 @@ namespace {
 						'status'           => false,
 						'default'          => false,
 						'properties'       => bpu_settings( array( 'type' => 'box' ) ),
-						'contents'         => array( 'en' => array( 'title' => 'New' ) ),
+						'contents'         => bpu_contents( 'en', array( 'title' => 'New' ) ),
 						'target_countries' => array( 'DE' ),
 						'priority'         => 1,
 					)
@@ -351,7 +359,7 @@ namespace {
 				&& false === $row['status']
 				&& false === $row['default']
 				&& bpu_settings( array( 'type' => 'box' ) ) === $row['settings']
-				&& array( 'en' => array( 'title' => 'New' ) ) === $row['contents']
+				&& bpu_contents( 'en', array( 'title' => 'New' ) ) === $row['contents']
 				&& array( 'DE' ) === $row['target_countries']
 				&& 1 === $row['priority'];
 		},
@@ -380,7 +388,7 @@ namespace {
 	bpu_check(
 		function () {
 			$object = bpu_api()->prepare_item_for_database( array( 'id' => 1, 'priority' => 9 ) );
-			Banner::$rows[1]['contents']['it'] = array( 'title' => 'Lingua inattiva' );
+			Banner::$rows[1]['contents'] += bpu_contents( 'it', array( 'title' => 'Lingua inattiva' ) );
 			$object->save();
 			return 9 === Banner::$rows[1]['priority'] && isset( Banner::$rows[1]['contents']['it'] );
 		},
@@ -495,7 +503,7 @@ namespace {
 			$row = Banner::$rows[10];
 			return 'New banner' === $row['name']
 				&& bpu_settings( array( 'type' => 'box', 'theme' => 'light' ) ) === $row['settings']
-				&& array( 'en' => array( 'title' => 'We value your privacy' ) ) === $row['contents'];
+				&& bpu_contents( 'en', array( 'title' => 'We value your privacy' ) ) === $row['contents'];
 		},
 		'a create that omits settings and contents keeps the model defaults'
 	);
