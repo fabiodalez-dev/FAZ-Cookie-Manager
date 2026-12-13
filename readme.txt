@@ -529,7 +529,7 @@ https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 * Changed: on page-builder layouts the consent bootstrap checks each parsed element once instead of once per ancestor, about half the cost on deeply nested pages (#425).
 * Changed: admin confirmations use the plugin's own translated, keyboard-accessible dialog.
 * Fixed: optimisers and themes that move `<style>` blocks with a regular expression no longer break the inline consent bootstrap and show its code as text (#429).
-* Fixed: a REST PUT to a banner wiped the fields it did not carry; a bulk update is now applied completely or not at all (#423).
+* Fixed: a REST PUT to a banner wiped the fields it did not carry; a bulk update is now applied completely or not at all, and a bulk item that is not an object is refused (#423).
 
 = 1.41.0 =
 * Please check: a brand logo or revisit-widget image hosted on another domain is no longer shown, because loading it would contact a third party before consent. Images of your Media Library still are, also when a CDN serves them. The banner editor tells you; the faz_banner_image_hosts filter can allow another host. With ipinfo.io enabled, a VPN lookup that cannot be made gives the most-protective rules instead of opt-out ones. A generated California cookie policy changes its text, and so its version, on update.

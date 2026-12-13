@@ -723,7 +723,7 @@ Only the most recent release is listed here. The complete history is in [CHANGEL
 - **Clear pageview and interaction stats** from Settings → Pageview Tracking, in batches, keeping the consent logs (#427).
 - **Less main-thread work** on page-builder layouts: the consent bootstrap checks each parsed element once instead of once per ancestor, about half the cost on deeply nested pages (#425).
 - Optimisers and themes that move `<style>` blocks with a regular expression no longer break the inline consent bootstrap (#429).
-- A REST `PUT` to a banner keeps the fields it does not carry, and a bulk update is applied completely or not at all (#423).
+- A REST `PUT` to a banner keeps the fields it does not carry, and a bulk update is applied completely or not at all; a bulk item that is not an object is refused (#423).
 - Admin confirmations use the plugin's own translated, keyboard-accessible dialog.
 
 ### 1.41.0 — 2026-12-08
