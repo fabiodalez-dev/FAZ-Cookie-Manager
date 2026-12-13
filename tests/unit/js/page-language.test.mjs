@@ -121,6 +121,7 @@ for (const [htmlLang, serverLanguage, expectedLanguage, plain] of [
       assert.equal(url.searchParams.get('rest_route'), '/faz/v1/banner/de');
       assert.equal(url.searchParams.get('other'), '1');
       assert.equal(url.searchParams.get('banner'), 'test');
+      assert.equal(url.searchParams.get('template_generation'), 'current-ui');
     } else assert.deepEqual(requests, [`https://example.test/faz/v1/banner/${expectedLanguage}?banner=test&template_generation=current-ui`]);
     assert.ok(window.document.querySelector('.faz-hide'));
     assert.equal(window.document.querySelector('a').getAttribute('href'), `/${expectedLanguage}/privacy`);
