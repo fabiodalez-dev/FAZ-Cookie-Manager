@@ -156,7 +156,12 @@ namespace {
 			$this->rows[ $id ] = array_merge( $this->rows[ $id ], $data );
 			return 1;
 		}
+		/** @var bool Whether delete() is refused. */
+		public $refuse_delete = false;
 		public function delete( $table, $where, $format = null ) {
+			if ( $this->refuse_delete ) {
+				return false;
+			}
 			$id = (int) $where['banner_id'];
 			if ( ! isset( $this->rows[ $id ] ) ) {
 				return 0;
@@ -341,6 +346,7 @@ namespace {
 		$wpdb->refuse_query_times = null;
 		$wpdb->refuse_select    = false;
 		$wpdb->refuse_promotion = false;
+		$wpdb->refuse_delete    = false;
 		$wpdb->last_error       = '';
 		$GLOBALS['bcl_hooks']   = array();
 		unset( $GLOBALS['faz_external_db_transaction'] );
@@ -514,6 +520,22 @@ namespace {
 			&& $before === $GLOBALS['wpdb']->rows
 			&& array( 4 ) === bcl_default_ids(),
 		'when the recovery\'s clear is refused too, the create fails and removes its row, so one default remains'
+	);
+	// The removal is refused as well: the row stays, so the create must keep
+	// its id rather than report a failure that a retry would turn into a
+	// second banner.
+	bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query  = 'SET `banner_default` = 0';
+	$GLOBALS['wpdb']->refuse_delete = true;
+	$created                        = new Banner( 0 );
+	$created->set_name( 'Own default' );
+	$created->set_slug( 'Own default' );
+	$created->set_default( true );
+	bcl_check(
+		7 === $created->save()
+			&& isset( $GLOBALS['wpdb']->rows[7] )
+			&& 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug'],
+		'when the removal is refused too, the create keeps the id of the row that exists and finishes the slug recovery'
 	);
 
 	echo "\n== Delete of the default banner ==\n";

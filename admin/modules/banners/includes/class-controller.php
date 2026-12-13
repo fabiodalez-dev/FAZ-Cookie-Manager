@@ -296,11 +296,16 @@ class Controller extends Base_Controller {
 				// a failure answer, where leaving it with the flag cleared
 				// would still create a banner the caller was told failed.
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'banner_id' => $id ), array( '%d' ) );
-				$this->delete_cache();
-				$banner->set_id( 0 );
-				$banner->set_loaded( false );
-				return;
+				$removed = $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'banner_id' => $id ), array( '%d' ) );
+				if ( false !== $removed ) {
+					$this->delete_cache();
+					$banner->set_id( 0 );
+					$banner->set_loaded( false );
+					return;
+				}
+				// The removal was refused as well, so the row exists. Answering
+				// a failure would hide its id and a retry would create another
+				// banner; keep the id and finish the recovery instead.
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->update(
