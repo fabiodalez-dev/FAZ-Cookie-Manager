@@ -21,6 +21,20 @@
  * @package FazCookie\Tests\Unit
  */
 
+namespace FazCookie\Includes {
+	// Stub so the opt-in country fallback of faz_current_language() is
+	// reachable: it only runs when the Geolocation class exists.
+	class Geolocation {
+		public static $visitorCountry = '';
+		public static function get_visitor_country() {
+			return self::$visitorCountry;
+		}
+		public static function has_country_source() {
+			return false;
+		}
+	}
+}
+
 namespace {
 	if ( ! defined( 'ABSPATH' ) ) {
 		define( 'ABSPATH', __DIR__ . '/' );
@@ -166,6 +180,28 @@ namespace {
 	// Browser mode keeps the cacheable site default on the server.
 	faz_seed( 'browser' );
 	assert_eq( faz_lang_for( 'de-DE' ), 'en', 'browser mode: server ignores the page locale (site default)' );
+
+	// The opt-in country fallback belongs to browser mode only. In page mode
+	// a page in an unselected language falls back to the default, never to
+	// the visitor's country: the page, not the visitor, picks the language.
+	$faz_geo_seed = function ( $detection ) {
+		$GLOBALS['faz_test_options']['faz_settings'] = array(
+			'languages'      => array(
+				'default'            => 'en',
+				'selected'           => array( 'en', 'it' ),
+				'language_detection' => $detection,
+			),
+			'banner_control' => array( 'cache_compatibility' => false ),
+		);
+		$GLOBALS['faz_test_filters'] = array();
+		add_filter( 'faz_use_country_language_fallback', function () { return true; } );
+	};
+	\FazCookie\Includes\Geolocation::$visitorCountry = 'IT';
+	$faz_geo_seed( 'page' );
+	assert_eq( faz_lang_for( 'fr-FR' ), 'en', 'page mode + country fallback: unselected page language → default, not the IT country' );
+	$faz_geo_seed( 'browser' );
+	assert_eq( faz_lang_for( 'fr-FR' ), 'it', 'browser mode + country fallback: IT visitor → it' );
+	\FazCookie\Includes\Geolocation::$visitorCountry = '';
 
 	// Cache Compatibility Mode: the server stays on the default, the client
 	// reads <html lang>.
