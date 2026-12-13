@@ -104,7 +104,14 @@ test.describe('Clear pageview and interaction stats (#427)', () => {
       global $wpdb;
       $t = $wpdb->prefix . 'faz_pageviews';
       $b = $t . '_e2e427';
-      $wpdb->query( "DROP TABLE IF EXISTS {$b}" );
+      // A copy left by an earlier run means its restore failed or never
+      // ran: it may be the only place the site's original rows still are.
+      // Dropping it and copying the (seeded or emptied) live table would
+      // lose them, so stop and let a person put them back first.
+      if ( $b === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $b ) ) ) ) {
+        echo "\\nbackup:" . $b . ' already exists (left by an earlier run); restore its rows into ' . $t . ' and drop it, then run again';
+        return;
+      }
       $wpdb->query( "CREATE TABLE {$b} LIKE {$t}" );
       $wpdb->query( "INSERT INTO {$b} SELECT * FROM {$t}" );
       echo "\\nbackup:" . ( '' === $wpdb->last_error ? 'ok' : $wpdb->last_error );
