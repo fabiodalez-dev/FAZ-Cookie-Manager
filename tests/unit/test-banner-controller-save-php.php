@@ -124,7 +124,13 @@ namespace {
 		public $queries = array();
 		/** @var string|null A query() whose SQL contains this is refused. */
 		public $refuse_query = null;
-		/** @var bool Whether the fallback-default SELECT ... FOR UPDATE errors (a lock wait timeout). */
+		/**
+		 * Which fallback-default SELECT ... FOR UPDATE errors (a lock wait
+		 * timeout): 'first' (active non-default peers) or 'second' (any peer,
+		 * reached only when the first finds none); false for neither.
+		 *
+		 * @var string|false
+		 */
 		public $refuse_select = false;
 		/** @var bool Whether the UPDATE that promotes a fallback default is refused. */
 		public $refuse_promotion = false;
@@ -148,19 +154,40 @@ namespace {
 			$this->rows[ $id ] = array_merge( $this->rows[ $id ], $data );
 			return 1;
 		}
+		public function delete( $table, $where, $format = null ) {
+			$id = (int) $where['banner_id'];
+			if ( ! isset( $this->rows[ $id ] ) ) {
+				return 0;
+			}
+			unset( $this->rows[ $id ] );
+			return 1;
+		}
 		public function prepare( $query, ...$args ) {
 			return array( $query, $args );
 		}
 		public function get_var( $prepared ) {
+			if ( false !== strpos( $prepared[0], 'SELECT `banner_default`' ) ) {
+				// delete_item(): the row's own flag, locked.
+				$id = (int) $prepared[1][0];
+				return isset( $this->rows[ $id ] ) ? (string) $this->rows[ $id ]['banner_default'] : null;
+			}
 			if ( false !== strpos( $prepared[0], 'FOR UPDATE' ) ) {
-				// promote_fallback_default(): the lowest id other than the excluded one.
-				if ( $this->refuse_select ) {
+				// promote_fallback_default(): the first SELECT wants an active,
+				// non-default peer; the second takes any peer.
+				$first = false !== strpos( $prepared[0], '`status` = %d' );
+				if ( ( $first ? 'first' : 'second' ) === $this->refuse_select ) {
 					$this->last_error = 'Lock wait timeout exceeded';
 					return null;
 				}
 				$this->last_error = '';
 				$exclude          = (int) $prepared[1][ count( $prepared[1] ) - 2 ];
-				$ids              = array_diff( array_keys( $this->rows ), array( $exclude ) );
+				$ids              = array();
+				foreach ( $this->rows as $id => $row ) {
+					$active = ! isset( $row['status'] ) || 1 === (int) $row['status'];
+					if ( $id !== $exclude && ( ! $first || ( $active && 0 === (int) $row['banner_default'] ) ) ) {
+						$ids[] = $id;
+					}
+				}
 				sort( $ids );
 				return $ids ? (string) $ids[0] : null;
 			}
@@ -355,13 +382,32 @@ namespace {
 	);
 
 	$before                         = bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_select = true;
+	$GLOBALS['wpdb']->refuse_select = 'first';
 	$result                         = bcl_default_change( 4, false )->save();
 	bcl_check(
 		false === $result
 			&& 'ROLLBACK' === end( $GLOBALS['wpdb']->queries )
 			&& $before === $GLOBALS['wpdb']->rows,
 		'an error on the fallback-default SELECT ... FOR UPDATE fails the save and rolls back'
+	);
+
+	// No active peer: the first SELECT finds nothing, so the any-peer SELECT runs.
+	bcl_two_banners();
+	$GLOBALS['wpdb']->rows[3]['status'] = 0;
+	$before                             = $GLOBALS['wpdb']->rows;
+	$GLOBALS['wpdb']->refuse_select     = 'second';
+	$result                             = bcl_default_change( 4, false )->save();
+	bcl_check(
+		false === $result
+			&& 'ROLLBACK' === end( $GLOBALS['wpdb']->queries )
+			&& $before === $GLOBALS['wpdb']->rows,
+		'with no active peer, an error on the any-peer SELECT ... FOR UPDATE fails the save and rolls back'
+	);
+	bcl_two_banners();
+	$GLOBALS['wpdb']->rows[3]['status'] = 0;
+	bcl_check(
+		4 === bcl_default_change( 4, false )->save() && 1 === $GLOBALS['wpdb']->rows[3]['banner_default'],
+		'with no active peer and no error, the inactive peer is promoted'
 	);
 
 	$before                            = bcl_two_banners();
@@ -401,6 +447,76 @@ namespace {
 	bcl_check(
 		4 === $first_result && $first_written && false === $second_result && $before === $GLOBALS['wpdb']->rows,
 		'a batch whose second save fails on an invariant query reports it, so the caller\'s rollback restores every row'
+	);
+
+	echo "\n== Create inside a caller's transaction whose save fails ==\n";
+	// As POST banners/bulk runs it: the INSERT is not committed yet, and a
+	// failed invariant query (a deadlock, say) may have rolled it back.
+	$before                                 = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query          = 'SET `banner_default` = 0';
+	$GLOBALS['faz_external_db_transaction'] = true;
+	$GLOBALS['wpdb']->query( 'START TRANSACTION' );
+	$created = new Banner( 0 );
+	$created->set_name( 'Bulk default' );
+	$created->set_slug( 'Bulk default' );
+	$created->set_default( true );
+	$created_result = $created->save();
+	$slug_patched   = in_array( array( 'slug' ), $GLOBALS['wpdb']->updates, true );
+	if ( 0 === $created_result ) {
+		$GLOBALS['wpdb']->query( 'ROLLBACK' );
+	}
+	unset( $GLOBALS['faz_external_db_transaction'] );
+	bcl_check(
+		0 === $created_result && 0 === $created->get_id(),
+		'the create answers no id, as a failed INSERT does, so the caller sees the failure'
+	);
+	bcl_check(
+		! $slug_patched && 0 === bcl_after_update_hooks() && $before === $GLOBALS['wpdb']->rows,
+		'... skips the slug recovery and its hook, and the caller\'s rollback restores every row'
+	);
+	// Outside a caller's transaction the INSERT is already committed, so the
+	// recovery branch still repairs the row and the create keeps its id.
+	bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = 0';
+	$created                       = new Banner( 0 );
+	$created->set_name( 'Own default' );
+	$created->set_slug( 'Own default' );
+	$created->set_default( true );
+	bcl_check(
+		7 === $created->save()
+			&& in_array( array( 'slug' ), $GLOBALS['wpdb']->updates, true )
+			&& 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug'],
+		'outside a caller\'s transaction the same failure still goes through the slug recovery'
+	);
+
+	echo "\n== Delete of the default banner ==\n";
+	$before = bcl_two_banners();
+	bcl_check(
+		1 === Banner::$controller->delete_item( 4 )
+			&& ! isset( $GLOBALS['wpdb']->rows[4] )
+			&& 1 === $GLOBALS['wpdb']->rows[3]['banner_default']
+			&& 'COMMIT' === end( $GLOBALS['wpdb']->queries ),
+		'deleting the default promotes the peer and commits'
+	);
+	$before                            = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_promotion = true;
+	bcl_check(
+		false === Banner::$controller->delete_item( 4 )
+			&& 'ROLLBACK' === end( $GLOBALS['wpdb']->queries )
+			&& $before === $GLOBALS['wpdb']->rows,
+		'a refused promotion fails the delete and rolls it back, so the default banner stays'
+	);
+	$before                         = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_select = 'first';
+	bcl_check(
+		false === Banner::$controller->delete_item( 4 ) && $before === $GLOBALS['wpdb']->rows,
+		'an error on the fallback SELECT fails the delete and rolls it back'
+	);
+	bcl_two_banners();
+	$GLOBALS['wpdb']->rows = array( 4 => $GLOBALS['wpdb']->rows[4] );
+	bcl_check(
+		1 === Banner::$controller->delete_item( 4 ) && array() === $GLOBALS['wpdb']->rows && 'COMMIT' === end( $GLOBALS['wpdb']->queries ),
+		'deleting the last banner, with no peer to promote, still commits'
 	);
 
 	echo "\n== Update of an id that does not exist ==\n";

@@ -245,7 +245,18 @@ class Controller extends Base_Controller {
 		// table (wp_options on busy sites often runs in the millions —
 		// pre-fix this surfaced as banner IDs like 2,513,570 in admin
 		// redirect URLs).
-		$banner->save();
+		$saved = $banner->save();
+		if ( false === $saved && ! empty( $GLOBALS['faz_external_db_transaction'] ) ) {
+			// Inside a caller's transaction the INSERT above is not committed
+			// yet, and a failed save may already have rolled it back with the
+			// whole transaction (InnoDB does on a deadlock). The slug recovery
+			// below would then patch a row that no longer exists and the
+			// create would still answer a positive id. Answer no id instead,
+			// as a failed INSERT does, so the caller rolls back its batch.
+			$banner->set_id( 0 );
+			$banner->set_loaded( false );
+			return;
+		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$persisted_slug = $wpdb->get_var(
 			$wpdb->prepare(
@@ -477,8 +488,12 @@ class Controller extends Base_Controller {
 		// (ending with two default rows). Keeping the work inside the
 		// same transaction extends the lock scope to cover the read+
 		// write of the promoted peer too.
-		if ( $status > 0 && 1 === $was_default ) {
-			$this->promote_fallback_default( $id );
+		// A refused promotion would commit an install with no default
+		// banner; fail the delete instead so the row comes back.
+		if ( $status > 0 && 1 === $was_default && ! $this->promote_fallback_default( $id ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->query( 'ROLLBACK' );
+			return false;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->query( 'COMMIT' );
