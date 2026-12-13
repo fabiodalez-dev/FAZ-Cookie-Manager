@@ -96,6 +96,7 @@ for (const [htmlLang, serverLanguage, expectedLanguage, plain] of [
     var _fazPreMountHold = false;
     var _fazPreMountWaiting = false;
     function _fazRegisterShortcodeTriggers() {}
+    function _fazRegisterConsentTriggers() {}
     function _fazCurrentBannerSlug() { return _fazStore._bannerSlug; }
     function _fazCurrentLaw() { return _fazStore._activeLaw; }
     function _fazCurrentScopeFingerprint() { return _fazStore._scopeFingerprint; }
