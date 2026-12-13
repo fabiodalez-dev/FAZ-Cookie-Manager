@@ -127,7 +127,14 @@ function resetBatchState(): void {
       delete_option( $option );
     }
     $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_faz\\_%' OR option_name LIKE '\\_transient\\_timeout\\_faz\\_%' OR option_name LIKE '\\_site\\_transient\\_faz\\_%' OR option_name LIKE '\\_site\\_transient\\_timeout\\_faz\\_%' OR option_name LIKE 'faz\\_boosted\\_css\\_%'" );
-    wp_cache_flush();
+    // The SQL deletes above bypass the object cache, so a flush that fails
+    // leaves stale faz_ options and transients for the whole batch. A non-zero
+    // exit makes wp() throw and stops the run here, as the old
+    // \`wp cache flush\` step did.
+    if ( false === wp_cache_flush() ) {
+      fwrite( STDERR, "wp_cache_flush() failed: the batch would run on a stale object cache\n" );
+      exit( 1 );
+    }
   `);
 }
 

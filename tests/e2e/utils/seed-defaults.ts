@@ -88,6 +88,11 @@ export function resetBaseline(): void {
     if ( ! in_array( 'en', $selected, true ) ) { array_unshift( $selected, 'en' ); }
     $faz_settings['languages']['selected'] = array_values( $selected );
     $faz_settings['languages']['default']  = 'en';
+    // Detection goes back to the browser too (#424). A run interrupted after
+    // page-language-mode saved 'page' left the resolver reading <html lang>,
+    // so multilingual-edge's de-AT browser stayed on the English page's copy.
+    // Specs that test 'page' mode set it again after this reset.
+    $faz_settings['languages']['language_detection'] = 'browser';
 
     update_option( 'faz_settings', $faz_settings );
 
