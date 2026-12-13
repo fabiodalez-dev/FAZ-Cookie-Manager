@@ -314,6 +314,12 @@ The same can be done in code:
 
 `add_filter( 'faz_disable_browser_language_detection', '__return_true' );` keeps the language the server rendered and turns off the client-side switch (browser or page language).
 
+Some translation plugins set the page language only after the banner is built (Phox Translate switches it on the `wp` hook, after `init`). On those sites the server renders the default language, and the browser switches the banner with one extra request on every page that is not in the default language. To have the server render the right language instead, read it from the address with the `faz_page_language` filter. For languages under URL prefixes such as /de/ and /it/:
+
+`add_filter( 'faz_page_language', function ( $tag ) { $first = strtok( trim( (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' ), '/' ); return in_array( $first, array( 'en', 'de', 'it' ), true ) ? $first : $tag; } );`
+
+With geo-routing or country-specific banners active, the browser request for the translated banner is answered `private, no-store`, because its contents depend on the visitor's country. Otherwise it may be cached for five minutes.
+
 = Does it work with GTranslate or another translation proxy that serves my site on other domains? =
 
 Yes. GTranslate's paid plans (and similar proxies, mirrors or CDN hosts) serve translated copies of your pages on other hosts — `example.de`, `de.example.com` — and forward every request made there, including the consent log and the Do-Not-Sell form, back to your WordPress site. Four things follow, and the plugin handles each one:
