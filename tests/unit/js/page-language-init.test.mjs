@@ -683,17 +683,35 @@ for (const [field, value] of [
   window.close();
 }
 {
-  // Without a signal to apply the hold lifts with init: a consented
-  // category is live again.
+  // Without a signal to apply the hold lifts with init, through the real
+  // _fazInitOperations(): a consented category is live again, and a script
+  // the page inserted during the wait, parked meanwhile, is restored.
   const MARKETING_YES = DECIDED.replace('marketing:no', 'marketing:yes');
-  const window = load(config({ _adminBannerTest: true }), MARKETING_YES);
+  const window = load(fullConfig({ _adminBannerTest: true }), MARKETING_YES, {
+    template: ui('en'), realOperations: true, answer: fullPayload,
+  });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  const SRC = 'https://tracker.test/held.js';
+  const live = () => Array.from(window.document.querySelectorAll('script'))
+    .filter((el) => el.isConnected && el.src === SRC && (!el.type || el.type === 'text/javascript'));
   const done = window.__fazTestInit();
   await tick();
   const held = window.eval('_fazIsCategoryToBeBlocked("marketing")') === true;
+  const script = window.document.createElement('script');
+  script.setAttribute('data-fazcookie', 'fazcookie-marketing');
+  script.src = SRC;
+  window.document.body.appendChild(script);
+  await tick();
+  check('[hold] a marketing script inserted during the wait is inert while the request is pending',
+    held && window.__fazInitOperationsCalls.length === 0 && live().length === 0);
   window.__release();
   await done;
+  // The stored-consent restore pass runs on timers (250ms, then 1s, 2s).
+  const t0 = Date.now();
+  while (live().length === 0 && Date.now() - t0 < 2500) await new Promise((r) => setTimeout(r, 25));
   check('[hold] it lasts only for the wait: a consented category is live after init',
-    held && window.eval('_fazIsCategoryToBeBlocked("marketing")') === false);
+    window.eval('_fazIsCategoryToBeBlocked("marketing")') === false);
+  check(`[hold] … and the script parked during the wait is restored, once (${live().length})`, live().length === 1);
   window.close();
 }
 {
