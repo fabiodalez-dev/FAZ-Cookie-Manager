@@ -124,6 +124,8 @@ namespace {
 		public $queries = array();
 		/** @var string|null A query() whose SQL contains this is refused. */
 		public $refuse_query = null;
+		/** @var int|null How many matching queries are refused; null for all of them. */
+		public $refuse_query_times = null;
 		/**
 		 * Which fallback-default SELECT ... FOR UPDATE errors (a lock wait
 		 * timeout): 'first' (active non-default peers) or 'second' (any peer,
@@ -198,7 +200,8 @@ namespace {
 			$args            = is_array( $sql ) ? $sql[1] : array();
 			$sql             = is_array( $sql ) ? $sql[0] : $sql;
 			$this->queries[] = $sql;
-			if ( null !== $this->refuse_query && false !== strpos( $sql, $this->refuse_query ) ) {
+			if ( null !== $this->refuse_query && false !== strpos( $sql, $this->refuse_query )
+				&& ( null === $this->refuse_query_times || $this->refuse_query_times-- > 0 ) ) {
 				return false;
 			}
 			if ( false !== strpos( $sql, 'SET `banner_default` = 0' ) ) {
@@ -335,6 +338,7 @@ namespace {
 		$wpdb->queries          = array();
 		$wpdb->refuse           = false;
 		$wpdb->refuse_query     = null;
+		$wpdb->refuse_query_times = null;
 		$wpdb->refuse_select    = false;
 		$wpdb->refuse_promotion = false;
 		$wpdb->last_error       = '';
@@ -474,19 +478,42 @@ namespace {
 		! $slug_patched && 0 === bcl_after_update_hooks() && $before === $GLOBALS['wpdb']->rows,
 		'... skips the slug recovery and its hook, and the caller\'s rollback restores every row'
 	);
+	/** Ids of the rows flagged banner_default=1. */
+	function bcl_default_ids() {
+		return array_keys( array_filter( $GLOBALS['wpdb']->rows, function ( $row ) {
+			return ! empty( $row['banner_default'] );
+		} ) );
+	}
 	// Outside a caller's transaction the INSERT is already committed, so the
-	// recovery branch still repairs the row and the create keeps its id.
+	// recovery branch repairs the row: here only the first clear is refused.
 	bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = 0';
-	$created                       = new Banner( 0 );
+	$GLOBALS['wpdb']->refuse_query       = 'SET `banner_default` = 0';
+	$GLOBALS['wpdb']->refuse_query_times = 1;
+	$created                             = new Banner( 0 );
 	$created->set_name( 'Own default' );
 	$created->set_slug( 'Own default' );
 	$created->set_default( true );
 	bcl_check(
 		7 === $created->save()
 			&& in_array( array( 'slug' ), $GLOBALS['wpdb']->updates, true )
-			&& 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug'],
-		'outside a caller\'s transaction the same failure still goes through the slug recovery'
+			&& 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug']
+			&& array( 7 ) === bcl_default_ids(),
+		'outside a caller\'s transaction the slug recovery repairs the row and leaves the new banner the only default'
+	);
+	// The repair is refused as well: the create must not answer success with
+	// two defaults, and the committed row must not stay behind as one.
+	$before                        = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = 0';
+	$created                       = new Banner( 0 );
+	$created->set_name( 'Own default' );
+	$created->set_slug( 'Own default' );
+	$created->set_default( true );
+	$created_result = $created->save();
+	bcl_check(
+		0 === $created_result
+			&& $before === $GLOBALS['wpdb']->rows
+			&& array( 4 ) === bcl_default_ids(),
+		'when the recovery\'s clear is refused too, the create fails and removes its row, so one default remains'
 	);
 
 	echo "\n== Delete of the default banner ==\n";

@@ -288,8 +288,19 @@ class Controller extends Base_Controller {
 			// save() suffered an intermittent UPDATE failure on
 			// otherwise-valid data. Just no longer gates the invariant
 			// recovery.
-			if ( true === $banner->get_default() ) {
-				$this->clear_default_on_others( $id );
+			if ( true === $banner->get_default() && ! $this->clear_default_on_others( $id ) ) {
+				// The repair was refused too, so the committed row would stand
+				// as a second default. Remove it and report the create as
+				// failed: deleting the fresh row (nothing references it yet)
+				// is the only outcome that both keeps one default and matches
+				// a failure answer, where leaving it with the flag cleared
+				// would still create a banner the caller was told failed.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'banner_id' => $id ), array( '%d' ) );
+				$this->delete_cache();
+				$banner->set_id( 0 );
+				$banner->set_loaded( false );
+				return;
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->update(
