@@ -48,6 +48,11 @@ namespace {
 		public $stuck      = false;
 		/** 'select' or 'delete': fail that statement. */
 		public $fail       = '';
+		/** Fail it from its Nth run on, so earlier batches succeed. */
+		public $fail_from  = 1;
+		/** When set, DELETE finds its rows already gone (another request took them) and reports 0. */
+		public $raced      = false;
+		public $runs       = array( 'select' => 0, 'delete' => 0 );
 		public function prepare( $query, ...$args ) {
 			if ( 1 === count( $args ) && is_array( $args[0] ) ) {
 				$args = $args[0];
@@ -57,7 +62,7 @@ namespace {
 		public function get_col( $prepared ) {
 			list( $query, $args ) = $prepared;
 			$this->queries[]      = $query;
-			if ( 'select' === $this->fail ) {
+			if ( 'select' === $this->fail && ++$this->runs['select'] >= $this->fail_from ) {
 				$this->last_error = 'select failed';
 				return array();
 			}
@@ -66,7 +71,7 @@ namespace {
 		public function query( $prepared ) {
 			list( $query, $args ) = is_array( $prepared ) ? $prepared : array( $prepared, array() );
 			$this->queries[]      = $query;
-			if ( 'delete' === $this->fail ) {
+			if ( 'delete' === $this->fail && ++$this->runs['delete'] >= $this->fail_from ) {
 				$this->last_error = 'delete failed';
 				return false;
 			}
@@ -83,7 +88,7 @@ namespace {
 					++$n;
 				}
 			}
-			return $n;
+			return $this->raced ? 0 : $n;
 		}
 		public function get_charset_collate() { return ''; }
 	}
@@ -163,6 +168,42 @@ namespace {
 	$db        = pv_fresh( 50 );
 	$db->stuck = true;
 	pv_check( false === $ctrl->clear_stats(), 'a DELETE that removes nothing twice in a row stops with a failure' );
+
+	// The same, out of time: the second stall still gets its re-read and
+	// fails, rather than answering "not done" and being asked again for ever.
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 1.5 );
+	$GLOBALS['pv_clock']   = 1000.0;
+	$db        = pv_fresh( 50 );
+	$db->stuck = true;
+	$result    = $ctrl->clear_stats();
+	unset( $GLOBALS['pv_clock'] );
+	pv_check( false === $result, 'two stalls that use up the time budget still stop with a failure' );
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100 );
+
+	// Another request (a second admin tab) deleting the same batches first:
+	// every DELETE here reports 0, but the table did empty, so that is done,
+	// not a failure.
+	$db        = pv_fresh( 150 );
+	$db->raced = true;
+	$result    = $ctrl->clear_stats();
+	pv_check( is_array( $result ) && true === $result['done'] && array() === $db->rows,
+		'batches emptied by a concurrent clear end as done, not as a stall' );
+
+	// An error after a batch that went through is still an error: the rows
+	// left are not reported as cleared, and asking again finishes the job.
+	foreach ( array( 'select', 'delete' ) as $stmt ) {
+		$db            = pv_fresh( 250 );
+		$db->fail      = $stmt;
+		$db->fail_from = 2;
+		$result        = $ctrl->clear_stats();
+		pv_check( false === $result && 150 === count( $db->rows ),
+			"a failed {$stmt} on the second batch is a failure, with the rows left in place" );
+		$db->fail       = '';
+		$db->last_error = '';
+		$result         = $ctrl->clear_stats();
+		pv_check( is_array( $result ) && true === $result['done'] && array() === $db->rows,
+			"after the {$stmt} error clears, asking again empties the table" );
+	}
 
 	echo "\npageview-clear-stats: {$passed} passed, {$failed} failed\n";
 	exit( $failed > 0 ? 1 : 0 );

@@ -249,6 +249,15 @@ class Controller {
 			if ( empty( $ids ) ) {
 				return array( 'deleted' => $deleted, 'done' => true );
 			}
+			// Rows that are read but never go: a concurrent purge (or a second
+			// admin tab clearing too) can empty one batch under us, but two in
+			// a row with rows still there means the DELETE cannot remove what
+			// the SELECT returns, and the caller would ask again for ever.
+			// Checked here, after a fresh SELECT, so that a race which simply
+			// emptied the table ends as done rather than as a failure.
+			if ( $stalled >= 2 ) {
+				return false;
+			}
 
 			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%s' ) );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is plugin-prefix; ids are bound via prepare(%s) as decimal strings. DELETE write — caching irrelevant.
@@ -256,15 +265,12 @@ class Controller {
 			if ( false === $batch ) {
 				return false;
 			}
-			// Rows that are read but never go: a concurrent purge can empty
-			// one batch, but two in a row means the DELETE cannot remove what
-			// the SELECT returns, and the caller would ask again for ever.
 			$stalled = 0 === (int) $batch ? $stalled + 1 : 0;
-			if ( $stalled >= 2 ) {
-				return false;
-			}
 			$deleted += (int) $batch;
-		} while ( microtime( true ) - $started < $budget );
+			// A second stall always gets its re-read, even out of time:
+			// stopping here would answer "not done" and let a stuck table
+			// keep the caller asking for ever.
+		} while ( $stalled >= 2 || microtime( true ) - $started < $budget );
 
 		return array( 'deleted' => $deleted, 'done' => false );
 	}
