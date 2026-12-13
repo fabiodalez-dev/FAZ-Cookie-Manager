@@ -8,13 +8,14 @@
  * a second event or applying its structural transforms twice to one instance.
  */
 
-import { JSDOM } from 'jsdom';
+import { JSDOM, VirtualConsole } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const A11Y_PATH = resolve(HERE, '../../../frontend/js/a11y.js');
+const SCRIPT_PATH = resolve(HERE, '../../../frontend/js/script.js');
 
 let passed = 0;
 let failed = 0;
@@ -156,17 +157,43 @@ for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'span', 'scri
 }
 
 // a11y.js arriving late, after a swap updated the store but not the banner:
-// the templates stored on the banner when it rendered win.
+// the templates stored on the banner when it rendered win. The English banner
+// is mounted by the real script.js, so the snapshot a11y.js reads is the one
+// the runtime produced, not one the test assigned.
 {
-  const testDom = new JSDOM(`<!doctype html><body>${bannerMarkup('en')}</body>`, { runScripts: 'outside-only', url: 'https://example.test/' });
+  const testDom = new JSDOM(
+    `<!doctype html><html lang="en"><body><template id="fazBannerTemplate">${bannerMarkup('en')}</template></body></html>`,
+    { runScripts: 'outside-only', url: 'https://example.test/', virtualConsole: new VirtualConsole() },
+  );
   const w = testDom.window;
   w.fazA11yConfig = {};
-  w._fazConfig = { _i18n: { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' } };
-  w.document.querySelector('.faz-consent-container')._fazA11yLabels = { enabled: '{name} enabled, disable {name}', disabled: '{name} disabled, enable {name}' };
+  w._fazConfig = {
+    _block: '1', _language: 'en', _defaultLanguage: 'en', _availableLanguages: ['en'], _languageMap: {},
+    _browserDetect: false, _activeLaw: 'gdpr', _bannerSlug: 'gdpr', _expiry: 180,
+    _bannerConfig: { settings: { applicableLaw: 'gdpr' }, config: {} },
+    _tags: [], _shortCodes: [], _services: [], _providersToBlock: [], _userWhitelist: [], _serviceCatalogue: {},
+    _categories: [
+      { slug: 'necessary', isNecessary: true, defaultConsent: { gdpr: true, ccpa: true } },
+      { slug: 'analytics', isNecessary: false, defaultConsent: { gdpr: false, ccpa: false } },
+    ],
+    _i18n: { a11y_checkbox_enabled: '{name} enabled, disable {name}', a11y_checkbox_disabled: '{name} disabled, enable {name}' },
+  };
+  const source = readFileSync(SCRIPT_PATH, 'utf8');
+  const instrumented = source.replace('_fazDomReady(async function () {', 'window.__fazTestInit = _fazInit;\n_fazDomReady(async function () {');
+  if (instrumented === source) throw new Error('Could not instrument _fazInit.');
+  const realAdd = w.document.addEventListener.bind(w.document);
+  w.document.addEventListener = (type, ...rest) => (type === 'DOMContentLoaded' ? undefined : realAdd(type, ...rest));
+  w.eval(instrumented);
+  w.document.addEventListener = realAdd;
+  await w.__fazTestInit();
+  check('i18n: script.js mounted the English banner', !!w.document.querySelector('.faz-consent-container[data-language="en"]'));
+  // A swap that changed the store but not the banner on screen.
+  w._fazConfig._i18n = { a11y_checkbox_enabled: '{name} aktiviert, {name} deaktivieren', a11y_checkbox_disabled: '{name} deaktiviert, {name} aktivieren' };
   w._fazBannerLoaded = true;
   w.eval(readFileSync(A11Y_PATH, 'utf8'));
   const label = w.document.querySelector('[data-faz-tag="detail-category-toggle"] input').getAttribute('aria-label');
-  check('i18n: a late a11y.js uses the templates the banner was rendered with', label === 'Analytics disabled, enable Analytics');
+  check(`i18n: a late a11y.js uses the templates the banner was rendered with (${label})`, label === 'Analytics disabled, enable Analytics');
+  w.close();
 }
 
 console.log(`\n  a11y-banner-replacement: ${passed} passed, ${failed} failed`);
