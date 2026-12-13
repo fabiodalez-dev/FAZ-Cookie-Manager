@@ -22,6 +22,22 @@ if [ "$E2E_WORKERS" != "1" ]; then
   exit 2
 fi
 mkdir -p "$OUT"
+# One run per output directory. Two invocations sharing it would overwrite each
+# other's commit.txt and batch reports, and the evidence could then pair one
+# run's reports with the other's commit. Taken before anything is written here;
+# a lock whose holder has died is taken over, so a killed run does not wedge it.
+LOCK="$OUT/.run-lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  holder="$(cat "$LOCK/pid" 2>/dev/null)"
+  if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+    echo "Another E2E batch run (pid $holder) is using $OUT; set E2E_BATCH_OUT to a separate directory." >&2
+    exit 2
+  fi
+  rm -rf "$LOCK"
+  mkdir "$LOCK" || { echo "Cannot lock $OUT" >&2; exit 2; }
+fi
+echo "$$" > "$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
 # A resumed run must not combine green batches from different candidates.
 COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 if ! CANDIDATE_STATUS="$(git -C "$REPO" status --porcelain --untracked-files=all)" || [ -n "$CANDIDATE_STATUS" ]; then
