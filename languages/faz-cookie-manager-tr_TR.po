@@ -2647,6 +2647,10 @@ msgstr "Banner'ları oluşturmak/düzenlemek için veri belirtilmedi"
 msgid "Invalid banners payload: expected an array."
 msgstr "Geçersiz banner yükü: bir dizi bekleniyordu."
 
+#: admin/modules/banners/api/class-api.php:387
+msgid "Invalid banners payload: every banner must be an object."
+msgstr "Geçersiz banner yükü: her banner bir nesne olmalıdır."
+
 #: admin/modules/banners/api/class-api.php:394
 msgid "Failed to save banner during bulk update."
 msgstr "Toplu güncelleme sırasında banner kaydedilemedi."

@@ -2646,6 +2646,10 @@ msgstr "Geen data gespecificeerd om banners te maken/aan te passen"
 msgid "Invalid banners payload: expected an array."
 msgstr "Ongeldige banners-payload: een array verwacht."
 
+#: admin/modules/banners/api/class-api.php:387
+msgid "Invalid banners payload: every banner must be an object."
+msgstr "Ongeldige banners-payload: elke banner moet een object zijn."
+
 #: admin/modules/banners/api/class-api.php:394
 msgid "Failed to save banner during bulk update."
 msgstr "Opslaan van banner tijdens bulkupdate mislukt."

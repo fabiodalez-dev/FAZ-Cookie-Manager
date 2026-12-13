@@ -2648,6 +2648,10 @@ msgstr "Nejsou zadána data pro vytvoření/úpravu bannerů"
 msgid "Invalid banners payload: expected an array."
 msgstr "Neplatná data bannerů: oĎkáváno pole."
 
+#: admin/modules/banners/api/class-api.php:387
+msgid "Invalid banners payload: every banner must be an object."
+msgstr "Neplatná data bannerů: každý banner musí být objekt."
+
 #: admin/modules/banners/api/class-api.php:394
 msgid "Failed to save banner during bulk update."
 msgstr "Nepodařilo se uložit banner při hromadné aktualizaci."

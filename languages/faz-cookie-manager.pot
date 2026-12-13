@@ -2718,6 +2718,10 @@ msgstr ""
 msgid "Invalid banners payload: expected an array."
 msgstr ""
 
+#: admin/modules/banners/api/class-api.php:387
+msgid "Invalid banners payload: every banner must be an object."
+msgstr ""
+
 #: admin/modules/banners/api/class-api.php:394
 msgid "Failed to save banner during bulk update."
 msgstr ""

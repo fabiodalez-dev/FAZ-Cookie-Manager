@@ -379,6 +379,14 @@ class Api extends Rest_Controller {
 			if ( ! is_array( $data ) ) {
 				return new WP_Error( 'fazcookie_rest_invalid_data', __( 'Invalid banners payload: expected an array.', 'faz-cookie-manager' ), array( 'status' => 400 ) );
 			}
+			// Each item must be an object too. A scalar item has no field
+			// prepare_item_for_database() can read, so it would save a banner
+			// made only of defaults and the batch would still commit.
+			foreach ( $data as $_item ) {
+				if ( ! is_array( $_item ) ) {
+					return new WP_Error( 'fazcookie_rest_invalid_data', __( 'Invalid banners payload: every banner must be an object.', 'faz-cookie-manager' ), array( 'status' => 400 ) );
+				}
+			}
 			if ( ! defined( 'FAZ_BULK_REQUEST' ) ) {
 				define( 'FAZ_BULK_REQUEST', true );
 			}

@@ -2645,6 +2645,10 @@ msgstr "Keine Daten zum Erstellen/Bearbeiten von Bannern angegeben"
 msgid "Invalid banners payload: expected an array."
 msgstr "Ungültige Banner-Nutzlast: Es wird ein Array erwartet."
 
+#: admin/modules/banners/api/class-api.php:387
+msgid "Invalid banners payload: every banner must be an object."
+msgstr "Ungültige Banner-Nutzlast: Jeder Banner muss ein Objekt sein."
+
 #: admin/modules/banners/api/class-api.php:394
 msgid "Failed to save banner during bulk update."
 msgstr "Banner konnte beim Massenupdate nicht gespeichert werden."

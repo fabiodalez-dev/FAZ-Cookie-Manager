@@ -60,6 +60,8 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public static $next_id = 10;
 		/** @var int[] Ids whose save the database refuses. */
 		public static $fail_ids = array();
+		/** Ids whose save() throws, as a database layer can. */
+		public static $throw_ids = array();
 		/** @var bool[] Whether a caller owned the transaction at each save(). */
 		public static $tx_owned = array();
 
@@ -71,13 +73,16 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			'slug'             => '',
 			'status'           => false,
 			'default'          => false,
-			'settings'         => array( 'type' => 'box', 'theme' => 'light' ),
-			'contents'         => array( 'en' => array( 'title' => 'We value your privacy' ) ),
+			// Set in the constructor: a property default cannot call bpu_settings().
+			'settings'         => array(),
+			'contents'         => array(), // Set in the constructor, like settings.
 			'target_countries' => array(),
 			'priority'         => 0,
 		);
 
 		public function __construct( $id = 0 ) {
+			$this->data['settings'] = \bpu_settings( array( 'type' => 'box', 'theme' => 'light' ) );
+			$this->data['contents'] = \bpu_contents( 'en', array( 'title' => 'We value your privacy' ) );
 			$this->id = (int) $id;
 			if ( $this->id && isset( self::$rows[ $this->id ] ) ) {
 				$this->data = array_merge( $this->data, self::$rows[ $this->id ] );
@@ -107,6 +112,9 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 			self::$tx_owned[] = ! empty( $GLOBALS['faz_external_db_transaction'] );
 			if ( in_array( $this->id, self::$fail_ids, true ) ) {
 				return false;
+			}
+			if ( in_array( $this->id, self::$throw_ids, true ) ) {
+				throw new \Exception( 'Simulated save failure', 500 );
 			}
 			if ( ! $this->id ) {
 				$this->id = self::$next_id++;
@@ -138,8 +146,10 @@ namespace {
 	}
 	class WP_Error {
 		public $code;
+		public $data;
 		public function __construct( $code = '', $message = '', $data = array() ) {
 			$this->code = $code;
+			$this->data = $data;
 		}
 	}
 	/** Request readable the ways the API reads one (ArrayAccess and get_param). */
@@ -217,6 +227,25 @@ namespace {
 	function bpu_api() {
 		return ( new ReflectionClass( Api::class ) )->newInstanceWithoutConstructor();
 	}
+	/**
+	 * A settings value shaped like the stored one: the four top-level groups
+	 * of configs/gdpr.json, with type and theme inside the inner "settings".
+	 */
+	function bpu_settings( array $inner ) {
+		return array(
+			'settings'   => $inner,
+			'behaviours' => array( 'reloadBannerOnAccept' => array( 'status' => false ) ),
+			'config'     => array( 'notice' => array( 'status' => true ) ),
+			'meta'       => array( 'customCSS' => '' ),
+		);
+	}
+	/**
+	 * A contents value shaped like contents/en.json: per language, the notice
+	 * block with its text under elements.
+	 */
+	function bpu_contents( $lang, array $elements ) {
+		return array( $lang => array( 'notice' => array( 'elements' => $elements ) ) );
+	}
 	/** The stored default banner every case starts from. */
 	function bpu_stored() {
 		return array(
@@ -224,8 +253,8 @@ namespace {
 			'slug'             => 'gdpr',
 			'status'           => true,
 			'default'          => true,
-			'settings'         => array( 'type' => 'banner', 'theme' => 'dark', 'position' => 'bottom' ),
-			'contents'         => array( 'en' => array( 'title' => 'Cookies on this site', 'description' => 'Custom text' ) ),
+			'settings'         => bpu_settings( array( 'type' => 'banner', 'theme' => 'dark', 'position' => 'bottom' ) ),
+			'contents'         => bpu_contents( 'en', array( 'title' => 'Cookies on this site', 'description' => 'Custom text' ) ),
 			'target_countries' => array( 'IT' ),
 			'priority'         => 5,
 		);
@@ -234,6 +263,7 @@ namespace {
 		Banner::$rows             = array( 1 => bpu_stored() );
 		Banner::$next_id          = 10;
 		Banner::$fail_ids         = array();
+		Banner::$throw_ids        = array();
 		Banner::$tx_owned         = array();
 		$GLOBALS['wpdb']->queries = array();
 		$GLOBALS['bpu_hooks']     = array();
@@ -317,8 +347,8 @@ namespace {
 						'name'             => 'Everything',
 						'status'           => false,
 						'default'          => false,
-						'properties'       => array( 'type' => 'box' ),
-						'contents'         => array( 'en' => array( 'title' => 'New' ) ),
+						'properties'       => bpu_settings( array( 'type' => 'box' ) ),
+						'contents'         => bpu_contents( 'en', array( 'title' => 'New' ) ),
 						'target_countries' => array( 'DE' ),
 						'priority'         => 1,
 					)
@@ -328,8 +358,8 @@ namespace {
 			return 'Everything' === $row['name']
 				&& false === $row['status']
 				&& false === $row['default']
-				&& array( 'type' => 'box' ) === $row['settings']
-				&& array( 'en' => array( 'title' => 'New' ) ) === $row['contents']
+				&& bpu_settings( array( 'type' => 'box' ) ) === $row['settings']
+				&& bpu_contents( 'en', array( 'title' => 'New' ) ) === $row['contents']
 				&& array( 'DE' ) === $row['target_countries']
 				&& 1 === $row['priority'];
 		},
@@ -358,7 +388,7 @@ namespace {
 	bpu_check(
 		function () {
 			$object = bpu_api()->prepare_item_for_database( array( 'id' => 1, 'priority' => 9 ) );
-			Banner::$rows[1]['contents']['it'] = array( 'title' => 'Lingua inattiva' );
+			Banner::$rows[1]['contents'] += bpu_contents( 'it', array( 'title' => 'Lingua inattiva' ) );
 			$object->save();
 			return 9 === Banner::$rows[1]['priority'] && isset( Banner::$rows[1]['contents']['it'] );
 		},
@@ -428,6 +458,42 @@ namespace {
 		},
 		'a bulk save puts back a transaction flag a caller had already set'
 	);
+	foreach ( array( 'absent' => null, 'set by a caller' => 'outer' ) as $flag_label => $flag_before ) {
+		bpu_reset();
+		Banner::$rows[2] = bpu_stored();
+		bpu_check(
+			function () use ( $flag_before ) {
+				if ( null !== $flag_before ) {
+					$GLOBALS['faz_external_db_transaction'] = $flag_before;
+				}
+				Banner::$throw_ids = array( 2 );
+				$response          = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ), array( 'id' => 2, 'priority' => 9 ) ) ) ) );
+				$restored          = null === $flag_before
+					? ! array_key_exists( 'faz_external_db_transaction', $GLOBALS )
+					: ( isset( $GLOBALS['faz_external_db_transaction'] ) && $flag_before === $GLOBALS['faz_external_db_transaction'] );
+				unset( $GLOBALS['faz_external_db_transaction'] );
+				return $response instanceof WP_Error
+					&& array( 'START TRANSACTION', 'ROLLBACK' ) === $GLOBALS['wpdb']->queries
+					&& array( true, true ) === Banner::$tx_owned
+					&& array() === $GLOBALS['bpu_hooks']
+					&& $restored;
+			},
+			'a save that throws on the second banner rolls back, fires no hook and restores a flag that was ' . $flag_label
+		);
+	}
+	bpu_reset();
+	bpu_check(
+		function () {
+			$response = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ), 'oops' ) ) ) );
+			return $response instanceof WP_Error
+				&& 'fazcookie_rest_invalid_data' === $response->code
+				&& array( 'status' => 400 ) === $response->data
+				&& array() === $GLOBALS['wpdb']->queries
+				&& array() === Banner::$tx_owned
+				&& bpu_unchanged_except( array() );
+		},
+		'a bulk item that is not an object is refused with 400 before any transaction or save'
+	);
 
 	echo "\n== POST banners (create) ==\n";
 	bpu_reset();
@@ -436,8 +502,8 @@ namespace {
 			bpu_api()->create_item( new Bpu_Request( array( 'name' => 'New banner' ) ) );
 			$row = Banner::$rows[10];
 			return 'New banner' === $row['name']
-				&& array( 'type' => 'box', 'theme' => 'light' ) === $row['settings']
-				&& array( 'en' => array( 'title' => 'We value your privacy' ) ) === $row['contents'];
+				&& bpu_settings( array( 'type' => 'box', 'theme' => 'light' ) ) === $row['settings']
+				&& bpu_contents( 'en', array( 'title' => 'We value your privacy' ) ) === $row['contents'];
 		},
 		'a create that omits settings and contents keeps the model defaults'
 	);
