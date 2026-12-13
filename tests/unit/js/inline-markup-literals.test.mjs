@@ -4,10 +4,11 @@
  * The consent bootstrap is always printed inline in <head> (and every other
  * bundle is under the inline-bundle option). Page optimisers scan the raw HTML
  * with regular expressions, so a literal "<style" inside a script body reads to
- * them as a stylesheet. LiteSpeed Cache's CSS combine cut the bootstrap from
- * its first "<style" literal to its "</style>" literal, moved that ~38 KB into
- * <head> as visible text, and left the bootstrap a syntax error — the page
- * showed JavaScript and nothing held trackers before consent.
+ * them as a stylesheet. A theme filter that rewrites the page HTML (seen on a
+ * ThemeREX site behind LiteSpeed Cache, with CSS combine off) cut the bootstrap
+ * from its first "<style" literal to its "</style>" literal, moved that ~38 KB
+ * into <head> as visible text, and left the bootstrap a syntax error — the
+ * page showed JavaScript and nothing held trackers before consent.
  *
  * scripts/escape-inline-markup.mjs (run by `npm run build:min`) spells those
  * "<" as \x3c. This suite pins the escaper's rules and checks that every
@@ -32,6 +33,9 @@ for (const [label, src, expected] of [
   ['single-quoted closing tag', "'</style>'", "'\\x3c/style>'"],
   ['comment opener', '"<!--"', '"\\x3c!--"'],
   ['identity escape \\< rewritten whole', '"\\<p"', '"\\x3cp"'],
+  // An escaped backslash, then markup: the "\\" pair is copied whole and the
+  // "<" after it is rewritten on its own, so the value keeps one backslash.
+  ['escaped backslash before markup', String.raw`"\\<style>"`, String.raw`"\\\x3cstyle>"`],
   ['template literal and its substitution', '`<b>${1<2?"</i>":""}`', '`\\x3cb>${1<2?"\\x3c/i>":""}`'],
 ]) {
   const out = escapeInlineMarkup(src);

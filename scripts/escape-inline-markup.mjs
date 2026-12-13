@@ -7,12 +7,13 @@
  * always, the others under the inline-bundle option). Page optimisers read the
  * raw HTML with regular expressions, not with an HTML parser, so a literal
  * "<style" inside a script body looks to them like the start of a stylesheet.
- * LiteSpeed Cache's CSS combine lifted everything between the bootstrap's
- * first "<style" literal and its "</style>" literal out of the <script>, moved
- * it into <head> as visible text, and left the bootstrap a syntax error — so
- * the page showed ~38 KB of JavaScript and nothing held trackers before
- * consent. data-no-optimize on the <script> does not help: the CSS pass never
- * asks which element it is inside.
+ * A theme filter that rewrites the page HTML (seen on a ThemeREX site behind
+ * LiteSpeed Cache, with CSS combine off) lifted everything between the
+ * bootstrap's first "<style" literal and its "</style>" literal out of the
+ * <script>, moved it into <head> as visible text, and left the bootstrap a
+ * syntax error — so the page showed ~38 KB of JavaScript and nothing held
+ * trackers before consent. data-no-optimize on the <script> does not help:
+ * such a pass never asks which element it is inside.
  *
  * "\x3c" is the same character in a string, a template and a regex (with or
  * without the u/v flags), so the bundle behaves identically, and no "<tag"

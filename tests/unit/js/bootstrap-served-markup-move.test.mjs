@@ -699,6 +699,24 @@ console.log('k4. a copy let through on a served URL is not recorded as the parse
   eq('a later copy on the rewritten URL is still held', next.isConnected, false);
 }
 
+console.log('a container that claims no element child is still searched');
+{
+  // resources() skips the subtree query on an element with no element child,
+  // and reads that through the native getter. A script-built container whose
+  // own `firstElementChild` answers null must not hide the image inside it.
+  // The contents go in through the native innerHTML setter, so the only
+  // insertion the bootstrap judges is the container's.
+  const { document, parse, nativeHTML } = boot();
+  parse('<div id="box"></div>');
+  await checkpoint();
+  const wrapper = document.createElement('div');
+  nativeHTML.call(wrapper, '<img src="https://tracker.example/hidden.gif">');
+  const img = wrapper.querySelector('img');
+  Object.defineProperty(wrapper, 'firstElementChild', { get: () => null });
+  document.getElementById('box').appendChild(wrapper);
+  eq('the image inside is not in the document until the runtime answers', document.getElementById('box').contains(img), false);
+}
+
 console.log('nested parser records reuse a scan until guard runs');
 for (const withGuard of [false, true]) {
   const { window, document, parse, nativeAppend, nativeHTML } = boot();
