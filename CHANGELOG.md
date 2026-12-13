@@ -10,6 +10,7 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 
 ### Changed
 - Confirmation dialogs in the admin (clearing stats, invalidating all consents) use the plugin's own dialog, translated, instead of the browser's. It can be used from the keyboard: focus moves into the dialog, stays there and returns to the button that opened it, and Escape closes only the topmost dialog.
+- **Chinese visitors get the Chinese banner.** Browsers and pages say `zh-CN` or `zh-TW`, while the language list offers *Chinese (Simplified)* `zh-hans` and *Chinese (Traditional)* `zh-hant`, so these visitors used to get the default language. `zh-CN` and `zh-SG` now match `zh-hans`, and `zh-TW` and `zh-HK` match `zh-hant`, in browser mode as well as page mode. A site with either Chinese language selected shows it to these visitors from this version on. Language tags are also matched by their longest selected prefix: `pt-BR-x-site` gets `pt-br` when it is selected, not `pt`.
 - **Less work on the main thread** (#425). The consent bootstrap watches the markup the browser parses, so it can hold trackers the server did not catch. It used to check a nested element once for every ancestor that contained it, and now checks it once. On page-builder layouts with deep nesting, the plugin's own cost on the page dropped by about half in our measurements (4,000 nested blocks: +294 ms → +138 ms). Nothing loads in a different order, and the bootstrap stays inline.
 
 ### Fixed

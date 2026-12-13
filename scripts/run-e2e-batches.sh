@@ -29,6 +29,9 @@ mkdir -p "$OUT"
 LOCK="$OUT/.run-lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
   holder="$(cat "$LOCK/pid" 2>/dev/null)"
+  # A lock made a moment ago may not carry its pid yet: mkdir and the pid
+  # write are two steps. Read again before taking an empty one for dead.
+  [ -n "$holder" ] || { sleep 1; holder="$(cat "$LOCK/pid" 2>/dev/null)"; }
   if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
     echo "Another E2E batch run (pid $holder) is using $OUT; set E2E_BATCH_OUT to a separate directory." >&2
     exit 2
@@ -37,7 +40,9 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   mkdir "$LOCK" || { echo "Cannot lock $OUT" >&2; exit 2; }
 fi
 echo "$$" > "$LOCK/pid"
-trap 'rm -rf "$LOCK"' EXIT
+# Released only while it is still this run's: a run whose lock was taken
+# over must not delete the lock of the run that took it.
+trap '[ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"' EXIT
 # A resumed run must not combine green batches from different candidates.
 COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 if ! CANDIDATE_STATUS="$(git -C "$REPO" status --porcelain --untracked-files=all)" || [ -n "$CANDIDATE_STATUS" ]; then

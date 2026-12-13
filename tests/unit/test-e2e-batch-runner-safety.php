@@ -11,8 +11,30 @@ $checks = array(
 	'ANSI cursor fragments are stripped from counts' => false !== strpos( $source, "sed -E 's/\\[[0-9;?]*[A-Za-z]//g'" ),
 	'multisite spec stays in its isolated runner'     => false !== strpos( $source, '*release-verify-multisite-scanner.spec.ts) continue' ),
 	'a dead holder\'s lock is taken over'             => false !== strpos( $source, 'kill -0 "$holder"' ) && false !== strpos( $source, 'rm -rf "$LOCK"' ),
-	'the lock is released on every exit'             => false !== strpos( $source, "trap 'rm -rf \"\$LOCK\"' EXIT" ),
+	'the lock is released on exit, only if still ours' => false !== strpos( $source, "trap '[ \"\$(cat \"\$LOCK/pid\" 2>/dev/null)\" = \"\$\$\" ] && rm -rf \"\$LOCK\"' EXIT" ),
 );
+
+// Behaviour: a lock made a moment ago, pid not written yet, is not taken over.
+// The pid lands half a second later, as a slow first run would write it.
+$out0 = sys_get_temp_dir() . '/faz-batch-lock-fresh-' . getmypid();
+@mkdir( $out0 . '/.run-lock', 0777, true );
+file_put_contents( $out0 . '/commit.txt', "first-run\n" );
+$proc = proc_open(
+	'E2E_BATCH_OUT=' . escapeshellarg( $out0 ) . ' bash ' . escapeshellarg( dirname( __DIR__, 2 ) . '/scripts/run-e2e-batches.sh' ) . ' 2>&1',
+	array( 1 => array( 'pipe', 'w' ) ),
+	$pipes
+);
+usleep( 500000 );
+file_put_contents( $out0 . '/.run-lock/pid', (string) getmypid() );
+$fresh_out = stream_get_contents( $pipes[1] );
+fclose( $pipes[1] );
+$fresh_rc = proc_close( $proc );
+$checks['a lock whose pid is not written yet is not taken over'] = 2 === $fresh_rc && false !== strpos( $fresh_out, 'Another E2E batch run' );
+$checks['... and that lock is left in place']                    = is_file( $out0 . '/.run-lock/pid' );
+array_map( 'unlink', glob( $out0 . '/.run-lock/*' ) );
+@rmdir( $out0 . '/.run-lock' );
+@unlink( $out0 . '/commit.txt' );
+@rmdir( $out0 );
 
 // Behaviour: a second run on a directory a live run holds stops before writing.
 // The holder here is this PHP process, alive for the whole check.

@@ -725,6 +725,7 @@ Only the most recent release is listed here. The complete history is in [CHANGEL
 - Optimisers and themes that move `<style>` blocks with a regular expression no longer break the inline consent bootstrap (#429).
 - A REST `PUT` to a banner keeps the fields it does not carry, and a bulk update is applied completely or not at all; a bulk item that is not an object is refused (#423).
 - Admin confirmations use the plugin's own translated, keyboard-accessible dialog.
+- Visitors whose browser or page says `zh-CN`/`zh-TW` now get the selected Chinese (Simplified/Traditional) banner instead of the default language.
 
 ### 1.41.0 — 2026-12-08
 

@@ -534,6 +534,7 @@ https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 * Added: a button under Settings → Pageview Tracking clears the stored pageview and interaction stats, in batches; consent logs are kept (#427).
 * Changed: on page-builder layouts the consent bootstrap checks each parsed element once instead of once per ancestor, about half the cost on deeply nested pages (#425).
 * Changed: admin confirmations use the plugin's own translated, keyboard-accessible dialog.
+* Changed: visitors whose browser or page says zh-CN or zh-TW now get the selected Chinese (Simplified or Traditional) banner instead of the default language.
 * Fixed: optimisers and themes that move `<style>` blocks with a regular expression no longer break the inline consent bootstrap and show its code as text (#429).
 * Fixed: a REST PUT to a banner wiped the fields it did not carry; a bulk update is now applied completely or not at all, and a bulk item that is not an object is refused (#423).
 
