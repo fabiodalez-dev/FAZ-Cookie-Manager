@@ -63,6 +63,11 @@ let checks = 0;
     w.document.activeElement.dispatchEvent(e);
     return e.defaultPrevented;
   };
+  // An inert control after the last button is not a stop for Tab.
+  const inert = w.document.createElement('button');
+  inert.setAttribute('inert', '');
+  inert.textContent = 'Inert';
+  dialog.appendChild(inert);
   ok.focus();
   assert.equal(tab(false), true, 'Tab on the last control is kept in the dialog'); checks++;
   assert.equal(w.document.activeElement, dialog.querySelector('.faz-modal-close'), '… and wraps to the first'); checks++;
@@ -116,6 +121,12 @@ let checks = 0;
   assert.equal(await answer, false); checks++;
   assert.equal(editor.el.classList.contains('active'), true); checks++;
   assert.equal(w.document.activeElement, control); checks++;
+  // Escape already handled by a control inside the editor (a combobox
+  // closing its list, for example) leaves the editor open.
+  control.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); }, { once: true });
+  control.focus();
+  escape();
+  assert.equal(editor.el.classList.contains('active'), true, 'an Escape a control already handled does not close the dialog'); checks++;
   escape();
   assert.equal(editor.el.classList.contains('active'), false); checks++;
   w.close();
