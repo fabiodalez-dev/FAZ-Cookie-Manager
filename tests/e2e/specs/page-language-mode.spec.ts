@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
@@ -335,6 +335,12 @@ test.describe('Follow the page language (#424) in a real browser', () => {
   // The audit-lab fixture's "jurisdiction runtime off" lever, base64 of the
   // serialized option (null = absent). Set only by the Cache Compatibility test.
   let runtimeOffSnapshot = '';
+  // The mu-plugin slot: whether this run installed the fixture, and a
+  // different file that was already there under the same name, put back in
+  // afterAll instead of being deleted. A byte-identical file is a leftover of
+  // an interrupted run of this spec: it is ours to remove.
+  let muInstalled = false;
+  let muOriginal: Buffer | null = null;
 
   const clearBannerCaches = `
     \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
@@ -450,7 +456,12 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     contentsSnapshot = contentsRead.slice('contents:'.length);
 
     mkdirSync(dirname(MU_DEST), { recursive: true });
+    if (existsSync(MU_DEST)) {
+      const existing = readFileSync(MU_DEST);
+      if (!existing.equals(readFileSync(FIXTURE_SRC))) muOriginal = existing;
+    }
     copyFileSync(FIXTURE_SRC, MU_DEST);
+    muInstalled = true;
 
     adminContext = await browser.newContext();
     adminPage = await adminContext.newPage();
@@ -466,7 +477,9 @@ test.describe('Follow the page language (#424) in a real browser', () => {
     if (adminContext) await adminContext.close().catch(() => {});
     await runTeardown([
       ['page-language mu-plugin', () => {
-        if (MU_DEST && existsSync(MU_DEST)) rmSync(MU_DEST);
+        if (!muInstalled || !MU_DEST) return;
+        if (muOriginal) writeFileSync(MU_DEST, muOriginal);
+        else if (existsSync(MU_DEST)) rmSync(MU_DEST);
       }],
       ['jurisdiction runtime lever', restoreRuntimeLever],
       ['settings (languages, language source, Cache Compatibility Mode)', () => {
