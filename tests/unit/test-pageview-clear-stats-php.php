@@ -167,17 +167,17 @@ namespace {
 	// Rows that are read but never go must not make the caller loop for ever.
 	$db        = pv_fresh( 50 );
 	$db->stuck = true;
-	pv_check( false === $ctrl->clear_stats(), 'a DELETE that removes nothing twice in a row stops with a failure' );
+	pv_check( false === $ctrl->clear_stats(), 'rows a DELETE cannot remove, read back again, stop with a failure' );
 
-	// The same, out of time: the second stall still gets its re-read and
+	// The same, out of time: the stalled DELETE still gets its re-read and
 	// fails, rather than answering "not done" and being asked again for ever.
-	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 1.5 );
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 0.5 );
 	$GLOBALS['pv_clock']   = 1000.0;
 	$db        = pv_fresh( 50 );
 	$db->stuck = true;
 	$result    = $ctrl->clear_stats();
 	unset( $GLOBALS['pv_clock'] );
-	pv_check( false === $result, 'two stalls that use up the time budget still stop with a failure' );
+	pv_check( false === $result, 'a stalled DELETE that uses up the time budget still stops with a failure' );
 	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100 );
 
 	// Another request (a second admin tab) deleting the same batches first:
@@ -188,6 +188,22 @@ namespace {
 	$result    = $ctrl->clear_stats();
 	pv_check( is_array( $result ) && true === $result['done'] && array() === $db->rows,
 		'batches emptied by a concurrent clear end as done, not as a stall' );
+	// Two such batches in a row with rows still left: the table is shrinking,
+	// so that is progress, not a stall (250 rows: 1-100 and 101-200 taken by
+	// the other request, 201-250 still to go on the third read).
+	$db        = pv_fresh( 250 );
+	$db->raced = true;
+	$result    = $ctrl->clear_stats();
+	pv_check( is_array( $result ) && true === $result['done'] && array() === $db->rows,
+		'two batches in a row emptied by a concurrent clear, rows still left, are not a stall' );
+
+	// With no time budget at all a stuck table still fails within one call,
+	// instead of answering "not done" to every call.
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 0 );
+	$db        = pv_fresh( 50 );
+	$db->stuck = true;
+	pv_check( false === $ctrl->clear_stats(), 'a stuck table fails within one call even with a zero time budget' );
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100 );
 
 	// An error after a batch that went through is still an error: the rows
 	// left are not reported as cleared, and asking again finishes the job.

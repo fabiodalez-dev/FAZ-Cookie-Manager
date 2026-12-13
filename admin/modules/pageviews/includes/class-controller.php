@@ -233,7 +233,8 @@ class Controller {
 		$budget  = max( 0.0, (float) apply_filters( 'faz_clear_stats_time_budget', 10.0 ) );
 		$started = microtime( true );
 		$deleted = 0;
-		$stalled = 0;
+		// Ids the last DELETE was given and reported none of as removed.
+		$unremoved = array();
 
 		do {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is plugin-prefix; the limit is bound via prepare(%d). Delete read — caching irrelevant.
@@ -249,13 +250,13 @@ class Controller {
 			if ( empty( $ids ) ) {
 				return array( 'deleted' => $deleted, 'done' => true );
 			}
-			// Rows that are read but never go: a concurrent purge (or a second
-			// admin tab clearing too) can empty one batch under us, but two in
-			// a row with rows still there means the DELETE cannot remove what
+			// Rows that are read but never go. A DELETE that removes nothing
+			// is not proof on its own: a concurrent purge or a second admin
+			// tab clearing too may have taken those rows first, however many
+			// batches in a row. Proof is the same ids read back after a DELETE
+			// that reported them unremoved: then the DELETE cannot remove what
 			// the SELECT returns, and the caller would ask again for ever.
-			// Checked here, after a fresh SELECT, so that a race which simply
-			// emptied the table ends as done rather than as a failure.
-			if ( $stalled >= 2 ) {
+			if ( array() !== $unremoved && array() !== array_intersect( $ids, $unremoved ) ) {
 				return false;
 			}
 
@@ -265,12 +266,15 @@ class Controller {
 			if ( false === $batch ) {
 				return false;
 			}
-			$stalled = 0 === (int) $batch ? $stalled + 1 : 0;
-			$deleted += (int) $batch;
-			// A second stall always gets its re-read, even out of time:
-			// stopping here would answer "not done" and let a stuck table
-			// keep the caller asking for ever.
-		} while ( $stalled >= 2 || microtime( true ) - $started < $budget );
+			$unremoved = 0 === (int) $batch ? $ids : array();
+			$deleted  += (int) $batch;
+			// A DELETE that removed nothing always gets its re-read, even out
+			// of time: stopping here would answer "not done" and let a stuck
+			// table keep the caller asking for ever. The re-read ends the
+			// call (empty: done; same ids: stuck) unless another request
+			// deleted those rows meanwhile, so the table shrinks every time
+			// this runs past the budget.
+		} while ( array() !== $unremoved || microtime( true ) - $started < $budget );
 
 		return array( 'deleted' => $deleted, 'done' => false );
 	}
