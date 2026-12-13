@@ -900,8 +900,11 @@ if ( ! function_exists( 'faz_match_selected_language' ) ) {
 	 * The selected FAZ language that a language tag or locale stands for.
 	 *
 	 * Accepts `de`, `de-DE`, `de_DE`, `pt-BR`…: the exact form is tried
-	 * first (so `pt-br` wins when selected), then the base language. Same
-	 * rules as _fazMatchLanguage() in script.js.
+	 * first (so `pt-br` wins when selected), then ever shorter prefixes, as in
+	 * the RFC 4647 lookup: `pt-BR-x-site` tries `pt-br` before `pt`. A prefix
+	 * ending in a singleton (`pt-br-x`) is skipped, since a singleton only
+	 * introduces the extension or private-use subtags after it. Same rules as
+	 * _fazMatchLanguage() in script.js, so server and client agree.
 	 *
 	 * @since 1.42.0
 	 * @param string $code Language tag or WordPress locale.
@@ -912,16 +915,22 @@ if ( ! function_exists( 'faz_match_selected_language' ) ) {
 		if ( '' === $code ) {
 			return '';
 		}
-		$selected   = faz_selected_languages();
-		$map        = faz_get_lang_map();
-		$normalized = isset( $map[ $code ] ) ? $map[ $code ] : $code;
-		if ( in_array( $normalized, $selected, true ) ) {
-			return $normalized;
+		$selected = faz_selected_languages();
+		$map      = faz_get_lang_map();
+		$parts    = explode( '-', $code );
+		while ( ! empty( $parts ) ) {
+			if ( 1 === strlen( end( $parts ) ) && count( $parts ) > 1 ) {
+				array_pop( $parts );
+				continue;
+			}
+			$candidate = implode( '-', $parts );
+			$candidate = isset( $map[ $candidate ] ) ? $map[ $candidate ] : $candidate;
+			if ( in_array( $candidate, $selected, true ) ) {
+				return $candidate;
+			}
+			array_pop( $parts );
 		}
-		$parts = explode( '-', $code );
-		$base  = $parts[0];
-		$base  = isset( $map[ $base ] ) ? $map[ $base ] : $base;
-		return in_array( $base, $selected, true ) ? $base : '';
+		return '';
 	}
 }
 
@@ -960,8 +969,16 @@ if ( ! function_exists( 'faz_get_lang_map' ) ) {
 	 * @return string
 	 */
 	function faz_get_lang_map() {
+		// Region-named tags for the catalogue's script-named Chinese codes:
+		// WordPress prints `zh-CN` / `zh-TW` in <html lang> and browsers send
+		// them in Accept-Language, while the catalogue offers `zh-hans` /
+		// `zh-hant`. Shared with script.js through _languageMap.
 		$map = array(
 			'pt-pt' => 'pt',
+			'zh-cn' => 'zh-hans',
+			'zh-sg' => 'zh-hans',
+			'zh-tw' => 'zh-hant',
+			'zh-hk' => 'zh-hant',
 		);
 
 		return apply_filters( 'faz_language_map', $map );

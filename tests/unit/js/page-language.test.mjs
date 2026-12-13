@@ -18,13 +18,13 @@ if (start < 0 || end < 0 || end < start) {
 const resolvers = source.slice(start, end);
 
 let passed = 0;
-function run({ htmlLang, xmlLang, browser, mode }) {
+function run({ htmlLang, xmlLang, browser, mode, available = ['en', 'de', 'it', 'pt-br'], map = { 'pt-pt': 'pt' } }) {
   const attrs = (htmlLang !== undefined ? ` lang="${htmlLang}"` : '') + (xmlLang !== undefined ? ` xml:lang="${xmlLang}"` : '');
   const dom = new JSDOM(`<!doctype html><html${attrs}><head></head><body></body></html>`, { runScripts: 'outside-only' });
   const { window } = dom;
   Object.defineProperty(window.navigator, 'languages', { value: browser, configurable: true });
   window.eval(`var _fazStore = { _languageDetection: ${JSON.stringify(mode)}, _defaultLanguage: 'en' };\n${resolvers}\nwindow.__resolve = _fazResolveClientLanguage;`);
-  const result = window.__resolve(['en', 'de', 'it', 'pt-br'], { 'pt-pt': 'pt' });
+  const result = window.__resolve(available, map);
   window.close();
   return result;
 }
@@ -38,6 +38,15 @@ const cases = [
   ['page mode: xml:lang used when lang is missing', { xmlLang: 'it', browser: ['en'], mode: 'page' }, 'it'],
   ['page mode: unselected page language → default, regardless of browser language', { htmlLang: 'fr-FR', browser: ['de-DE'], mode: 'page' }, 'en'],
   ['page mode: no lang attribute → null', { browser: ['de-DE'], mode: 'page' }, null],
+  // BCP 47 lookup (RFC 4647): ever shorter prefixes, a trailing singleton skipped.
+  ['page mode: pt-BR-x-site → pt-br before pt', { htmlLang: 'pt-BR-x-site', browser: ['en'], mode: 'page', available: ['en', 'pt', 'pt-br'] }, 'pt-br'],
+  ['page mode: exact pt-BR still wins over pt', { htmlLang: 'pt-BR', browser: ['en'], mode: 'page', available: ['en', 'pt', 'pt-br'] }, 'pt-br'],
+  ['page mode: pt-PT-x-site → pt (no pt-pt selected)', { htmlLang: 'pt-PT-x-site', browser: ['en'], mode: 'page', available: ['en', 'pt', 'pt-br'] }, 'pt'],
+  ['page mode: zh-Hans-CN → zh-hans', { htmlLang: 'zh-Hans-CN', browser: ['en'], mode: 'page', available: ['en', 'zh-hans', 'zh-hant'] }, 'zh-hans'],
+  ['browser mode: pt-BR-u-nu-latn → pt-br', { htmlLang: 'en', browser: ['pt-BR-u-nu-latn'], mode: 'browser', available: ['en', 'pt', 'pt-br'] }, 'pt-br'],
+  // Region-named Chinese tags through the map PHP ships in _languageMap.
+  ['page mode: zh-CN → zh-hans through the language map', { htmlLang: 'zh-CN', browser: ['en'], mode: 'page', available: ['en', 'zh-hans', 'zh-hant'], map: { 'zh-cn': 'zh-hans', 'zh-tw': 'zh-hant' } }, 'zh-hans'],
+  ['page mode: zh-TW → zh-hant through the language map', { htmlLang: 'zh-TW', browser: ['en'], mode: 'page', available: ['en', 'zh-hans', 'zh-hant'], map: { 'zh-cn': 'zh-hans', 'zh-tw': 'zh-hant' } }, 'zh-hant'],
   ['browser mode: German page, English browser → en', { htmlLang: 'de-DE', browser: ['en-US', 'en'], mode: 'browser' }, 'en'],
   ['no mode (older store) → browser', { htmlLang: 'de-DE', browser: ['it-IT'], mode: undefined }, 'it'],
 ];

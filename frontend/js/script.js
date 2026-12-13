@@ -2182,9 +2182,12 @@ function _fazResolveBrowserLanguage(available, langMap) {
 
 /**
  * The language in `available` that a language tag stands for: the exact
- * form first ("pt-br"), then the base language ("de-DE" → "de"). Accepts the
- * WordPress locale form too ("de_DE"). Same rules as the PHP
- * faz_match_selected_language().
+ * form first ("pt-br"), then ever shorter prefixes as in the RFC 4647 lookup
+ * ("pt-BR-x-site" → "pt-br" → "pt"; "de-DE" → "de"). A prefix ending in a
+ * singleton ("pt-br-x") is skipped: the singleton only introduces the
+ * extension or private-use subtags after it. Accepts the WordPress locale
+ * form too ("de_DE"). Same rules as the PHP faz_match_selected_language(),
+ * so server and client pick the same translation.
  *
  * @param {string}   code      Language tag or locale.
  * @param {string[]} available Selected plugin languages.
@@ -2195,11 +2198,17 @@ function _fazMatchLanguage(code, available, langMap) {
     var map = (langMap && typeof langMap === 'object') ? langMap : {};
     code = String(code || '').trim().toLowerCase().replace(/_/g, '-');
     if (!code || !Array.isArray(available)) return null;
-    var normalized = Object.prototype.hasOwnProperty.call(map, code) ? map[code] : code;
-    if (available.indexOf(normalized) !== -1) return normalized;
-    var base = code.split('-')[0];
-    var baseNorm = Object.prototype.hasOwnProperty.call(map, base) ? map[base] : base;
-    if (available.indexOf(baseNorm) !== -1) return baseNorm;
+    var parts = code.split('-');
+    while (parts.length) {
+        if (parts.length > 1 && parts[parts.length - 1].length === 1) {
+            parts.pop();
+            continue;
+        }
+        var candidate = parts.join('-');
+        if (Object.prototype.hasOwnProperty.call(map, candidate)) candidate = map[candidate];
+        if (available.indexOf(candidate) !== -1) return candidate;
+        parts.pop();
+    }
     return null;
 }
 

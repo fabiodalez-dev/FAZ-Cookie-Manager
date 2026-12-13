@@ -163,6 +163,20 @@ namespace {
 	assert_eq( faz_match_selected_language( 'IT' ), 'it', 'upper-case IT → it' );
 	assert_eq( faz_match_selected_language( 'pt-BR' ), 'pt-br', 'pt-BR → exact pt-br before base' );
 	assert_eq( faz_match_selected_language( 'fr-FR' ), '', 'unselected language → no match' );
+	// BCP 47 lookup (RFC 4647), same rule as _fazMatchLanguage() in script.js.
+	$GLOBALS['faz_test_options']['faz_settings']['languages']['selected'] = array( 'en', 'pt', 'pt-br', 'zh-hans', 'zh-hant' );
+	assert_eq( faz_match_selected_language( 'pt-BR-x-site' ), 'pt-br', 'pt-BR-x-site → pt-br before pt (singleton x skipped)' );
+	assert_eq( faz_match_selected_language( 'pt-BR' ), 'pt-br', 'pt-BR → exact pt-br still wins over pt' );
+	assert_eq( faz_match_selected_language( 'pt-PT-x-site' ), 'pt', 'pt-PT-x-site → pt through the pt-pt map' );
+	assert_eq( faz_match_selected_language( 'zh-Hans-CN' ), 'zh-hans', 'zh-Hans-CN → zh-hans' );
+	// Region-named Chinese tags map to the catalogue's script-named codes.
+	assert_eq( faz_match_selected_language( 'zh-CN' ), 'zh-hans', 'zh-CN → zh-hans' );
+	assert_eq( faz_match_selected_language( 'zh_TW' ), 'zh-hant', 'WordPress locale zh_TW → zh-hant' );
+	assert_eq( faz_match_selected_language( 'zh-hans' ), 'zh-hans', 'direct zh-hans still matches' );
+	assert_eq( faz_match_selected_language( 'zh-hant' ), 'zh-hant', 'direct zh-hant still matches' );
+	$GLOBALS['faz_test_options']['faz_settings']['languages']['selected'] = array( 'en', 'zh' );
+	assert_eq( faz_match_selected_language( 'zh-CN' ), 'zh', 'zh-CN → base zh when only zh is selected' );
+	faz_seed( 'page' );
 	assert_eq( faz_match_selected_language( '' ), '', 'empty → no match' );
 	assert_eq( faz_match_selected_language( null ), '', 'null → no match' );
 
