@@ -103,6 +103,14 @@ function removeQuietly(path: string): void {
   }
 }
 
+function removeTreeQuietly(path: string): void {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    // A leftover staging directory holds nothing anyone reads.
+  }
+}
+
 function ageMs(path: string): number | null {
   try {
     return Date.now() - statSync(path).mtimeMs;
@@ -112,7 +120,8 @@ function ageMs(path: string): number | null {
 }
 
 /**
- * A cross-process lock: a directory whose creation is the atomic claim.
+ * A cross-process lock: a directory, renamed into place with its owner record
+ * already inside, whose arrival is the atomic claim.
  *
  * Only two things ever remove the directory: its owner on release, after
  * checking its token, and recovery of a dead owner's lock. Recovery runs under
@@ -308,12 +317,30 @@ class DirectoryLock {
     const deadline = Date.now() + timeoutMs;
     let announced = false;
     for (;;) {
+      // The lock appears whole: the owner record is written into a private
+      // directory, which is then renamed onto the lock path. A lock path that
+      // exists without its record would read as abandoned to a recoverer, and
+      // a holder suspended between creating it and writing the record could
+      // come back to find its lock moved aside after it had already started
+      // preparing the site. rename() fails on a non-empty target, so of two
+      // contenders exactly one gets the path.
+      const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
+      const staging = `${this.dir}.new-${randomUUID()}`;
       try {
-        mkdirSync(this.dir);
+        mkdirSync(staging);
+        publishOnce(join(staging, 'owner.json'), JSON.stringify(owner));
       } catch (error) {
+        removeTreeQuietly(staging);
+        throw new Error(`Cannot prepare the E2E lock ${this.dir}: ${errorText(error)}`);
+      }
+      try {
+        renameSync(staging, this.dir);
+      } catch (error) {
+        removeTreeQuietly(staging);
         // Only an existing lock is contention. Anything else — a missing or
         // read-only TMPDIR — will not go away by waiting.
-        if (errorCode(error) !== 'EEXIST') {
+        const code = errorCode(error);
+        if (code !== 'EEXIST' && code !== 'ENOTEMPTY') {
           throw new Error(`Cannot create the E2E lock ${this.dir}: ${errorText(error)}`);
         }
         if (this.recoverDeadLock()) continue;
@@ -333,18 +360,6 @@ class DirectoryLock {
         continue;
       }
 
-      const owner: LockOwner = { token: randomUUID(), pid: process.pid, createdAt: Date.now() };
-      try {
-        publishOnce(this.ownerFile, JSON.stringify(owner));
-      } catch (error) {
-        // EEXIST/ENOENT: while this process stalled after mkdir, the ownerless
-        // directory was recovered and the path may now be another contender's.
-        // Start over without touching it.
-        if (errorCode(error) === 'EEXIST' || errorCode(error) === 'ENOENT') continue;
-        // Any other failure leaves the empty directory for dead-lock recovery
-        // rather than removing a path this process can no longer vouch for.
-        throw new Error(`Cannot write the E2E lock owner ${this.ownerFile}: ${errorText(error)}`);
-      }
       this.heldToken = owner.token;
       this.lostLock = false;
       this.startHeartbeat();
@@ -376,7 +391,16 @@ class DirectoryLock {
     // The token check prevents an old holder from deleting a replacement lock.
     // Active owners are never reclaimed, so no valid contender can replace the
     // directory between this check and removal.
-    rmSync(this.dir, { recursive: true, force: true });
+    // Moved aside first, then removed: deleting in place would leave the path
+    // an empty directory for a moment, and a contender's rename succeeds onto
+    // an empty directory.
+    const released = `${this.dir}.released-${randomUUID()}`;
+    try {
+      renameSync(this.dir, released);
+    } catch {
+      return;
+    }
+    rmSync(released, { recursive: true, force: true });
   }
 }
 
