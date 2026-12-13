@@ -19,6 +19,13 @@
  * its own format, and a write the database refuses is reported as false so the
  * REST API can answer with an error instead of a success.
  *
+ * 3. The default-flag invariant queries (clear the other defaults, promote a
+ * fallback default) are part of the save: when the database refuses one,
+ * update_item() answers false, rolls back only a transaction it opened, and
+ * inside a caller's transaction leaves the rollback to the caller. The table
+ * stand-in gives the rows transaction semantics so the tests compare every
+ * row with its state before the save, not only the SQL issued.
+ *
  * The Controller here is the real one, minus its cache epoch bump; the Banner
  * stand-in applies the real save() rule (no id: create; not loaded or a failed update: false).
  *
@@ -73,6 +80,8 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public function set_update_columns( array $columns ) { $this->columns = $columns; }
 		public function get_update_columns() { return $this->columns; }
 		public function set_name( $v ) { $this->data['name'] = $v; }
+		public function set_default( $v ) { $this->data['default'] = (bool) $v; }
+		public function set_priority( $v ) { $this->data['priority'] = (int) $v; }
 		public function set_slug( $v ) { $this->data['slug'] = strtolower( preg_replace( '/[^A-Za-z0-9]+/', '-', (string) $v ) ); }
 		public function set_date_created( $v ) { $this->data['date_created'] = $v; }
 		public function set_date_modified( $v ) { $this->data['date_modified'] = $v; }
@@ -111,6 +120,16 @@ namespace {
 		public $updates   = array();
 		public $formats   = array();
 		public $refuse    = false;
+		/** @var string[] Every query() SQL, in order. */
+		public $queries = array();
+		/** @var string|null A query() whose SQL contains this is refused. */
+		public $refuse_query = null;
+		/** @var bool Whether the fallback-default SELECT ... FOR UPDATE errors (a lock wait timeout). */
+		public $refuse_select = false;
+		/** @var bool Whether the UPDATE that promotes a fallback default is refused. */
+		public $refuse_promotion = false;
+		public $last_error = '';
+		private $snapshot  = null;
 		public function insert( $table, $data, $format = null ) {
 			$this->insert_id                = 7;
 			$this->rows[ $this->insert_id ] = $data;
@@ -119,7 +138,7 @@ namespace {
 		public function update( $table, $data, $where, $format = null, $where_format = null ) {
 			$this->updates[] = array_keys( $data );
 			$this->formats[] = $format;
-			if ( $this->refuse ) {
+			if ( $this->refuse || ( $this->refuse_promotion && array( 'banner_default' => 1 ) === $data ) ) {
 				return false;
 			}
 			$id = (int) $where['banner_id'];
@@ -133,10 +152,45 @@ namespace {
 			return array( $query, $args );
 		}
 		public function get_var( $prepared ) {
+			if ( false !== strpos( $prepared[0], 'FOR UPDATE' ) ) {
+				// promote_fallback_default(): the lowest id other than the excluded one.
+				if ( $this->refuse_select ) {
+					$this->last_error = 'Lock wait timeout exceeded';
+					return null;
+				}
+				$this->last_error = '';
+				$exclude          = (int) $prepared[1][ count( $prepared[1] ) - 2 ];
+				$ids              = array_diff( array_keys( $this->rows ), array( $exclude ) );
+				sort( $ids );
+				return $ids ? (string) $ids[0] : null;
+			}
 			$id = (int) $prepared[1][0];
 			return isset( $this->rows[ $id ]['slug'] ) ? $this->rows[ $id ]['slug'] : null;
 		}
 		public function query( $sql ) {
+			$args            = is_array( $sql ) ? $sql[1] : array();
+			$sql             = is_array( $sql ) ? $sql[0] : $sql;
+			$this->queries[] = $sql;
+			if ( null !== $this->refuse_query && false !== strpos( $sql, $this->refuse_query ) ) {
+				return false;
+			}
+			if ( false !== strpos( $sql, 'SET `banner_default` = 0' ) ) {
+				// clear_default_on_others(): every row but the kept one loses the flag.
+				foreach ( $this->rows as $id => $row ) {
+					if ( (int) $args[0] !== $id ) {
+						$this->rows[ $id ]['banner_default'] = 0;
+					}
+				}
+			}
+			// START TRANSACTION snapshots the rows, ROLLBACK restores them.
+			if ( 'START TRANSACTION' === $sql ) {
+				$this->snapshot = $this->rows;
+			} elseif ( 'ROLLBACK' === $sql && null !== $this->snapshot ) {
+				$this->rows     = $this->snapshot;
+				$this->snapshot = null;
+			} elseif ( 'COMMIT' === $sql ) {
+				$this->snapshot = null;
+			}
 			return true;
 		}
 	}
@@ -153,6 +207,9 @@ namespace {
 		$GLOBALS['bcl_hooks'][] = $hook;
 	}
 	function add_action( $hook, $callback = null, $priority = 10, $args = 1 ) {}
+	function absint( $value ) {
+		return abs( (int) $value );
+	}
 
 	require_once dirname( __DIR__, 2 ) . '/admin/modules/banners/includes/class-controller.php';
 
@@ -237,6 +294,113 @@ namespace {
 	bcl_check(
 		false === Banner::$controller->update_item( $banner ) && false === $banner->save(),
 		'a write the database refuses is reported as a failure'
+	);
+
+	echo "\n== Default-flag invariant queries ==\n";
+	/** Banner 3 (not default) and banner 4 (the default), and a clean query log. */
+	function bcl_two_banners() {
+		$wpdb                   = $GLOBALS['wpdb'];
+		$wpdb->rows             = array(
+			3 => array( 'name' => 'Three', 'slug' => 'three-3', 'priority' => 1, 'default' => false, 'banner_default' => 0 ),
+			4 => array( 'name' => 'Four', 'slug' => 'four-4', 'priority' => 2, 'default' => true, 'banner_default' => 1 ),
+		);
+		$wpdb->updates          = array();
+		$wpdb->queries          = array();
+		$wpdb->refuse           = false;
+		$wpdb->refuse_query     = null;
+		$wpdb->refuse_select    = false;
+		$wpdb->refuse_promotion = false;
+		$wpdb->last_error       = '';
+		$GLOBALS['bcl_hooks']   = array();
+		unset( $GLOBALS['faz_external_db_transaction'] );
+		return $wpdb->rows;
+	}
+	/** Banner $id loaded and set to become (or stop being) the default. */
+	function bcl_default_change( $id, $default ) {
+		$banner = new Banner( $id );
+		$banner->set_default( $default );
+		$banner->set_update_columns( array( 'banner_default' ) );
+		return $banner;
+	}
+
+	$before = bcl_two_banners();
+	bcl_check(
+		3 === bcl_default_change( 3, true )->save()
+			&& 0 === $GLOBALS['wpdb']->rows[4]['banner_default']
+			&& 'START TRANSACTION' === reset( $GLOBALS['wpdb']->queries )
+			&& 'COMMIT' === end( $GLOBALS['wpdb']->queries ),
+		'making a banner the default clears the other default and commits'
+	);
+
+	$before                         = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query  = 'SET `banner_default` = 0';
+	$result                         = bcl_default_change( 3, true )->save();
+	bcl_check(
+		false === $result
+			&& 'ROLLBACK' === end( $GLOBALS['wpdb']->queries )
+			&& ! in_array( 'COMMIT', $GLOBALS['wpdb']->queries, true )
+			&& $before === $GLOBALS['wpdb']->rows,
+		'a refused clear-other-defaults query fails the save and rolls back the banner\'s own UPDATE'
+	);
+
+	$before                        = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = 0';
+	$GLOBALS['faz_external_db_transaction'] = true;
+	$result                        = bcl_default_change( 3, true )->save();
+	$own_tx_sql                    = array_intersect( $GLOBALS['wpdb']->queries, array( 'START TRANSACTION', 'COMMIT', 'ROLLBACK' ) );
+	unset( $GLOBALS['faz_external_db_transaction'] );
+	bcl_check(
+		false === $result && array() === $own_tx_sql,
+		'inside a caller\'s transaction the same failure is reported, and the rollback is left to the caller'
+	);
+
+	$before                         = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_select = true;
+	$result                         = bcl_default_change( 4, false )->save();
+	bcl_check(
+		false === $result
+			&& 'ROLLBACK' === end( $GLOBALS['wpdb']->queries )
+			&& $before === $GLOBALS['wpdb']->rows,
+		'an error on the fallback-default SELECT ... FOR UPDATE fails the save and rolls back'
+	);
+
+	$before                            = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_promotion = true;
+	$result                            = bcl_default_change( 4, false )->save();
+	bcl_check(
+		false === $result
+			&& 'ROLLBACK' === end( $GLOBALS['wpdb']->queries )
+			&& $before === $GLOBALS['wpdb']->rows,
+		'a refused fallback-default promotion fails the save and rolls back'
+	);
+
+	$before = bcl_two_banners();
+	bcl_check(
+		4 === bcl_default_change( 4, false )->save()
+			&& 1 === $GLOBALS['wpdb']->rows[3]['banner_default']
+			&& 'COMMIT' === end( $GLOBALS['wpdb']->queries ),
+		'unsetting the only default promotes another banner and commits'
+	);
+
+	// A batch in one caller-owned transaction, as POST banners/bulk runs it:
+	// the first save succeeds, the second fails on its invariant query.
+	$before                                 = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query          = 'SET `banner_default` = 0';
+	$GLOBALS['faz_external_db_transaction'] = true;
+	$GLOBALS['wpdb']->query( 'START TRANSACTION' );
+	$first = new Banner( 4 );
+	$first->set_priority( 9 );
+	$first->set_update_columns( array( 'priority' ) );
+	$first_result  = $first->save();
+	$first_written = 9 === $GLOBALS['wpdb']->rows[4]['priority'];
+	$second_result = bcl_default_change( 3, true )->save();
+	if ( false === $second_result ) {
+		$GLOBALS['wpdb']->query( 'ROLLBACK' );
+	}
+	unset( $GLOBALS['faz_external_db_transaction'] );
+	bcl_check(
+		4 === $first_result && $first_written && false === $second_result && $before === $GLOBALS['wpdb']->rows,
+		'a batch whose second save fails on an invariant query reports it, so the caller\'s rollback restores every row'
 	);
 
 	echo "\n== Update of an id that does not exist ==\n";

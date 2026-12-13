@@ -379,12 +379,25 @@ class Controller extends Base_Controller {
 		// but the current row's UPDATE was a no-op ($updated === 0
 		// from $wpdb->update means "identical data, 0 rows affected").
 		$invariant_fired = false;
+		$invariant_ok    = true;
 		if ( $update_default && true === $banner->get_default() ) {
-			$this->clear_default_on_others( $banner->get_id() );
+			$invariant_ok    = $this->clear_default_on_others( $banner->get_id() );
 			$invariant_fired = true;
 		} elseif ( $was_default ) {
-			$this->promote_fallback_default( $banner->get_id() );
+			$invariant_ok    = $this->promote_fallback_default( $banner->get_id() );
 			$invariant_fired = true;
+		}
+		// A failed invariant query is a failed save: committing would publish
+		// two defaults (or none), and a deadlock there has already made InnoDB
+		// undo the whole transaction, the UPDATE above and any earlier write
+		// of a caller's batch included. Roll back only a transaction this
+		// method opened; a caller that owns the transaction ends it itself.
+		if ( ! $invariant_ok ) {
+			if ( $owns_transaction ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( 'ROLLBACK' );
+			}
+			return false;
 		}
 		if ( $owns_transaction ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -1020,15 +1033,15 @@ class Controller extends Base_Controller {
 	 *
 	 * @since 1.14.0
 	 * @param int $keep_id Banner id whose banner_default flag must be preserved.
-	 * @return void
+	 * @return bool False when the database refused the query.
 	 */
 	public function clear_default_on_others( $keep_id ) {
 		global $wpdb;
 		$keep_id = absint( $keep_id );
 		if ( $keep_id <= 0 ) {
-			return;
+			return true;
 		}
-		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$cleared = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
 				"UPDATE `{$wpdb->prefix}faz_banners` SET `banner_default` = 0 WHERE `banner_default` = 1 AND `banner_id` <> %d",
 				$keep_id
@@ -1042,6 +1055,7 @@ class Controller extends Base_Controller {
 		// poisoning race F301 closed for delete_item. All current
 		// callers (create_item slug-probe, update_item) invoke
 		// delete_cache after the surrounding transaction commits.
+		return false !== $cleared;
 	}
 
 	/**
@@ -1071,7 +1085,7 @@ class Controller extends Base_Controller {
 	 *
 	 * @since 1.14.0
 	 * @param int $exclude_id Row that just lost its default flag; never re-promoted to itself.
-	 * @return void
+	 * @return bool False when the database refused one of the queries.
 	 */
 	public function promote_fallback_default( $exclude_id = 0 ) {
 		global $wpdb;
@@ -1094,6 +1108,11 @@ class Controller extends Base_Controller {
 				1
 			)
 		);
+		// get_var() answers null both for "no row" and for an error (a lock
+		// wait timeout on FOR UPDATE, say); only last_error tells them apart.
+		if ( ! empty( $wpdb->last_error ) ) {
+			return false;
+		}
 		if ( $fallback_id <= 0 ) {
 			$fallback_id = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare(
@@ -1102,9 +1121,12 @@ class Controller extends Base_Controller {
 					1
 				)
 			);
+			if ( ! empty( $wpdb->last_error ) ) {
+				return false;
+			}
 		}
 		if ( $fallback_id > 0 ) {
-			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$promoted = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prefix . 'faz_banners',
 				array( 'banner_default' => 1 ),
 				array( 'banner_id' => $fallback_id ),
@@ -1112,7 +1134,11 @@ class Controller extends Base_Controller {
 				array( '%d' )
 			);
 			// F301: NO delete_cache() here — caller invokes it after COMMIT.
+			if ( false === $promoted ) {
+				return false;
+			}
 		}
+		return true;
 	}
 
 	/**
