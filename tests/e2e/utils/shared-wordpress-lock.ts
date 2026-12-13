@@ -386,6 +386,13 @@ class DirectoryLock {
     }
 
     const read = this.owner();
+    // An unreadable record is not proof the lock is someone else's (see
+    // stillOwner()), and recovery refuses to act on one either: forgetting the
+    // token here would leave the lock on disk with nobody able to release it.
+    // Report it and keep it held, heartbeat running, so release() can retry.
+    if (read.state === 'unknown') {
+      throw new Error(`Cannot release the E2E lock ${this.dir}: its owner record cannot be read (${read.reason})`);
+    }
     if (read.state !== 'ok' || read.owner.token !== token) {
       this.stopHeartbeat();
       this.heldToken = null;

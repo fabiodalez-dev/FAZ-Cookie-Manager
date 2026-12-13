@@ -143,6 +143,30 @@ try {
   lock.releaseRunLock();
   assert.deepEqual(lockDirs(), [], 'the retry releases it');
   ok('a failed release is reported and can be retried');
+
+  // An owner record that cannot be read is not someone else's lock: the
+  // release reports it and keeps the lock, and a retry once it reads again
+  // releases it. A record naming another owner is still left alone, silently.
+  await lock.acquireRunLock(2000);
+  const [held] = lockDirs();
+  const ownerFile = join(sandboxTmp, held, 'owner.json');
+  const good = fs.readFileSync(ownerFile, 'utf8');
+  fs.writeFileSync(ownerFile, '{not json');
+  assert.throws(() => lock.releaseRunLock(), /Cannot release the E2E lock .*owner record cannot be read/);
+  assert.equal(lockDirs().length, 1, 'the lock is still on disk');
+  fs.writeFileSync(ownerFile, good);
+  lock.releaseRunLock();
+  assert.deepEqual(lockDirs(), [], 'the retry releases it');
+  ok('an unreadable owner record is reported on release and the retry succeeds');
+
+  await lock.acquireRunLock(2000);
+  const [taken] = lockDirs();
+  const takenFile = join(sandboxTmp, taken, 'owner.json');
+  fs.writeFileSync(takenFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(takenFile, 'utf8')), token: 'someone-else' }));
+  lock.releaseRunLock();
+  assert.equal(lockDirs().length, 1, "another owner's lock is not removed");
+  fs.rmSync(join(sandboxTmp, taken), { recursive: true, force: true });
+  ok("a lock recorded for another owner is left alone");
 } finally {
   fs.rmSync(sandboxTmp, { recursive: true, force: true });
 }
