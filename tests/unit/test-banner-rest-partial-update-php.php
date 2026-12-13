@@ -64,6 +64,8 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public static $throw_ids = array();
 		/** @var bool[] Whether a caller owned the transaction at each save(). */
 		public static $tx_owned = array();
+		/** @var bool Whether a create's INSERT fails: the real save() then answers 0, not false. */
+		public static $fail_create = false;
 
 		private $id   = 0;
 		private $columns = null;
@@ -117,6 +119,9 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 				throw new \Exception( 'Simulated save failure', 500 );
 			}
 			if ( ! $this->id ) {
+				if ( self::$fail_create ) {
+					return 0;
+				}
 				$this->id = self::$next_id++;
 			}
 			if ( null === $this->columns ) {
@@ -178,11 +183,26 @@ namespace {
 			unset( $this->params[ $key ] );
 		}
 	}
+	/**
+	 * Records every query and gives Banner::$rows transaction semantics, so a
+	 * test can check the rows themselves after a rollback, not only the SQL.
+	 * START TRANSACTION snapshots the rows (as in MySQL it first commits any
+	 * open transaction), ROLLBACK puts the snapshot back, COMMIT drops it.
+	 */
 	class Bpu_Wpdb {
-		public $prefix  = 'wp_';
-		public $queries = array();
+		public $prefix   = 'wp_';
+		public $queries  = array();
+		public $snapshot = null;
 		public function query( $sql ) {
 			$this->queries[] = $sql;
+			if ( 'START TRANSACTION' === $sql ) {
+				$this->snapshot = \FazCookie\Admin\Modules\Banners\Includes\Banner::$rows;
+			} elseif ( 'ROLLBACK' === $sql && null !== $this->snapshot ) {
+				\FazCookie\Admin\Modules\Banners\Includes\Banner::$rows = $this->snapshot;
+				$this->snapshot = null;
+			} elseif ( 'COMMIT' === $sql ) {
+				$this->snapshot = null;
+			}
 			return true;
 		}
 	}
@@ -265,7 +285,9 @@ namespace {
 		Banner::$fail_ids         = array();
 		Banner::$throw_ids        = array();
 		Banner::$tx_owned         = array();
-		$GLOBALS['wpdb']->queries = array();
+		Banner::$fail_create      = false;
+		$GLOBALS['wpdb']->queries  = array();
+		$GLOBALS['wpdb']->snapshot = null;
 		$GLOBALS['bpu_hooks']     = array();
 	}
 	/** Every stored field except the ones named, compared with the seed. */
@@ -435,6 +457,31 @@ namespace {
 		},
 		'... leaves no transaction flag behind and fires no hook, since nothing was written'
 	);
+	bpu_check(
+		function () {
+			return array( 1 => bpu_stored(), 2 => bpu_stored() ) === Banner::$rows;
+		},
+		'... and every banner of the batch, the one saved before the failure included, holds its stored data'
+	);
+	bpu_reset();
+	$bpu_before = Banner::$rows;
+	bpu_check(
+		function () {
+			Banner::$fail_create = true;
+			$response            = bpu_api()->bulk( new Bpu_Request( array( 'banners' => array( array( 'id' => 1, 'priority' => 9 ), array( 'name' => 'New banner' ) ) ) ) );
+			return $response instanceof WP_Error
+				&& 'fazcookie_rest_db_error' === $response->code
+				&& array( 'START TRANSACTION', 'ROLLBACK' ) === $GLOBALS['wpdb']->queries
+				&& array() === $GLOBALS['bpu_hooks'];
+		},
+		'a bulk whose create fails (save() answers 0, not false) rolls the batch back and fires no hook'
+	);
+	bpu_check(
+		function () use ( $bpu_before ) {
+			return $bpu_before === Banner::$rows && ! array_key_exists( 'faz_external_db_transaction', $GLOBALS );
+		},
+		'... and the update saved before it is undone with the rest of the batch'
+	);
 	bpu_reset();
 	bpu_check(
 		function () {
@@ -476,9 +523,10 @@ namespace {
 					&& array( 'START TRANSACTION', 'ROLLBACK' ) === $GLOBALS['wpdb']->queries
 					&& array( true, true ) === Banner::$tx_owned
 					&& array() === $GLOBALS['bpu_hooks']
+					&& array( 1 => bpu_stored(), 2 => bpu_stored() ) === Banner::$rows
 					&& $restored;
 			},
-			'a save that throws on the second banner rolls back, fires no hook and restores a flag that was ' . $flag_label
+			'a save that throws on the second banner rolls back every row, fires no hook and restores a flag that was ' . $flag_label
 		);
 	}
 	bpu_reset();
@@ -506,6 +554,17 @@ namespace {
 				&& bpu_contents( 'en', array( 'title' => 'We value your privacy' ) ) === $row['contents'];
 		},
 		'a create that omits settings and contents keeps the model defaults'
+	);
+	bpu_reset();
+	bpu_check(
+		function () {
+			Banner::$fail_create = true;
+			$response            = bpu_api()->create_item( new Bpu_Request( array( 'name' => 'New banner' ) ) );
+			return $response instanceof WP_Error
+				&& 'fazcookie_rest_db_error' === $response->code
+				&& array( 1 ) === array_keys( Banner::$rows );
+		},
+		'a create whose INSERT fails (save() answers 0) answers with an error, not a banner with id 0'
 	);
 
 	echo "\n{$passed}/" . ( $passed + $failed ) . " passed\n";

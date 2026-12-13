@@ -267,7 +267,9 @@ class Api extends Rest_Controller {
 		}
 		$object = $this->prepare_item_for_database( $request );
 		$result = $object->save();
-		if ( false === $result ) {
+		// A failed INSERT leaves the banner without an id, so save() answers 0
+		// rather than false: both mean nothing was created.
+		if ( false === $result || (int) $result <= 0 ) {
 			return new WP_Error( 'fazcookie_rest_db_error', __( 'Failed to create banner.', 'faz-cookie-manager' ), array( 'status' => 500 ) );
 		}
 		$data = $this->prepare_item_for_response( $object, $request );
@@ -410,7 +412,11 @@ class Api extends Rest_Controller {
 			foreach ( $data as $_banner ) {
 				$object = $this->prepare_item_for_database( $_banner );
 				$result = $object->save();
-				if ( false === $result ) {
+				// A create whose INSERT failed answers 0, not false. Inside the
+				// shared transaction that failure may already have rolled back
+				// the banners saved before it (InnoDB undoes the whole
+				// transaction on a deadlock), so it must fail the batch too.
+				if ( false === $result || (int) $result <= 0 ) {
 					$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 					$tx_started = false;
 					$this->restore_transaction_flag( $had_tx_flag, $tx_flag );
