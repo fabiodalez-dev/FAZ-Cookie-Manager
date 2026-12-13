@@ -224,13 +224,22 @@ for (const [label, cookie, overrides] of [
   check('[stored decision] the background request is the cached page-language one, once',
     window.__requests.length === 1 && /\/banner\/de(\?|$)/.test(window.__requests[0].url)
     && window.__requests[0].cache === 'default');
-  await done;
-  check('[stored decision] _fazInit() itself finishes without the answer', true);
-  check('[stored decision] the swap marker waits for the answer', window._fazConfig._swapResolved !== true);
-  window.__release();
-  await tick();
-  check('[stored decision] … and is set once it arrives', window._fazConfig._swapResolved === true);
-  window.close();
+  try {
+    // Bounded: a hang here must fail this check, not stall the file before
+    // the fetch is released.
+    const finished = await Promise.race([
+      done.then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 500)),
+    ]);
+    check('[stored decision] _fazInit() itself finishes without the answer', finished && window.__requests.length === 1);
+    check('[stored decision] the swap marker waits for the answer', window._fazConfig._swapResolved !== true);
+    window.__release();
+    await tick();
+    check('[stored decision] … and is set once it arrives', window._fazConfig._swapResolved === true);
+  } finally {
+    if (window.__release) window.__release();
+    window.close();
+  }
 }
 
 // 2. A page already in the server's language costs no request.
