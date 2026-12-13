@@ -259,6 +259,13 @@ class Controller {
 			if ( array() !== $unremoved && array() !== array_intersect( $ids, $unremoved ) ) {
 				return false;
 			}
+			// The re-read after a DELETE that removed nothing runs even out of
+			// time, only to tell stuck from done. Rows that moved are another
+			// request's progress, not a reason to keep deleting past the
+			// budget: answer "not done" and let the caller ask again.
+			if ( array() !== $unremoved && microtime( true ) - $started >= $budget ) {
+				return array( 'deleted' => $deleted, 'done' => false );
+			}
 
 			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%s' ) );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is plugin-prefix; ids are bound via prepare(%s) as decimal strings. DELETE write — caching irrelevant.
@@ -270,10 +277,9 @@ class Controller {
 			$deleted  += (int) $batch;
 			// A DELETE that removed nothing always gets its re-read, even out
 			// of time: stopping here would answer "not done" and let a stuck
-			// table keep the caller asking for ever. The re-read ends the
-			// call (empty: done; same ids: stuck) unless another request
-			// deleted those rows meanwhile, so the table shrinks every time
-			// this runs past the budget.
+			// table keep the caller asking for ever. Past the budget that
+			// re-read ends the call whatever it finds (empty: done; same ids:
+			// stuck; other ids: not done), so it never starts another DELETE.
 		} while ( array() !== $unremoved || microtime( true ) - $started < $budget );
 
 		return array( 'deleted' => $deleted, 'done' => false );

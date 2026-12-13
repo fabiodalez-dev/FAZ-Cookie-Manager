@@ -197,6 +197,28 @@ namespace {
 	pv_check( is_array( $result ) && true === $result['done'] && array() === $db->rows,
 		'two batches in a row emptied by a concurrent clear, rows still left, are not a stall' );
 
+	// The same race out of time: the re-read past the budget finds other ids
+	// (the table moved, nothing is stuck), and the call stops there with
+	// "not done" instead of starting another DELETE on the clock it no
+	// longer has. Asking again finishes, and nothing reports a failure.
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 0 );
+	$GLOBALS['pv_clock']   = 1000.0;
+	$db        = pv_fresh( 250 );
+	$db->raced = true;
+	$result    = $ctrl->clear_stats();
+	$deletes   = count( array_filter( $db->queries, static function ( $q ) { return 0 === stripos( ltrim( $q ), 'DELETE' ); } ) );
+	pv_check( is_array( $result ) && false === $result['done'] && 1 === $deletes && 150 === count( $db->rows ),
+		'out of time, a re-read that finds other ids answers "not done" and starts no further DELETE' );
+	$calls = 1;
+	while ( is_array( $result ) && ! $result['done'] && $calls < 10 ) {
+		$result = $ctrl->clear_stats();
+		++$calls;
+	}
+	unset( $GLOBALS['pv_clock'] );
+	pv_check( is_array( $result ) && true === $result['done'] && array() === $db->rows,
+		'asking again through the race empties the table, with no call reported as a failure' );
+	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100 );
+
 	// With no time budget at all a stuck table still fails within one call,
 	// instead of answering "not done" to every call.
 	$GLOBALS['pv_filters'] = array( 'faz_retention_batch_size' => 100, 'faz_clear_stats_time_budget' => 0 );
