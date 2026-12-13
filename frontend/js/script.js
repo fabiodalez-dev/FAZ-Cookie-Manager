@@ -2850,8 +2850,10 @@ async function _fazInit() {
                 _fazPreMountHold = !!_fazRef._fazGetFromStore('action');
                 _fazPreMountWaiting = true;
                 // Bound now, not after the mount: a click on an in-page
-                // settings button during the wait is queued, not lost.
+                // settings button or consent block during the wait is
+                // queued, not lost.
                 _fazRegisterShortcodeTriggers();
+                _fazRegisterConsentTriggers();
                 try {
                     await _fazMaybeSwapLanguage(_fazPageLanguageBudgetMs, 'default');
                 } finally {
@@ -11051,6 +11053,22 @@ function _fazSetPoweredBy() {
     _fazUpdateConsentId();
     // Layout handled via CSS: [data-faz-tag="detail-powered-by"], [data-faz-tag="optout-powered-by"] { display: flex; justify-content: flex-end; align-items: center; }
 }
+// Delegate clicks on .faz-consent-trigger elements (consent block, shortcodes):
+// they reopen the banner, unlike [faz_cookie_settings], which opens the
+// preference centre. Idempotent, because _fazInit() binds it before waiting
+// for the page-language request (#424), so a click during that wait is queued
+// by _revisitFazConsent() instead of following the link's href="#".
+var _fazConsentTriggersBound = false;
+function _fazRegisterConsentTriggers() {
+    if (_fazConsentTriggersBound || !document.body) return;
+    _fazConsentTriggersBound = true;
+    document.body.addEventListener("click", function (event) {
+        var trigger = event.target.closest(".faz-consent-trigger");
+        if (!trigger) return;
+        event.preventDefault();
+        _revisitFazConsent(trigger);
+    });
+}
 function _fazWatchBannerElement() {
     document.querySelector("body").addEventListener("click", (event) => {
         const selector = ".faz-banner-element, .faz-banner-element *";
@@ -11062,13 +11080,7 @@ function _fazWatchBannerElement() {
             _revisitFazConsent();
     });
 
-    // Delegate clicks on .faz-consent-trigger elements (blocks, shortcodes).
-    document.querySelector("body").addEventListener("click", function (event) {
-        var trigger = event.target.closest(".faz-consent-trigger");
-        if (!trigger) return;
-        event.preventDefault();
-        _revisitFazConsent(trigger);
-    });
+    _fazRegisterConsentTriggers();
 
     // Delegate clicks on placeholder "Accept cookies" buttons. Prefer the
     // specific service (#134): a YouTube placeholder enables only YouTube, not

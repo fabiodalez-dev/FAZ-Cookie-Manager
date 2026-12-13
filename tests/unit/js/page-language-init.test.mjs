@@ -806,5 +806,27 @@ for (const [label, cfg, answer, rtl] of [
   window.close();
 }
 
+{
+  // The consent block's link (.faz-consent-trigger) is queued the same way,
+  // and reopens the banner, not the preference centre.
+  const window = load(fullConfig(), '', {
+    template: ui('en'), realOperations: true, answer: fullPayload,
+    body: '<a href="#" class="faz-consent-trigger">Manage consent</a>',
+  });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  const done = window.__fazTestInit();
+  await tick();
+  const link = window.document.querySelector('.faz-consent-trigger');
+  const followed = link.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  check('[first mount] a consent-block click during the wait is taken (href="#" not followed) and marked busy',
+    !followed && window.document.documentElement.hasAttribute('data-faz-busy') && window.__fazInitOperationsCalls.length === 0);
+  window.__release();
+  await done;
+  check('[first mount] after the mount it reopens the banner, in German, not the preference centre',
+    window.__reopens === 1 && view(window).noticeShown && view(window).language === 'de' && !view(window).modalOpen
+    && !window.document.documentElement.hasAttribute('data-faz-busy'));
+  window.close();
+}
+
 console.log(`page-language-init: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
