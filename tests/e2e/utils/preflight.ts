@@ -24,7 +24,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFixturePlugin, wpEval } from './wp-env';
@@ -154,18 +154,101 @@ function replaceFile(path: string, contents: string): void {
 
 /** Everything the suite needs, asserted before the first spec runs. */
 /** The geo fixture record a previous run left, or null when there is none. */
-function readGeoFixtureState(stateFile: string): { original: string | null; installed: string[] } | null {
+function readGeoFixtureState(stateFile: string): { target: string | null; original: string | null; installed: string[] } | null {
   if (!existsSync(stateFile)) return null;
-  const value = JSON.parse(readFileSync(stateFile, 'utf8')) as { original?: unknown; installed?: unknown };
+  const value = JSON.parse(readFileSync(stateFile, 'utf8')) as { target?: unknown; original?: unknown; installed?: unknown };
   const installed = typeof value.installed === 'string' ? [value.installed] : value.installed;
   if (
     (value.original !== null && typeof value.original !== 'string')
     || !Array.isArray(installed)
     || !installed.every((copy) => typeof copy === 'string')
+    || (value.target !== undefined && typeof value.target !== 'string')
   ) {
     throw new Error(`${stateFile} is not a geo fixture record; remove it after checking ${GEO_FIXTURE}`);
   }
-  return { original: value.original, installed };
+  return { target: typeof value.target === 'string' ? value.target : null, original: value.original, installed };
+}
+
+/**
+ * Puts the suite's country-source mu-plugin in `muDir`, keeping on disk (in
+ * `stateFile`) what has to be undone, so a run killed before its teardown is
+ * still undone by the next one. Returns what was found or done, and the undo.
+ */
+export function installGeoFixture(
+  muDir: string,
+  source: string,
+  stateFile: string,
+): { done: string; repaired?: undefined; restore?: undefined } | { repaired: string; restore: () => void; done?: undefined } {
+  const target = join(muDir, GEO_FIXTURE);
+  const wanted = readFileSync(source, 'utf8');
+  // A symbolic link is someone's arrangement: replacing it would put a
+  // regular file in its place, and the teardown restores bytes, not links.
+  // One that already serves this fixture is fine; any other is refused.
+  let link = false;
+  try {
+    link = lstatSync(target).isSymbolicLink();
+  } catch {
+    // Nothing there.
+  }
+  const present = existsSync(target) ? readFileSync(target, 'utf8') : null;
+  if (link && present !== wanted) {
+    throw new Error(`${target} is a symbolic link to something other than the suite's ${GEO_FIXTURE}; the suite does not replace links. Point it at tests/e2e/fixtures/${GEO_FIXTURE} or remove it.`);
+  }
+  // What was there before the suite installed its copy, kept on disk
+  // rather than in this process: a run killed before its teardown leaves
+  // the fixture behind, and the next run (holding the same run lock) finds
+  // this record and restores the real original instead of adopting the
+  // leftover as the site's own file.
+  // The record also keeps every copy the suite installed, which can be
+  // older revisions of the fixture than this checkout's: the file is a
+  // leftover while it matches one of them, and someone's own otherwise.
+  const record = readGeoFixtureState(stateFile);
+  // The record undoes one installation, at the path it names. Read against
+  // another mu-plugins directory it would take a file there for the
+  // interrupted run's copy, and could delete it on teardown.
+  if (record && record.target !== null && record.target !== target) {
+    throw new Error(`${stateFile} records an unfinished geo fixture at ${record.target}, but this site's copy goes to ${target}. Restore ${record.target} from that record, then remove it.`);
+  }
+  const leftover = record && present !== null && record.installed.includes(present) ? record : null;
+  const original = leftover ? leftover.original : present;
+  if (present === wanted && !leftover) {
+    // A record whose copy was since replaced has nothing left to undo.
+    if (record) rmSync(stateFile, { force: true });
+    return { done: `country source: ${GEO_FIXTURE}` };
+  } else {
+    // Written before the fixture, so a kill in between is still undone.
+    // Every copy installed since the original is kept: killed mid-update,
+    // the file may still be the earlier copy, and it is still ours.
+    const installed = [...new Set([...(leftover ? leftover.installed : []), wanted])];
+    // Replaced whole by rename: a write that fails halfway must not leave
+    // a truncated record and lose the original it carries.
+    replaceFile(stateFile, JSON.stringify({ target, original, installed }));
+    if (present !== wanted) {
+      mkdirSync(muDir, { recursive: true });
+      replaceFile(target, wanted);
+    }
+    const restore = (): void => {
+      // A separate run or the developer may have replaced our copy: theirs
+      // stays, and so does nothing of ours to undo.
+      let linkNow = false;
+      try {
+        linkNow = lstatSync(target).isSymbolicLink();
+      } catch {
+        // Gone: nothing to compare.
+      }
+      if (!linkNow && existsSync(target) && readFileSync(target, 'utf8') === wanted) {
+        if (original === null) unlinkSync(target);
+        else replaceFile(target, original);
+      }
+      rmSync(stateFile, { force: true });
+    };
+    return {
+      restore,
+      repaired: leftover
+        ? `country source ${GEO_FIXTURE}: left by an interrupted run → will be restored at teardown`
+        : `country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`,
+    };
+  }
 }
 
 export async function assertPrerequisites(baseURL: string): Promise<(() => void) | undefined> {
@@ -371,52 +454,16 @@ export async function assertPrerequisites(baseURL: string): Promise<(() => void)
     if (existsSync(join(muDir, GEO_DEV_FAKE))) {
       ok.push(`${OK} country source: developer's ${GEO_DEV_FAKE}`);
     } else {
-      const source = join(REPO_ROOT, 'tests', 'e2e', 'fixtures', GEO_FIXTURE);
-      const target = join(muDir, GEO_FIXTURE);
-      const wanted = readFileSync(source, 'utf8');
-      const present = existsSync(target) ? readFileSync(target, 'utf8') : null;
-      // What was there before the suite installed its copy, kept on disk
-      // rather than in this process: a run killed before its teardown leaves
-      // the fixture behind, and the next run (holding the same run lock) finds
-      // this record and restores the real original instead of adopting the
-      // leftover as the site's own file.
-      // The record also keeps every copy the suite installed, which can be
-      // older revisions of the fixture than this checkout's: the file is a
-      // leftover while it matches one of them, and someone's own otherwise.
-      const stateFile = `${siteStatePath('geo-fixture')}.json`;
-      const record = readGeoFixtureState(stateFile);
-      const leftover = record && present !== null && record.installed.includes(present) ? record : null;
-      const original = leftover ? leftover.original : present;
-      if (present === wanted && !leftover) {
-        // A record whose copy was since replaced has nothing left to undo.
-        if (record) rmSync(stateFile, { force: true });
-        ok.push(`${OK} country source: ${GEO_FIXTURE}`);
+      const geo = installGeoFixture(
+        muDir,
+        join(REPO_ROOT, 'tests', 'e2e', 'fixtures', GEO_FIXTURE),
+        `${siteStatePath('geo-fixture')}.json`,
+      );
+      if (geo.restore) {
+        restoreGeoFixture = geo.restore;
+        repaired.push(geo.repaired);
       } else {
-        // Written before the fixture, so a kill in between is still undone.
-        // Every copy installed since the original is kept: killed mid-update,
-        // the file may still be the earlier copy, and it is still ours.
-        const installed = [...new Set([...(leftover ? leftover.installed : []), wanted])];
-        // Replaced whole by rename: a write that fails halfway must not leave
-        // a truncated record and lose the original it carries.
-        replaceFile(stateFile, JSON.stringify({ target, original, installed }));
-        if (present !== wanted) {
-          mkdirSync(muDir, { recursive: true });
-          replaceFile(target, wanted);
-        }
-        restoreGeoFixture = () => {
-          // A separate run or the developer may have replaced our copy: theirs
-          // stays, and so does nothing of ours to undo.
-          if (existsSync(target) && readFileSync(target, 'utf8') === wanted) {
-            if (original === null) unlinkSync(target);
-            else replaceFile(target, original);
-          }
-          rmSync(stateFile, { force: true });
-        };
-        repaired.push(
-          leftover
-            ? `country source ${GEO_FIXTURE}: left by an interrupted run → will be restored at teardown`
-            : `country source ${GEO_FIXTURE}: ${present === null ? 'missing → installed' : 'stale → refreshed'}`,
-        );
+        ok.push(`${OK} ${geo.done}`);
       }
     }
   } catch (err) {
