@@ -79,7 +79,14 @@ type BannerVariant = 'box' | 'pushdown' | 'ccpa';
 /** What the page-side recorder (see recorder()) collects. */
 type Recording = {
   events: Array<{ name: string; t: number }>;
-  fetches: Array<{ url: string; cache: string; start: number; end: number | null; ok: boolean | null }>;
+  /**
+   * end/ok: fetch() delivered the response (headers). parsed/parsedOk: the
+   * runtime's response.json() settled, i.e. the payload it can act on.
+   */
+  fetches: Array<{
+    url: string; cache: string; start: number; end: number | null; ok: boolean | null;
+    parsed: number | null; parsedOk: boolean | null;
+  }>;
   titles: Array<{ text: string | null; t: number }>;
   busy: Array<{ busy: boolean; t: number }>;
   cursorBusy: Array<{ busy: boolean; t: number }>;
@@ -90,7 +97,8 @@ type Recording = {
 /**
  * Runs in the page before any of its scripts. Records, with performance.now():
  *  - the consent events;
- *  - every fetch() of the banner endpoint: its cache mode, start and end;
+ *  - every fetch() of the banner endpoint: its cache mode, start, end (headers)
+ *    and when its JSON body was parsed;
  *  - each change of the notice title that is actually on screen (null = none);
  *  - aria-busy on the revisit control and the busy marker on <html>;
  *  - clicks on the revisit widget, and when the widget first had a box.
@@ -110,14 +118,27 @@ function recorder(): void {
   window.fetch = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
     if (url.indexOf('/faz/v1/banner/') === -1) return nativeFetch.call(window, input, init);
-    const entry = { url, cache: (init && init.cache) || '', start: now(), end: null as number | null, ok: null as boolean | null };
+    const entry = {
+      url, cache: (init && init.cache) || '', start: now(), end: null as number | null, ok: null as boolean | null,
+      parsed: null as number | null, parsedOk: null as boolean | null,
+    };
     rec.fetches.push(entry);
-    const pending = nativeFetch.call(window, input, init);
-    pending.then(
-      (response) => { entry.end = now(); entry.ok = response.ok; },
-      () => { entry.end = now(); entry.ok = false; },
+    // Chained, not a side branch: the json() wrapper must be on the response
+    // before the runtime's own .then() reads it. The runtime's deadline also
+    // covers the body, so headers alone do not prove the payload was usable.
+    return nativeFetch.call(window, input, init).then(
+      (response) => {
+        entry.end = now();
+        entry.ok = response.ok;
+        const json = response.json.bind(response);
+        response.json = () => json().then(
+          (body: unknown) => { entry.parsed = now(); entry.parsedOk = true; return body; },
+          (error: unknown) => { entry.parsed = now(); entry.parsedOk = false; throw error; },
+        );
+        return response;
+      },
+      (error: unknown) => { entry.end = now(); entry.ok = false; throw error; },
     );
-    return pending;
   } as typeof window.fetch;
   const onScreen = (el: Element | null): el is Element =>
     !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -849,6 +870,15 @@ test.describe('Follow the page language (#424) in a real browser', () => {
       const answered = await readRecording(page);
       expect(answered.fetches[0].ok, 'a valid answer did arrive').toBe(true);
       expect(answered.fetches[0].end as number, 'after the notice had opened').toBeGreaterThan((opened as { t: number }).t);
+      // Headers are not the payload: the runtime's 1.5 s deadline also covers
+      // response.json(). The body must have been parsed after the opening and
+      // inside the budget (its timer starts just after the request), or the
+      // English notice would be the timeout's doing, not the open-UI guard's.
+      await expect.poll(async () => (await readRecording(page)).fetches[0].parsed, 'the body was parsed').not.toBeNull();
+      const parsed = (await readRecording(page)).fetches[0];
+      expect(parsed.parsedOk, 'the body parsed as JSON').toBe(true);
+      expect(parsed.parsed as number, 'the body was parsed after the notice had opened').toBeGreaterThan((opened as { t: number }).t);
+      expect((parsed.parsed as number) - parsed.start, 'and before the 1.5 s request deadline').toBeLessThan(1_500);
       await expect(title, 'the open notice keeps its language').toHaveText(EN.title);
       await expect(container, 'and stays open').toBeVisible();
       const after = await readRecording(page);
