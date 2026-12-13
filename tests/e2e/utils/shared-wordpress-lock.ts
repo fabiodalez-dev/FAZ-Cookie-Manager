@@ -378,15 +378,20 @@ class DirectoryLock {
   }
 
   release(): void {
-    this.stopHeartbeat();
-
     const token = this.heldToken;
-    this.heldToken = null;
-    this.lostLock = false;
-    if (!token) return;
+    if (!token) {
+      this.stopHeartbeat();
+      this.lostLock = false;
+      return;
+    }
 
     const read = this.owner();
-    if (read.state !== 'ok' || read.owner.token !== token) return;
+    if (read.state !== 'ok' || read.owner.token !== token) {
+      this.stopHeartbeat();
+      this.heldToken = null;
+      this.lostLock = false;
+      return;
+    }
 
     // The token check prevents an old holder from deleting a replacement lock.
     // Active owners are never reclaimed, so no valid contender can replace the
@@ -394,12 +399,18 @@ class DirectoryLock {
     // Moved aside first, then removed: deleting in place would leave the path
     // an empty directory for a moment, and a contender's rename succeeds onto
     // an empty directory.
+    this.stopHeartbeat();
     const released = `${this.dir}.released-${randomUUID()}`;
     try {
       renameSync(this.dir, released);
-    } catch {
-      return;
+    } catch (error) {
+      // Still ours and still on disk: keep it alive and held, so the caller
+      // hears about it and a second release() can try again.
+      this.startHeartbeat();
+      throw new Error(`Cannot release the E2E lock ${this.dir}: ${errorText(error)}`);
     }
+    this.heldToken = null;
+    this.lostLock = false;
     rmSync(released, { recursive: true, force: true });
   }
 }

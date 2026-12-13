@@ -24,25 +24,34 @@ fi
 mkdir -p "$OUT"
 # One run per output directory. Two invocations sharing it would overwrite each
 # other's commit.txt and batch reports, and the evidence could then pair one
-# run's reports with the other's commit. Taken before anything is written here;
-# a lock whose holder has died is taken over, so a killed run does not wedge it.
-LOCK="$OUT/.run-lock"
-if ! mkdir "$LOCK" 2>/dev/null; then
-  holder="$(cat "$LOCK/pid" 2>/dev/null)"
-  # A lock made a moment ago may not carry its pid yet: mkdir and the pid
-  # write are two steps. Read again before taking an empty one for dead.
-  [ -n "$holder" ] || { sleep 1; holder="$(cat "$LOCK/pid" 2>/dev/null)"; }
+# run's reports with the other's commit. Taken before anything is written here.
+# The lock is a symlink whose target is the holder's pid: `ln -s` creates it in
+# one step, owner included, so no other run can find it without its owner.
+# A lock whose holder has died is taken over, so a killed run does not wedge it.
+LOCK="$OUT/.run-lock-pid"
+if [ -e "$LOCK" ] && [ ! -L "$LOCK" ]; then
+  echo "$LOCK is not a lock link; remove it before running." >&2
+  exit 2
+fi
+if ! ln -s "$$" "$LOCK" 2>/dev/null; then
+  holder="$(readlink "$LOCK" 2>/dev/null)"
   if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
     echo "Another E2E batch run (pid $holder) is using $OUT; set E2E_BATCH_OUT to a separate directory." >&2
     exit 2
   fi
-  rm -rf "$LOCK"
-  mkdir "$LOCK" || { echo "Cannot lock $OUT" >&2; exit 2; }
+  # Remove the dead holder's link only if it is still that one, then create
+  # ours; a run that loses the race to `ln -s` stops instead of taking over.
+  [ "$(readlink "$LOCK" 2>/dev/null)" = "$holder" ] && rm -f "$LOCK"
+  ln -s "$$" "$LOCK" 2>/dev/null || { echo "Another E2E batch run took the lock on $OUT." >&2; exit 2; }
 fi
-echo "$$" > "$LOCK/pid"
 # Released only while it is still this run's: a run whose lock was taken
 # over must not delete the lock of the run that took it.
-trap '[ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"' EXIT
+trap '[ "$(readlink "$LOCK" 2>/dev/null)" = "$$" ] && rm -f "$LOCK"' EXIT
+# Lets the unit test check the lock without starting a run.
+if [ "${FAZ_E2E_LOCK_ONLY:-}" = "1" ]; then
+  echo "locked by $$"
+  exit 0
+fi
 # A resumed run must not combine green batches from different candidates.
 COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 if ! CANDIDATE_STATUS="$(git -C "$REPO" status --porcelain --untracked-files=all)" || [ -n "$CANDIDATE_STATUS" ]; then

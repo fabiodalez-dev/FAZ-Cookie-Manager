@@ -35,14 +35,29 @@ process.env.WP_PATH = join(sandboxTmp, 'wp');
 // Every path the lock module creates or renames into, with whether it held
 // an owner record at that instant.
 const arrivals = [];
+// One-shot injected failures, keyed by operation: { mkdir, write, renameTo, renameFrom }.
+const faults = {};
+const fail = (key, path) => {
+  const code = faults[key];
+  if (!code) return;
+  delete faults[key];
+  throw Object.assign(new Error(`${code}: injected ${key} ${path}`), { code });
+};
 const watched = {
   ...fs,
+  writeFileSync(path, ...rest) {
+    if (String(path).includes('.new-')) fail('write', path);
+    return fs.writeFileSync(path, ...rest);
+  },
   mkdirSync(path, ...rest) {
+    if (String(path).includes('.new-')) fail('mkdir', path);
     const out = fs.mkdirSync(path, ...rest);
     arrivals.push({ op: 'mkdir', path: String(path), hasOwner: fs.existsSync(join(String(path), 'owner.json')) });
     return out;
   },
   renameSync(from, to) {
+    if (String(from).includes('.new-')) fail('renameTo', to);
+    if (String(to).includes('.released-')) fail('renameFrom', from);
     const out = fs.renameSync(from, to);
     arrivals.push({ op: 'rename', path: String(to), from: String(from), hasOwner: fs.existsSync(join(String(to), 'owner.json')) });
     return out;
@@ -99,6 +114,35 @@ try {
   other.exports.releaseRunLock();
   assert.deepEqual(lockDirs(), []);
   ok('after a release the next contender acquires and releases it');
+
+  // Failures that waiting cannot fix stop at once and leave no staging
+  // directory; the next attempt, without the failure, succeeds.
+  const staging = () => fs.readdirSync(sandboxTmp).filter((n) => n.includes('.new-'));
+  for (const [key, code, message] of [
+    ['mkdir', 'EACCES', /Cannot prepare the E2E lock/],
+    ['write', 'ENOSPC', /Cannot prepare the E2E lock/],
+    ['renameTo', 'EXDEV', /Cannot create the E2E lock/],
+  ]) {
+    faults[key] = code;
+    const started = Date.now();
+    await assert.rejects(lock.acquireRunLock(5000), message);
+    assert.ok(Date.now() - started < 1000, `${key}: refused at once, not after the timeout`);
+    assert.deepEqual(staging(), [], `${key}: no staging directory is left`);
+    assert.deepEqual(lockDirs(), [], `${key}: no lock is left`);
+    await lock.acquireRunLock(2000);
+    lock.releaseRunLock();
+    ok(`a failed ${key} (${code}) is refused at once and leaves nothing behind`);
+  }
+
+  // A release that cannot move the lock reports it and keeps it held, so a
+  // second release can finish the job.
+  await lock.acquireRunLock(2000);
+  faults.renameFrom = 'EACCES';
+  assert.throws(() => lock.releaseRunLock(), /Cannot release the E2E lock .*EACCES/);
+  assert.equal(lockDirs().length, 1, 'the lock is still on disk');
+  lock.releaseRunLock();
+  assert.deepEqual(lockDirs(), [], 'the retry releases it');
+  ok('a failed release is reported and can be retried');
 } finally {
   fs.rmSync(sandboxTmp, { recursive: true, force: true });
 }

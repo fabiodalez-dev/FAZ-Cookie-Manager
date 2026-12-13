@@ -1,5 +1,5 @@
 <?php
-/** Source-contract checks for the shared-state E2E batch runner. */
+/** Source-contract and lock checks for the shared-state E2E batch runner. */
 
 $source = file_get_contents( dirname( __DIR__, 2 ) . '/scripts/run-e2e-batches.sh' );
 $checks = array(
@@ -10,47 +10,65 @@ $checks = array(
 	'runner exits with the aggregate failure status' => false !== strpos( $source, 'exit "$overall_rc"' ),
 	'ANSI cursor fragments are stripped from counts' => false !== strpos( $source, "sed -E 's/\\[[0-9;?]*[A-Za-z]//g'" ),
 	'multisite spec stays in its isolated runner'     => false !== strpos( $source, '*release-verify-multisite-scanner.spec.ts) continue' ),
-	'a dead holder\'s lock is taken over'             => false !== strpos( $source, 'kill -0 "$holder"' ) && false !== strpos( $source, 'rm -rf "$LOCK"' ),
-	'the lock is released on exit, only if still ours' => false !== strpos( $source, "trap '[ \"\$(cat \"\$LOCK/pid\" 2>/dev/null)\" = \"\$\$\" ] && rm -rf \"\$LOCK\"' EXIT" ),
+	'the lock is published with its owner in one step' => false !== strpos( $source, 'ln -s "$$" "$LOCK"' ),
 );
 
-// Behaviour: a lock made a moment ago, pid not written yet, is not taken over.
-// The pid lands half a second later, as a slow first run would write it.
-$out0 = sys_get_temp_dir() . '/faz-batch-lock-fresh-' . getmypid();
-@mkdir( $out0 . '/.run-lock', 0777, true );
-file_put_contents( $out0 . '/commit.txt', "first-run\n" );
-$proc = proc_open(
-	'E2E_BATCH_OUT=' . escapeshellarg( $out0 ) . ' bash ' . escapeshellarg( dirname( __DIR__, 2 ) . '/scripts/run-e2e-batches.sh' ) . ' 2>&1',
-	array( 1 => array( 'pipe', 'w' ) ),
-	$pipes
-);
-usleep( 500000 );
-file_put_contents( $out0 . '/.run-lock/pid', (string) getmypid() );
-$fresh_out = stream_get_contents( $pipes[1] );
-fclose( $pipes[1] );
-$fresh_rc = proc_close( $proc );
-$checks['a lock whose pid is not written yet is not taken over'] = 2 === $fresh_rc && false !== strpos( $fresh_out, 'Another E2E batch run' );
-$checks['... and that lock is left in place']                    = is_file( $out0 . '/.run-lock/pid' );
-array_map( 'unlink', glob( $out0 . '/.run-lock/*' ) );
-@rmdir( $out0 . '/.run-lock' );
-@unlink( $out0 . '/commit.txt' );
-@rmdir( $out0 );
+/**
+ * Runs the batch runner against $out with its lock check only, the worker
+ * count pinned so an exported E2E_WORKERS cannot change the outcome.
+ */
+function faz_batch_lock_run( $out ) {
+	$cmd = 'E2E_WORKERS=1 FAZ_E2E_LOCK_ONLY=1 E2E_BATCH_OUT=' . escapeshellarg( $out )
+		. ' bash ' . escapeshellarg( dirname( __DIR__, 2 ) . '/scripts/run-e2e-batches.sh' ) . ' 2>&1';
+	exec( $cmd, $lines, $rc );
+	return array( $rc, implode( "\n", $lines ) );
+}
+function faz_batch_lock_dir( $name ) {
+	$out = sys_get_temp_dir() . '/faz-batch-lock-' . $name . '-' . getmypid();
+	@mkdir( $out, 0777, true );
+	return $out;
+}
+function faz_batch_lock_clean( $out ) {
+	foreach ( array_merge( glob( $out . '/*' ), glob( $out . '/.run-*' ) ) as $f ) {
+		is_dir( $f ) && ! is_link( $f ) ? @rmdir( $f ) : @unlink( $f );
+	}
+	@rmdir( $out );
+}
 
-// Behaviour: a second run on a directory a live run holds stops before writing.
-// The holder here is this PHP process, alive for the whole check.
-$out = sys_get_temp_dir() . '/faz-batch-lock-' . getmypid();
-@mkdir( $out . '/.run-lock', 0777, true );
-file_put_contents( $out . '/.run-lock/pid', (string) getmypid() );
+// A pid that is certainly dead: a child that has already exited.
+$dead = (int) trim( shell_exec( 'sh -c \'echo $$\'' ) );
+
+// Free directory: the run takes the lock and releases it on exit.
+$out = faz_batch_lock_dir( 'free' );
+list( $rc, $txt ) = faz_batch_lock_run( $out );
+$checks['a free directory is locked']          = 0 === $rc && false !== strpos( $txt, 'locked by' );
+$checks['... and the lock is released on exit'] = ! is_link( $out . '/.run-lock-pid' );
+faz_batch_lock_clean( $out );
+
+// Live holder: this PHP process. The second run stops and leaves everything.
+$out = faz_batch_lock_dir( 'live' );
+symlink( (string) getmypid(), $out . '/.run-lock-pid' );
 file_put_contents( $out . '/commit.txt', "first-run\n" );
-$cmd = 'E2E_BATCH_OUT=' . escapeshellarg( $out ) . ' bash ' . escapeshellarg( dirname( __DIR__, 2 ) . '/scripts/run-e2e-batches.sh' ) . ' 2>&1';
-exec( $cmd, $lines, $rc );
-$checks['a second run on a held directory exits 2']      = 2 === $rc && false !== strpos( implode( "\n", $lines ), 'Another E2E batch run' );
+list( $rc, $txt ) = faz_batch_lock_run( $out );
+$checks['a second run on a held directory exits 2']         = 2 === $rc && false !== strpos( $txt, 'Another E2E batch run (pid ' . getmypid() . ')' );
 $checks['... and leaves the first run\'s commit.txt alone'] = "first-run\n" === file_get_contents( $out . '/commit.txt' );
-$checks['... and does not release a lock it does not own'] = is_dir( $out . '/.run-lock' );
-array_map( 'unlink', glob( $out . '/.run-lock/*' ) );
-@rmdir( $out . '/.run-lock' );
-@unlink( $out . '/commit.txt' );
-@rmdir( $out );
+$checks['... and does not release a lock it does not own']  = (string) getmypid() === readlink( $out . '/.run-lock-pid' );
+faz_batch_lock_clean( $out );
+
+// Dead holder: the lock is taken over and the run proceeds.
+$out = faz_batch_lock_dir( 'dead' );
+symlink( (string) $dead, $out . '/.run-lock-pid' );
+list( $rc, $txt ) = faz_batch_lock_run( $out );
+$checks['a dead holder\'s lock is taken over'] = $dead > 0 && 0 === $rc && false !== strpos( $txt, 'locked by' );
+$checks['... and released by the new holder']   = ! is_link( $out . '/.run-lock-pid' );
+faz_batch_lock_clean( $out );
+
+// Something else at the lock path is refused, not removed.
+$out = faz_batch_lock_dir( 'odd' );
+@mkdir( $out . '/.run-lock-pid' );
+list( $rc, $txt ) = faz_batch_lock_run( $out );
+$checks['a non-link at the lock path stops the run'] = 2 === $rc && is_dir( $out . '/.run-lock-pid' );
+faz_batch_lock_clean( $out );
 
 $failed = 0;
 foreach ( $checks as $label => $passed ) {
