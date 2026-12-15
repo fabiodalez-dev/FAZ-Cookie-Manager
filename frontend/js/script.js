@@ -5675,7 +5675,7 @@ function _fazImgCategory(url) {
             var cats = providers[i].categories;
             if (Array.isArray(cats)) {
                 for (var j = 0; j < cats.length; j++) {
-                    if (_fazIsCategoryToBeBlocked(cats[j])) return cats[j];
+                    if (_fazIsResourceCategoryBlocked(cats[j])) return cats[j];
                 }
             }
         }
@@ -6279,7 +6279,7 @@ _fazGateSrcsetSetter(window.HTMLSourceElement && HTMLSourceElement.prototype);
 // the parked provider URL back at the very first restore pass.
 function _fazLabelParkCategory(el, category) {
     var current = el.getAttribute("data-faz-category");
-    if (!current || !_fazIsCategoryToBeBlocked(current)) el.setAttribute("data-faz-category", category);
+    if (!current || !_fazIsResourceCategoryBlocked(current)) el.setAttribute("data-faz-category", category);
 }
 function _fazParkResourceElementIfBlocked(el) {
     if (!el || el.nodeType !== 1 || !el.getAttribute) return;
@@ -8504,7 +8504,7 @@ function _fazDrainScriptRestoreQueue() {
         var src = script.getAttribute('src') || '';
         var waitFor = script.getAttribute('data-faz-waitfor');
         if (!script.isConnected || script.getAttribute('data-faz-executed') === '1'
-            || (waitFor && _fazIsCategoryToBeBlocked(waitFor))
+            || (waitFor && _fazIsResourceCategoryBlocked(waitFor))
             || (!_fazIsUserWhitelisted(src, script) && !script.classList.contains('faz-skip')
                 && _fazShouldBlockScriptNode(script, category, src || script.textContent || '', service))) {
             _fazScriptRestorePending.delete(script);
@@ -9501,6 +9501,39 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
     return _fazIsCategoryToBeBlocked(category);
 }
 
+/**
+ * Block decision for a RESOURCE (script, frame, image) held under `category`.
+ *
+ * _fazIsCategoryToBeBlocked() reads a category the banner does not offer as
+ * "not blocked": the visitor's choice writes `<slug>:no` only for the
+ * categories the banner has, so a hidden one never gets a decision, and its
+ * `some(...)` arm needs the category to exist. The server parks a tag under a
+ * category whether the banner shows it or not, and keeps it blocked while the
+ * consent cookie does not grant that category ("not mentioned — treat as
+ * blocked", Frontend::compute_blocked_categories()). The restore queue then
+ * released on a click on Reject what the server had parked: WooCommerce's
+ * sourcebuster.js on a site whose banner had no Marketing category, with its
+ * sbjs_* cookies written before any navigation.
+ *
+ * A category the visitor was never offered has not been consented to, so a
+ * resource under it stays held unless the store grants it explicitly — the
+ * server's rule. `necessary` is never held, as on the server.
+ *
+ * Resources only, on purpose: the cookie and storage shredders keep calling
+ * _fazIsCategoryToBeBlocked(). Their category comes from the cookie map,
+ * which also names categories the banner does not show, and failing closed
+ * there would start deleting cookies (a WooCommerce cart or session among
+ * them) that were never deleted before.
+ *
+ * @param {string} category Category slug the resource is held under.
+ * @return {boolean}
+ */
+function _fazIsResourceCategoryBlocked(category) {
+    if (_fazIsCategoryToBeBlocked(category)) return true;
+    if (!category || category === "necessary" || _fazCategoryIsConfigured(category)) return false;
+    return _fazRef._fazGetFromStore(category) !== "yes";
+}
+
 /** Whether a category slug is one of this site's configured categories. */
 function _fazCategoryIsConfigured(slug) {
     var cats = _fazStore._categories || [];
@@ -9580,7 +9613,7 @@ function _fazShouldBlockResource(category, target, serviceId) {
     // The server can attach only one category to a tag. That category is
     // not an exemption from other denied categories matching the same resource.
     if (_fazIsUserWhitelisted(target)) return false;
-    return (category && _fazIsCategoryToBeBlocked(category)) || _fazShouldBlockProvider(target);
+    return (category && _fazIsResourceCategoryBlocked(category)) || _fazShouldBlockProvider(target);
 }
 
 function _fazShouldBlockProvider(formattedRE) {
@@ -9594,7 +9627,7 @@ function _fazShouldBlockProvider(formattedRE) {
 
     return providers.some(function(provider) {
         return provider.categories.some(function(category) {
-            return _fazIsCategoryToBeBlocked(category);
+            return _fazIsResourceCategoryBlocked(category);
         });
     });
 }
@@ -9986,7 +10019,7 @@ function _fazShouldChangeType(element, src, typeOverride) {
     // false and the script is left intact; a tracker shipped as type="module"
     // is a known/tagged provider, so it is still blocked. (#158)
     return (
-        (serviceCategory && _fazIsCategoryToBeBlocked(serviceCategory)) ||
+        (serviceCategory && _fazIsResourceCategoryBlocked(serviceCategory)) ||
         _fazShouldBlockProvider(url)
     );
 }
@@ -13056,7 +13089,7 @@ document.addEventListener('click', function (event) {
     // iframe from that host and the gate is the visitor's marketing-category
     // consent (the same category Known_Providers maps these providers to).
     var blockedByPattern = _fazShouldBlockProvider(blockingTarget);
-    var blockedByHost    = _fazIsKnownVideoUrl(match.url) && _fazIsCategoryToBeBlocked('marketing');
+    var blockedByHost    = _fazIsKnownVideoUrl(match.url) && _fazIsResourceCategoryBlocked('marketing');
     if (!blockedByPattern && !blockedByHost) return;
 
     // Block the lightbox open.
