@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/wp-fixture';
 import {
   activatePlugins,
+  clearAllFazCookieCaches,
   deactivatePluginsExcept,
   ensureFixturePlugin,
   listActivePluginFiles,
@@ -153,6 +154,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
     const context = await browser.newContext();
     try {
       setVisibility('0');
+      clearAllFazCookieCaches();
       const page = await context.newPage();
       const requests: string[] = [];
       page.on('request', request => {
@@ -164,9 +166,10 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       expect(await page.evaluate(() => (window as any)._fazConfig._hiddenCategories
         .some((cat: any) => cat.slug === 'marketing'))).toBe(true);
       await page.locator('[data-faz-tag="reject-button"]:visible').first().click();
-      await expect.poll(async () => (await context.cookies()).find(c => c.name === 'fazcookie-consent')
-        ?.value && decodeURIComponent((await context.cookies()).find(c => c.name === 'fazcookie-consent')!.value))
-        .toContain('consent:no');
+      await expect.poll(async () => {
+        const consent = (await context.cookies()).find(c => c.name === 'fazcookie-consent');
+        return decodeURIComponent(consent?.value ?? '');
+      }).toContain('consent:no');
       await expect(page.locator('[data-faz-tag="revisit-consent"]')).toBeVisible();
       await page.waitForLoadState('networkidle');
       await expect(parked).toHaveCount(1);
@@ -174,6 +177,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       expect((await context.cookies()).filter(c => c.name.startsWith('sbjs_'))).toEqual([]);
     } finally {
       setVisibility(visibility);
+      clearAllFazCookieCaches();
       await context.close();
     }
   });
