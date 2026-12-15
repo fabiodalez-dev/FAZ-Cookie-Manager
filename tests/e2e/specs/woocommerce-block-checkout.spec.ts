@@ -139,6 +139,45 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
     restoreActivePluginFiles(initialActivePluginFiles);
   });
 
+  test('Reject keeps Sourcebuster parked when Marketing is hidden', async ({ browser }) => {
+    const visibility = wpEval(`
+      global $wpdb;
+      echo $wpdb->get_var( "SELECT visibility FROM {$wpdb->prefix}faz_cookie_categories WHERE slug = 'marketing'" );
+    `).trim();
+    expect(visibility).toMatch(/^[01]$/);
+    const setVisibility = (value: string) => wpEval(`
+      global $wpdb;
+      $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${value} ), array( 'slug' => 'marketing' ) );
+      wp_cache_flush();
+    `);
+    const context = await browser.newContext();
+    try {
+      setVisibility('0');
+      const page = await context.newPage();
+      const requests: string[] = [];
+      page.on('request', request => {
+        if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
+      });
+      await page.goto(new URL('/?faz_hidden_marketing=' + Date.now(), checkoutUrl).href);
+      const parked = page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]');
+      await expect(parked).toHaveCount(1);
+      expect(await page.evaluate(() => (window as any)._fazConfig._hiddenCategories
+        .some((cat: any) => cat.slug === 'marketing'))).toBe(true);
+      await page.locator('[data-faz-tag="reject-button"]:visible').first().click();
+      await expect.poll(async () => (await context.cookies()).find(c => c.name === 'fazcookie-consent')
+        ?.value && decodeURIComponent((await context.cookies()).find(c => c.name === 'fazcookie-consent')!.value))
+        .toContain('consent:no');
+      await expect(page.locator('[data-faz-tag="revisit-consent"]')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await expect(parked).toHaveCount(1);
+      expect(requests).toEqual([]);
+      expect((await context.cookies()).filter(c => c.name.startsWith('sbjs_'))).toEqual([]);
+    } finally {
+      setVisibility(visibility);
+      await context.close();
+    }
+  });
+
   test('wc-settings-js-before executes before consent even when classified as marketing', async ({ browser }) => {
     test.setTimeout(180_000);
     const context = await browser.newContext();

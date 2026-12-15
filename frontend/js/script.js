@@ -1029,7 +1029,7 @@ function _fazInvalidateStoredConsent() {
         fazcookieConsentMap[k] = "";
         _fazRef._fazConsentStore.set(k, "");
     });
-    _fazStore._categories.forEach(({ slug }) => {
+    _fazStore._categories.concat(_fazStore._hiddenCategories || []).forEach(({ slug }) => {
         fazcookieConsentMap[slug] = "";
         _fazRef._fazConsentStore.set(slug, "");
     });
@@ -1070,6 +1070,15 @@ if (_fazConsentInvalidated) {
         if (!value && item === _FAZ_SCOPE_LAW_KEY) value = fazcookieConsentMap.law || "";
         _fazRef._fazConsentStore.set(item, value);
     });
+// A category may have been hidden since this choice. Only restore grants
+// for real categories supplied by the server, never arbitrary cookie keys.
+// A binding opt-out overrides the cookie just as it does on the server.
+if (!_fazConsentInvalidated) {
+    (_fazStore._hiddenCategories || []).forEach(function (cat) {
+        if (cat.ccpaDoNotSell && (_fazGpcActive() || _fazDnsmpiCookieActive())) return;
+        if (fazcookieConsentMap[cat.slug] === "yes") _fazRef._fazConsentStore.set(cat.slug, "yes");
+    });
+}
 // Signal markers. The store is re-serialised into the cookie on every write,
 // and anything not loaded here is dropped by the next write — so `gpc` and
 // `dnsmpi` used to vanish after a reload, _fazApplyGpcOptOut() then reported a
@@ -4974,6 +4983,15 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // The opt-out popup expresses no change to unrelated service/cookie
     // choices, even if stale controls remain in the hidden preference panel.
     if (!popupOptOut) _fazClearStoredServiceConsent();
+
+    // A hidden category has no toggle. Never grant it via Accept All, and
+    // include an existing grant in the reload decision when it is withdrawn.
+    (_fazStore._hiddenCategories || []).forEach(function (cat) {
+        if (choice !== "reject" && !(bindingSaleShareOptOut && cat.ccpaDoNotSell)) return;
+        if (_fazRef._fazGetFromStore(cat.slug) !== "yes") return;
+        _fazCategoriesBeforeConsent.push(cat.slug);
+        _fazRef._fazConsentStore.delete(cat.slug);
+    });
 
     // Generate a consentid now (first user action) — deferred from init so no
     // stable tracker is created before the user gives or refuses consent.
@@ -10475,7 +10493,7 @@ function _fazAfterConsent() {
     var revoked = false;
     if (_fazCategoriesBeforeConsent && _fazCategoriesBeforeConsent.length) {
         for (var ri = 0; ri < _fazCategoriesBeforeConsent.length; ri++) {
-            if (_fazIsCategoryToBeBlocked(_fazCategoriesBeforeConsent[ri])) {
+            if (_fazIsResourceCategoryBlocked(_fazCategoriesBeforeConsent[ri])) {
                 revoked = true;
                 break;
             }
@@ -13082,15 +13100,14 @@ document.addEventListener('click', function (event) {
 
     if (_fazIsUserWhitelisted(match.url, match.el)) return;
 
-    // Known_Providers patterns target the EMBED URL (e.g. youtube.com/embed),
-    // but lightbox links carry the WATCH URL (youtube.com/watch?v=…). We
-    // therefore accept either signal: the strict pattern match OR a known
-    // video host. A host match alone is enough — the lightbox will load an
-    // iframe from that host and the gate is the visitor's marketing-category
-    // consent (the same category Known_Providers maps these providers to).
-    var blockedByPattern = _fazShouldBlockProvider(blockingTarget);
-    var blockedByHost    = _fazIsKnownVideoUrl(match.url) && _fazIsResourceCategoryBlocked('marketing');
-    if (!blockedByPattern && !blockedByHost) return;
+    // Watch links often miss the embed pattern. Resolve the service first
+    // so the click and the eventual iframe honour the same explicit choice.
+    var lightboxSvc = _fazResolveLightboxServiceId(blockingTarget, match.url);
+    var lightboxCat = _fazKnownServiceCategory(lightboxSvc) || _fazUndetectedProviderCategory(lightboxSvc)
+        || (_fazStore._serviceCatalogue && _fazStore._serviceCatalogue[lightboxSvc]
+            && _fazStore._serviceCatalogue[lightboxSvc].category) || 'marketing';
+    var hostCategory = _fazIsKnownVideoUrl(match.url) ? lightboxCat : '';
+    if (!_fazShouldBlockResource(hostCategory, blockingTarget, lightboxSvc)) return;
 
     // Block the lightbox open.
     event.preventDefault();
@@ -13111,12 +13128,8 @@ document.addEventListener('click', function (event) {
         // is blocked but never surfaces its toggle in the preference center.
         // Mark the link with data-faz-service / data-faz-category too, so
         // _fazSyncPresentServicesData also picks it up on a later render. #134/#146.
-        var lightboxSvc = _fazResolveLightboxServiceId(blockingTarget, match.url);
         if (lightboxSvc) {
             match.el.setAttribute('data-faz-service', lightboxSvc);
-            var lightboxCat = (_fazStore._serviceCatalogue
-                && _fazStore._serviceCatalogue[lightboxSvc]
-                && _fazStore._serviceCatalogue[lightboxSvc].category) || 'marketing';
             match.el.setAttribute('data-faz-category', lightboxCat);
             _fazRevealService(lightboxSvc);
         }

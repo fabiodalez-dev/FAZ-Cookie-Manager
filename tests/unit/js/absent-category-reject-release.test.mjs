@@ -47,7 +47,7 @@ function eq(label, actual, expected) {
   }
 }
 
-function loadFrontend(categories) {
+function loadFrontend(categories, cookie = '', config = {}, gpc = false) {
   const code = readFileSync(SCRIPT_PATH, 'utf8');
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
     runScripts: 'outside-only',
@@ -63,12 +63,15 @@ function loadFrontend(categories) {
     _perServiceConsent: false,
     _perCookieConsent: false,
     i18n: {},
+    ...config,
   };
   const realAdd = window.document.addEventListener.bind(window.document);
   window.document.addEventListener = (type, ...rest) => {
     if (type === 'DOMContentLoaded') return undefined;
     return realAdd(type, ...rest);
   };
+  if (cookie) window.document.cookie = 'fazcookie-consent=' + cookie + '; path=/';
+  if (gpc) Object.defineProperty(window.navigator, 'globalPrivacyControl', { value: true });
   window.eval(code);
   window.document.addEventListener = realAdd;
   return window;
@@ -133,6 +136,43 @@ console.log('Reject and a category the banner does not have (jsdom)');
   parkSourcebuster(w);
   await choose(w, 'all');
   eq('control — banner with Marketing: Accept All releases sourcebuster', released(w), true);
+}
+
+const hidden = { _hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: true }] };
+const previous = 'action:yes,consent:yes,necessary:yes,analytics:yes,marketing:yes,rev:1';
+for (const [label, cookie, config, gpc, expected] of [
+  ['valid previous grant', previous, hidden, false, true],
+  ['stale revision', previous, { ...hidden, _consentRevision: 2 }, false, false],
+  ['GPC overrides previous grant', previous, hidden, true, false],
+  ['deleted category', previous, {}, false, false],
+]) {
+  const w = loadFrontend([NECESSARY, ANALYTICS], cookie, config, gpc);
+  parkSourcebuster(w);
+  w.eval('_fazUnblockServerSide')();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  eq(label, released(w), expected);
+}
+
+for (const [choice, cookie] of [['all', ''], ['reject', previous]]) {
+  const w = loadFrontend([NECESSARY, ANALYTICS], cookie, hidden);
+  await choose(w, choice);
+  parkSourcebuster(w);
+  w.eval('_fazUnblockServerSide')();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  eq(choice + ' leaves no hidden grant', released(w), false);
+  eq(choice + ' persists no hidden grant', decodeURIComponent(w.document.cookie).includes('marketing:yes'), false);
+}
+
+for (const decision of ['yes', 'no']) {
+  const w = loadFrontend([NECESSARY, ANALYTICS], previous + ',svc.youtube:' + decision, {
+    _perServiceConsent: true,
+    _services: [{ id: 'youtube', category: 'analytics', patterns: [] }],
+  });
+  const link = w.document.createElement('a');
+  link.dataset.videoUrl = 'https://www.youtube.com/watch?v=abc';
+  w.document.body.appendChild(link);
+  eq('lightbox honours svc.youtube:' + decision,
+    link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })), decision === 'yes');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
