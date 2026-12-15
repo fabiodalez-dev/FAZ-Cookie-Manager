@@ -480,8 +480,9 @@ class Cookie_Policy_Api {
 			// reproduces the pre-1.16.2 behaviour: standard FAZ disclaimer in
 			// the active language. Set `show=false` to hide entirely.
 			'disclaimer'           => array(
-				'show' => true,
-				'text' => '',
+				'show'        => true,
+				'link_plugin' => false,
+				'text'        => '',
 			),
 		);
 	}
@@ -600,6 +601,8 @@ class Cookie_Policy_Api {
 					$out['disclaimer']['show'] = (bool) $raw;
 				}
 			}
+			// Public credit links require an explicit opt-in (WordPress.org guideline 10).
+			$out['disclaimer']['link_plugin'] = true === ( $d['link_plugin'] ?? false );
 			// `text`: when non-empty replaces the standard FAZ disclaimer.
 			// 4000 chars is generous enough for a legal-style block but
 			// keeps the payload bounded. wp_kses_post at render time
