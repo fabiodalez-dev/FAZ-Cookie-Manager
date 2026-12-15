@@ -171,7 +171,10 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
         return decodeURIComponent(consent?.value ?? '');
       }).toContain('consent:no');
       await expect(page.locator('[data-faz-tag="revisit-consent"]')).toBeVisible();
-      await page.waitForLoadState('networkidle');
+      // Let the restore queue and mutation observers run after the banner closes.
+      // Other page traffic (including WooCommerce) need not become idle.
+      await page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await expect(parked).toHaveCount(1);
       expect(requests).toEqual([]);
       expect((await context.cookies()).filter(c => c.name.startsWith('sbjs_'))).toEqual([]);
