@@ -9537,6 +9537,15 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
  * resource under it stays held unless the store grants it explicitly — the
  * server's rule. `necessary` is never held, as on the server.
  *
+ * Hidden, not deleted. The server parks tags and lists providers only for
+ * categories that still exist, and sends the ones the banner does not show in
+ * `_hiddenCategories`. A slug on neither list is a category the site no longer
+ * has: nothing is parked under it and no choice can ever grant it, so holding
+ * it would be permanent — the video lightbox, which falls back to `marketing`
+ * when no provider names the host, stayed shut after Accept All on a site that
+ * had deleted Marketing. A page without the list (a copy cached before the
+ * list existed) cannot tell the two apart and keeps the fail-closed rule.
+ *
  * Resources only, on purpose: the cookie and storage shredders keep calling
  * _fazIsCategoryToBeBlocked(). Their category comes from the cookie map,
  * which also names categories the banner does not show, and failing closed
@@ -9549,6 +9558,8 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
 function _fazIsResourceCategoryBlocked(category) {
     if (_fazIsCategoryToBeBlocked(category)) return true;
     if (!category || category === "necessary" || _fazCategoryIsConfigured(category)) return false;
+    var hidden = _fazStore._hiddenCategories;
+    if (Array.isArray(hidden) && !hidden.some(function (cat) { return cat && cat.slug === category; })) return false;
     return _fazRef._fazGetFromStore(category) !== "yes";
 }
 

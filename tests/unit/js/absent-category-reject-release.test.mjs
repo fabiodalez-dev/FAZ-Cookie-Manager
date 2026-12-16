@@ -144,7 +144,7 @@ for (const [label, cookie, config, gpc, expected] of [
   ['valid previous grant', previous, hidden, false, true],
   ['stale revision', previous, { ...hidden, _consentRevision: 2 }, false, false],
   ['GPC overrides previous grant', previous, hidden, true, false],
-  ['deleted category', previous, {}, false, false],
+  ['no hidden list in the payload', previous, {}, false, false],
 ]) {
   const w = loadFrontend([NECESSARY, ANALYTICS], cookie, config, gpc);
   parkSourcebuster(w);

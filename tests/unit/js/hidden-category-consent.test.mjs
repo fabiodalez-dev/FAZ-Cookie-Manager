@@ -133,7 +133,9 @@ console.log('A category hidden from the banner (jsdom)');
   eq('1. no choice: necessary is never held', blocked(w, 'necessary'), false);
   eq('1. no choice: a visible optional category is held', blocked(w, 'analytics'), true);
   eq('1. no choice: a hidden category is held', blocked(w, 'marketing'), true);
-  eq('1. no choice: a slug the server never sent is held', blocked(w, 'made-up'), true);
+  // On neither list: the site has no such category and the server parks
+  // nothing under it, so no choice could ever release it.
+  eq('1. no choice: a slug on neither list is not held', blocked(w, 'made-up'), false);
 }
 
 // 2. The decision, with a grant given while the category was still shown.
@@ -270,6 +272,41 @@ console.log('A category hidden from the banner (jsdom)');
   eq('13. lightbox: a self-hosted clip is not stopped', hit.allowed, true);
   eq('13. lightbox: and is not marked as intercepted',
     hit.link.hasAttribute('data-faz-lightbox-intercepted'), false);
+}
+
+// 14. Marketing deleted from the site, not hidden. No provider names the
+//     video host any more, so the lightbox falls back to `marketing`: a slug no
+//     choice can grant. It must follow the server, which blocks nothing there.
+{
+  const DELETED = { _hiddenCategories: [] };
+  const w = loadFrontend({ config: DELETED });
+  eq('14. deleted Marketing: its slug is not held', blocked(w, 'marketing'), false);
+  await w.eval('_fazAcceptCookies')('all');
+  const hit = clickLightbox(w, 'https://www.youtube.com/watch?v=abc');
+  eq('14. deleted Marketing: Accept All opens the video lightbox', hit.allowed, true);
+  eq('14. deleted Marketing: the link is not marked as intercepted',
+    hit.link.hasAttribute('data-faz-lightbox-intercepted'), false);
+  const refused = loadFrontend({ config: DELETED });
+  await refused.eval('_fazAcceptCookies')('reject');
+  eq('14. deleted Marketing: Reject records no decision for it', stored(refused, 'marketing'), '');
+}
+
+// 15. Hidden and deleted side by side: only the hidden one is held.
+{
+  const w = loadFrontend({ config: { _hiddenCategories: [{ slug: 'functional', ccpaDoNotSell: false }] } });
+  await w.eval('_fazAcceptCookies')('all');
+  eq('15. hidden Functional is held after Accept All', blocked(w, 'functional'), true);
+  eq('15. deleted Marketing is not', blocked(w, 'marketing'), false);
+  eq('15. the hidden one keeps its tag parked', await parkedThenRestored(w, 'functional'), false);
+}
+
+// 16. A page without the list (cached before the list existed) cannot tell a
+//     hidden category from a deleted one, and stays fail-closed.
+{
+  const w = loadFrontend();
+  eq('16. no list in the payload: an absent category is held', blocked(w, 'marketing'), true);
+  await w.eval('_fazAcceptCookies')('reject');
+  eq('16. no list in the payload: Reject does not release its tag', await parkedThenRestored(w), false);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

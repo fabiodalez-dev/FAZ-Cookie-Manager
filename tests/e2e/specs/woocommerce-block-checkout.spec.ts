@@ -285,6 +285,52 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
     }
   });
 
+  test('a site without a Marketing category does not hold the video lightbox after Accept All', async ({ browser }) => {
+    // "No Marketing category" without deleting the row: its slug is moved
+    // aside, so no category answers to `marketing`, and moved back afterwards.
+    const renameMarketing = (from: string, to: string) => {
+      wpEval(`
+        global $wpdb;
+        $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'slug' => '${to}' ), array( 'slug' => '${from}' ) );
+        wp_cache_flush();
+      `);
+      clearAllFazCookieCaches();
+    };
+    expect(marketingVisibility(), 'the Marketing category exists before the test').toMatch(/^[01]$/);
+    const context = await browser.newContext();
+    try {
+      renameMarketing('marketing', 'marketing-e2e-aside');
+      const page = await context.newPage();
+      await page.goto(new URL('/?faz_no_marketing=' + Date.now(), checkoutUrl).href);
+      const lists = await page.evaluate(() => {
+        const cfg = (window as any)._fazConfig;
+        return {
+          hiddenIsArray: Array.isArray(cfg._hiddenCategories),
+          slugs: cfg._categories.concat(cfg._hiddenCategories).map((cat: any) => cat.slug),
+        };
+      });
+      expect(lists.hiddenIsArray, 'the server always sends the hidden list').toBe(true);
+      expect(lists.slugs).not.toContain('marketing');
+      // The server parks nothing under a category the site does not have.
+      await expect(page.locator('[data-faz-category="marketing"]')).toHaveCount(0);
+      await page.locator('[data-faz-tag="accept-button"]:visible').first().click();
+      await expect.poll(() => consentCookie(context)).toContain('consent:yes');
+      await settle(page);
+      const lightbox = await page.evaluate(() => {
+        const link = document.createElement('a');
+        link.setAttribute('data-video-url', 'https://www.youtube.com/watch?v=abc');
+        document.body.appendChild(link);
+        const allowed = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        return { allowed, intercepted: link.hasAttribute('data-faz-lightbox-intercepted') };
+      });
+      expect(lightbox, 'no choice can grant a category that does not exist').toEqual({ allowed: true, intercepted: false });
+    } finally {
+      renameMarketing('marketing-e2e-aside', 'marketing');
+      await context.close();
+    }
+    expect(marketingVisibility(), 'the Marketing category is back').toMatch(/^[01]$/);
+  });
+
   test('wc-settings-js-before executes before consent even when classified as marketing', async ({ browser }) => {
     test.setTimeout(180_000);
     const context = await browser.newContext();
