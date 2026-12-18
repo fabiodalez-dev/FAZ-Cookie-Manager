@@ -392,9 +392,16 @@ namespace {
 			'... in one transaction that is rolled back'
 		);
 		bcl_check(
-			0 === bcl_after_update_hooks() && false === bcl_at( 'delete_cache' )
-				&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
-			'... with no cache flush, no hook and no flag left set'
+			0 === bcl_after_update_hooks() && ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
+			'... with no hook and no flag left set'
+		);
+		// The nested update reads the new row back inside the transaction, so
+		// a cache may hold a banner that the ROLLBACK removed.
+		$flushes = array_keys( $GLOBALS['bcl_log'], 'delete_cache', true );
+		$undone  = array_keys( $GLOBALS['bcl_log'], 'ROLLBACK', true );
+		bcl_check(
+			1 === count( $flushes ) && array() !== $undone && $flushes[0] > end( $undone ),
+			'... and one cache flush, after the ROLLBACK'
 		);
 	}
 
@@ -420,8 +427,9 @@ namespace {
 	}
 	bcl_check(
 		$thrown && 1 === bcl_count( 'ROLLBACK' ) && 0 === bcl_count( 'COMMIT' ) && $before === $GLOBALS['wpdb']->rows
-			&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
-		'an exception during the create rolls back, restores the flag and propagates'
+			&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS )
+			&& false !== bcl_at( 'delete_cache' ) && bcl_at( 'delete_cache' ) > bcl_at( 'ROLLBACK' ),
+		'an exception during the create rolls back, flushes the cache, restores the flag and propagates'
 	);
 	$GLOBALS['wpdb']->update_throws = false;
 	$GLOBALS['bcl_hooks']           = array();

@@ -231,6 +231,10 @@ class Controller extends Base_Controller {
 				if ( ! $created ) {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 					$wpdb->query( 'ROLLBACK' );
+					// update_item() reads the new row back while the
+					// transaction is open. Whatever a cache kept of it now
+					// describes a banner that does not exist.
+					$this->delete_cache();
 				}
 			}
 		}
@@ -239,6 +243,7 @@ class Controller extends Base_Controller {
 			// Nothing was made durable: report the create as failed.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->query( 'ROLLBACK' );
+			$this->delete_cache();
 			$created = false;
 		}
 		if ( ! $created ) {
