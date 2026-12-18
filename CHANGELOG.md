@@ -2,6 +2,13 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Per-service consent is easier to find (#252). The feature lets each service inside a category have its own switch, so a visitor can accept OpenStreetMap and decline YouTube. It is off by default and was listed in one place only, between the ad-blocker options. Settings now has a **Consent granularity** card with the per-service and per-cookie switches. The setting itself and its stored value are unchanged.
+- The Cookies page now tells you when per-service consent is off and the scanner has found services that could each have their own switch. It names them and links to the setting. The notice is for administrators only; nothing changes for visitors.
+- `readme.txt` lists per-service consent among the features, and the FAQ now says that `fazcookie_consent_ready` carries category slugs only, while `getFazConsent().services` and `getFazCookieConsent()` answer for a single service or cookie.
+
 ## [1.42.0] - 2026-12-12
 
 ### Added
