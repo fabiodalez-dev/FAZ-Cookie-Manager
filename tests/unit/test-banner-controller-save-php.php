@@ -26,6 +26,12 @@
  * stand-in gives the rows transaction semantics so the tests compare every
  * row with its state before the save, not only the SQL issued.
  *
+ * 4. A create is one transaction (#431): the INSERT, the slug update and the
+ * default-flag queries commit together or not at all. A failure at any step
+ * answers no id and leaves no row, the cache flush and the hook run once,
+ * after the COMMIT, and inside a caller's transaction (bulk, onboarding) the
+ * create issues no transaction statement of its own.
+ *
  * The Controller here is the real one, minus its cache epoch bump; the Banner
  * stand-in applies the real save() rule (no id: create; not loaded or a failed update: false).
  *
@@ -138,7 +144,20 @@ namespace {
 		public $refuse_promotion = false;
 		public $last_error = '';
 		private $snapshot  = null;
+		/** @var bool Whether insert() is refused. */
+		public $refuse_insert = false;
+		/** @var int How many times insert() was called. */
+		public $inserts = 0;
+		/** @var bool Whether update() matches no row (answers 0, writes nothing). */
+		public $update_matches_nothing = false;
+		/** @var bool Whether update() throws, as a failing filter or listener would. */
+		public $update_throws = false;
 		public function insert( $table, $data, $format = null ) {
+			++$this->inserts;
+			if ( $this->refuse_insert ) {
+				$this->insert_id = 0;
+				return false;
+			}
 			$this->insert_id                = 7;
 			$this->rows[ $this->insert_id ] = $data;
 			return 1;
@@ -146,6 +165,12 @@ namespace {
 		public function update( $table, $data, $where, $format = null, $where_format = null ) {
 			$this->updates[] = array_keys( $data );
 			$this->formats[] = $format;
+			if ( $this->update_throws ) {
+				throw new RuntimeException( 'listener failed' );
+			}
+			if ( $this->update_matches_nothing ) {
+				return 0;
+			}
 			if ( $this->refuse || ( $this->refuse_promotion && array( 'banner_default' => 1 ) === $data ) ) {
 				return false;
 			}
@@ -205,6 +230,7 @@ namespace {
 			$args            = is_array( $sql ) ? $sql[1] : array();
 			$sql             = is_array( $sql ) ? $sql[0] : $sql;
 			$this->queries[] = $sql;
+			$GLOBALS['bcl_log'][] = $sql;
 			if ( null !== $this->refuse_query && false !== strpos( $sql, $this->refuse_query )
 				&& ( null === $this->refuse_query_times || $this->refuse_query_times-- > 0 ) ) {
 				return false;
@@ -238,8 +264,11 @@ namespace {
 	function wp_json_encode( $value ) {
 		return json_encode( $value );
 	}
+	/** Transaction statements, cache flushes and hooks, in the order they happen. */
+	$GLOBALS['bcl_log'] = array();
 	function do_action( $hook ) {
 		$GLOBALS['bcl_hooks'][] = $hook;
+		$GLOBALS['bcl_log'][]   = 'hook:' . $hook;
 	}
 	function add_action( $hook, $callback = null, $priority = 10, $args = 1 ) {}
 	function absint( $value ) {
@@ -253,7 +282,9 @@ namespace {
 
 	/** The real controller, with the cache epoch bump (options API) left out. */
 	class Bcl_Controller extends Controller {
-		public function delete_cache() {}
+		public function delete_cache() {
+			$GLOBALS['bcl_log'][] = 'delete_cache';
+		}
 	}
 
 	$passed = 0;
@@ -285,6 +316,171 @@ namespace {
 	bcl_check( 'holiday-banner-7' === $GLOBALS['wpdb']->rows[7]['slug'], 'the row carries the name-{id} slug' );
 	bcl_check( array( $full_row ) === $GLOBALS['wpdb']->updates, 'the slug is written by update_item(), not by the recovery branch' );
 	bcl_check( 1 === bcl_after_update_hooks(), 'faz_after_update_banner fires once' );
+
+	echo "\n== A create is one transaction (#431) ==\n";
+	/** A new banner, optionally the default one. */
+	function bcl_new_banner( $default = false ) {
+		$banner = new Banner( 0 );
+		$banner->set_name( 'Own default' );
+		$banner->set_slug( 'Own default' );
+		$banner->set_default( $default );
+		return $banner;
+	}
+	/** How many times $sql was issued since the last reset. */
+	function bcl_count( $sql ) {
+		return count( array_keys( $GLOBALS['wpdb']->queries, $sql, true ) );
+	}
+	/** Position of $entry in the event log, or false. */
+	function bcl_at( $entry ) {
+		return array_search( $entry, $GLOBALS['bcl_log'], true );
+	}
+
+	// Success.
+	bcl_two_banners();
+	$created = bcl_new_banner( true );
+	$result  = $created->save();
+	bcl_check(
+		7 === $result && 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug'] && array( 7 ) === bcl_default_ids(),
+		'a default create stores the row with its slug and leaves it the only default'
+	);
+	bcl_check(
+		1 === bcl_count( 'START TRANSACTION' ) && 1 === bcl_count( 'COMMIT' ) && 0 === bcl_count( 'ROLLBACK' )
+			&& 'START TRANSACTION' === $GLOBALS['wpdb']->queries[0],
+		'... in exactly one transaction, opened before the INSERT'
+	);
+	bcl_check(
+		1 === bcl_after_update_hooks()
+			&& 1 === count( array_keys( $GLOBALS['bcl_log'], 'delete_cache', true ) )
+			&& bcl_at( 'COMMIT' ) < bcl_at( 'delete_cache' )
+			&& bcl_at( 'delete_cache' ) < bcl_at( 'hook:faz_after_update_banner' ),
+		'... and flushes the cache and fires the hook once, after the COMMIT'
+	);
+	bcl_check(
+		! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
+		'... without leaving the external-transaction flag set'
+	);
+	$later = bcl_default_change( 3, true );
+	$GLOBALS['bcl_hooks'] = array();
+	$later->save();
+	bcl_check( 1 === bcl_after_update_hooks(), 'a later update fires its own hook again (the deferral ended with the create)' );
+
+	// Every failure point: no row, the prior default untouched, no id, one
+	// ROLLBACK, no COMMIT, no cache flush, no hook.
+	$failures = array(
+		'the INSERT'                          => function ( $wpdb ) { $wpdb->refuse_insert = true; },
+		'the slug UPDATE'                     => function ( $wpdb ) { $wpdb->refuse = true; },
+		'a slug UPDATE that matches no row'   => function ( $wpdb ) { $wpdb->update_matches_nothing = true; },
+		'the clear of the other defaults'     => function ( $wpdb ) { $wpdb->refuse_query = 'SET `banner_default` = 0'; },
+		'the COMMIT'                          => function ( $wpdb ) { $wpdb->refuse_query = 'COMMIT'; },
+	);
+	foreach ( $failures as $point => $arm ) {
+		$before = bcl_two_banners();
+		$arm( $GLOBALS['wpdb'] );
+		$created = bcl_new_banner( true );
+		$result  = $created->save();
+		bcl_check(
+			0 === $result && 0 === $created->get_id() && false === $created->get_loaded(),
+			"a failure at {$point} answers no id"
+		);
+		bcl_check(
+			$before === $GLOBALS['wpdb']->rows && array( 4 ) === bcl_default_ids(),
+			'... leaves no row behind and the prior default in place'
+		);
+		bcl_check(
+			1 === bcl_count( 'START TRANSACTION' ) && 1 === bcl_count( 'ROLLBACK' )
+				&& ( 'the COMMIT' === $point ? 1 : 0 ) === bcl_count( 'COMMIT' ),
+			'... in one transaction that is rolled back'
+		);
+		bcl_check(
+			0 === bcl_after_update_hooks() && false === bcl_at( 'delete_cache' )
+				&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
+			'... with no cache flush, no hook and no flag left set'
+		);
+	}
+
+	// START TRANSACTION refused: nothing may be written without it.
+	$before                        = bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query = 'START TRANSACTION';
+	$created                       = bcl_new_banner( true );
+	bcl_check(
+		0 === $created->save() && 0 === $GLOBALS['wpdb']->inserts && $before === $GLOBALS['wpdb']->rows
+			&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
+		'when START TRANSACTION is refused the create stops before the INSERT'
+	);
+
+	// An exception thrown mid-create (a listener, a filter) must not leave the
+	// transaction open or the flag set.
+	$before                         = bcl_two_banners();
+	$GLOBALS['wpdb']->update_throws = true;
+	$thrown                         = false;
+	try {
+		bcl_new_banner( true )->save();
+	} catch ( RuntimeException $e ) {
+		$thrown = true;
+	}
+	bcl_check(
+		$thrown && 1 === bcl_count( 'ROLLBACK' ) && 0 === bcl_count( 'COMMIT' ) && $before === $GLOBALS['wpdb']->rows
+			&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
+		'an exception during the create rolls back, restores the flag and propagates'
+	);
+	$GLOBALS['wpdb']->update_throws = false;
+	$GLOBALS['bcl_hooks']           = array();
+	bcl_default_change( 3, true )->save();
+	bcl_check( 1 === bcl_after_update_hooks(), '... and does not leave later updates with their hook deferred' );
+
+	// A flag that existed with an empty value is put back as it was.
+	bcl_two_banners();
+	$GLOBALS['faz_external_db_transaction'] = false;
+	bcl_new_banner()->save();
+	bcl_check(
+		array_key_exists( 'faz_external_db_transaction', $GLOBALS ) && false === $GLOBALS['faz_external_db_transaction'],
+		'an external-transaction flag that was set to false before the create is false after it'
+	);
+	unset( $GLOBALS['faz_external_db_transaction'] );
+
+	echo "\n== Create inside a caller's transaction (bulk, onboarding) ==\n";
+	$own_statements = function () {
+		// The caller's own START TRANSACTION / ROLLBACK are the first and the
+		// last entry; anything between them would be the create's.
+		$inner = array_slice( $GLOBALS['wpdb']->queries, 1 );
+		return array_values( array_intersect( $inner, array( 'START TRANSACTION', 'COMMIT', 'ROLLBACK' ) ) );
+	};
+	bcl_two_banners();
+	$GLOBALS['faz_external_db_transaction'] = true;
+	$GLOBALS['wpdb']->query( 'START TRANSACTION' );
+	$created = bcl_new_banner( true );
+	$result  = $created->save();
+	bcl_check(
+		7 === $result && array() === $own_statements() && true === $GLOBALS['faz_external_db_transaction'],
+		'a successful create issues no transaction statement and leaves the caller\'s flag alone'
+	);
+	bcl_check(
+		1 === bcl_after_update_hooks() && array( 7 ) === bcl_default_ids(),
+		'... and update_item() still flushes and notifies, as before'
+	);
+	$GLOBALS['wpdb']->query( 'COMMIT' );
+	unset( $GLOBALS['faz_external_db_transaction'] );
+
+	foreach ( array_diff_key( $failures, array( 'the COMMIT' => 1 ) ) as $point => $arm ) {
+		$before                                 = bcl_two_banners();
+		$GLOBALS['faz_external_db_transaction'] = true;
+		$GLOBALS['wpdb']->query( 'START TRANSACTION' );
+		$arm( $GLOBALS['wpdb'] );
+		$created     = bcl_new_banner( true );
+		$result      = $created->save();
+		$statements  = $own_statements();
+		$flag_intact = true === $GLOBALS['faz_external_db_transaction'];
+		$GLOBALS['wpdb']->query( 'ROLLBACK' );
+		unset( $GLOBALS['faz_external_db_transaction'] );
+		bcl_check(
+			0 === $result && 0 === $created->get_id() && array() === $statements && $flag_intact,
+			"a failure at {$point} answers no id and issues no transaction statement"
+		);
+		bcl_check(
+			$before === $GLOBALS['wpdb']->rows && array( 4 ) === bcl_default_ids(),
+			'... so the caller\'s rollback restores every row'
+		);
+	}
 
 	echo "\n== Create inside a bulk request ==\n";
 	define( 'FAZ_BULK_REQUEST', true );
@@ -347,8 +543,13 @@ namespace {
 		$wpdb->refuse_select    = false;
 		$wpdb->refuse_promotion = false;
 		$wpdb->refuse_delete    = false;
+		$wpdb->refuse_insert    = false;
+		$wpdb->inserts          = 0;
+		$wpdb->update_matches_nothing = false;
+		$wpdb->update_throws    = false;
 		$wpdb->last_error       = '';
 		$GLOBALS['bcl_hooks']   = array();
+		$GLOBALS['bcl_log']     = array();
 		unset( $GLOBALS['faz_external_db_transaction'] );
 		return $wpdb->rows;
 	}
@@ -490,54 +691,6 @@ namespace {
 			return ! empty( $row['banner_default'] );
 		} ) );
 	}
-	// Outside a caller's transaction the INSERT is already committed, so the
-	// recovery branch repairs the row: here only the first clear is refused.
-	bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query       = 'SET `banner_default` = 0';
-	$GLOBALS['wpdb']->refuse_query_times = 1;
-	$created                             = new Banner( 0 );
-	$created->set_name( 'Own default' );
-	$created->set_slug( 'Own default' );
-	$created->set_default( true );
-	bcl_check(
-		7 === $created->save()
-			&& in_array( array( 'slug' ), $GLOBALS['wpdb']->updates, true )
-			&& 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug']
-			&& array( 7 ) === bcl_default_ids(),
-		'outside a caller\'s transaction the slug recovery repairs the row and leaves the new banner the only default'
-	);
-	// The repair is refused as well: the create must not answer success with
-	// two defaults, and the committed row must not stay behind as one.
-	$before                        = bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = 0';
-	$created                       = new Banner( 0 );
-	$created->set_name( 'Own default' );
-	$created->set_slug( 'Own default' );
-	$created->set_default( true );
-	$created_result = $created->save();
-	bcl_check(
-		0 === $created_result
-			&& $before === $GLOBALS['wpdb']->rows
-			&& array( 4 ) === bcl_default_ids(),
-		'when the recovery\'s clear is refused too, the create fails and removes its row, so one default remains'
-	);
-	// The removal is refused as well: the row stays, so the create must keep
-	// its id rather than report a failure that a retry would turn into a
-	// second banner.
-	bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query  = 'SET `banner_default` = 0';
-	$GLOBALS['wpdb']->refuse_delete = true;
-	$created                        = new Banner( 0 );
-	$created->set_name( 'Own default' );
-	$created->set_slug( 'Own default' );
-	$created->set_default( true );
-	bcl_check(
-		7 === $created->save()
-			&& isset( $GLOBALS['wpdb']->rows[7] )
-			&& 'own-default-7' === $GLOBALS['wpdb']->rows[7]['slug'],
-		'when the removal is refused too, the create keeps the id of the row that exists and finishes the slug recovery'
-	);
-
 	echo "\n== Delete of the default banner ==\n";
 	$before = bcl_two_banners();
 	bcl_check(
