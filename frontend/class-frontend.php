@@ -4293,12 +4293,15 @@ class Frontend {
 		$geo_bootstrap_active  = $this->is_geo_bootstrap_cache_active();
 		$geo_bootstrap_timeout = min( 5000, max( 250, absint( apply_filters( 'faz_geo_bootstrap_timeout_ms', 1500 ) ) ) );
 		$providers = array();
+		$hidden_groups = array();
+		$visible_groups = $this->get_cookie_groups( $hidden_groups );
 		$store     = array(
 			'_ipData'       => array(),
 			'_assetsURL'    => FAZ_PLUGIN_URL . 'frontend/images/',
 			'_publicURL'    => set_url_scheme( get_site_url() ),
 			'_expiry'       => $faz_expiry,
-			'_categories'   => $this->get_cookie_groups(),
+			'_categories'   => $visible_groups,
+			'_hiddenCategories' => $hidden_groups,
 			'_activeLaw'         => $banner->get_law(),
 			'_adminBannerTest'   => $this->is_admin_banner_test_request(),
 			// WP Consent API regime for this visitor, computed by the SAME method
@@ -11809,15 +11812,20 @@ class Frontend {
 	 * `defaultFromRuleset` so the JS knows whether the default is
 	 * ruleset-authoritative or must fall back to effective-law logic.
 	 *
+	 * @param array $hidden_groups Hidden resource categories and their sale/share status.
 	 * @return array[] List of cookie-group descriptors for the banner store.
 	 */
-	public function get_cookie_groups() {
+	public function get_cookie_groups( &$hidden_groups = array() ) {
+		$hidden_groups = array();
 		$cookie_groups = array();
 		$categories    = \FazCookie\Admin\Modules\Cookies\Includes\Category_Controller::get_instance()->get_items();
 
 		foreach ( $categories as $category ) {
 			$category        = new \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories( $category );
 			if ( false === $category->get_visibility() ) {
+				if ( ! in_array( $category->get_slug(), array( 'necessary', 'wordpress-internal' ), true ) ) {
+					$hidden_groups[] = self::hidden_cookie_group( $category, $this->get_runtime_ruleset() );
+				}
 				continue;
 			}
 			// Never show internal categories in the frontend banner.
@@ -11855,6 +11863,22 @@ class Frontend {
 			);
 		}
 		return $cookie_groups;
+	}
+
+	/**
+	 * Resource consent metadata for a category excluded from the banner UI.
+	 *
+	 * @param \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories $category Category.
+	 * @param array|null $ruleset Resolved jurisdiction ruleset.
+	 * @return array
+	 */
+	public static function hidden_cookie_group( $category, $ruleset ) {
+		$slug = $category->get_slug();
+		return array(
+			'slug'           => $slug,
+			'ccpaDoNotSell'  => $category->get_sell_personal_data() || $category->get_share_personal_data(),
+			'rulesetDefault' => Geo_Runtime::category_default( $ruleset, $slug ),
+		);
 	}
 
 	/**
