@@ -117,7 +117,7 @@ test.describe('Per-service consent is discoverable (#252)', () => {
     const perCookieGroup = card.locator('[data-show-if="banner_control.per_service_consent"]');
     await expect(perCookieGroup).toBeHidden();
 
-    await card.locator('label.faz-toggle', { has: perService }).click();
+    await card.locator('label.faz-toggle:has(input[data-path="banner_control.per_service_consent"])').click();
     await expect(perService).toBeChecked();
     await expect(perCookieGroup, 'the per-cookie option appears once its parent is on').toBeVisible();
 
