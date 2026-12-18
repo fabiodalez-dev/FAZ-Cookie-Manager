@@ -3674,6 +3674,46 @@ function _fazGetPreferenceCenter() {
     let element = _fazGetLaw() === 'ccpa' ? _fazGetElementByTag("optout-popup") : _fazGetElementByTag("detail");
     return element && element.closest('.faz-modal') || false;
 }
+/**
+ * Put every switch of the preference center back to the stored consent (#432).
+ *
+ * The switches are a draft until a save: flipping one writes nothing. Closing
+ * the panel used to leave that draft in the DOM, so the panel reopened showing
+ * a choice the visitor had abandoned, and a later Save, which reads the live
+ * switches, recorded it. Closing is a cancel: the next time the panel opens it
+ * shows what is stored.
+ *
+ * Called on close, not on open. Every save path hides the panel after
+ * _fazAcceptCookies() has written the store, so this is a no-op after a save
+ * and a discard after a cancel, with no flag to tell the two apart. On open it
+ * would also wipe an inline category chip (fazCategoryDirect*) the visitor
+ * flipped on the notice before clicking Customize.
+ *
+ * @return {void}
+ */
+function _fazDiscardPreferenceDraft() {
+    // `true`: restore the state only, the change listeners are already bound.
+    // Covers fazSwitch* and the paired fazCategoryDirect* chips.
+    if (_fazGetLaw() === 'gdpr') _fazSetPreferenceCheckBoxStates(true);
+    // Per-service and per-cookie toggles.
+    _fazUpdateServiceToggleStates();
+    _fazUpdateVendorCheckboxStates();
+    // The opt-out box. Not through _fazSetCCPAOptions(), which binds its
+    // listeners again on every call.
+    const optOut = document.getElementById('fazCCPAOptOut');
+    if (!optOut) return;
+    const checked = _fazGpcLocksOptOut() || _fazRef._fazGetFromStore('consent') === 'yes';
+    optOut.checked = checked;
+    const toggleLabel = _fazStore._shortCodes.find((code) => code.key === 'faz_optout_toggle_label');
+    const optOutTitle = _fazStore._shortCodes.find((code) => code.key === 'faz_optout_option_title');
+    if (!toggleLabel || !optOutTitle) return;
+    _fazSetCheckBoxAriaLabel(
+        optOut,
+        checked,
+        toggleLabel.content.replace('[faz_optout_option_title]', optOutTitle.content),
+        true
+    );
+}
 function _fazHidePreferenceCenter() {
     const focusWasInConsentUi = _fazConsentUiHasFocus();
     // Reset the opt-out success UI (timers + visibility) on every close so a
@@ -3681,6 +3721,9 @@ function _fazHidePreferenceCenter() {
     _fazResetOptoutSuccessMessage();
     const element = _fazGetPreferenceCenter();
     element && element.classList.remove(_fazGetPreferenceClass());
+    // Closing without a save is a cancel (#432). After a save the store
+    // already holds what the switches show, so this changes nothing.
+    _fazDiscardPreferenceDraft();
 
     // Cancel any in-flight focus retries from the just-closed panel so they
     // can't steal focus back from the trigger element below.
@@ -3823,6 +3866,9 @@ function _fazTogglePreferenceCenter() {
     const isOpen = element.classList.contains(_fazGetPreferenceClass());
     element.classList.toggle(_fazGetPreferenceClass());
     const isPushdown = _fazIsPushdown();
+    // On pushdown layouts the Customize control collapses the panel here and
+    // never reaches _fazHidePreferenceCenter(): same cancel (#432).
+    if (isOpen) _fazDiscardPreferenceDraft();
     if (isPushdown) {
         const preferenceCenter = element.querySelector('.faz-preference-center');
         _fazSetPreferenceCenterAccessibility(preferenceCenter);

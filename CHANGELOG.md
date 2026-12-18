@@ -2,6 +2,11 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Closing the preference center without saving now discards the switches that were changed (#432). A visitor who had rejected everything, switched Analytics on and closed the panel saw the switch still on when reopening it, although the stored consent said off. Nothing was tracked, but a later *Save* for another category recorded the abandoned switch as well. Every way of closing (the close button, Escape, the Customize control on a pushdown layout, Cancel on the opt-out popup) now puts category switches, the category chips on the notice, per-service, per-cookie and vendor switches and the opt-out box back to the stored consent. Saving works as before.
+
 ## [1.42.0] - 2026-12-12
 
 ### Added
