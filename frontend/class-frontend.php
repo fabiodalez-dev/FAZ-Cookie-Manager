@@ -11824,10 +11824,7 @@ class Frontend {
 			$category        = new \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories( $category );
 			if ( false === $category->get_visibility() ) {
 				if ( ! in_array( $category->get_slug(), array( 'necessary', 'wordpress-internal' ), true ) ) {
-					$hidden_groups[] = array(
-						'slug'          => $category->get_slug(),
-						'ccpaDoNotSell' => $category->get_sell_personal_data() || $category->get_share_personal_data(),
-					);
+					$hidden_groups[] = self::hidden_cookie_group( $category, $this->get_runtime_ruleset() );
 				}
 				continue;
 			}
@@ -11866,6 +11863,22 @@ class Frontend {
 			);
 		}
 		return $cookie_groups;
+	}
+
+	/**
+	 * Resource consent metadata for a category excluded from the banner UI.
+	 *
+	 * @param \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories $category Category.
+	 * @param array|null $ruleset Resolved jurisdiction ruleset.
+	 * @return array
+	 */
+	public static function hidden_cookie_group( $category, $ruleset ) {
+		$slug = $category->get_slug();
+		return array(
+			'slug'           => $slug,
+			'ccpaDoNotSell'  => $category->get_sell_personal_data() || $category->get_share_personal_data(),
+			'rulesetDefault' => Geo_Runtime::category_default( $ruleset, $slug ),
+		);
 	}
 
 	/**

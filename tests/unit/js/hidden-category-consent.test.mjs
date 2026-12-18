@@ -309,5 +309,53 @@ console.log('A category hidden from the banner (jsdom)');
   eq('16. no list in the payload: Reject does not release its tag', await parkedThenRestored(w), false);
 }
 
+// A first visit follows the server's law and ruleset without recording a grant.
+{
+  const fresh = loadFrontend({ config: { ...HIDDEN_SALE, _activeLaw: 'ccpa' } });
+  eq('CCPA first visit: sale/share tag is released without an opt-out', await parkedThenRestored(fresh), true);
+  eq('CCPA default is not persisted as consent', stored(fresh, 'marketing'), '');
+  fresh.close();
+
+  const signal = loadFrontend({ config: { ...HIDDEN_SALE, _activeLaw: 'ccpa' }, gpc: true });
+  eq('CCPA first visit: GPC keeps the tag parked', await parkedThenRestored(signal), false);
+  signal.close();
+
+  const geo = loadFrontend({ config: { ...HIDDEN_SALE, _geoBootstrap: true } });
+  eq('geo shell: the category stays held before resolution', blocked(geo, 'marketing'), true);
+  geo.eval('_fazApplyBannerConsentConfiguration')({
+    activeLaw: 'ccpa', hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: true, rulesetDefault: false }],
+  });
+  geo._fazConfig._geoBootstrapResolved = 'live';
+  eq('geo result: a ruleset denial overrides the CCPA default', await parkedThenRestored(geo), false);
+  geo.close();
+}
+
+// A targeted opt-out also revokes granular grants in a hidden sale/share
+// category, while leaving a service in another category alone.
+{
+  const w = withConsent(consent('marketing:yes,svc.stats:yes,ck.stats.tracker:yes,svc.metrics:yes'), {
+    categories: [NECESSARY, { ...ANALYTICS, ccpaDoNotSell: false }],
+    config: {
+      ...HIDDEN_SALE,
+      _activeLaw: 'gdpr',
+      _perServiceConsent: true,
+      _perCookieConsent: true,
+      _services: [
+        { id: 'stats', category: 'marketing', cookies: ['tracker'] },
+        { id: 'metrics', category: 'analytics' },
+      ],
+    },
+  });
+  w._fazConfig._preferenceOriginTag = 'donotsell-button';
+  w.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  w.eval('_fazAcceptCookies')('custom', true);
+  eq('Do Not Sell popup: hidden service grant is revoked', stored(w, 'svc.stats'), '');
+  eq('Do Not Sell popup: hidden cookie grant is revoked', stored(w, 'ck.stats.tracker'), '');
+  eq('Do Not Sell popup: unrelated service grant survives', stored(w, 'svc.metrics'), 'yes');
+  eq('Do Not Sell popup: hidden service stays blocked',
+    w.eval('_fazShouldBlockResource')('marketing', TAG_SRC, 'stats'), true);
+  w.close();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1842,7 +1842,7 @@ function _fazDnsmpiCookieActive() {
 function _fazApplyDnsmpiOptOut() {
     var categories = _fazStore._categories || [];
     var responseCategories = { accepted: [], rejected: [], action: "custom", dnsmpi: true };
-    var saleShareSlugs = [];
+    var saleShareSlugs = _fazHiddenSaleShareSlugs();
     var changed = _fazRef._fazGetFromStore("dnsmpi") !== "1";
     for (var i = 0; i < categories.length; i++) {
         var category = categories[i];
@@ -1906,7 +1906,7 @@ function _fazApplyDnsmpiOptOut() {
 function _fazApplyGpcOptOut() {
     var responseCategories = { accepted: [], rejected: [], action: "custom", gpc: true };
     var categories = _fazStore._categories || [];
-    var saleShareSlugs = [];
+    var saleShareSlugs = _fazHiddenSaleShareSlugs();
     var changed = _fazRef._fazGetFromStore("gpc") !== "1";
 
     for (var i = 0; i < categories.length; i++) {
@@ -2419,6 +2419,7 @@ function _fazApplyBannerConsentConfiguration(payload) {
         var expiry = parseInt(payload.consentExpiry, 10);
         if (!isNaN(expiry) && expiry > 0) _fazStore._expiry = expiry;
     }
+    if (Array.isArray(payload.hiddenCategories)) _fazStore._hiddenCategories = payload.hiddenCategories;
     if (typeof payload.runtimeGeo !== 'undefined') {
         _fazStore._runtimeGeo = !!payload.runtimeGeo;
     }
@@ -4979,7 +4980,7 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         !!_fazEmbedGrantServiceId && _fazEmbedGrantFromPlaceholder;
     // Exceptions already granted on earlier pages, read before any clearing.
     const gpcExceptionIds = gpcOnlyBinding ? _fazGpcExceptionIds() : [];
-    const bindingSaleShareSlugs = [];
+    const bindingSaleShareSlugs = _fazHiddenSaleShareSlugs();
     // The opt-out popup expresses no change to unrelated service/cookie
     // choices, even if stale controls remain in the hidden preference panel.
     if (!popupOptOut) _fazClearStoredServiceConsent();
@@ -9519,48 +9520,35 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
     return _fazIsCategoryToBeBlocked(category);
 }
 
+/** Hidden sale/share categories also participate in targeted granular revocation. */
+function _fazHiddenSaleShareSlugs() {
+    return (_fazStore._hiddenCategories || []).filter(function (cat) {
+        return cat.ccpaDoNotSell;
+    }).map(function (cat) { return cat.slug; });
+}
+
 /**
- * Block decision for a RESOURCE (script, frame, image) held under `category`.
- *
- * _fazIsCategoryToBeBlocked() reads a category the banner does not offer as
- * "not blocked": the visitor's choice writes `<slug>:no` only for the
- * categories the banner has, so a hidden one never gets a decision, and its
- * `some(...)` arm needs the category to exist. The server parks a tag under a
- * category whether the banner shows it or not, and keeps it blocked while the
- * consent cookie does not grant that category ("not mentioned — treat as
- * blocked", Frontend::compute_blocked_categories()). The restore queue then
- * released on a click on Reject what the server had parked: WooCommerce's
- * sourcebuster.js on a site whose banner had no Marketing category, with its
- * sbjs_* cookies written before any navigation.
- *
- * A category the visitor was never offered has not been consented to, so a
- * resource under it stays held unless the store grants it explicitly — the
- * server's rule. `necessary` is never held, as on the server.
- *
- * Hidden, not deleted. The server parks tags and lists providers only for
- * categories that still exist, and sends the ones the banner does not show in
- * `_hiddenCategories`. A slug on neither list is a category the site no longer
- * has: nothing is parked under it and no choice can ever grant it, so holding
- * it would be permanent — the video lightbox, which falls back to `marketing`
- * when no provider names the host, stayed shut after Accept All on a site that
- * had deleted Marketing. A page without the list (a copy cached before the
- * list existed) cannot tell the two apart and keeps the fail-closed rule.
- *
- * Resources only, on purpose: the cookie and storage shredders keep calling
- * _fazIsCategoryToBeBlocked(). Their category comes from the cookie map,
- * which also names categories the banner does not show, and failing closed
- * there would start deleting cookies (a WooCommerce cart or session among
- * them) that were never deleted before.
- *
- * @param {string} category Category slug the resource is held under.
- * @return {boolean}
+ * Block a resource using the same category policy as the server. Keep this
+ * separate from _fazIsCategoryToBeBlocked(), which also governs destructive
+ * cleanup and must preserve cookies and storage mapped to internal categories.
  */
 function _fazIsResourceCategoryBlocked(category) {
     if (_fazIsCategoryToBeBlocked(category)) return true;
     if (!category || category === "necessary" || _fazCategoryIsConfigured(category)) return false;
     var hidden = _fazStore._hiddenCategories;
-    if (Array.isArray(hidden) && !hidden.some(function (cat) { return cat && cat.slug === category; })) return false;
-    return _fazRef._fazGetFromStore(category) !== "yes";
+    var stored = _fazRef._fazGetFromStore(category);
+    // Older cached pages do not distinguish a hidden category from a deleted one.
+    if (!Array.isArray(hidden)) return stored !== "yes";
+    var hiddenCategory = hidden.find(function (cat) { return cat && cat.slug === category; });
+    if (!hiddenCategory) return false;
+    if (hiddenCategory.ccpaDoNotSell && !_fazPreviewEnabled() &&
+        (_fazGpcActive() || _fazDnsmpiCookieActive())) return true;
+    if (stored === "yes") return false;
+    // Once there is a record, a missing grant means denied. On a first visit
+    // use the resolved jurisdiction default without persisting it as consent.
+    if (_fazRef._fazGetFromStore("action")) return true;
+    if (typeof hiddenCategory.rulesetDefault === "boolean") return !hiddenCategory.rulesetDefault;
+    return _fazGetLaw() !== "ccpa";
 }
 
 /** Whether a category slug is one of this site's configured categories. */
