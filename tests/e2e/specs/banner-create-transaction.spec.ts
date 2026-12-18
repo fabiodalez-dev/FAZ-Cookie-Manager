@@ -68,6 +68,7 @@ function createBanner(name: string, isDefault: boolean, failOn: string): Outcome
 
     $ctrl = \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance();
     $req  = new WP_REST_Request( 'POST', '/faz/v1/banners' );
+    $req->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
     $req->set_param( 'name', $name );
     $req->set_param( 'status', true );
     $req->set_param( 'default', ${isDefault ? 'true' : 'false'} );
