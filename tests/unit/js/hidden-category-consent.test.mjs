@@ -357,5 +357,80 @@ console.log('A category hidden from the banner (jsdom)');
   w.close();
 }
 
+// A consent record carries the hidden categories' pre-consent default. Both
+// the server and the client read a category a record does not mention as
+// denied, and a hidden category is never mentioned by a choice: under an
+// opt-out law its tags ran on the first visit and stopped on Accept All.
+{
+  const CCPA_PLAIN = { ...HIDDEN_PLAIN, _activeLaw: 'ccpa' };
+  const CCPA_SALE = { ...HIDDEN_SALE, _activeLaw: 'ccpa' };
+
+  const accept = loadFrontend({ config: CCPA_PLAIN });
+  eq('CCPA first visit: the hidden category runs', await parkedThenRestored(accept), true);
+  accept.eval('_fazAcceptCookies')('all', true);
+  eq('CCPA Accept All: the record says so', stored(accept, 'marketing'), 'yes');
+  eq('CCPA Accept All: the hidden category keeps running', blocked(accept, 'marketing'), false);
+  accept.close();
+
+  const custom = loadFrontend({ config: CCPA_PLAIN });
+  custom.eval('_fazAcceptCookies')('custom', true);
+  eq('CCPA saved preferences: the hidden category keeps running', blocked(custom, 'marketing'), false);
+  custom.close();
+
+  const reject = loadFrontend({ config: CCPA_PLAIN });
+  reject.eval('_fazAcceptCookies')('reject', true);
+  eq('CCPA Reject: nothing is written for the hidden category', stored(reject, 'marketing'), '');
+  eq('CCPA Reject: the hidden category is held', blocked(reject, 'marketing'), true);
+  reject.eval('_fazAcceptCookies')('all', true);
+  eq('CCPA Accept All after a Reject: allowed again, as the visible ones are', blocked(reject, 'marketing'), false);
+  reject.close();
+
+  const gdpr = loadFrontend({ config: { ...HIDDEN_PLAIN, _activeLaw: 'gdpr' } });
+  gdpr.eval('_fazAcceptCookies')('all', true);
+  eq('GDPR Accept All: a hidden category is still never granted', stored(gdpr, 'marketing'), '');
+  eq('GDPR Accept All: and stays held', blocked(gdpr, 'marketing'), true);
+  gdpr.close();
+
+  const granted = loadFrontend({ config: { _activeLaw: 'gdpr', _hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: false, rulesetDefault: true }] } });
+  granted.eval('_fazAcceptCookies')('all', true);
+  eq('a ruleset that allows the category is carried under a GDPR banner too', stored(granted, 'marketing'), 'yes');
+  granted.close();
+
+  const denied = loadFrontend({ config: { _activeLaw: 'ccpa', _hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: false, rulesetDefault: false }] } });
+  denied.eval('_fazAcceptCookies')('all', true);
+  eq('a ruleset that denies the category wins over the CCPA default', stored(denied, 'marketing'), '');
+  eq('... and it stays held after Accept All', blocked(denied, 'marketing'), true);
+  denied.close();
+
+  const gpcSale = loadFrontend({ config: CCPA_SALE, gpc: true });
+  gpcSale.eval('_fazAcceptCookies')('all', true);
+  eq('GPC + Accept All: a hidden sale/share category is not granted', stored(gpcSale, 'marketing'), '');
+  eq('GPC + Accept All: it stays held', blocked(gpcSale, 'marketing'), true);
+  gpcSale.close();
+
+  const gpcPlain = loadFrontend({ categories: [NECESSARY, { ...ANALYTICS, ccpaDoNotSell: true }], config: CCPA_PLAIN, gpc: true });
+  gpcPlain.eval('_fazApplyGpcOptOut')();
+  eq('GPC record: created by the signal', stored(gpcPlain, 'gpc'), '1');
+  eq('GPC record: the sale/share category is denied', stored(gpcPlain, 'analytics'), 'no');
+  eq('GPC record: a hidden category outside sale/share keeps running', blocked(gpcPlain, 'marketing'), false);
+  gpcPlain.close();
+
+  const nullEntry = loadFrontend({ config: { _activeLaw: 'ccpa', _hiddenCategories: [null, { slug: 'marketing', ccpaDoNotSell: true }] } });
+  let threw = false;
+  try { nullEntry.eval('_fazAcceptCookies')('all', true); } catch (e) { threw = true; }
+  eq('a null entry in the hidden list does not break a save', threw, false);
+  nullEntry.close();
+
+  const popup = withConsent(consent('analytics:yes'), {
+    categories: [NECESSARY, { ...ANALYTICS, ccpaDoNotSell: false }],
+    config: CCPA_PLAIN,
+  });
+  popup._fazConfig._preferenceOriginTag = 'donotsell-button';
+  popup.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  popup.eval('_fazAcceptCookies')('custom', true);
+  eq('Do Not Sell popup on an existing record: grants nothing new', stored(popup, 'marketing'), '');
+  popup.close();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
