@@ -2933,6 +2933,15 @@ async function _fazInit() {
 }
 
 function _fazRunDeadCookieCleanup() {
+    // While the jurisdiction (or the page-language request) is unresolved,
+    // _fazIsCategoryToBeBlocked() reads every optional category as blocked.
+    // That is a hold on a stored grant, not a verdict on it, and deleting a
+    // cookie cannot be undone the way a parked script can be released: run
+    // here, the pass removed a consenting visitor's _ga / _ga_<id> on every
+    // page load, and Google Analytics started a new client and session each
+    // time. Nothing optional runs during the hold, and _fazInit() repeats the
+    // cleanup right after _fazInitOperations() has reconciled the record.
+    if (_fazGeoBootstrapPending()) return;
     _fazRemoveAllDeadCookies();
     _fazCleanupRevokedCookies();
 }

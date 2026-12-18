@@ -2,6 +2,11 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- With **Cache-safe jurisdiction bootstrap** on (Settings → Geolocation, off by default), Google Analytics counted a new user and a new session on every page, even after the visitor accepted analytics (reported on wordpress.org). On each page load the cookie cleanup ran before the visitor's jurisdiction was resolved. In that short window every optional category is held as blocked, so the cleanup deleted `_ga` and `_ga_<id>` although the stored consent allowed them, and the tag that loaded next created a new client. The same happened to any other cookie of an accepted category. The cleanup now waits until the jurisdiction is resolved and the stored consent has been read. Cookies of a refused category, or of a visitor who has not chosen yet, are deleted as before. Affected versions: 1.28.0 to 1.42.0. Until you update, turning the option off avoids the problem.
+
 ## [1.42.0] - 2026-12-12
 
 ### Added
