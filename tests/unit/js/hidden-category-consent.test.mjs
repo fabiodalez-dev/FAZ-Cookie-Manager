@@ -1,0 +1,361 @@
+/**
+ * JS unit test (jsdom) — a category the administrator hid from the banner.
+ *
+ * The server still parks tags under a hidden category, and sends its slug in
+ * `_hiddenCategories` so the client can judge them the way the server does:
+ * held unless the visitor granted that category while it was still offered.
+ * absent-category-reject-release.test.mjs covers the reported Reject case;
+ * this file covers the rest of the rule:
+ *
+ *   - the block decision itself, for hidden, visible and necessary slugs;
+ *   - the geo-bootstrap window, where the final law is not known yet;
+ *   - which stored grants are honoured on load (opt-out signals, a refusal,
+ *     a stale consent revision);
+ *   - what Save preferences and Accept All do to a grant given earlier;
+ *   - the video lightbox gate.
+ *
+ * Loads the REAL frontend/js/script.js with its DOMContentLoaded bootstrap
+ * neutralised, the same harness as absent-category-reject-release.test.mjs.
+ *
+ * Run: node tests/unit/js/hidden-category-consent.test.mjs
+ */
+
+import { JSDOM } from 'jsdom';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPT_PATH = resolve(HERE, '../../../frontend/js/script.js');
+const TAG_SRC = 'https://shop.example/wp-content/plugins/woocommerce/assets/js/sourcebuster/sourcebuster.min.js';
+
+let passed = 0;
+let failed = 0;
+function eq(label, actual, expected) {
+  if (actual === expected) {
+    passed += 1;
+    console.log(`  \x1b[32mPASS\x1b[0m ${label}`);
+  } else {
+    failed += 1;
+    console.log(`  \x1b[31mFAIL\x1b[0m ${label}`);
+    console.log(`       expected: ${JSON.stringify(expected)}`);
+    console.log(`       actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+const NECESSARY = { slug: 'necessary', isNecessary: true };
+const ANALYTICS = { slug: 'analytics', isNecessary: false };
+const MARKETING = { slug: 'marketing', isNecessary: false };
+const BANNER = [NECESSARY, ANALYTICS];
+const HIDDEN_SALE = { _hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: true }] };
+const HIDDEN_PLAIN = { _hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: false }] };
+const consent = (extra) => 'action:yes,consent:yes,necessary:yes,analytics:yes,' + extra + ',rev:1';
+const GRANTED = consent('marketing:yes');
+
+function loadFrontend({ categories = BANNER, cookies = [], config = {}, gpc = false } = {}) {
+  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
+    runScripts: 'outside-only',
+    url: 'https://shop.example/',
+  });
+  const { window } = dom;
+  window._fazConfig = {
+    _block: '1',
+    _categories: categories,
+    _services: [],
+    _providersToBlock: [],
+    _userWhitelist: [],
+    _perServiceConsent: false,
+    _perCookieConsent: false,
+    i18n: {},
+    ...config,
+  };
+  const realAdd = window.document.addEventListener.bind(window.document);
+  window.document.addEventListener = (type, ...rest) => {
+    if (type === 'DOMContentLoaded') return undefined;
+    return realAdd(type, ...rest);
+  };
+  for (const c of cookies) window.document.cookie = c + '; path=/';
+  if (gpc) Object.defineProperty(window.navigator, 'globalPrivacyControl', { value: true });
+  window.eval(readFileSync(SCRIPT_PATH, 'utf8'));
+  window.document.addEventListener = realAdd;
+  return window;
+}
+
+const withConsent = (value, rest = {}) => loadFrontend({ cookies: ['fazcookie-consent=' + value], ...rest });
+
+function park(w, category = 'marketing') {
+  const s = w.document.createElement('script');
+  s.setAttribute('type', 'text/plain');
+  s.setAttribute('data-faz-category', category);
+  s.setAttribute('src', TAG_SRC);
+  w.document.body.appendChild(s);
+  return s;
+}
+
+// A runnable copy inserted by the restore queue. A tag kept parked may have
+// its type rewritten, which is not a release.
+function released(w) {
+  return Array.from(w.document.querySelectorAll('script[src]')).some(
+    (s) => s.getAttribute('data-faz-executed') === '1'
+  );
+}
+
+async function restore(w) {
+  w.eval('_fazUnblockServerSide')();
+  await new Promise((r) => setTimeout(r, 25));
+}
+
+async function parkedThenRestored(w, category) {
+  park(w, category);
+  await restore(w);
+  return released(w);
+}
+
+const blocked = (w, category) => w.eval('_fazIsResourceCategoryBlocked')(category);
+const stored = (w, key) => w.fazcookie._fazConsentStore.get(key) || '';
+const cookieText = (w) => decodeURIComponent(w.document.cookie);
+
+function clickLightbox(w, url) {
+  const link = w.document.createElement('a');
+  link.setAttribute('data-video-url', url);
+  w.document.body.appendChild(link);
+  // dispatchEvent() is false when the runtime cancelled the click.
+  const allowed = link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  return { allowed, link };
+}
+
+console.log('A category hidden from the banner (jsdom)');
+
+// 1. The decision, before any choice.
+{
+  const w = loadFrontend({ config: HIDDEN_SALE });
+  eq('1. no choice: an empty slug is not held', blocked(w, ''), false);
+  eq('1. no choice: necessary is never held', blocked(w, 'necessary'), false);
+  eq('1. no choice: a visible optional category is held', blocked(w, 'analytics'), true);
+  eq('1. no choice: a hidden category is held', blocked(w, 'marketing'), true);
+  // On neither list: the site has no such category and the server parks
+  // nothing under it, so no choice could ever release it.
+  eq('1. no choice: a slug on neither list is not held', blocked(w, 'made-up'), false);
+}
+
+// 2. The decision, with a grant given while the category was still shown.
+{
+  const w = withConsent(GRANTED, { config: HIDDEN_SALE });
+  eq('2. earlier grant: the hidden category is not held', blocked(w, 'marketing'), false);
+  eq('2. earlier grant: the store carries it', stored(w, 'marketing'), 'yes');
+  eq('2. earlier grant: the tag is released', await parkedThenRestored(w), true);
+}
+
+// 3. Geo bootstrap pending, no grant: the reviewed worry. The pending arm of
+//    _fazShouldBlockResource() asks _fazIsCategoryToBeBlocked(), which reads a
+//    category the banner lacks as "allowed" once the bootstrap has resolved.
+//    During the window it must not.
+{
+  const w = loadFrontend({ config: { ...HIDDEN_SALE, _geoBootstrap: true } });
+  eq('3. geo pending: the window is open', w.eval('_fazGeoBootstrapPending')(), true);
+  eq('3. geo pending: a hidden-category resource is held',
+    w.eval('_fazShouldBlockResource')('marketing', TAG_SRC, ''), true);
+  eq('3. geo pending: a category the server never sent is held',
+    w.eval('_fazShouldBlockResource')('made-up', TAG_SRC, ''), true);
+  eq('3. geo pending: the parked tag stays parked', await parkedThenRestored(w), false);
+  w.eval('_fazUnblock')();
+  await restore(w);
+  eq('3. geo pending: the backup-node pass does not release it either', released(w), false);
+  await w.eval('_fazAcceptCookies')('reject');
+  w.eval('_fazUnblock')();
+  await restore(w);
+  eq('3. geo pending: Reject does not release it', released(w), false);
+  w._fazConfig._geoBootstrapResolved = true;
+  w.eval('_fazUnblock')();
+  await restore(w);
+  eq('3. geo resolved, no grant: still not released', released(w), false);
+}
+
+// 4. Geo bootstrap pending, with an earlier grant: held while the law is
+//    unknown, released once the bootstrap resolves.
+{
+  const w = withConsent(GRANTED, { config: { ...HIDDEN_SALE, _geoBootstrap: true } });
+  eq('4. geo pending + grant: held during the window',
+    w.eval('_fazShouldBlockResource')('marketing', TAG_SRC, ''), true);
+  eq('4. geo pending + grant: the parked tag stays parked', await parkedThenRestored(w), false);
+  w._fazConfig._geoBootstrapResolved = true;
+  eq('4. geo resolved + grant: no longer held',
+    w.eval('_fazShouldBlockResource')('marketing', TAG_SRC, ''), false);
+  // The observer took the tag out of the document during the window; the
+  // backup-node pass puts it back, as the runtime does once the law is known.
+  w.eval('_fazUnblock')();
+  await restore(w);
+  eq('4. geo resolved + grant: the tag is released', released(w), true);
+}
+
+// 5. A standing Do Not Sell request outranks an earlier sale/share grant.
+{
+  const w = loadFrontend({
+    cookies: ['fazcookie-consent=' + GRANTED, 'fazcookie-dnsmpi=1'],
+    config: HIDDEN_SALE,
+  });
+  eq('5. Do Not Sell cookie: the hidden sale/share grant is not restored', stored(w, 'marketing'), '');
+  eq('5. Do Not Sell cookie: the tag stays parked', await parkedThenRestored(w), false);
+}
+
+// 6. GPC binds sale/share categories only.
+{
+  const w = withConsent(GRANTED, { config: HIDDEN_PLAIN, gpc: true });
+  eq('6. GPC: a hidden category that is not sale/share keeps its grant', stored(w, 'marketing'), 'yes');
+  eq('6. GPC: its tag is released', await parkedThenRestored(w), true);
+}
+
+// 7. A stored refusal of a category that was hidden afterwards.
+{
+  const w = withConsent(consent('marketing:no'), { config: HIDDEN_SALE });
+  eq('7. stored refusal: the hidden category is held', blocked(w, 'marketing'), true);
+  eq('7. stored refusal: the tag stays parked', await parkedThenRestored(w), false);
+}
+
+// 8. A newer consent revision voids the hidden grant with the rest.
+{
+  const w = withConsent(GRANTED, { config: { ...HIDDEN_SALE, _consentRevision: 2 } });
+  eq('8. stale revision: the hidden grant is gone from the store', stored(w, 'marketing'), '');
+  eq('8. stale revision: the visible grant is gone too', stored(w, 'analytics'), '');
+  eq('8. stale revision: the hidden category is held', blocked(w, 'marketing'), true);
+}
+
+// 9. Save preferences: no toggle exists for a hidden category, so a save
+//    expresses nothing about it and the earlier grant stands.
+{
+  const w = withConsent(GRANTED, { config: HIDDEN_SALE });
+  await w.eval('_fazAcceptCookies')('custom');
+  eq('9. Save preferences: the earlier hidden grant is still stored', stored(w, 'marketing'), 'yes');
+  eq('9. Save preferences: the cookie still carries it', cookieText(w).includes('marketing:yes'), true);
+  eq('9. Save preferences: the tag is released', await parkedThenRestored(w), true);
+}
+
+// 10. Accept All keeps an earlier grant, and never mints one.
+{
+  const kept = withConsent(GRANTED, { config: HIDDEN_SALE });
+  await kept.eval('_fazAcceptCookies')('all');
+  eq('10. Accept All: an earlier hidden grant is kept', cookieText(kept).includes('marketing:yes'), true);
+  const fresh = loadFrontend({ config: HIDDEN_SALE });
+  await fresh.eval('_fazAcceptCookies')('all');
+  eq('10. Accept All: visible categories are granted', stored(fresh, 'analytics'), 'yes');
+  eq('10. Accept All: no hidden grant is created', stored(fresh, 'marketing'), '');
+  eq('10. Accept All: the hidden category is still held', blocked(fresh, 'marketing'), true);
+}
+
+// 11. Lightbox, category visible: the gate follows the visitor's choice.
+{
+  const refused = withConsent('action:yes,consent:no,necessary:yes,analytics:no,marketing:no,rev:1',
+    { categories: [NECESSARY, ANALYTICS, MARKETING] });
+  eq('11. lightbox: Marketing refused — the video click is stopped',
+    clickLightbox(refused, 'https://www.youtube.com/watch?v=abc').allowed, false);
+  const granted = withConsent(GRANTED, { categories: [NECESSARY, ANALYTICS, MARKETING] });
+  eq('11. lightbox: Marketing granted — the video click goes through',
+    clickLightbox(granted, 'https://www.youtube.com/watch?v=abc').allowed, true);
+}
+
+// 12. Lightbox, Marketing hidden: held without a grant, open with one.
+{
+  const none = withConsent(consent('functional:yes'), { config: HIDDEN_SALE });
+  const hit = clickLightbox(none, 'https://vimeo.com/123456');
+  eq('12. lightbox: hidden Marketing, no grant — the video click is stopped', hit.allowed, false);
+  eq('12. lightbox: the stopped link is labelled with its category',
+    hit.link.getAttribute('data-faz-category'), 'marketing');
+  const granted = withConsent(GRANTED, { config: HIDDEN_SALE });
+  eq('12. lightbox: hidden Marketing, earlier grant — the video click goes through',
+    clickLightbox(granted, 'https://vimeo.com/123456').allowed, true);
+}
+
+// 13. Lightbox: a link that is not a known video host is left alone.
+{
+  const w = loadFrontend({ config: HIDDEN_SALE });
+  const hit = clickLightbox(w, 'https://shop.example/media/clip.mp4');
+  eq('13. lightbox: a self-hosted clip is not stopped', hit.allowed, true);
+  eq('13. lightbox: and is not marked as intercepted',
+    hit.link.hasAttribute('data-faz-lightbox-intercepted'), false);
+}
+
+// 14. Marketing deleted from the site, not hidden. No provider names the
+//     video host any more, so the lightbox falls back to `marketing`: a slug no
+//     choice can grant. It must follow the server, which blocks nothing there.
+{
+  const DELETED = { _hiddenCategories: [] };
+  const w = loadFrontend({ config: DELETED });
+  eq('14. deleted Marketing: its slug is not held', blocked(w, 'marketing'), false);
+  await w.eval('_fazAcceptCookies')('all');
+  const hit = clickLightbox(w, 'https://www.youtube.com/watch?v=abc');
+  eq('14. deleted Marketing: Accept All opens the video lightbox', hit.allowed, true);
+  eq('14. deleted Marketing: the link is not marked as intercepted',
+    hit.link.hasAttribute('data-faz-lightbox-intercepted'), false);
+  const refused = loadFrontend({ config: DELETED });
+  await refused.eval('_fazAcceptCookies')('reject');
+  eq('14. deleted Marketing: Reject records no decision for it', stored(refused, 'marketing'), '');
+}
+
+// 15. Hidden and deleted side by side: only the hidden one is held.
+{
+  const w = loadFrontend({ config: { _hiddenCategories: [{ slug: 'functional', ccpaDoNotSell: false }] } });
+  await w.eval('_fazAcceptCookies')('all');
+  eq('15. hidden Functional is held after Accept All', blocked(w, 'functional'), true);
+  eq('15. deleted Marketing is not', blocked(w, 'marketing'), false);
+  eq('15. the hidden one keeps its tag parked', await parkedThenRestored(w, 'functional'), false);
+}
+
+// 16. A page without the list (cached before the list existed) cannot tell a
+//     hidden category from a deleted one, and stays fail-closed.
+{
+  const w = loadFrontend();
+  eq('16. no list in the payload: an absent category is held', blocked(w, 'marketing'), true);
+  await w.eval('_fazAcceptCookies')('reject');
+  eq('16. no list in the payload: Reject does not release its tag', await parkedThenRestored(w), false);
+}
+
+// A first visit follows the server's law and ruleset without recording a grant.
+{
+  const fresh = loadFrontend({ config: { ...HIDDEN_SALE, _activeLaw: 'ccpa' } });
+  eq('CCPA first visit: sale/share tag is released without an opt-out', await parkedThenRestored(fresh), true);
+  eq('CCPA default is not persisted as consent', stored(fresh, 'marketing'), '');
+  fresh.close();
+
+  const signal = loadFrontend({ config: { ...HIDDEN_SALE, _activeLaw: 'ccpa' }, gpc: true });
+  eq('CCPA first visit: GPC keeps the tag parked', await parkedThenRestored(signal), false);
+  signal.close();
+
+  const geo = loadFrontend({ config: { ...HIDDEN_SALE, _geoBootstrap: true } });
+  eq('geo shell: the category stays held before resolution', blocked(geo, 'marketing'), true);
+  geo.eval('_fazApplyBannerConsentConfiguration')({
+    activeLaw: 'ccpa', hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: true, rulesetDefault: false }],
+  });
+  geo._fazConfig._geoBootstrapResolved = 'live';
+  eq('geo result: a ruleset denial overrides the CCPA default', await parkedThenRestored(geo), false);
+  geo.close();
+}
+
+// A targeted opt-out also revokes granular grants in a hidden sale/share
+// category, while leaving a service in another category alone.
+{
+  const w = withConsent(consent('marketing:yes,svc.stats:yes,ck.stats.tracker:yes,svc.metrics:yes'), {
+    categories: [NECESSARY, { ...ANALYTICS, ccpaDoNotSell: false }],
+    config: {
+      ...HIDDEN_SALE,
+      _activeLaw: 'gdpr',
+      _perServiceConsent: true,
+      _perCookieConsent: true,
+      _services: [
+        { id: 'stats', category: 'marketing', cookies: ['tracker'] },
+        { id: 'metrics', category: 'analytics' },
+      ],
+    },
+  });
+  w._fazConfig._preferenceOriginTag = 'donotsell-button';
+  w.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  w.eval('_fazAcceptCookies')('custom', true);
+  eq('Do Not Sell popup: hidden service grant is revoked', stored(w, 'svc.stats'), '');
+  eq('Do Not Sell popup: hidden cookie grant is revoked', stored(w, 'ck.stats.tracker'), '');
+  eq('Do Not Sell popup: unrelated service grant survives', stored(w, 'svc.metrics'), 'yes');
+  eq('Do Not Sell popup: hidden service stays blocked',
+    w.eval('_fazShouldBlockResource')('marketing', TAG_SRC, 'stats'), true);
+  w.close();
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

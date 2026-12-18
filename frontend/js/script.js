@@ -1029,7 +1029,7 @@ function _fazInvalidateStoredConsent() {
         fazcookieConsentMap[k] = "";
         _fazRef._fazConsentStore.set(k, "");
     });
-    _fazStore._categories.forEach(({ slug }) => {
+    _fazStore._categories.concat(_fazStore._hiddenCategories || []).forEach(({ slug }) => {
         fazcookieConsentMap[slug] = "";
         _fazRef._fazConsentStore.set(slug, "");
     });
@@ -1070,6 +1070,15 @@ if (_fazConsentInvalidated) {
         if (!value && item === _FAZ_SCOPE_LAW_KEY) value = fazcookieConsentMap.law || "";
         _fazRef._fazConsentStore.set(item, value);
     });
+// A category may have been hidden since this choice. Only restore grants
+// for real categories supplied by the server, never arbitrary cookie keys.
+// A binding opt-out overrides the cookie just as it does on the server.
+if (!_fazConsentInvalidated) {
+    (_fazStore._hiddenCategories || []).forEach(function (cat) {
+        if (cat.ccpaDoNotSell && (_fazGpcActive() || _fazDnsmpiCookieActive())) return;
+        if (fazcookieConsentMap[cat.slug] === "yes") _fazRef._fazConsentStore.set(cat.slug, "yes");
+    });
+}
 // Signal markers. The store is re-serialised into the cookie on every write,
 // and anything not loaded here is dropped by the next write — so `gpc` and
 // `dnsmpi` used to vanish after a reload, _fazApplyGpcOptOut() then reported a
@@ -1833,7 +1842,7 @@ function _fazDnsmpiCookieActive() {
 function _fazApplyDnsmpiOptOut() {
     var categories = _fazStore._categories || [];
     var responseCategories = { accepted: [], rejected: [], action: "custom", dnsmpi: true };
-    var saleShareSlugs = [];
+    var saleShareSlugs = _fazHiddenSaleShareSlugs();
     var changed = _fazRef._fazGetFromStore("dnsmpi") !== "1";
     for (var i = 0; i < categories.length; i++) {
         var category = categories[i];
@@ -1897,7 +1906,7 @@ function _fazApplyDnsmpiOptOut() {
 function _fazApplyGpcOptOut() {
     var responseCategories = { accepted: [], rejected: [], action: "custom", gpc: true };
     var categories = _fazStore._categories || [];
-    var saleShareSlugs = [];
+    var saleShareSlugs = _fazHiddenSaleShareSlugs();
     var changed = _fazRef._fazGetFromStore("gpc") !== "1";
 
     for (var i = 0; i < categories.length; i++) {
@@ -2410,6 +2419,7 @@ function _fazApplyBannerConsentConfiguration(payload) {
         var expiry = parseInt(payload.consentExpiry, 10);
         if (!isNaN(expiry) && expiry > 0) _fazStore._expiry = expiry;
     }
+    if (Array.isArray(payload.hiddenCategories)) _fazStore._hiddenCategories = payload.hiddenCategories;
     if (typeof payload.runtimeGeo !== 'undefined') {
         _fazStore._runtimeGeo = !!payload.runtimeGeo;
     }
@@ -2933,6 +2943,15 @@ async function _fazInit() {
 }
 
 function _fazRunDeadCookieCleanup() {
+    // While the jurisdiction (or the page-language request) is unresolved,
+    // _fazIsCategoryToBeBlocked() reads every optional category as blocked.
+    // That is a hold on a stored grant, not a verdict on it, and deleting a
+    // cookie cannot be undone the way a parked script can be released: run
+    // here, the pass removed a consenting visitor's _ga / _ga_<id> on every
+    // page load, and Google Analytics started a new client and session each
+    // time. Nothing optional runs during the hold, and _fazInit() repeats the
+    // cleanup right after _fazInitOperations() has reconciled the record.
+    if (_fazGeoBootstrapPending()) return;
     _fazRemoveAllDeadCookies();
     _fazCleanupRevokedCookies();
 }
@@ -5016,10 +5035,19 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         !!_fazEmbedGrantServiceId && _fazEmbedGrantFromPlaceholder;
     // Exceptions already granted on earlier pages, read before any clearing.
     const gpcExceptionIds = gpcOnlyBinding ? _fazGpcExceptionIds() : [];
-    const bindingSaleShareSlugs = [];
+    const bindingSaleShareSlugs = _fazHiddenSaleShareSlugs();
     // The opt-out popup expresses no change to unrelated service/cookie
     // choices, even if stale controls remain in the hidden preference panel.
     if (!popupOptOut) _fazClearStoredServiceConsent();
+
+    // A hidden category has no toggle. Never grant it via Accept All, and
+    // include an existing grant in the reload decision when it is withdrawn.
+    (_fazStore._hiddenCategories || []).forEach(function (cat) {
+        if (choice !== "reject" && !(bindingSaleShareOptOut && cat.ccpaDoNotSell)) return;
+        if (_fazRef._fazGetFromStore(cat.slug) !== "yes") return;
+        _fazCategoriesBeforeConsent.push(cat.slug);
+        _fazRef._fazConsentStore.delete(cat.slug);
+    });
 
     // Generate a consentid now (first user action) — deferred from init so no
     // stable tracker is created before the user gives or refuses consent.
@@ -5721,7 +5749,7 @@ function _fazImgCategory(url) {
             var cats = providers[i].categories;
             if (Array.isArray(cats)) {
                 for (var j = 0; j < cats.length; j++) {
-                    if (_fazIsCategoryToBeBlocked(cats[j])) return cats[j];
+                    if (_fazIsResourceCategoryBlocked(cats[j])) return cats[j];
                 }
             }
         }
@@ -6325,7 +6353,7 @@ _fazGateSrcsetSetter(window.HTMLSourceElement && HTMLSourceElement.prototype);
 // the parked provider URL back at the very first restore pass.
 function _fazLabelParkCategory(el, category) {
     var current = el.getAttribute("data-faz-category");
-    if (!current || !_fazIsCategoryToBeBlocked(current)) el.setAttribute("data-faz-category", category);
+    if (!current || !_fazIsResourceCategoryBlocked(current)) el.setAttribute("data-faz-category", category);
 }
 function _fazParkResourceElementIfBlocked(el) {
     if (!el || el.nodeType !== 1 || !el.getAttribute) return;
@@ -8550,7 +8578,7 @@ function _fazDrainScriptRestoreQueue() {
         var src = script.getAttribute('src') || '';
         var waitFor = script.getAttribute('data-faz-waitfor');
         if (!script.isConnected || script.getAttribute('data-faz-executed') === '1'
-            || (waitFor && _fazIsCategoryToBeBlocked(waitFor))
+            || (waitFor && _fazIsResourceCategoryBlocked(waitFor))
             || (!_fazIsUserWhitelisted(src, script) && !script.classList.contains('faz-skip')
                 && _fazShouldBlockScriptNode(script, category, src || script.textContent || '', service))) {
             _fazScriptRestorePending.delete(script);
@@ -9547,6 +9575,37 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
     return _fazIsCategoryToBeBlocked(category);
 }
 
+/** Hidden sale/share categories also participate in targeted granular revocation. */
+function _fazHiddenSaleShareSlugs() {
+    return (_fazStore._hiddenCategories || []).filter(function (cat) {
+        return cat.ccpaDoNotSell;
+    }).map(function (cat) { return cat.slug; });
+}
+
+/**
+ * Block a resource using the same category policy as the server. Keep this
+ * separate from _fazIsCategoryToBeBlocked(), which also governs destructive
+ * cleanup and must preserve cookies and storage mapped to internal categories.
+ */
+function _fazIsResourceCategoryBlocked(category) {
+    if (_fazIsCategoryToBeBlocked(category)) return true;
+    if (!category || category === "necessary" || _fazCategoryIsConfigured(category)) return false;
+    var hidden = _fazStore._hiddenCategories;
+    var stored = _fazRef._fazGetFromStore(category);
+    // Older cached pages do not distinguish a hidden category from a deleted one.
+    if (!Array.isArray(hidden)) return stored !== "yes";
+    var hiddenCategory = hidden.find(function (cat) { return cat && cat.slug === category; });
+    if (!hiddenCategory) return false;
+    if (hiddenCategory.ccpaDoNotSell && !_fazPreviewEnabled() &&
+        (_fazGpcActive() || _fazDnsmpiCookieActive())) return true;
+    if (stored === "yes") return false;
+    // Once there is a record, a missing grant means denied. On a first visit
+    // use the resolved jurisdiction default without persisting it as consent.
+    if (_fazRef._fazGetFromStore("action")) return true;
+    if (typeof hiddenCategory.rulesetDefault === "boolean") return !hiddenCategory.rulesetDefault;
+    return _fazGetLaw() !== "ccpa";
+}
+
 /** Whether a category slug is one of this site's configured categories. */
 function _fazCategoryIsConfigured(slug) {
     var cats = _fazStore._categories || [];
@@ -9626,7 +9685,7 @@ function _fazShouldBlockResource(category, target, serviceId) {
     // The server can attach only one category to a tag. That category is
     // not an exemption from other denied categories matching the same resource.
     if (_fazIsUserWhitelisted(target)) return false;
-    return (category && _fazIsCategoryToBeBlocked(category)) || _fazShouldBlockProvider(target);
+    return (category && _fazIsResourceCategoryBlocked(category)) || _fazShouldBlockProvider(target);
 }
 
 function _fazShouldBlockProvider(formattedRE) {
@@ -9640,7 +9699,7 @@ function _fazShouldBlockProvider(formattedRE) {
 
     return providers.some(function(provider) {
         return provider.categories.some(function(category) {
-            return _fazIsCategoryToBeBlocked(category);
+            return _fazIsResourceCategoryBlocked(category);
         });
     });
 }
@@ -10032,7 +10091,7 @@ function _fazShouldChangeType(element, src, typeOverride) {
     // false and the script is left intact; a tracker shipped as type="module"
     // is a known/tagged provider, so it is still blocked. (#158)
     return (
-        (serviceCategory && _fazIsCategoryToBeBlocked(serviceCategory)) ||
+        (serviceCategory && _fazIsResourceCategoryBlocked(serviceCategory)) ||
         _fazShouldBlockProvider(url)
     );
 }
@@ -10488,7 +10547,7 @@ function _fazAfterConsent() {
     var revoked = false;
     if (_fazCategoriesBeforeConsent && _fazCategoriesBeforeConsent.length) {
         for (var ri = 0; ri < _fazCategoriesBeforeConsent.length; ri++) {
-            if (_fazIsCategoryToBeBlocked(_fazCategoriesBeforeConsent[ri])) {
+            if (_fazIsResourceCategoryBlocked(_fazCategoriesBeforeConsent[ri])) {
                 revoked = true;
                 break;
             }
@@ -13095,15 +13154,14 @@ document.addEventListener('click', function (event) {
 
     if (_fazIsUserWhitelisted(match.url, match.el)) return;
 
-    // Known_Providers patterns target the EMBED URL (e.g. youtube.com/embed),
-    // but lightbox links carry the WATCH URL (youtube.com/watch?v=…). We
-    // therefore accept either signal: the strict pattern match OR a known
-    // video host. A host match alone is enough — the lightbox will load an
-    // iframe from that host and the gate is the visitor's marketing-category
-    // consent (the same category Known_Providers maps these providers to).
-    var blockedByPattern = _fazShouldBlockProvider(blockingTarget);
-    var blockedByHost    = _fazIsKnownVideoUrl(match.url) && _fazIsCategoryToBeBlocked('marketing');
-    if (!blockedByPattern && !blockedByHost) return;
+    // Watch links often miss the embed pattern. Resolve the service first
+    // so the click and the eventual iframe honour the same explicit choice.
+    var lightboxSvc = _fazResolveLightboxServiceId(blockingTarget, match.url);
+    var lightboxCat = _fazKnownServiceCategory(lightboxSvc) || _fazUndetectedProviderCategory(lightboxSvc)
+        || (_fazStore._serviceCatalogue && _fazStore._serviceCatalogue[lightboxSvc]
+            && _fazStore._serviceCatalogue[lightboxSvc].category) || 'marketing';
+    var hostCategory = _fazIsKnownVideoUrl(match.url) ? lightboxCat : '';
+    if (!_fazShouldBlockResource(hostCategory, blockingTarget, lightboxSvc)) return;
 
     // Block the lightbox open.
     event.preventDefault();
@@ -13124,12 +13182,8 @@ document.addEventListener('click', function (event) {
         // is blocked but never surfaces its toggle in the preference center.
         // Mark the link with data-faz-service / data-faz-category too, so
         // _fazSyncPresentServicesData also picks it up on a later render. #134/#146.
-        var lightboxSvc = _fazResolveLightboxServiceId(blockingTarget, match.url);
         if (lightboxSvc) {
             match.el.setAttribute('data-faz-service', lightboxSvc);
-            var lightboxCat = (_fazStore._serviceCatalogue
-                && _fazStore._serviceCatalogue[lightboxSvc]
-                && _fazStore._serviceCatalogue[lightboxSvc].category) || 'marketing';
             match.el.setAttribute('data-faz-category', lightboxCat);
             _fazRevealService(lightboxSvc);
         }
