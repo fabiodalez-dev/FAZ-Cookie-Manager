@@ -421,6 +421,35 @@ console.log('A category hidden from the banner (jsdom)');
   eq('a null entry in the hidden list does not break a save', threw, false);
   nullEntry.close();
 
+  // A first Do Not Sell save, with no record yet: the hidden sale/share
+  // category must not be carried in as granted, from the popup or from a
+  // ticked opt-out box saved on any other surface.
+  // The opt-out branches read each visible category's defaultConsent.
+  const WITH_DEFAULTS = [
+    { ...NECESSARY, defaultConsent: { gdpr: true, ccpa: true } },
+    { ...ANALYTICS, defaultConsent: { gdpr: false, ccpa: true } },
+  ];
+  const firstOptOut = loadFrontend({ categories: WITH_DEFAULTS, config: CCPA_SALE });
+  firstOptOut._fazConfig._preferenceOriginTag = 'donotsell-button';
+  firstOptOut.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  firstOptOut.eval('_fazAcceptCookies')('custom', true);
+  eq('first Do Not Sell save: the hidden sale/share category is not granted', stored(firstOptOut, 'marketing'), '');
+  eq('first Do Not Sell save: it is held', blocked(firstOptOut, 'marketing'), true);
+  firstOptOut.close();
+
+  const otherSurface = loadFrontend({ categories: WITH_DEFAULTS, config: CCPA_SALE });
+  otherSurface._fazConfig._preferenceOriginTag = 'settings-button';
+  otherSurface.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  otherSurface.eval('_fazAcceptCookies')('custom', true);
+  eq('ticked opt-out box saved outside the popup: hidden sale/share is not granted', stored(otherSurface, 'marketing'), '');
+  otherSurface.close();
+
+  const noOptOut = loadFrontend({ categories: WITH_DEFAULTS, config: CCPA_SALE });
+  noOptOut.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox">';
+  noOptOut.eval('_fazAcceptCookies')('custom', true);
+  eq('opt-out box left unticked: the hidden sale/share category keeps its default', stored(noOptOut, 'marketing'), 'yes');
+  noOptOut.close();
+
   const popup = withConsent(consent('analytics:yes'), {
     categories: [NECESSARY, { ...ANALYTICS, ccpaDoNotSell: false }],
     config: CCPA_PLAIN,

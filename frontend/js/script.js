@@ -5009,7 +5009,13 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // Not Sell popup is a targeted withdrawal and grants nothing new, so on
     // an existing record it leaves the hidden categories as they are.
     if (choice !== "reject" && !(popupOptOut && hadConsentRecord)) {
-        _fazCarryHiddenCategoryDefaults(bindingSaleShareOptOut ? bindingSaleShareSlugs : []);
+        // Every form of sale/share opt-out withholds the hidden sale/share
+        // categories: a binding one (GPC, a Do Not Sell request, the popup),
+        // and a ticked opt-out box saved from any other surface under an
+        // opt-out law, which the loop below treats as an opt-out as well.
+        const saleShareOptOut = bindingSaleShareOptOut ||
+            (activeLaw === "ccpa" && choice === "custom" && ccpaCheckBoxValue);
+        _fazCarryHiddenCategoryDefaults(saleShareOptOut ? _fazHiddenSaleShareSlugs() : []);
     }
 
     // Generate a consentid now (first user action) — deferred from init so no
