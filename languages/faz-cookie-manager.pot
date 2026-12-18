@@ -9781,3 +9781,11 @@ msgstr ""
 #: admin/views/languages.php:52
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr ""
+
+#: admin/views/settings.php:39
+msgid "Hide the banner for these user roles"
+msgstr ""
+
+#: admin/views/settings.php:48
+msgid "A logged-in person with one of these roles is not shown the cookie banner. Nothing else changes for them: scripts and cookies stay blocked until they consent, and no consent is recorded on their behalf, so they browse with necessary cookies only unless they already made a choice in that browser. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor."
+msgstr ""

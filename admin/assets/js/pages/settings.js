@@ -187,6 +187,31 @@
 		});
 	}
 
+	/**
+	 * Tick the roles stored in banner_control.hidden_for_roles (#240).
+	 *
+	 * @param {Object} data Settings as the REST API returns them.
+	 */
+	function populateHiddenRoles(data) {
+		var stored = (data && data.banner_control && Array.isArray(data.banner_control.hidden_for_roles))
+			? data.banner_control.hidden_for_roles
+			: [];
+		var boxes = document.querySelectorAll('#faz-hidden-roles .faz-hidden-role');
+		for (var i = 0; i < boxes.length; i++) {
+			boxes[i].checked = stored.indexOf(boxes[i].value) !== -1;
+		}
+	}
+
+	/** @return {string[]} The ticked role slugs. */
+	function serializeHiddenRoles() {
+		var roles = [];
+		var boxes = document.querySelectorAll('#faz-hidden-roles .faz-hidden-role');
+		for (var i = 0; i < boxes.length; i++) {
+			if (boxes[i].checked) roles.push(boxes[i].value);
+		}
+		return roles;
+	}
+
 	function loadSettings() {
 		var requestId = ++settingsRequestId;
 		FAZ.get('settings').then(function (data) {
@@ -216,6 +241,7 @@
 					data.integrations.paid_memberships_pro.exempt_levels.join(', ');
 			}
 			FAZ.populateForm(form, data);
+			populateHiddenRoles(data);
 			populateTargetRegions(data);
 			hydrateLegalLinks(data.legal_links);
 			renderAbVariants(data);
@@ -490,6 +516,15 @@
 					.split(/[\r\n,]+/)
 					.map(function (s) { return s.trim(); })
 					.filter(Boolean);
+			}
+
+			// Roles the banner is hidden for (#240): server-rendered checkboxes
+			// without data-path, collected into banner_control.hidden_for_roles.
+			// Only when the list is on the page, so a view without it cannot
+			// wipe the stored roles.
+			if (document.getElementById('faz-hidden-roles')) {
+				if (!formData.banner_control) formData.banner_control = {};
+				formData.banner_control.hidden_for_roles = serializeHiddenRoles();
 			}
 
 			// Target regions: replace boolean from generic serializer with proper array
