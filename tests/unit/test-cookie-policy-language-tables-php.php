@@ -119,6 +119,10 @@ foreach ( Generator::LANGUAGES as $lang ) {
 	$ret = lt_call( 'format_retention', array( array( 'retention_months' => 6 ), $lang ) );
 	lt_true( 'en' === $lang || $ret !== $en_retention, "format_retention($lang) is its own row, not \"6 months\"", $ret );
 	$disc = lt_call( 'disclaimer', array( 'gdpr-strict', $lang, array(), array() ) );
+	$linked = lt_call( 'disclaimer', array( 'gdpr-strict', $lang, array(), array( 'disclaimer' => array( 'link_plugin' => true ) ) ) );
+	$link   = '<a href="https://fabiodalez.it/progetti/faz-cookie-manager/" rel="noopener" target="_blank">FAZ Cookie Manager</a>';
+	lt_true( false === strpos( $disc, 'fabiodalez.it' ), "disclaimer($lang) has no credit link by default" );
+	lt_true( 1 === substr_count( $linked, $link ) && str_replace( $link, 'FAZ Cookie Manager', $linked ) === $disc, "disclaimer($lang) opt-in links only the plugin name" );
 	lt_true( 'en' === $lang || $disc !== $en_disclaimer, "disclaimer($lang) is its own text, not the English paragraph" );
 	lt_true( lt_call( 'language_display_name', array( $lang, $lang ) ) !== $lang, "language_display_name($lang) is an endonym, not the raw code" );
 	foreach ( array( 'gdpr-strict', 'popia-southafrica' ) as $j ) {

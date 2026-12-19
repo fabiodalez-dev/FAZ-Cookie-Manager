@@ -355,6 +355,13 @@ $faz_cp_bundled_language_names = array(
 					<p class="faz-help"><?php esc_html_e( 'When enabled, a short notice is appended to clarify that the generated policy is a template and not legal advice. Recommended for sites without an in-house legal review.', 'faz-cookie-manager' ); ?></p>
 				</div>
 				<div class="faz-form-group">
+					<label class="faz-toggle" for="cp-disclaimer-link-plugin">
+						<input type="checkbox" id="cp-disclaimer-link-plugin" name="disclaimer.link_plugin">
+						<span class="faz-toggle-track"></span>
+						<span><?php esc_html_e( 'Link “FAZ Cookie Manager” to the plugin page on fabiodalez.it in the standard disclaimer', 'faz-cookie-manager' ); ?></span>
+					</label>
+				</div>
+				<div class="faz-form-group">
 					<label for="cp-disclaimer-text"><?php esc_html_e( 'Custom disclaimer text (optional)', 'faz-cookie-manager' ); ?></label>
 					<textarea id="cp-disclaimer-text" name="disclaimer.text" class="faz-input" rows="4" placeholder="<?php echo esc_attr__( 'Leave empty to use the default localised disclaimer.', 'faz-cookie-manager' ); ?>"></textarea>
 					<p class="faz-help"><?php esc_html_e( 'Basic HTML is allowed (links, emphasis, line breaks). Leave blank to fall back to the standard FAZ disclaimer in the active language.', 'faz-cookie-manager' ); ?></p>
