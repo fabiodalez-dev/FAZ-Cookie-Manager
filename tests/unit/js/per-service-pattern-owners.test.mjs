@@ -79,6 +79,10 @@ function page(consent, gcmAdvanced = false, { omit = [], extraServices = [], ext
       { slug: 'functional', isNecessary: false, defaultConsent: { gdpr: false, ccpa: true } },
       { slug: 'analytics', isNecessary: false, defaultConsent: { gdpr: false, ccpa: true } },
     ],
+    // The server always sends the list, empty when the banner shows every
+    // category. A page without it is one cached before the list existed, and
+    // there the interceptors are kept on purpose.
+    _hiddenCategories: [],
     _services: [
       detected('booking_a', 'functional', 'widget.booking.example'),
       detected('booking_b', 'functional', 'widget.booking.example'),

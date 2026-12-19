@@ -536,5 +536,98 @@ console.log('A category hidden from the banner (jsdom)');
   resave.close();
 }
 
+// Second review round: what a later save may and may not do to a hidden
+// category, its services and its cookies.
+{
+  const CCPA_PLAIN = { ...HIDDEN_PLAIN, _activeLaw: 'ccpa' };
+  const CCPA_SALE = { ...HIDDEN_SALE, _activeLaw: 'ccpa' };
+  const WITH_DEFAULTS = [
+    { ...NECESSARY, defaultConsent: { gdpr: true, ccpa: true } },
+    { ...ANALYTICS, defaultConsent: { gdpr: false, ccpa: true } },
+  ];
+  const AFTER = { _shortCodes: [], _bannerConfig: { behaviours: { reloadBannerOnAccept: false } } };
+  const SERVICE = { _perServiceConsent: true, _services: [{ id: 'yt', category: 'marketing', patterns: [] }] };
+
+  // A partial save on an existing record does not undo an earlier Reject.
+  const embed = loadFrontend({ categories: WITH_DEFAULTS, config: CCPA_SALE });
+  embed.eval('_fazAcceptCookies')('reject', true);
+  embed.eval('_fazAcceptCookies')('custom', false, 'embed');
+  eq('CCPA, Reject then an Accept on one embed: the hidden category is not granted', stored(embed, 'marketing'), '');
+  eq('... and stays held', blocked(embed, 'marketing'), true);
+  embed.close();
+
+  const ruleset = loadFrontend({
+    categories: WITH_DEFAULTS,
+    config: { _activeLaw: 'gdpr', _hiddenCategories: [{ slug: 'marketing', ccpaDoNotSell: false, rulesetDefault: true }] },
+  });
+  ruleset.eval('_fazAcceptCookies')('reject', true);
+  ruleset.eval('_fazAcceptCookies')('custom', true);
+  eq('ruleset default, Reject then a plain Save: the hidden category is not granted', stored(ruleset, 'marketing'), '');
+  eq('... and stays held', blocked(ruleset, 'marketing'), true);
+  ruleset.eval('_fazAcceptCookies')('all', true);
+  eq('... until Accept All', blocked(ruleset, 'marketing'), false);
+  ruleset.close();
+
+  // The grant a cookie carries under the old `advertisement` key.
+  const legacy = withConsent(consent('advertisement:yes'), { config: HIDDEN_PLAIN });
+  eq('legacy advertisement:yes grants a hidden Marketing, as on the server', blocked(legacy, 'marketing'), false);
+  legacy.close();
+  const legacyNo = withConsent(consent('marketing:no,advertisement:yes'), { config: HIDDEN_PLAIN });
+  eq('... but an explicit marketing:no wins over the old key', blocked(legacyNo, 'marketing'), true);
+  legacyNo.close();
+
+  // A service of a hidden sale/share category, on a Do Not Sell save made
+  // from the category panel.
+  const svcOptOut = withConsent('action:yes,consent:yes,necessary:yes,analytics:yes,marketing:yes,svc.yt:yes,rev:1', {
+    categories: WITH_DEFAULTS, config: { ...CCPA_SALE, ...SERVICE },
+  });
+  svcOptOut._fazConfig._preferenceOriginTag = 'settings-button';
+  svcOptOut.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  svcOptOut.eval('_fazAcceptCookies')('custom', true);
+  eq('Do Not Sell from the category panel: the hidden category grant is withdrawn', stored(svcOptOut, 'marketing'), '');
+  eq('... and so is the grant of its service', stored(svcOptOut, 'svc.yt'), '');
+  svcOptOut.close();
+
+  // A service of a hidden category that runs by default is not refused by
+  // the first save.
+  const svcDefault = loadFrontend({ categories: WITH_DEFAULTS, config: { ...CCPA_PLAIN, ...SERVICE } });
+  svcDefault.eval('_fazAcceptCookies')('custom', true);
+  eq('first CCPA save: the hidden category keeps running', blocked(svcDefault, 'marketing'), false);
+  eq('... and no refusal is written for its service', stored(svcDefault, 'svc.yt'), '');
+  svcDefault.close();
+
+  const svcExplicit = withConsent('action:yes,consent:no,necessary:yes,analytics:yes,marketing:yes,svc.yt:no,rev:1', {
+    categories: WITH_DEFAULTS, config: { ...CCPA_PLAIN, ...SERVICE },
+  });
+  svcExplicit.eval('_fazAcceptCookies')('custom', true);
+  eq('an explicit refusal of such a service survives a save', stored(svcExplicit, 'svc.yt'), 'no');
+  svcExplicit.close();
+
+  // A page with no list of hidden categories keeps the interceptors.
+  const cached = loadFrontend({
+    categories: WITH_DEFAULTS.concat([{ ...MARKETING, defaultConsent: { gdpr: false, ccpa: true } }]),
+    config: { ...AFTER, _activeLaw: 'gdpr' },
+  });
+  cached.eval('_fazAcceptCookies')('all', true);
+  const wrapped = cached.document.createElement;
+  cached.eval('_fazAfterConsent')();
+  eq('no list of hidden categories: the interceptors stay after Accept All', cached.document.createElement === wrapped, true);
+  cached.close();
+
+  // Cookies of a hidden category the save withdraws.
+  const MAP = { _cookieCategoryMap: { sbjs_current: 'marketing' } };
+  const withdrawn = loadFrontend({ cookies: ['fazcookie-consent=' + GRANTED, 'sbjs_current=1'], config: { ...HIDDEN_PLAIN, ...MAP } });
+  withdrawn.eval('_fazAcceptCookies')('reject', true);
+  withdrawn.eval('_fazCleanupRevokedCookies')();
+  eq('Reject withdraws a hidden grant: the cookies of that category are deleted', /sbjs_current=/.test(withdrawn.document.cookie), false);
+  withdrawn.close();
+
+  const neverAllowed = loadFrontend({ cookies: ['sbjs_current=1'], config: { ...HIDDEN_PLAIN, ...MAP, _activeLaw: 'gdpr' } });
+  neverAllowed.eval('_fazAcceptCookies')('all', true);
+  neverAllowed.eval('_fazCleanupRevokedCookies')();
+  eq('a hidden category that was never allowed: its cookies are left alone', /sbjs_current=/.test(neverAllowed.document.cookie), true);
+  neverAllowed.close();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
