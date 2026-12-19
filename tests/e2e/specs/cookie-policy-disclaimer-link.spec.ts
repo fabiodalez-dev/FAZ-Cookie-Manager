@@ -11,6 +11,7 @@
 
 import { test, expect, type Page } from '../fixtures/wp-fixture';
 import { wpEval } from '../utils/wp-env';
+import { acquireSharedWordPressLock, releaseSharedWordPressLock } from '../utils/shared-wordpress-lock';
 
 const ADMIN_PAGE = '/wp-admin/admin.php?page=faz-cookie-manager-cookie-policy';
 const REST_BASE = '/wp-json/faz/v1/cookie-policy';
@@ -22,6 +23,7 @@ const PLUGIN_LINK = `<a href="${PLUGIN_URL}" rel="noopener" target="_blank">FAZ 
 let adminPage: Page;
 let nonce = '';
 let optionSnapshot = '';
+let lockHeld = false;
 
 type Disclaimer = { show?: unknown; link_plugin?: unknown; text?: unknown };
 
@@ -131,7 +133,13 @@ async function clickSave(): Promise<{ sent: any; saved: any }> {
 test.describe('Cookie policy — plugin link in the standard disclaimer', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test.beforeAll(() => {
+  test.beforeAll(async ({}, testInfo) => {
+    // The option is shared with the other cookie-policy specs. The lock can
+    // wait for a long-running cache-compatibility worker, so the hook timeout
+    // stays above its 40-minute acquisition window.
+    testInfo.setTimeout(41 * 60_000);
+    await acquireSharedWordPressLock();
+    lockHeld = true;
     ensurePolicyPage();
     optionSnapshot = wpEval(`
       $o = get_option( '${OPTION}', null );
@@ -140,14 +148,21 @@ test.describe('Cookie policy — plugin link in the standard disclaimer', () => 
   });
 
   test.afterAll(() => {
-    if (!optionSnapshot) return;
-    if ('NONE' === optionSnapshot) {
-      wpEval(`delete_option( '${OPTION}' ); do_action( 'faz_purge_page_cache' );`);
-    } else {
-      wpEval(`
-        update_option( '${OPTION}', unserialize( base64_decode( '${optionSnapshot}' ) ), false );
-        do_action( 'faz_purge_page_cache' );
-      `);
+    try {
+      if (!optionSnapshot) return;
+      if ('NONE' === optionSnapshot) {
+        wpEval(`delete_option( '${OPTION}' ); do_action( 'faz_purge_page_cache' );`);
+      } else {
+        wpEval(`
+          update_option( '${OPTION}', unserialize( base64_decode( '${optionSnapshot}' ) ), false );
+          do_action( 'faz_purge_page_cache' );
+        `);
+      }
+    } finally {
+      if (lockHeld) {
+        releaseSharedWordPressLock();
+        lockHeld = false;
+      }
     }
   });
 
