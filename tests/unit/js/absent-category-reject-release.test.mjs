@@ -175,5 +175,29 @@ for (const decision of ['yes', 'no']) {
     link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })), decision === 'yes');
 }
 
+// A category the banner does not have, after Accept All. A page that carries
+// no list of hidden categories (cached before the list existed) cannot tell a
+// hidden category from a deleted one, so it holds the tag. A page whose list is present and does not name the
+// category knows the site deleted it, and holds nothing under it.
+{
+  const cached = loadFrontend([NECESSARY, ANALYTICS]);
+  parkSourcebuster(cached);
+  await choose(cached, 'all');
+  eq('no list of hidden categories: Accept All keeps the tag of an absent category parked', released(cached), false);
+
+  const deleted = loadFrontend([NECESSARY, ANALYTICS], '', { _hiddenCategories: [] });
+  parkSourcebuster(deleted);
+  await choose(deleted, 'all');
+  eq('list present, category deleted: Accept All does not hold its tag forever', released(deleted), true);
+
+  const deletedReject = loadFrontend([NECESSARY, ANALYTICS], '', { _hiddenCategories: [] });
+  const custom = deletedReject.document.createElement('a');
+  custom.dataset.videoUrl = 'https://www.youtube.com/watch?v=abc';
+  deletedReject.document.body.appendChild(custom);
+  await choose(deletedReject, 'all');
+  eq('list present, category deleted: the video lightbox opens after Accept All',
+    custom.dispatchEvent(new deletedReject.MouseEvent('click', { bubbles: true, cancelable: true })), true);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
