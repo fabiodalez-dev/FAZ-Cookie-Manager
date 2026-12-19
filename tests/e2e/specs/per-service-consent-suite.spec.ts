@@ -215,7 +215,11 @@ test.describe('Per-service consent — canonical suite (25)', () => {
   test('05. a page-builder lightbox video link reveals its toggle on click', async ({ browser }) => {
     const ctx = await browser.newContext(); const page = await ctx.newPage();
     await page.goto(lightboxUrl, { waitUntil: 'domcontentloaded' }); await fazReady(page);
-    await clickFirstVisible(page, ['a.et_pb_lightbox_video']);
+    // The click is dispatched on the link itself: what is under test is the
+    // runtime's click interception, not whether the pointer can reach the
+    // link. On a site whose menu is long enough the link sits under the
+    // banner, and a pointer click then lands on the banner instead.
+    await page.locator('a.et_pb_lightbox_video').first().dispatchEvent('click');
     await expect.poll(() => page.locator('.faz-service-toggle[data-service="youtube"]').count(), { timeout: 8000 }).toBe(1);
     await ctx.close();
   });

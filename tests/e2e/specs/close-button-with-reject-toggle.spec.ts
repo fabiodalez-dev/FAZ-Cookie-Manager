@@ -439,6 +439,6 @@ test.describe.serial('Close button per-banner override vs Garante/EDPB dark-patt
 
     const data = JSON.parse(result);
     expect(['1', 'true'].includes(String(data.a)), 'banner A keeps its own override = true').toBe(true);
-    expect(['', '0', 'false', null].includes(data.b), 'banner B keeps its own override = false (no bleed from banner A)').toBe(true);
+    expect(['', '0', 'false', null].includes(data.b), `banner B keeps its own override = false (no bleed from banner A); got ${result}`).toBe(true);
   });
 });
