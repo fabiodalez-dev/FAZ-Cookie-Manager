@@ -10220,3 +10220,24 @@ msgstr ""
 #: admin/views/cookie-policy.php:361
 msgid "Link “FAZ Cookie Manager” to the plugin page on fabiodalez.it in the standard disclaimer"
 msgstr "„FAZ Cookie Manager“ im Standardhinweis mit der Plugin-Seite auf fabiodalez.it verlinken"
+#: admin/views/settings.php:177
+msgid "Consent granularity"
+msgstr ""
+
+#: admin/views/settings.php:180
+msgid "By default a visitor accepts or rejects whole categories (Functional, Analytics, Marketing…). These options add a switch for each service inside a category, and optionally for each cookie."
+msgstr ""
+
+#. translators: %s: comma-separated service names, e.g. "Google Analytics, YouTube".
+#: admin/views/cookies.php:85
+#, php-format
+msgid "Visitors currently get one switch per category. This site uses services that can each have their own switch: %s."
+msgstr ""
+
+#. translators: %d: number of further services not listed by name.
+#: admin/views/cookies.php:93
+#, php-format
+msgid "And %d more service."
+msgid_plural "And %d more services."
+msgstr[0] ""
+msgstr[1] ""

@@ -13,6 +13,10 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 - A save that holds a hidden category whose scripts were already running (Reject, or a Do Not Sell request, on a first visit under an opt-out law) now reloads the page, as it does for a visible category. The plugin's own Google tag parked under a hidden category is held with it, and scripts injected after Accept All under a still-held hidden category stay blocked.
 - A category the site has deleted is no longer held forever: the video lightbox stayed closed after Accept All on a site that had removed Marketing.
 - Creating a banner is now a single database transaction (#431). The new row, its `name-{id}` slug and the change of the default banner used to be written in two steps. If the second step failed, the plugin tried to repair a row that was already saved, and in the worst case two banners stayed marked as default. Now a failure at any step undoes the whole create: the request reports an error and no banner is left behind. The banner cache is cleared and `faz_after_update_banner` fires once, after the data is committed. Banners created through `POST banners/bulk` or the setup wizard already ran inside one transaction and behave as before.
+### Changed
+- Per-service consent is easier to find (#252). The feature lets each service inside a category have its own switch, so a visitor can accept OpenStreetMap and decline YouTube. It is off by default and was listed in one place only, between the ad-blocker options. Settings now has a **Consent granularity** card with the per-service and per-cookie switches. The setting itself and its stored value are unchanged.
+- The Cookies page now tells you when per-service consent is off and the scanner has found services that could each have their own switch. It names them and links to the setting. The notice is for administrators only; nothing changes for visitors.
+- `readme.txt` lists per-service consent among the features, and the FAQ now says that `fazcookie_consent_ready` carries category slugs only, while `getFazConsent().services` and `getFazCookieConsent()` answer for a single service or cookie.
 
 ## [1.42.0] - 2026-12-12
 

@@ -30,6 +30,7 @@ Most cookie consent plugins follow the same pattern: a free version with cripple
 * **Google Consent Mode v2** -- all 7 consent signals sent to Google tags. No premium required.
 * **IAB TCF v2.3** -- full Transparency and Consent Framework API and UI. Operating as a recognised CMP needs your own registered IAB Europe CMP ID; without one the TCF interface stays inactive and no TC string is produced, so invalid signals are never broadcast to vendors.
 * **Script blocking** -- mark a script `type="text/plain" data-faz-category="analytics"` to hold it until that category is accepted; it runs on its own as soon as consent is granted, and on every later page load.
+* **Per-service consent** -- optionally give each service its own switch inside a category, so a visitor can accept OpenStreetMap and decline YouTube. Off by default; turn it on under Settings → Consent granularity. A per-cookie level is available on top of it.
 * **Geo-targeting and 180+ languages** -- serve the right banner per region and translate every string, or use a built-in translation.
 * **Guided setup wizard** -- a first-run wizard detects your environment (multilingual plugin, page cache, WooCommerce, existing consent data) and configures jurisdiction-appropriate defaults, explaining each choice in plain language. Existing sites are treated as already set up and are never nagged.
 * **A/B test your consent banner** -- run two or more existing banners with a persistent random split and read the accept rate per variant. Only active, independently compliant banners take part, so improving your wording can never quietly become a dark pattern. Off by default.
@@ -415,6 +416,8 @@ Listen for `fazcookie_consent_ready` on `document`. It announces the initial con
 });`
 
 `e.detail` is `{ accepted: [slug, ...], rejected: [slug, ...], action: 'init' | 'restore' | 'gpc' | 'update' }` -- `init` on a first visit before any choice, `restore` for a visitor whose choice was already stored, `gpc` when a Global Privacy Control signal was auto-applied, and `update` right after the visitor accepts, rejects or saves preferences. Register the listener before the plugin's script runs, for example from an inline `<script>` in the head.
+
+The event carries **category slugs only**. With per-service consent on, a visitor can accept a category and still decline one service inside it, and the event does not say so: read `getFazConsent().services` (service id → `true`/`false`) or `getFazCookieConsent('cookie_name')` for that level of detail. See the next question.
 
 One caveat on timing: the event tells you the consent state, which is not the same as the plugin having already re-activated the scripts it was blocking. That unblock pass runs shortly afterwards. Your own code can act immediately; if you depend on a resource the plugin itself gated (a `data-faz-category` script or iframe), wait for it rather than assuming it is live in the same tick.
 

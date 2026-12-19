@@ -1758,6 +1758,10 @@ function _fazScheduleRestoreUnblock() {
  * Reads the hydrated consent store — the same source getFazConsent() reads — so
  * the payload and the query API can never disagree.
  *
+ * The payload lists category slugs only. A per-service choice (a category
+ * accepted with one service inside it declined) is not in it: a listener that
+ * needs that level reads getFazConsent().services or getFazCookieConsent().
+ *
  * @param {string} action 'init' on a first visit, 'gpc' on an auto-applied Global
  *                        Privacy Control signal, 'restore' for a stored choice.
  */
