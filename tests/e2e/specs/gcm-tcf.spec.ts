@@ -666,7 +666,10 @@ test.describe('GCM and IAB TCF behavior', () => {
       // synchronously, before that. Reloading as soon as the cookie was gone
       // landed inside that window one run in three and the two navigations
       // aborted each other (net::ERR_ABORTED). Listen for the runtime's own
-      // reload before the click and let it finish first.
+      // reload before the click and let it finish first. The visits above
+      // wait for domcontentloaded only: let the current document finish
+      // loading first, or its own late `load` would be taken for the reload.
+      await freshPage.waitForLoadState('load');
       const runtimeReload = freshPage
         .waitForEvent('load', { timeout: 10_000 })
         .then(() => true, () => false);
@@ -684,6 +687,7 @@ test.describe('GCM and IAB TCF behavior', () => {
         (cookie) => cookie.name === 'euconsent-v2',
       ), { timeout: 5_000 }).toBe(false);
       expect(await runtimeReload, 'a Reject that revokes categories reloads the document').toBe(true);
+      await freshPage.waitForLoadState('domcontentloaded');
       await freshPage.reload({ waitUntil: 'domcontentloaded' });
       await expect(freshPage.locator('[data-faz-tag="revisit-consent"]')).toBeVisible();
       expect((await freshContext.cookies()).some(

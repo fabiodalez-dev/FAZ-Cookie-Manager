@@ -34,6 +34,7 @@ function check(label, cond) {
 }
 
 const REJECTED = 'fazcookie-consent=consentid:dGVzdA,consent:no,action:yes,necessary:yes,functional:no,analytics:no,marketing:no;path=/';
+const ACCEPTED = 'fazcookie-consent=consentid:dGVzdA,consent:yes,action:yes,necessary:yes,functional:yes,analytics:yes,marketing:yes;path=/';
 const OPTED_IN_CCPA = 'fazcookie-consent=consentid:dGVzdA,consent:no,action:yes,necessary:yes,functional:yes,analytics:yes,marketing:yes;path=/';
 
 const SHORTCODES = [
@@ -230,6 +231,50 @@ for (const [name, close] of [
   box.setAttribute = (name, value) => { if (name === 'aria-label') changes += 1; return realSet(name, value); };
   flip(w, box, true);
   check('opt-out: the restore bound no second change listener', changes === 1);
+  w.close();
+}
+
+// --- Opt-out law, category panel: the settings button opens it there too.
+{
+  const w = open({ law: 'ccpa', cookie: OPTED_IN_CCPA });
+  const sw = w.document.createElement('input');
+  sw.type = 'checkbox';
+  sw.id = 'fazSwitchmarketing';
+  w.document.body.appendChild(sw);
+  w.eval('_fazSetPreferenceCheckBoxStates()');
+  check('opt-out, category panel: the switch starts from the stored grant', sw.checked === true);
+  openPanel(w);
+  flip(w, sw, false);
+  w.eval('_fazHidePreferenceCenter()');
+  check('opt-out, category panel: closing puts the switch back', sw.checked === true);
+  check('opt-out, category panel: the stored opt-out answer is untouched', stored(w, 'consent') === 'no' && stored(w, 'marketing') === 'yes');
+  w.close();
+
+  const first = open({ law: 'ccpa', cookie: 'unrelated=1;path=/' });
+  const fresh = first.document.createElement('input');
+  fresh.type = 'checkbox';
+  fresh.id = 'fazSwitchmarketing';
+  first.document.body.appendChild(fresh);
+  first.eval('_fazSetPreferenceCheckBoxStates()');
+  openPanel(first);
+  flip(first, fresh, false);
+  first.eval('_fazHidePreferenceCenter()');
+  check('opt-out, first visit: closing puts the switch back to the default (on under opt-out)', fresh.checked === true);
+  first.close();
+}
+
+// --- Opt-in law that also offers Do Not Sell: `consent` is the opt-in answer
+// there, so a close must not read it as an opt-out and tick the box.
+{
+  const w = open({ law: 'gdpr', cookie: ACCEPTED });
+  const box = w.document.createElement('input');
+  box.type = 'checkbox';
+  box.id = 'fazCCPAOptOut';
+  w.document.body.appendChild(box);
+  check('opt-in + Do Not Sell: the record says consent:yes', stored(w, 'consent') === 'yes');
+  openPanel(w);
+  w.eval('_fazHidePreferenceCenter()');
+  check('opt-in + Do Not Sell: closing does not tick the opt-out box', box.checked === false);
   w.close();
 }
 

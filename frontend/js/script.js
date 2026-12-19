@@ -3719,8 +3719,11 @@ function _fazGetPreferenceCenter() {
  */
 function _fazDiscardPreferenceDraft() {
     // `true`: restore the state only, the change listeners are already bound.
-    // Covers fazSwitch* and the paired fazCategoryDirect* chips.
-    if (_fazGetLaw() === 'gdpr') _fazSetPreferenceCheckBoxStates(true);
+    // Covers fazSwitch* and the paired fazCategoryDirect* chips. Under every
+    // law: the settings button opens the category panel on an opt-out banner
+    // too, and a category with no stored value goes back to the default of
+    // the active law, as the first render draws it.
+    _fazSetPreferenceCheckBoxStates(true);
     // Per-service and per-cookie toggles.
     _fazUpdateServiceToggleStates();
     _fazUpdateVendorCheckboxStates();
@@ -3728,6 +3731,12 @@ function _fazDiscardPreferenceDraft() {
     // listeners again on every call.
     const optOut = document.getElementById('fazCCPAOptOut');
     if (!optOut) return;
+    // Only where the `consent` key records the opt-out. On a banner that
+    // applies an opt-in law and also offers Do Not Sell, `consent` is the
+    // opt-in answer (`yes` after Accept All): reading it here would tick the
+    // box for a visitor who has not opted out, in the same page view. No
+    // other key records the opt-out there, so the box is left as it is.
+    if (_fazGetLaw() !== 'ccpa') return;
     const checked = _fazGpcLocksOptOut() || _fazRef._fazGetFromStore('consent') === 'yes';
     optOut.checked = checked;
     const toggleLabel = _fazStore._shortCodes.find((code) => code.key === 'faz_optout_toggle_label');
