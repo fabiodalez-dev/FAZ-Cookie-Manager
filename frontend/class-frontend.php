@@ -419,7 +419,9 @@ class Frontend {
 		// unless legal_links.enabled is on and at least one published page is
 		// selected, so instantiating it unconditionally costs one option read.
 		new \FazCookie\Frontend\Modules\Legal_Links\Legal_Links();
-		new AMP_Consent();
+		new AMP_Consent( function () {
+			return $this->role_suppression_applies();
+		} );
 		new Translation_Compat();
 		add_action( 'init', array( $this, 'load_banner' ) );
 		add_action( 'wp_footer', array( $this, 'banner_html' ) );

@@ -1025,7 +1025,7 @@ function _fazInvalidateStoredConsent() {
     // the visitor re-consents. The __scope.* keys cannot collide with any
     // category slug (slugs are kebab/snake-case identifiers; the dot is
     // not a legal character in slug regex), so this list is collision-safe.
-    ["consent", "action", _FAZ_SCOPE_BANNER_KEY, _FAZ_SCOPE_LAW_KEY, _FAZ_SCOPE_FP_KEY, "banner", "law"].forEach((k) => {
+    ["consent", "action", "__scope.saleOptOut", _FAZ_SCOPE_BANNER_KEY, _FAZ_SCOPE_LAW_KEY, _FAZ_SCOPE_FP_KEY, "banner", "law"].forEach((k) => {
         fazcookieConsentMap[k] = "";
         _fazRef._fazConsentStore.set(k, "");
     });
@@ -1099,6 +1099,7 @@ if (!_fazConsentInvalidated) {
 if (!_fazConsentInvalidated) {
     if (fazcookieConsentMap.gpc && _fazGpcActive()) _fazRef._fazConsentStore.set("gpc", fazcookieConsentMap.gpc);
     if (fazcookieConsentMap.dnsmpi && _fazDnsmpiCookieActive()) _fazRef._fazConsentStore.set("dnsmpi", fazcookieConsentMap.dnsmpi);
+    if (fazcookieConsentMap["__scope.saleOptOut"] === "yes") _fazRef._fazConsentStore.set("__scope.saleOptOut", "yes");
     if (fazcookieConsentMap.undecided === "1") _fazRef._fazConsentStore.set("undecided", "1");
 }
 // Always track the revision currently in effect so next _fazSetInStore()
@@ -3740,13 +3741,7 @@ function _fazDiscardPreferenceDraft() {
     // listeners again on every call.
     const optOut = document.getElementById('fazCCPAOptOut');
     if (!optOut) return;
-    // Only where the `consent` key records the opt-out. On a banner that
-    // applies an opt-in law and also offers Do Not Sell, `consent` is the
-    // opt-in answer (`yes` after Accept All): reading it here would tick the
-    // box for a visitor who has not opted out, in the same page view. No
-    // other key records the opt-out there, so the box is left as it is.
-    if (_fazGetLaw() !== 'ccpa') return;
-    const checked = _fazGpcLocksOptOut() || _fazRef._fazGetFromStore('consent') === 'yes';
+    const checked = _fazSavedOptOutChecked();
     optOut.checked = checked;
     const toggleLabel = _fazStore._shortCodes.find((code) => code.key === 'faz_optout_toggle_label');
     const optOutTitle = _fazStore._shortCodes.find((code) => code.key === 'faz_optout_option_title');
@@ -5041,6 +5036,12 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     const embedGrant = source === "embed";
     const popupOptOut = !embedGrant && choice === "custom" && ccpaCheckBoxValue &&
         _fazActivePreferenceTag() === "optout-popup";
+    if (activeLaw !== "ccpa" && !embedGrant && choice === "custom" && _fazActivePreferenceTag() === "optout-popup") {
+        if (popupOptOut) _fazRef._fazConsentStore.set("__scope.saleOptOut", "yes");
+        else _fazRef._fazConsentStore.delete("__scope.saleOptOut");
+    } else if (activeLaw !== "ccpa" && choice === "all" && !gpcActive && !dnsmpiActive) {
+        _fazRef._fazConsentStore.delete("__scope.saleOptOut");
+    }
     const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut ||
         (embedGrant && activeLaw === "ccpa" && ccpaCheckBoxValue);
     // The GPC exception applies only when GPC is the SOLE binding source. A
@@ -11640,6 +11641,12 @@ function _fazGpcLocksOptOut() {
     return !_fazPreviewEnabled() && _fazGpcActive();
 }
 
+function _fazSavedOptOutChecked() {
+    const key = _fazGetLaw() === "ccpa" ? "consent" : "__scope.saleOptOut";
+    return _fazGpcLocksOptOut() || (!_fazPreviewEnabled() && _fazDnsmpiCookieActive()) ||
+        _fazRef._fazGetFromStore(key) === "yes";
+}
+
 function _fazSetCCPAOptions() {
     // The GPC note says a signal WAS detected. The template always renders it
     // and the page may come from a cache, so only the browser knows whether the
@@ -11671,7 +11678,7 @@ function _fazSetCCPAOptions() {
     // signal records it as consent:no, so reading the key alone showed an
     // unticked box that the visitor could flip to no effect. Show the opt-out
     // that applies and lock it, as the GPC note promises.
-    const checked = gpcLocked || _fazRef._fazGetFromStore("consent") === "yes";
+    const checked = _fazSavedOptOutChecked();
     _fazSetCheckBoxInfo(
         document.getElementById(`fazCCPAOptOut`),
         formattedLabel,

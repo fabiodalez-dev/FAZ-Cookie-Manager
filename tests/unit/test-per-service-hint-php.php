@@ -28,7 +28,7 @@ namespace {
 
 	class Psh_Wpdb {
 		public $prefix = 'wp_';
-		/** @var mixed What get_col() answers; null stands for a failed read. */
+		public $last_error = '';
 		public $col = array();
 		public $reads = 0;
 		public function get_col( $sql ) {
@@ -167,7 +167,7 @@ namespace {
 	);
 
 	psh_reset( false );
-	$GLOBALS['wpdb']->col = null;
+	$GLOBALS['wpdb']->last_error = 'Database unavailable';
 	$state                = Per_Service_Hint::state();
 	psh_check(
 		false === $state['show'] && ! isset( $GLOBALS['psh_set_transients']['faz_detected_cookie_names'] ),

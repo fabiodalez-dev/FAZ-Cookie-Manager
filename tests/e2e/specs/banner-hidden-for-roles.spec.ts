@@ -101,6 +101,12 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
   test.beforeAll(() => {
     resetDefaultBannerState();
     originalSettings = wpEval(`echo base64_encode( serialize( get_option( 'faz_settings', array() ) ) );`).trim();
+    wpEval(`
+      $s = get_option( 'faz_settings', array() );
+      $s['banner_control']['hidden_for_roles'] = array();
+      $s['banner_control']['cache_compatibility'] = false;
+      update_option( 'faz_settings', $s );
+    `);
     const slug = `faz-e2e-role-gate-${randomUUID()}`;
     fixtureId = Number(wp([
       'post', 'create', '--post_type=page', '--post_status=publish',

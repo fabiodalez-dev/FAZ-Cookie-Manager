@@ -273,8 +273,14 @@ for (const [name, close] of [
   w.document.body.appendChild(box);
   check('opt-in + Do Not Sell: the record says consent:yes', stored(w, 'consent') === 'yes');
   openPanel(w);
+  flip(w, box, true);
   w.eval('_fazHidePreferenceCenter()');
-  check('opt-in + Do Not Sell: closing does not tick the opt-out box', box.checked === false);
+  check('opt-in + Do Not Sell: closing discards an unsaved opt-out', box.checked === false);
+  w.fazcookie._fazConsentStore.set('__scope.saleOptOut', 'yes');
+  openPanel(w);
+  flip(w, box, false);
+  w.eval('_fazHidePreferenceCenter()');
+  check('opt-in + Do Not Sell: closing restores a confirmed opt-out', box.checked === true);
   w.close();
 }
 

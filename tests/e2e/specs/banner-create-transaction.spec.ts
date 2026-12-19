@@ -15,11 +15,13 @@
  * process that serves the REST request, by replacing one statement with SQL
  * that cannot run. Nothing is stubbed in the plugin.
  */
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '../fixtures/wp-fixture';
 import { wpEval } from '../utils/wp-env';
 
 type Outcome = {
   engine: string;
+  name: string;
   status: number;
   returned_id: number;
   rows_with_name: number;
@@ -38,7 +40,8 @@ type Outcome = {
  * create that is left alone. Every row the run created is removed and the
  * default flags are put back.
  */
-function createBanner(name: string, isDefault: boolean, failOn: string): Outcome {
+function createBanner(label: string, isDefault: boolean, failOn: string): Outcome {
+  const name = `${label}-${randomUUID()}`;
   const raw = wpEval(`
     global $wpdb;
     $admin = get_users( array( 'role' => 'administrator', 'number' => 1 ) );
@@ -90,6 +93,7 @@ function createBanner(name: string, isDefault: boolean, failOn: string): Outcome
     $rows = $wpdb->get_results( $wpdb->prepare( "SELECT banner_id, slug FROM {$table} WHERE name = %s", $name ) );
     $out  = array(
       'engine'          => $engine,
+      'name'            => $name,
       'status'          => $resp->get_status(),
       'returned_id'     => $returned_id,
       'rows_with_name'  => count( $rows ),
@@ -122,7 +126,7 @@ test.describe('Banner create is one transaction (#431)', () => {
     expect(r.status).toBe(200);
     expect(r.rows_with_name).toBe(1);
     expect(r.returned_id).toBeGreaterThan(0);
-    expect(r.slug, 'the slug carries the row id').toBe(`faz-e2e-tx-ok-${r.returned_id}`);
+    expect(r.slug, 'the slug carries the row id').toBe(`${r.name}-${r.returned_id}`);
     expect(r.defaults_before.length, '(precondition) the site has one default banner').toBe(1);
     expect(r.defaults_after, 'the new banner is the only default').toEqual([r.returned_id]);
     expect(r.hook_fired, 'faz_after_update_banner fires once').toBe(1);
@@ -152,7 +156,7 @@ test.describe('Banner create is one transaction (#431)', () => {
     const r = createBanner('faz-e2e-tx-after', false, '');
     expect(r.status).toBe(200);
     expect(r.rows_with_name).toBe(1);
-    expect(r.slug).toBe(`faz-e2e-tx-after-${r.returned_id}`);
+    expect(r.slug).toBe(`${r.name}-${r.returned_id}`);
     expect(r.defaults_after, 'a non-default create does not touch the default').toEqual(r.defaults_before);
   });
 });

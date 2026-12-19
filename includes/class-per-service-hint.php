@@ -110,7 +110,7 @@ class Per_Service_Hint {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, prefix interpolation only, no user input; result cached in the transient set immediately below.
 		$names = $wpdb->get_col( "SELECT DISTINCT name FROM {$wpdb->prefix}faz_cookies WHERE name <> '' AND discovered = 1" );
-		if ( ! is_array( $names ) ) {
+		if ( ! empty( $wpdb->last_error ) || ! is_array( $names ) ) {
 			// A failed read is not "no cookies": do not cache it.
 			return array();
 		}

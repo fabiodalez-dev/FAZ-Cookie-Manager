@@ -782,6 +782,19 @@ namespace {
 	amp_ok( false !== strpos( $html, 'accept(purposeConsentDefault=true)' ) && false !== strpos( $html, 'reject(purposeConsentDefault=false)' ), 'Accept-all and reject-all persist complete purpose maps' );
 	amp_ok( false !== strpos( $html, 'tap:faz-amp-consent.prompt' ), 'post-prompt revisit control remains available' );
 
+	$role_callback = new ReflectionProperty( AMP_Consent::class, 'hide_notice_for_role' );
+	$role_callback->setAccessible( true );
+	$role_callback->setValue( $amp, static function () { return true; } );
+	$render_guard = new ReflectionProperty( AMP_Consent::class, 'consent_output' );
+	$render_guard->setAccessible( true );
+	$render_guard->setValue( null, false );
+	ob_start();
+	$amp->output_amp_consent();
+	$role_html = ob_get_clean();
+	amp_ok( false !== strpos( $role_html, '<amp-consent ' ) && false !== strpos( $role_html, 'checkConsentHref' ), 'a hidden notice keeps AMP remote consent active' );
+	amp_ok( false === strpos( $role_html, 'faz-amp-consent-ui' ) && false === strpos( $role_html, 'faz-amp-post-consent' ), 'role suppression omits the AMP prompt and revisit UI' );
+	$role_callback->setValue( $amp, null );
+
 	// Markup blocking is narrow, granular and preserves publisher policies.
 	//
 	// Note the fixture categories: analytics and marketing exist, "functional"

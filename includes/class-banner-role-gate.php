@@ -48,7 +48,7 @@ class Banner_Role_Gate {
 	}
 
 	/**
-	 * Keep the entries of a list that can be role slugs.
+	 * Keep exact WordPress role keys.
 	 *
 	 * Nothing is rewritten: an entry is kept as it is or dropped. Turning
 	 * `<b>` into `b` would make a role name out of junk.
@@ -63,11 +63,7 @@ class Banner_Role_Gate {
 		}
 		$clean = array();
 		foreach ( $roles as $role ) {
-			if ( ! is_string( $role ) ) {
-				continue;
-			}
-			$role = trim( $role );
-			if ( '' === $role || 1 !== preg_match( '/^[A-Za-z0-9_\-]+$/', $role ) ) {
+			if ( ! is_string( $role ) || '' === $role ) {
 				continue;
 			}
 			if ( null !== $available && ! in_array( $role, $available, true ) ) {

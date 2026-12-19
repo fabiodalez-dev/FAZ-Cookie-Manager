@@ -296,6 +296,7 @@ namespace {
 	}
 
 	$out[] = '== Banner_Role_Gate: the decision ==';
+	brg_check( Banner_Role_Gate::applies( brg_settings( array( 'membership.gold' ) ), array( 'membership.gold' ), false ), 'a registered custom role with a dot matches at runtime' );
 	brg_check( true === Banner_Role_Gate::applies( brg_settings( array( 'administrator' ) ), array( 'administrator' ), false ), 'a listed role: the notice is withheld' );
 	brg_check( false === Banner_Role_Gate::applies( brg_settings( array( 'administrator' ) ), array( 'editor' ), false ), 'another role: shown' );
 	brg_check( true === Banner_Role_Gate::applies( brg_settings( array( 'editor', 'shop_manager' ) ), array( 'subscriber', 'shop_manager' ), false ), 'any one of several roles is enough' );
@@ -308,7 +309,7 @@ namespace {
 	brg_check( false === Banner_Role_Gate::applies( brg_settings( array( 'Administrator' ) ), array( 'administrator' ), false ), 'slugs compare exactly, as WordPress role keys do' );
 	brg_check( false === Banner_Role_Gate::applies( brg_settings( array( '', null, 7, array( 'administrator' ) ) ), array( 'administrator' ), false ), 'junk entries match nobody' );
 	brg_check(
-		array( 'editor', 'shop_manager' ) === Banner_Role_Gate::clean_roles( array( 'editor', ' shop_manager ', '<b>', 'two words', 5, 'editor' ) ),
+		array( 'editor', 'membership.gold' ) === Banner_Role_Gate::clean_roles( array( 'editor', 'membership.gold', '<b>', 5, 'editor' ), array( 'editor', 'membership.gold' ) ),
 		'clean_roles keeps unique slugs in order and drops junk without rewriting it'
 	);
 	brg_check(

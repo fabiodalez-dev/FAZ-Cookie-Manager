@@ -88,7 +88,7 @@ namespace FazCookie\Admin\Modules\Banners\Includes {
 		public function set_name( $v ) { $this->data['name'] = $v; }
 		public function set_default( $v ) { $this->data['default'] = (bool) $v; }
 		public function set_priority( $v ) { $this->data['priority'] = (int) $v; }
-		public function set_slug( $v ) { $this->data['slug'] = strtolower( preg_replace( '/[^A-Za-z0-9]+/', '-', (string) $v ) ); }
+		public function set_slug( $v ) { $this->data['slug'] = strtolower( trim( preg_replace( '/[^A-Za-z0-9]+/', '-', (string) $v ), '-' ) ); }
 		public function set_date_created( $v ) { $this->data['date_created'] = $v; }
 		public function set_date_modified( $v ) { $this->data['date_modified'] = $v; }
 		public function get_name() { return $this->data['name']; }
@@ -199,7 +199,12 @@ namespace {
 		public function prepare( $query, ...$args ) {
 			return array( $query, $args );
 		}
+		public $engine = 'InnoDB';
+		public $reconnect_on_commit = false;
 		public function get_var( $prepared ) {
+			if ( false !== strpos( $prepared[0], 'INFORMATION_SCHEMA.TABLES' ) ) {
+				return $this->engine;
+			}
 			if ( false !== strpos( $prepared[0], 'SELECT `banner_default`' ) ) {
 				// delete_item(): the row's own flag, locked.
 				$id = (int) $prepared[1][0];
@@ -252,6 +257,9 @@ namespace {
 				$this->rows     = $this->snapshot;
 				$this->snapshot = null;
 			} elseif ( 'COMMIT' === $sql ) {
+				if ( $this->reconnect_on_commit ) {
+					$this->rows = $this->snapshot;
+				}
 				$this->snapshot = null;
 			}
 			return true;
@@ -423,8 +431,9 @@ namespace {
 	$before                         = bcl_two_banners();
 	$GLOBALS['wpdb']->update_throws = true;
 	$thrown                         = false;
+	$retry_banner                   = bcl_new_banner( true );
 	try {
-		bcl_new_banner( true )->save();
+		$retry_banner->save();
 	} catch ( RuntimeException $e ) {
 		$thrown = true;
 	}
@@ -434,10 +443,28 @@ namespace {
 			&& false !== bcl_at( 'delete_cache' ) && bcl_at( 'delete_cache' ) > bcl_at( 'ROLLBACK' ),
 		'an exception during the create rolls back, flushes the cache, restores the flag and propagates'
 	);
+	bcl_check( 0 === $retry_banner->get_id() && ! $retry_banner->get_loaded(), 'rollback resets the object for retry' );
 	$GLOBALS['wpdb']->update_throws = false;
+	bcl_check( $retry_banner->save() > 0, 'saving the same object retries the INSERT' );
 	$GLOBALS['bcl_hooks']           = array();
 	bcl_default_change( 3, true )->save();
 	bcl_check( 1 === bcl_after_update_hooks(), '... and does not leave later updates with their hook deferred' );
+
+	$before = bcl_two_banners();
+	$GLOBALS['wpdb']->engine = 'MyISAM';
+	bcl_check( ! bcl_new_banner( true )->save() && $before === $GLOBALS['wpdb']->rows, 'a non-transactional table refuses creation before writing' );
+	$GLOBALS['wpdb']->engine = 'InnoDB';
+
+	bcl_two_banners();
+	$punctuation = bcl_new_banner();
+	$punctuation->set_name( '!!!' );
+	$punctuation_id = $punctuation->save();
+	bcl_check( $punctuation_id > 0 && (string) $punctuation_id === $punctuation->get_slug(), 'an empty slug base uses the normalized numeric slug' );
+
+	$before = bcl_two_banners();
+	$GLOBALS['wpdb']->reconnect_on_commit = true;
+	bcl_check( ! bcl_new_banner()->save() && $before === $GLOBALS['wpdb']->rows && 0 === bcl_after_update_hooks(), 'a successful COMMIT on a reconnected session cannot report a missing banner' );
+	$GLOBALS['wpdb']->reconnect_on_commit = false;
 
 	// A flag that existed with an empty value is put back as it was.
 	bcl_two_banners();

@@ -190,16 +190,22 @@ class Controller extends Base_Controller {
 	 * issued here: MySQL's START TRANSACTION would commit theirs. A failure is
 	 * answered with no id and the caller rolls back its batch.
 	 *
-	 * The rollback relies on InnoDB, as update_item() and delete_item() do. On
-	 * a table the activator could not convert from MyISAM, ROLLBACK undoes
-	 * nothing and a failed create can leave its row behind; that is accepted
-	 * here on purpose rather than kept alive with a compensating DELETE.
+	 * Creation requires InnoDB so rollback can undo every write.
 	 *
 	 * @param object $banner Banner object. Its id is 0 after a failed create.
 	 * @return void
 	 */
 	public function create_item( $banner ) {
 		global $wpdb;
+		// Check before the INSERT, including when bulk owns the transaction.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$engine = $wpdb->get_var( $wpdb->prepare(
+			'SELECT ENGINE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',
+			$wpdb->prefix . 'faz_banners'
+		) );
+		if ( 'InnoDB' !== $engine ) {
+			return;
+		}
 		$owns_transaction = empty( $GLOBALS['faz_external_db_transaction'] );
 		$had_flag         = array_key_exists( 'faz_external_db_transaction', $GLOBALS );
 		$flag_value       = $had_flag ? $GLOBALS['faz_external_db_transaction'] : null;
@@ -218,6 +224,15 @@ class Controller extends Base_Controller {
 		$created = false;
 		try {
 			$created = $this->insert_with_slug( $banner );
+			if ( $created && $owns_transaction ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$created = false !== $wpdb->query( 'COMMIT' );
+			}
+		} catch ( \Throwable $error ) {
+			$created = false;
+			$banner->set_id( 0 );
+			$banner->set_loaded( false );
+			throw $error;
 		} finally {
 			if ( $owns_transaction ) {
 				// Also on an exception, so a throwing listener or filter cannot
@@ -238,11 +253,8 @@ class Controller extends Base_Controller {
 				}
 			}
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		if ( $created && $owns_transaction && false === $wpdb->query( 'COMMIT' ) ) {
-			// Nothing was made durable: report the create as failed.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->query( 'ROLLBACK' );
+		// wpdb may reconnect and retry COMMIT on a connection with no transaction.
+		if ( $created && $owns_transaction && ! $this->has_persisted_slug( $banner ) ) {
 			$this->delete_cache();
 			$created = false;
 		}
@@ -320,23 +332,28 @@ class Controller extends Base_Controller {
 		// set_data() marks one loaded.
 		$banner->set_loaded( true );
 		$banner->set_slug( $banner->get_name() );
-		$slug = $banner->get_slug() . '-' . $id; // Append ID to the slug of the each banner.
-		$banner->set_slug( $slug );
+		$banner->set_slug( $banner->get_slug() . '-' . $id );
 		// save() routes through update_item(), which writes the slug and, for
 		// a default banner, clears the flag on the others.
 		if ( false === $banner->save() ) {
 			return false;
 		}
+		return $this->has_persisted_slug( $banner );
+	}
+
+	/** Verify the stored slug against the Banner object's normalized slug. */
+	private function has_persisted_slug( $banner ) {
+		global $wpdb;
 		// update_item() also answers true when its UPDATE matched no row. The
 		// slug read back from the row is what says the banner is complete.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$persisted_slug = $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT `slug` FROM `{$wpdb->prefix}faz_banners` WHERE `banner_id` = %d",
-				$id
+				$banner->get_id()
 			)
 		);
-		return $persisted_slug === $slug;
+		return $persisted_slug === $banner->get_slug();
 	}
 
 	/**

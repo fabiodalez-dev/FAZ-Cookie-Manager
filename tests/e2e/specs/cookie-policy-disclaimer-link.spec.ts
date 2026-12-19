@@ -104,7 +104,7 @@ async function publicDisclaimer(wpBaseURL: string): Promise<string> {
     await page.goto(`${wpBaseURL}${POLICY_PUBLIC_PATH}?faz_nocache=${Date.now()}`, { waitUntil: 'domcontentloaded' });
     const box = page.locator('article.faz-cookie-policy .faz-cookie-policy-disclaimer');
     if (await box.count() === 0) return '';
-    return box.first().innerHTML();
+    return await box.first().innerHTML();
   } finally {
     await visitor.close();
   }
