@@ -108,6 +108,18 @@ namespace {
 		'a necessary service is left out (it gets no switch)'
 	);
 	psh_check(
+		array( 'YouTube' ) === Per_Service_Hint::detected_service_labels( array( 'YSC', '_osm_session' ), $catalogue, array( 'necessary', 'analytics', 'marketing' ) ),
+		'a service in a category the site removed is left out (it gets no switch either)'
+	);
+	psh_check(
+		array( 'OpenStreetMap', 'YouTube' ) === Per_Service_Hint::detected_service_labels( array( 'YSC', '_osm_session' ), $catalogue, null ),
+		'without the list of categories the check is skipped'
+	);
+	psh_check(
+		array() === Per_Service_Hint::detected_service_labels( array( 'YSC' ), $catalogue, array() ),
+		'an empty list of categories names no service'
+	);
+	psh_check(
 		array( 'Google Analytics' ) === Per_Service_Hint::detected_service_labels( array( '_ga', '_gat' ), $catalogue ),
 		'two services with the same label are listed once'
 	);
@@ -194,6 +206,15 @@ namespace {
 		false !== strpos( $cookies, 'Per_Service_Hint::state()' )
 			&& false !== strpos( $cookies, 'page=faz-cookie-manager-settings#faz-consent-granularity' ),
 		'the Cookies page hint links to that card'
+	);
+	psh_check(
+		false !== strpos( $cookies, "_n( 'And %d more service.', 'And %d more services.', \$faz_hint_more, 'faz-cookie-manager' )" ),
+		'the count of further services is pluralised'
+	);
+	$hint_source = file_get_contents( $root . '/includes/class-per-service-hint.php' );
+	psh_check(
+		false !== strpos( $hint_source, 'self::detected_service_labels( self::detected_cookie_names(), null, self::category_slugs() )' ),
+		'state() passes the categories the site has'
 	);
 	$readme = file_get_contents( $root . '/readme.txt' );
 	psh_check( false !== strpos( $readme, '* **Per-service consent**' ), 'readme.txt lists per-service consent among the features' );

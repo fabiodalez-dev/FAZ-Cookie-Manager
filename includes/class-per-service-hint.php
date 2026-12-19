@@ -8,7 +8,10 @@
  * option off while the site has services the catalogue recognises?
  *
  * It is read-only and admin-side. The frontend builds its own service list in
- * Frontend::get_per_service_services(); this class only counts.
+ * Frontend::get_per_service_services(); this class only counts, and it counts
+ * a subset: the catalogue services whose cookies the scanner found. Services
+ * the frontend adds for cookies an administrator declared by hand are not
+ * counted, so a site whose only services are those sees no hint.
  *
  * @package FazCookie\Includes
  */
@@ -25,16 +28,20 @@ class Per_Service_Hint {
 	/**
 	 * Labels of the catalogue services that declare one of the given cookies.
 	 *
-	 * Same matching as the frontend list: a "*" in a declared cookie name is a
-	 * wildcard, other names match exactly, both case-insensitively. Services in
-	 * the "necessary" category are left out because they get no toggle.
+	 * A "*" in a declared cookie name is a wildcard, other names match exactly,
+	 * both case-insensitively, as in the frontend list. Services that get no
+	 * toggle there are left out: those in the "necessary" category and, when
+	 * the site's categories are given, those in a category the site no longer
+	 * has.
 	 *
-	 * @param string[]   $detected_names Cookie names found on the site.
-	 * @param array|null $providers      Catalogue, id => service. Defaults to
-	 *                                   Known_Providers::get_all().
+	 * @param string[]      $detected_names   Cookie names found on the site.
+	 * @param array|null    $providers        Catalogue, id => service. Defaults
+	 *                                        to Known_Providers::get_all().
+	 * @param string[]|null $valid_categories Category slugs the site has. Null
+	 *                                        skips the check.
 	 * @return string[] Service labels, sorted, without duplicates.
 	 */
-	public static function detected_service_labels( $detected_names, $providers = null ) {
+	public static function detected_service_labels( $detected_names, $providers = null, $valid_categories = null ) {
 		$detected_names = array_values( array_filter( array_map( 'strval', (array) $detected_names ), 'strlen' ) );
 		if ( empty( $detected_names ) ) {
 			return array();
@@ -48,6 +55,10 @@ class Per_Service_Hint {
 				continue;
 			}
 			if ( isset( $service['category'] ) && 'necessary' === $service['category'] ) {
+				continue;
+			}
+			if ( is_array( $valid_categories )
+				&& ( ! isset( $service['category'] ) || ! in_array( $service['category'], $valid_categories, true ) ) ) {
 				continue;
 			}
 			if ( ! self::declares_any( $service['cookies'], $detected_names ) ) {
@@ -109,6 +120,30 @@ class Per_Service_Hint {
 	}
 
 	/**
+	 * Slugs of the categories this site has, or null when they cannot be read.
+	 *
+	 * @return string[]|null
+	 */
+	private static function category_slugs() {
+		$controller = '\\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Category_Controller';
+		$model      = '\\FazCookie\\Admin\\Modules\\Cookies\\Includes\\Cookie_Categories';
+		if ( ! class_exists( $controller ) || ! class_exists( $model ) ) {
+			return null;
+		}
+		$items = $controller::get_instance()->get_items();
+		if ( ! is_array( $items ) || empty( $items ) ) {
+			// No category read is not "no category exists": skip the check.
+			return null;
+		}
+		$slugs = array();
+		foreach ( $items as $item ) {
+			$category = new $model( $item );
+			$slugs[]  = $category->get_slug();
+		}
+		return $slugs;
+	}
+
+	/**
 	 * What the Cookies page should show.
 	 *
 	 * @return array{show:bool,labels:string[]} `show` is true only when
@@ -126,7 +161,7 @@ class Per_Service_Hint {
 				'labels' => array(),
 			);
 		}
-		$labels = self::detected_service_labels( self::detected_cookie_names() );
+		$labels = self::detected_service_labels( self::detected_cookie_names(), null, self::category_slugs() );
 		return array(
 			'show'   => ! empty( $labels ),
 			'labels' => $labels,

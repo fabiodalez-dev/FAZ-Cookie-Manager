@@ -10128,5 +10128,7 @@ msgstr "Ziyaretçiler şu anda her kategori için tek bir anahtar görüyor. Bu 
 #. translators: %d: number of further services not listed by name.
 #: admin/views/cookies.php:93
 #, php-format
-msgid "And %d more."
-msgstr "Ve %d tane daha."
+msgid "And %d more service."
+msgid_plural "And %d more services."
+msgstr[0] "Ve %d hizmet daha."
+msgstr[1] "Ve %d hizmet daha."

@@ -10362,5 +10362,7 @@ msgstr "Al momento i visitatori hanno un solo interruttore per categoria. Questo
 #. translators: %d: number of further services not listed by name.
 #: admin/views/cookies.php:93
 #, php-format
-msgid "And %d more."
-msgstr "E altri %d."
+msgid "And %d more service."
+msgid_plural "And %d more services."
+msgstr[0] "E %d altro servizio."
+msgstr[1] "E altri %d servizi."

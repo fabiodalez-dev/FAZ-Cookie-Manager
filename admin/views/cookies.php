@@ -95,7 +95,7 @@ defined( 'ABSPATH' ) || exit;
 							echo ' ' . esc_html(
 								sprintf(
 									/* translators: %d: number of further services not listed by name. */
-									__( 'And %d more.', 'faz-cookie-manager' ),
+									_n( 'And %d more service.', 'And %d more services.', $faz_hint_more, 'faz-cookie-manager' ),
 									$faz_hint_more
 								)
 							);

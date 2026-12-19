@@ -10235,5 +10235,7 @@ msgstr ""
 #. translators: %d: number of further services not listed by name.
 #: admin/views/cookies.php:93
 #, php-format
-msgid "And %d more."
-msgstr ""
+msgid "And %d more service."
+msgid_plural "And %d more services."
+msgstr[0] ""
+msgstr[1] ""
