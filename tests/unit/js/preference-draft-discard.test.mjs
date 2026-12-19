@@ -276,7 +276,10 @@ for (const [name, close] of [
   flip(w, box, true);
   w.eval('_fazHidePreferenceCenter()');
   check('opt-in + Do Not Sell: closing discards an unsaved opt-out', box.checked === false);
-  w.fazcookie._fazConsentStore.set('__scope.saleOptOut', 'yes');
+  w._fazConfig._preferenceOriginTag = 'donotsell-button';
+  flip(w, box, true);
+  w.eval('_fazAcceptCookies')('custom', true);
+  check('opt-in + Do Not Sell: confirming stores a separate opt-out', stored(w, '__scope.saleOptOut') === 'yes');
   openPanel(w);
   flip(w, box, false);
   w.eval('_fazHidePreferenceCenter()');

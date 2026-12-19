@@ -396,7 +396,7 @@ namespace {
 		isset( $disable[1] ) && false === stripos( $disable[1], 'role' ) && false === strpos( $utils, 'Banner_Role_Gate' ) && false === strpos( $utils, 'hidden_for_roles' ),
 		'faz_disable_banner() knows nothing about roles: blocking is never switched off by this setting'
 	);
-	brg_check( 2 === substr_count( $source, '$this->role_suppression_applies()' ), 'the role gate is asked only by banner_html() and send_headers' );
+	brg_check( 3 === substr_count( $source, '$this->role_suppression_applies()' ), 'the role gate is shared by the AMP notice, classic notice and cache headers' );
 	preg_match( '/protected function is_banner_ui_suppressed\(\) \{(.*?)\n\t\}\n/s', $source, $ui );
 	brg_check( isset( $ui[1] ) && false === strpos( $ui[1], 'role_' ), 'is_banner_ui_suppressed() is untouched, so placeholder CSS for blocked embeds still loads' );
 
