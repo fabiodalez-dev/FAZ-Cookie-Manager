@@ -461,5 +461,80 @@ console.log('A category hidden from the banner (jsdom)');
   popup.close();
 }
 
+// The reload decision, the plugin's own Google tag and the interceptors all
+// follow the resource policy for a hidden category.
+{
+  const CCPA_PLAIN = { ...HIDDEN_PLAIN, _activeLaw: 'ccpa' };
+  const CCPA_SALE = { ...HIDDEN_SALE, _activeLaw: 'ccpa' };
+  const WITH_DEFAULTS = [
+    { ...NECESSARY, defaultConsent: { gdpr: true, ccpa: true } },
+    { ...ANALYTICS, defaultConsent: { gdpr: false, ccpa: true } },
+  ];
+  const snapshot = (w) => (w.eval('_fazCategoriesBeforeConsent') || []).slice();
+  const revoked = (w) => snapshot(w).filter((slug) => blocked(w, slug));
+
+  // Scripts that already ran cannot be unloaded: a save that holds a hidden
+  // category which ran by default has to be seen as a revocation.
+  const reject = loadFrontend({ config: CCPA_PLAIN });
+  reject.eval('_fazAcceptCookies')('reject', true);
+  eq('CCPA first visit + Reject: the hidden category that ran is in the snapshot', snapshot(reject).includes('marketing'), true);
+  eq('... and reads as revoked, so the page reloads', revoked(reject).includes('marketing'), true);
+  reject.close();
+
+  const popup = loadFrontend({ categories: WITH_DEFAULTS, config: CCPA_SALE });
+  popup._fazConfig._preferenceOriginTag = 'donotsell-button';
+  popup.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  popup.eval('_fazAcceptCookies')('custom', true);
+  eq('CCPA first visit + Do Not Sell: the hidden sale/share category reads as revoked', revoked(popup).includes('marketing'), true);
+  popup.close();
+
+  const accept = loadFrontend({ config: CCPA_PLAIN });
+  accept.eval('_fazAcceptCookies')('all', true);
+  eq('CCPA Accept All: nothing hidden is revoked', revoked(accept).length, 0);
+  accept.close();
+
+  // What _fazAfterConsent() reads besides the consent record.
+  const AFTER = { _shortCodes: [], _bannerConfig: { behaviours: { reloadBannerOnAccept: false } } };
+  const GDPR_DEFAULTS = WITH_DEFAULTS.concat([{ ...MARKETING, defaultConsent: { gdpr: false, ccpa: true } }]);
+  const gdpr = loadFrontend({ categories: WITH_DEFAULTS, config: { ...HIDDEN_PLAIN, ...AFTER, _activeLaw: 'gdpr' } });
+  gdpr.eval('_fazAcceptCookies')('all', true);
+  eq('GDPR Accept All: a hidden category that never ran is not in the snapshot', snapshot(gdpr).includes('marketing'), false);
+  eq('GDPR Accept All: the own Google tag parked under it stays held', gdpr.eval('_fazShouldBlockOwnGoogleTag')('marketing', 'google-ads'), true);
+  // The wrapper the runtime installs on document.createElement is one of the
+  // interceptors: it is put back only when nothing is left to hold.
+  const wrappedGdpr = gdpr.document.createElement;
+  gdpr.eval('_fazAfterConsent')();
+  eq('GDPR Accept All: the interceptors stay while a hidden category is held',
+    gdpr.document.createElement === wrappedGdpr, true);
+  gdpr.close();
+
+  const nothingHidden = loadFrontend({ categories: GDPR_DEFAULTS, config: { ...AFTER, _activeLaw: 'gdpr', _hiddenCategories: [] } });
+  nothingHidden.eval('_fazAcceptCookies')('all', true);
+  const wrappedControl = nothingHidden.document.createElement;
+  nothingHidden.eval('_fazAfterConsent')();
+  eq('control: with nothing held the interceptors are removed',
+    nothingHidden.document.createElement === wrappedControl, false);
+  nothingHidden.close();
+
+  const deleted = loadFrontend({ config: { _activeLaw: 'gdpr', _hiddenCategories: [] } });
+  deleted.eval('_fazAcceptCookies')('all', true);
+  eq('the own Google tag under a deleted category is not held forever', deleted.eval('_fazShouldBlockOwnGoogleTag')('marketing', 'google-ads'), false);
+  deleted.close();
+
+  // The path the opt-out hardening fixes in the real UI: a record that
+  // already carries the opt-out, saved again from the settings panel, where
+  // the box is ticked because `consent` is `yes`.
+  const resave = withConsent('action:yes,consent:yes,necessary:yes,analytics:no,rev:1', {
+    categories: WITH_DEFAULTS.map((c) => ({ ...c, ccpaDoNotSell: c.slug === 'analytics' })),
+    config: CCPA_SALE,
+  });
+  resave._fazConfig._preferenceOriginTag = 'settings-button';
+  resave.document.body.innerHTML = '<input id="fazCCPAOptOut" type="checkbox" checked>';
+  resave.eval('_fazAcceptCookies')('custom', true);
+  eq('opted-out record saved again from the settings panel: hidden sale/share is not re-granted', stored(resave, 'marketing'), '');
+  eq('... and stays held', blocked(resave, 'marketing'), true);
+  resave.close();
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
