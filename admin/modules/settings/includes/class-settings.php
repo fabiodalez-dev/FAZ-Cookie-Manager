@@ -149,6 +149,11 @@ class Settings extends Store {
 			'banner_control' => array(
 				'status'                 => true,
 				'excluded_pages'         => array(),
+				// Roles whose logged-in members are not shown the banner notice
+				// (#240). Blocking stays on for them and no consent is assumed;
+				// see FazCookie\Includes\Banner_Role_Gate. Empty = everyone
+				// sees the banner, which is the behaviour before this setting.
+				'hidden_for_roles'       => array(),
 				'banner_title_tag'       => 'h2',
 				'preference_title_tag'   => 'h2',
 				'category_title_tag'     => 'h3',
@@ -409,6 +414,8 @@ class Settings extends Store {
 		return array(
 			'selected',
 			'excluded_pages',
+			// A list of role slugs: validated as a whole in sanitize_option().
+			'hidden_for_roles',
 			// Validate tag scalars even when malformed input supplies an array.
 			'banner_title_tag',
 			'preference_title_tag',
@@ -893,6 +900,19 @@ class Settings extends Store {
 					}
 				}
 				$value = array_keys( $clean );
+				break;
+			case 'hidden_for_roles':
+				// Only roles that exist on this site. wp_roles() is not there
+				// in every context that sanitises settings (early CLI, unit
+				// tests): then the slugs are cleaned but not checked.
+				// Without the gate class nothing could apply the list, so it is
+				// stored empty: the banner is then shown to everyone.
+				if ( ! class_exists( '\FazCookie\Includes\Banner_Role_Gate' ) ) {
+					$value = array();
+					break;
+				}
+				$available = function_exists( 'wp_roles' ) ? array_keys( (array) wp_roles()->roles ) : null;
+				$value     = \FazCookie\Includes\Banner_Role_Gate::clean_roles( $value, $available );
 				break;
 			case 'excluded_pages':
 			case 'sites':

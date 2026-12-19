@@ -27,6 +27,26 @@ defined( 'ABSPATH' ) || exit;
 				<textarea class="faz-textarea" data-path="banner_control.excluded_pages" rows="3" placeholder="<?php esc_attr_e( 'One per line: page ID or URL pattern like /privacy/*', 'faz-cookie-manager' ); ?>"></textarea>
 				<div class="faz-help"><?php esc_html_e( 'Enter page IDs or URL patterns, one per line.', 'faz-cookie-manager' ); ?></div>
 			</div>
+			<?php
+			/*
+			 * Hide the banner notice from chosen roles (#240). Server-rendered
+			 * from the site's own roles, no data-path: settings.js reads and
+			 * writes the list as banner_control.hidden_for_roles.
+			 */
+			$faz_role_names = function_exists( 'wp_roles' ) ? wp_roles()->get_names() : array();
+			?>
+			<div class="faz-form-group" id="faz-hidden-roles">
+				<label><?php esc_html_e( 'Hide the banner for these user roles', 'faz-cookie-manager' ); ?></label>
+				<div class="faz-hidden-roles-list" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0;">
+					<?php foreach ( $faz_role_names as $faz_role_slug => $faz_role_name ) : ?>
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;">
+							<input type="checkbox" class="faz-hidden-role" value="<?php echo esc_attr( $faz_role_slug ); ?>">
+							<span><?php echo esc_html( translate_user_role( $faz_role_name ) ); ?></span>
+						</label>
+					<?php endforeach; ?>
+				</div>
+				<div class="faz-help"><?php esc_html_e( 'A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.', 'faz-cookie-manager' ); ?></div>
+			</div>
 			<div class="faz-form-group">
 				<label class="faz-toggle">
 					<input type="checkbox" data-path="banner_control.hide_from_bots">

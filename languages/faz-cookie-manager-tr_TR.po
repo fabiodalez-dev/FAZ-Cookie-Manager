@@ -10110,3 +10110,11 @@ msgstr ""
 #: admin/views/languages.php:52
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr ""
+
+#: admin/views/settings.php:39
+msgid "Hide the banner for these user roles"
+msgstr "Banner'ı bu kullanıcı rolleri için gizle"
+
+#: admin/views/settings.php:48
+msgid "A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor."
+msgstr "Bu rollerden birine sahip, oturum açmış kişilere çerez banner'ı gösterilmez. Banner'ı gizlemek hiçbir onay kaydetmez ve engelleme kurallarını değiştirmez: betikler ve çerezler onlar için yanıt vermemiş bir ziyaretçideki gibi işlenir ve o tarayıcıda daha önce kaydedilmiş bir seçim geçerli olmaya devam eder. Rolleri listede olduğu sürece banner'ı veya çerez ayarlarını sayfadan açamazlar, dolayısıyla bu seçimi oradan değiştiremezler. Test sırasında izleyicilerin çalıştığını görmek için bunun yerine banner önizlemesini veya tarayıcıyı kullanın. Her ziyaretçiye aynı sayfayı sunan Önbellek Uyumluluk Modu veya önbelleğe uygun yargı bölgesi önyüklemesi ile birlikte etkisi yoktur."
