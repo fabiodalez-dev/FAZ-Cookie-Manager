@@ -195,7 +195,10 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
     expect(state.categories.necessary).toBe(true);
     expect(await consentCookie(page), 'no grant was written to the consent cookie').not.toMatch(/(?:^|,)(?:analytics|marketing|functional|performance):yes/);
 
-    expect(headers['cache-control'] ?? '', 'a page without the banner is kept out of shared caches').toContain('no-store');
+    // WordPress sends no-store to every logged-in request, so that header
+    // says nothing here. `Vary: Cookie` on this request comes from the role
+    // veto alone.
+    expect(headers['vary'] ?? '', 'a page without the banner is kept out of shared caches').toMatch(/\bCookie\b/i);
 
     // The same on the next page: it is the role, not a one-off.
     await open(page);

@@ -45,7 +45,7 @@ defined( 'ABSPATH' ) || exit;
 						</label>
 					<?php endforeach; ?>
 				</div>
-				<div class="faz-help"><?php esc_html_e( 'A logged-in person with one of these roles is not shown the cookie banner. Nothing else changes for them: scripts and cookies stay blocked until they consent, and no consent is recorded on their behalf, so they browse with necessary cookies only unless they already made a choice in that browser. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.', 'faz-cookie-manager' ); ?></div>
+				<div class="faz-help"><?php esc_html_e( 'A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.', 'faz-cookie-manager' ); ?></div>
 			</div>
 			<div class="faz-form-group">
 				<label class="faz-toggle">

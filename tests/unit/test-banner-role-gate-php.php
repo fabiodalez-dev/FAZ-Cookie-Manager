@@ -399,6 +399,24 @@ namespace {
 	preg_match( '/protected function is_banner_ui_suppressed\(\) \{(.*?)\n\t\}\n/s', $source, $ui );
 	brg_check( isset( $ui[1] ) && false === strpos( $ui[1], 'role_' ), 'is_banner_ui_suppressed() is untouched, so placeholder CSS for blocked embeds still loads' );
 
+	// The admin page.
+	$root    = dirname( __DIR__, 2 );
+	$view    = file_get_contents( $root . '/admin/views/settings.php' );
+	$page_js = file_get_contents( $root . '/admin/assets/js/pages/settings.js' );
+	brg_check(
+		false !== strpos( $view, 'they cannot open the banner or the cookie settings from the page' ),
+		'the help text says a listed person cannot reopen their choice from the page'
+	);
+	brg_check(
+		false === strpos( $view, 'necessary cookies only' ) && false === strpos( file_get_contents( $root . '/readme.txt' ), 'they browse with necessary cookies only' ),
+		'neither the help text nor the readme promises "necessary cookies only" (an opt-out law allows more by default)'
+	);
+	brg_check(
+		1 === preg_match( '/function populateHiddenRoles\(data\) \{.*?hiddenRolesReady = true;\n\t\}/s', $page_js )
+			&& false !== strpos( $page_js, "if (document.getElementById('faz-hidden-roles') && hiddenRolesReady) {" ),
+		'the role list is sent only after the stored roles were drawn, so a failed first load cannot empty it'
+	);
+
 	echo implode( "\n", $out ) . "\n\n{$pass}/" . ( $pass + $fail ) . " passed\n";
 	exit( $fail ? 1 : 0 );
 }

@@ -6,10 +6,10 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 
 ### Added
 - **Hide the banner for chosen user roles** (#240). Settings → Banner Control has a new list of the site's roles. A logged-in person with a ticked role is not shown the cookie banner. The list is empty by default, so nothing changes until you tick a role.
-  - Only the banner is hidden. Scripts, iframes and cookies stay blocked for that person exactly as for a visitor who has not answered the banner, and no consent is recorded on their behalf. A choice they already stored in that browser is still honoured.
+  - Only the banner is hidden. Scripts, iframes and cookies are handled for that person exactly as for a visitor who has not answered the banner (held under an opt-in law, allowed by default under an opt-out law), and no consent is recorded on their behalf. A choice they already stored in that browser is still honoured.
   - This is deliberately not a way to see trackers fire while testing; the banner preview and the scanner do that.
   - A page rendered without the banner is kept out of shared page caches. The setting has no effect under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.
-  - While their role is listed, that person has no banner and no revisit button, so they cannot change their choice from the page. Untick the role to give it back.
+  - While their role is listed, that person has no banner and no revisit button, and a cookie-settings link or shortcode on the page opens nothing, so they cannot change their choice from the page. Untick the role to give it back.
 
 ## [1.42.0] - 2026-12-12
 

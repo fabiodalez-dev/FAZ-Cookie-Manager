@@ -40,6 +40,9 @@
 	// flight or after it failed. saveSettings() must not trust the DOM-derived
 	// serializeAbVariants() result while this is false — see saveSettings().
 	var abVariantsReady = false;
+	// True once the role checkboxes show the stored list. Until then they are
+	// all unticked, and serialising them would remove roles nobody unticked.
+	var hiddenRolesReady = false;
 	// How many ACTIVE banners the server last reported. null means "not asked yet",
 	// which must not be treated as zero: the warning below would then fire on every
 	// page load before the request resolves.
@@ -200,6 +203,7 @@
 		for (var i = 0; i < boxes.length; i++) {
 			boxes[i].checked = stored.indexOf(boxes[i].value) !== -1;
 		}
+		hiddenRolesReady = true;
 	}
 
 	/** @return {string[]} The ticked role slugs. */
@@ -520,9 +524,10 @@
 
 			// Roles the banner is hidden for (#240): server-rendered checkboxes
 			// without data-path, collected into banner_control.hidden_for_roles.
-			// Only when the list is on the page, so a view without it cannot
-			// wipe the stored roles.
-			if (document.getElementById('faz-hidden-roles')) {
+			// Only when the list is on the page and shows the stored roles, so
+			// neither a view without it nor a failed first load can wipe them:
+			// without the key the server keeps what it has.
+			if (document.getElementById('faz-hidden-roles') && hiddenRolesReady) {
 				if (!formData.banner_control) formData.banner_control = {};
 				formData.banner_control.hidden_for_roles = serializeHiddenRoles();
 			}

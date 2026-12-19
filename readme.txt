@@ -249,7 +249,7 @@ No. A hosting cron that calls WordPress’s `wp-cron.php` runs the plugin’s sc
 
 = Can I hide the banner for administrators or other user roles? =
 
-Yes. Under Settings → Banner Control, tick the roles in **Hide the banner for these user roles**. A logged-in person with one of those roles is no longer shown the banner. Blocking stays on for them and no consent is recorded on their behalf: they browse with necessary cookies only, unless they already made a choice in that browser. The setting does nothing under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, because both serve the same page to every visitor.
+Yes. Under Settings → Banner Control, tick the roles in **Hide the banner for these user roles**. A logged-in person with one of those roles is no longer shown the banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice they already made in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. The setting does nothing under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, because both serve the same page to every visitor.
 
 = Why can I not see the banner after changing its privacy law? =
 
