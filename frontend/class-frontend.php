@@ -2959,6 +2959,84 @@ class Frontend {
 	}
 
 	/**
+	 * Memo for is_role_hidden_render().
+	 *
+	 * @var bool|null
+	 */
+	private $role_hidden_render = null;
+
+	/**
+	 * Whether the page-cache veto for a role-hidden render is installed.
+	 *
+	 * @var bool
+	 */
+	private $role_variance_cache_vetoed = false;
+
+	/**
+	 * Whether this response withholds the banner notice because of the
+	 * logged-in person's role (#240).
+	 *
+	 * Only the notice. Blocking stays on and no consent is assumed: this is
+	 * not a branch of faz_disable_banner() on purpose, see Banner_Role_Gate.
+	 *
+	 * False under Cache Compatibility Mode and the cached jurisdiction shell
+	 * (both need a visitor-invariant render), and for the admin banner test,
+	 * whose whole point is to look at the banner.
+	 *
+	 * @return bool
+	 */
+	private function is_role_hidden_render() {
+		if ( null !== $this->role_hidden_render ) {
+			return $this->role_hidden_render;
+		}
+		$settings = $this->get_faz_settings();
+		$hidden   = false;
+		// Cheapest test first: on almost every site the list is empty, and
+		// this runs on `send_headers` for every front-end request.
+		// class_exists: without the gate class the answer is "show the banner".
+		if ( class_exists( '\FazCookie\Includes\Banner_Role_Gate' )
+			&& array() !== \FazCookie\Includes\Banner_Role_Gate::configured_roles( $settings )
+			&& function_exists( 'is_user_logged_in' )
+			&& is_user_logged_in()
+			&& ! $this->is_admin_banner_test_request() ) {
+			$user   = wp_get_current_user();
+			$roles  = ( is_object( $user ) && isset( $user->roles ) && is_array( $user->roles ) ) ? $user->roles : array();
+			$hidden = \FazCookie\Includes\Banner_Role_Gate::applies(
+				$settings,
+				$roles,
+				$this->is_cache_compatibility_enabled() || $this->is_geo_bootstrap_cache_active()
+			);
+		}
+		$this->role_hidden_render = $hidden;
+		return $hidden;
+	}
+
+	/**
+	 * Whether the banner notice may actually be withheld for this person.
+	 *
+	 * As with crawlers, the different render and the cache veto are one
+	 * decision: a page without the banner must never reach a shared cache,
+	 * where it would be served to visitors who need the notice. Most page
+	 * caches skip logged-in users already; this does not rely on it. When the
+	 * veto cannot be installed (output already started), the banner renders.
+	 *
+	 * @return bool
+	 */
+	private function role_suppression_applies() {
+		if ( ! $this->is_role_hidden_render() ) {
+			return false;
+		}
+		if ( $this->role_variance_cache_vetoed ) {
+			return true;
+		}
+		if ( ! $this->send_page_cache_veto( 'FAZ Cookie Manager banner hidden for user role', 'Cookie' ) ) {
+			return false;
+		}
+		$this->role_variance_cache_vetoed = true;
+		return true;
+	}
+
+	/**
 	 * Whether the banner may actually be withheld from this crawler.
 	 *
 	 * Suppression and the cache veto are one decision, not two: the render may
@@ -3157,6 +3235,11 @@ class Frontend {
 		if ( $this->is_bot_variant_render() ) {
 			return false;
 		}
+		// A page without the banner notice for this person's role (#240) must
+		// not be stored for the next visitor either.
+		if ( $this->is_role_hidden_render() ) {
+			return false;
+		}
 		// The page follows this visitor's consent state (decided on
 		// send_headers, see decide_visitor_state_cache_veto()). A 'fallback'
 		// verdict rendered the shareable form, which FlyingPress may keep.
@@ -3211,6 +3294,9 @@ class Frontend {
 		// freezes for everyone. Resolving it on `send_headers` also means the
 		// verdict is already memoised by the time wp_head asks.
 		$this->bot_suppression_applies();
+		// Same for a render that drops the notice for the logged-in person's
+		// role (#240): the veto has to go out with the headers.
+		$this->role_suppression_applies();
 
 		// The strict shell is identical for every visitor and contains no
 		// executable optional resources. Do not emit Vary/Set-Cookie/no-cache:
@@ -3308,6 +3394,14 @@ class Frontend {
 		// suppressed here: script.js closes the notice from action:auto while
 		// keeping the revisit preference control rendered and reachable.
 		if ( $this->is_banner_ui_suppressed() ) {
+			return;
+		}
+		// Hidden for this person's role (#240). Only the markup is withheld:
+		// the runtime still loads and blocks, script.js copes with an absent
+		// template (the same state as the geo fallback above), and nothing is
+		// consented on their behalf. Not folded into is_banner_ui_suppressed()
+		// because that also drops the placeholder CSS blocked embeds need.
+		if ( $this->role_suppression_applies() ) {
 			return;
 		}
 		// AMP pages use <amp-consent> — skip regular banner template.
@@ -4293,12 +4387,15 @@ class Frontend {
 		$geo_bootstrap_active  = $this->is_geo_bootstrap_cache_active();
 		$geo_bootstrap_timeout = min( 5000, max( 250, absint( apply_filters( 'faz_geo_bootstrap_timeout_ms', 1500 ) ) ) );
 		$providers = array();
+		$hidden_groups = array();
+		$visible_groups = $this->get_cookie_groups( $hidden_groups );
 		$store     = array(
 			'_ipData'       => array(),
 			'_assetsURL'    => FAZ_PLUGIN_URL . 'frontend/images/',
 			'_publicURL'    => set_url_scheme( get_site_url() ),
 			'_expiry'       => $faz_expiry,
-			'_categories'   => $this->get_cookie_groups(),
+			'_categories'   => $visible_groups,
+			'_hiddenCategories' => $hidden_groups,
 			'_activeLaw'         => $banner->get_law(),
 			'_adminBannerTest'   => $this->is_admin_banner_test_request(),
 			// WP Consent API regime for this visitor, computed by the SAME method
@@ -11809,15 +11906,20 @@ class Frontend {
 	 * `defaultFromRuleset` so the JS knows whether the default is
 	 * ruleset-authoritative or must fall back to effective-law logic.
 	 *
+	 * @param array $hidden_groups Hidden resource categories and their sale/share status.
 	 * @return array[] List of cookie-group descriptors for the banner store.
 	 */
-	public function get_cookie_groups() {
+	public function get_cookie_groups( &$hidden_groups = array() ) {
+		$hidden_groups = array();
 		$cookie_groups = array();
 		$categories    = \FazCookie\Admin\Modules\Cookies\Includes\Category_Controller::get_instance()->get_items();
 
 		foreach ( $categories as $category ) {
 			$category        = new \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories( $category );
 			if ( false === $category->get_visibility() ) {
+				if ( ! in_array( $category->get_slug(), array( 'necessary', 'wordpress-internal' ), true ) ) {
+					$hidden_groups[] = self::hidden_cookie_group( $category, $this->get_runtime_ruleset() );
+				}
 				continue;
 			}
 			// Never show internal categories in the frontend banner.
@@ -11855,6 +11957,22 @@ class Frontend {
 			);
 		}
 		return $cookie_groups;
+	}
+
+	/**
+	 * Resource consent metadata for a category excluded from the banner UI.
+	 *
+	 * @param \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories $category Category.
+	 * @param array|null $ruleset Resolved jurisdiction ruleset.
+	 * @return array
+	 */
+	public static function hidden_cookie_group( $category, $ruleset ) {
+		$slug = $category->get_slug();
+		return array(
+			'slug'           => $slug,
+			'ccpaDoNotSell'  => $category->get_sell_personal_data() || $category->get_share_personal_data(),
+			'rulesetDefault' => Geo_Runtime::category_default( $ruleset, $slug ),
+		);
 	}
 
 	/**

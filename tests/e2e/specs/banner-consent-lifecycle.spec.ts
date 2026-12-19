@@ -270,8 +270,8 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
       expect(await consentValue(page, 'analytics')).toBe('no');
       expect(await counters(page)).toEqual({ gtm: 0, dyn: 0 });
 
-      // Reopen once more. What the switch shows after an unsaved flip is pinned
-      // by the fixme test below; here only the consent itself matters.
+      // Reopen once more. What the switch shows after an unsaved flip is the
+      // next test; here only the consent itself matters.
       await reopen(page);
       // Accept all from inside the preference center: the held tags run now.
       await click(page, DETAIL_ACCEPT, 'accept from preference center');
@@ -289,14 +289,10 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
     }
   });
 
-  // Known behaviour, present on main before this spec existed: a switch
-  // flipped in the preference center and then closed WITHOUT saving still
-  // shows the flipped state when the center is reopened in the same page
-  // view. The stored consent is untouched and nothing runs (the test above
-  // asserts both); only the switch disagrees with what is saved until the
-  // next navigation. Whether that draft should be discarded on close is a
-  // product decision — this pins the discard behaviour until it is made.
-  test.fixme('closing the preference center without saving discards the unsaved switch', async ({ browser }) => {
+  // The switches are a draft until a save (#432). Closing the preference
+  // center is a cancel: the next time it opens every switch shows the stored
+  // consent, and a later save cannot record a choice that was abandoned.
+  test('closing the preference center without saving discards the unsaved switch', async ({ browser }) => {
     const context = await browser.newContext();
     await routeGtm(context);
     const page = await context.newPage();
@@ -304,12 +300,33 @@ test.describe.serial('Banner consent lifecycle: close, return, reopen', () => {
       await open(page);
       await click(page, REJECT, 'reject');
       await expectBannerGone(page);
+
+      // The close button.
       await reopen(page);
       await setAnalytics(page, true);
       await click(page, DETAIL_CLOSE, 'preference center close');
       await expect(detail(page)).toBeHidden({ timeout: 10_000 });
       await reopen(page);
       await expect(analyticsToggle(page)).not.toBeChecked();
+
+      // Escape.
+      await setAnalytics(page, true);
+      await page.keyboard.press('Escape');
+      await expect(detail(page)).toBeHidden({ timeout: 10_000 });
+      await reopen(page);
+      await expect(analyticsToggle(page)).not.toBeChecked();
+
+      // A save from the reopened panel records what it shows: the refusal.
+      await click(page, SAVE, 'save preferences');
+      await expect(detail(page)).toBeHidden({ timeout: 10_000 });
+      expect(await consentValue(page, 'analytics')).toBe('no');
+      expect(await counters(page)).toEqual({ gtm: 0, dyn: 0 });
+
+      // And the return visit agrees.
+      await open(page);
+      await expectBannerGone(page);
+      expect(await consentValue(page, 'analytics')).toBe('no');
+      expect(await counters(page)).toEqual({ gtm: 0, dyn: 0 });
     } finally {
       await context.close();
     }

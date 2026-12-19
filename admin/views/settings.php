@@ -27,6 +27,26 @@ defined( 'ABSPATH' ) || exit;
 				<textarea class="faz-textarea" data-path="banner_control.excluded_pages" rows="3" placeholder="<?php esc_attr_e( 'One per line: page ID or URL pattern like /privacy/*', 'faz-cookie-manager' ); ?>"></textarea>
 				<div class="faz-help"><?php esc_html_e( 'Enter page IDs or URL patterns, one per line.', 'faz-cookie-manager' ); ?></div>
 			</div>
+			<?php
+			/*
+			 * Hide the banner notice from chosen roles (#240). Server-rendered
+			 * from the site's own roles, no data-path: settings.js reads and
+			 * writes the list as banner_control.hidden_for_roles.
+			 */
+			$faz_role_names = function_exists( 'wp_roles' ) ? wp_roles()->get_names() : array();
+			?>
+			<div class="faz-form-group" id="faz-hidden-roles">
+				<label><?php esc_html_e( 'Hide the banner for these user roles', 'faz-cookie-manager' ); ?></label>
+				<div class="faz-hidden-roles-list" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0;">
+					<?php foreach ( $faz_role_names as $faz_role_slug => $faz_role_name ) : ?>
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;">
+							<input type="checkbox" class="faz-hidden-role" value="<?php echo esc_attr( $faz_role_slug ); ?>">
+							<span><?php echo esc_html( translate_user_role( $faz_role_name ) ); ?></span>
+						</label>
+					<?php endforeach; ?>
+				</div>
+				<div class="faz-help"><?php esc_html_e( 'A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.', 'faz-cookie-manager' ); ?></div>
+			</div>
 			<div class="faz-form-group">
 				<label class="faz-toggle">
 					<input type="checkbox" data-path="banner_control.hide_from_bots">
@@ -58,44 +78,6 @@ defined( 'ABSPATH' ) || exit;
 					<span class="faz-toggle-label"><?php esc_html_e( 'Keep banner visible against ad blockers', 'faz-cookie-manager' ); ?></span>
 				</label>
 				<div class="faz-help"><?php esc_html_e( "If an ad blocker's cosmetic filter list hides the consent banner (some lists hide any element whose name contains \"cookie\" or \"consent\"), this re-asserts the banner's visibility a few times over the first seconds after it loads, so the legally required notice is not suppressed even when the filter list is applied late. It never forces interaction and respects a visitor who has already accepted, rejected or dismissed. This is different from Ad-blocker compatibility mode above, which stops the banner script itself from being blocked.", 'faz-cookie-manager' ); ?></div>
-			</div>
-			<div class="faz-form-group">
-				<label class="faz-toggle">
-					<input type="checkbox" data-path="banner_control.per_service_consent">
-					<span class="faz-toggle-track"></span>
-					<span class="faz-toggle-label"><?php esc_html_e( 'Enable per-service consent', 'faz-cookie-manager' ); ?></span>
-				</label>
-				<div class="faz-help"><?php esc_html_e( 'When enabled, visitors can accept or reject individual services (e.g., Google Analytics, YouTube) instead of entire categories. Services detected by the scanner are shown immediately, and embedded providers blocked at runtime are revealed when the browser sees them on the page. This keeps the preference center present-aware but makes it more complex.', 'faz-cookie-manager' ); ?></div>
-			</div>
-			<?php
-			/*
-			 * Gated on its parent because Settings::sanitize() forces
-			 * per_cookie_consent off whenever per_service_consent is off. Left
-			 * ungated, the admin could tick a nested-cookie mode that the server
-			 * silently discarded, get the generic "Settings saved successfully."
-			 * toast, and keep looking at an enabled toggle for the rest of the
-			 * session — the one thing a settings screen must never do.
-			 *
-			 * Hiding alone DOES keep it out of the payload: FAZ.serializeForm()
-			 * skips any [data-path] whose [data-show-if] wrapper computes to
-			 * display:none (faz-admin.js). An earlier version of this comment
-			 * claimed the opposite. Corrected rather than deleted, because a
-			 * comment that misdescribes the serializer is how somebody later adds
-			 * a redundant guard, or removes a load-bearing one.
-			 *
-			 * data-clear-when-hidden is still needed, for a different reason: the
-			 * box keeps its ticked state while hidden, so re-enabling the parent
-			 * would restore a choice the server had already discarded. See
-			 * settings.js applyShowIf().
-			 */
-			?>
-			<div class="faz-form-group" data-show-if="banner_control.per_service_consent" data-clear-when-hidden>
-				<label class="faz-toggle">
-					<input type="checkbox" data-path="banner_control.per_cookie_consent">
-					<span class="faz-toggle-track"></span>
-					<span class="faz-toggle-label"><?php esc_html_e( 'Enable per-cookie consent', 'faz-cookie-manager' ); ?></span>
-				</label>
-				<div class="faz-help"><?php esc_html_e( 'Requires per-service consent. Adds a nested row for each cookie a service declares. First-party cookies that the site can write are enforced by client cleanup and the server-side shredder. Cookies set by embedded third-party services on their own domains (for example YouTube, Vimeo, Maps, social embeds) cannot be deleted individually by this site; those rows are shown as disabled and are controlled by allowing or blocking the whole embed.', 'faz-cookie-manager' ); ?></div>
 			</div>
 			<div class="faz-form-group">
 				<label class="faz-toggle">
@@ -199,6 +181,60 @@ defined( 'ABSPATH' ) || exit;
 				<div id="faz-abtest-variants" class="faz-abtest-variants">
 					<p style="color:var(--faz-text-muted);"><?php esc_html_e( 'Loading banners…', 'faz-cookie-manager' ); ?></p>
 				</div>
+			</div>
+		</div>
+	</div>
+
+	<?php
+	/*
+	 * Its own card (#252). These two switches used to sit in Banner Control
+	 * between the ad-blocker options, where nobody looks for how fine-grained
+	 * consent is. The id is the target of the hint on the Cookies page.
+	 */
+	?>
+	<div class="faz-card" id="faz-consent-granularity">
+		<div class="faz-card-header">
+			<h3><?php esc_html_e( 'Consent granularity', 'faz-cookie-manager' ); ?></h3>
+		</div>
+		<div class="faz-card-body">
+			<div class="faz-help" style="margin-bottom:12px;"><?php esc_html_e( 'By default a visitor accepts or rejects whole categories (Functional, Analytics, Marketing…). These options add a switch for each service inside a category, and optionally for each cookie.', 'faz-cookie-manager' ); ?></div>
+			<div class="faz-form-group">
+				<label class="faz-toggle">
+					<input type="checkbox" data-path="banner_control.per_service_consent">
+					<span class="faz-toggle-track"></span>
+					<span class="faz-toggle-label"><?php esc_html_e( 'Enable per-service consent', 'faz-cookie-manager' ); ?></span>
+				</label>
+				<div class="faz-help"><?php esc_html_e( 'When enabled, visitors can accept or reject individual services (e.g., Google Analytics, YouTube) instead of entire categories. Services detected by the scanner are shown immediately, and embedded providers blocked at runtime are revealed when the browser sees them on the page. This keeps the preference center present-aware but makes it more complex.', 'faz-cookie-manager' ); ?></div>
+			</div>
+			<?php
+			/*
+			 * Gated on its parent because Settings::sanitize() forces
+			 * per_cookie_consent off whenever per_service_consent is off. Left
+			 * ungated, the admin could tick a nested-cookie mode that the server
+			 * silently discarded, get the generic "Settings saved successfully."
+			 * toast, and keep looking at an enabled toggle for the rest of the
+			 * session — the one thing a settings screen must never do.
+			 *
+			 * Hiding alone DOES keep it out of the payload: FAZ.serializeForm()
+			 * skips any [data-path] whose [data-show-if] wrapper computes to
+			 * display:none (faz-admin.js). An earlier version of this comment
+			 * claimed the opposite. Corrected rather than deleted, because a
+			 * comment that misdescribes the serializer is how somebody later adds
+			 * a redundant guard, or removes a load-bearing one.
+			 *
+			 * data-clear-when-hidden is still needed, for a different reason: the
+			 * box keeps its ticked state while hidden, so re-enabling the parent
+			 * would restore a choice the server had already discarded. See
+			 * settings.js applyShowIf().
+			 */
+			?>
+			<div class="faz-form-group" data-show-if="banner_control.per_service_consent" data-clear-when-hidden>
+				<label class="faz-toggle">
+					<input type="checkbox" data-path="banner_control.per_cookie_consent">
+					<span class="faz-toggle-track"></span>
+					<span class="faz-toggle-label"><?php esc_html_e( 'Enable per-cookie consent', 'faz-cookie-manager' ); ?></span>
+				</label>
+				<div class="faz-help"><?php esc_html_e( 'Requires per-service consent. Adds a nested row for each cookie a service declares. First-party cookies that the site can write are enforced by client cleanup and the server-side shredder. Cookies set by embedded third-party services on their own domains (for example YouTube, Vimeo, Maps, social embeds) cannot be deleted individually by this site; those rows are shown as disabled and are controlled by allowing or blocking the whole embed.', 'faz-cookie-manager' ); ?></div>
 			</div>
 		</div>
 	</div>

@@ -264,7 +264,8 @@ class Banner_Rest {
 		// Pass the runtime ruleset so the language swap preserves the
 		// jurisdiction-authoritative defaultConsent instead of resetting it to
 		// the catalogue values (finding #4).
-		$categories = $this->build_categories_payload( $lang, $runtime_ruleset );
+		$hidden_categories = array();
+		$categories = $this->build_categories_payload( $lang, $runtime_ruleset, $hidden_categories );
 
 		// Build the i18n payload BEFORE restoring the locale — otherwise
 		// __( '...', 'faz-cookie-manager' ) would resolve against the
@@ -311,6 +312,7 @@ class Banner_Rest {
 			'html'             => Frontend::https_plugin_urls_for_request( $html ),
 			'styles'           => Frontend::prepare_banner_styles( $styles ),
 			'shortCodes'       => $short_codes,
+			'hiddenCategories' => $hidden_categories,
 			'categories'       => $categories,
 			'i18n'             => $i18n,
 			// Properties of the language, not of the consent configuration:
@@ -520,9 +522,11 @@ class Banner_Rest {
 	 *
 	 * @param string     $lang    Language code.
 	 * @param array|null $ruleset Resolved runtime ruleset, or null for catalogue.
+	 * @param array      $hidden_categories Resource consent metadata for hidden categories.
 	 * @return array
 	 */
-	protected function build_categories_payload( $lang, $ruleset = null ) {
+	protected function build_categories_payload( $lang, $ruleset = null, &$hidden_categories = array() ) {
+		$hidden_categories = array();
 		$categories = Category_Controller::get_instance()->get_items();
 		$out        = array();
 		if ( empty( $categories ) || ! is_array( $categories ) ) {
@@ -533,11 +537,14 @@ class Banner_Rest {
 				continue;
 			}
 			$category = new Cookie_Categories( $category_data );
-			if ( false === $category->get_visibility() ) {
-				continue;
-			}
 			$slug = $category->get_slug();
 			if ( 'wordpress-internal' === $slug ) {
+				continue;
+			}
+			if ( false === $category->get_visibility() ) {
+				if ( 'necessary' !== $slug ) {
+					$hidden_categories[] = Frontend::hidden_cookie_group( $category, $ruleset );
+				}
 				continue;
 			}
 
