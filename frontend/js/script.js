@@ -1078,7 +1078,12 @@ if (!_fazConsentInvalidated) {
     (_fazStore._hiddenCategories || []).forEach(function (cat) {
         if (!cat || !cat.slug) return;
         if (cat.ccpaDoNotSell && (_fazGpcActive() || _fazDnsmpiCookieActive())) return;
-        if (fazcookieConsentMap[cat.slug] === "yes") _fazRef._fazConsentStore.set(cat.slug, "yes");
+        var storedValue = fazcookieConsentMap[cat.slug];
+        // A cookie written before `advertisement` was renamed grants Marketing
+        // under the old key. The server reads that key when `marketing` is
+        // missing, for a hidden category too; so does this restore.
+        if (!storedValue && cat.slug === "marketing") storedValue = fazcookieConsentMap.advertisement;
+        if (storedValue === "yes") _fazRef._fazConsentStore.set(cat.slug, "yes");
     });
 }
 // Signal markers. The store is re-serialised into the cookie on every write,
@@ -5082,12 +5087,14 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         if (choice !== "reject" && !(saleShareOptOut && cat.ccpaDoNotSell)) return;
         if (_fazRef._fazGetFromStore(cat.slug) === "yes") _fazRef._fazConsentStore.delete(cat.slug);
     });
-    // Anything but a Reject keeps the default the hidden categories had
-    // before this record (allowed under an opt-out law, held under opt-in),
-    // or Accept All would stop the tags that ran on the first visit. The Do
-    // Not Sell popup is a targeted withdrawal and grants nothing new, so on
-    // an existing record it leaves the hidden categories as they are.
-    if (choice !== "reject" && !(popupOptOut && hadConsentRecord)) {
+    // The first record keeps the default the hidden categories had before
+    // it, or Accept All would stop the tags that ran on the first visit. On
+    // a record that already exists the state before this save is the stored
+    // one, not the first-visit default: only Accept All grants again there.
+    // A partial save (the preference center, an Accept on one embed, the Do
+    // Not Sell popup) must not undo an earlier Reject for a category it
+    // never showed.
+    if (choice === "all" || (choice !== "reject" && !hadConsentRecord)) {
         _fazCarryHiddenCategoryDefaults(saleShareOptOut ? bindingSaleShareSlugs : []);
     }
 
@@ -5220,6 +5227,13 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // which is not a bypass but a consent the visitor gave to that service.
     if (bindingSaleShareOptOut) {
         _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
+    } else if (saleShareOptOut) {
+        // A ticked opt-out box saved from the category panel. The visible
+        // categories follow their own switches there, but a hidden sale/share
+        // category was withheld above and its services have no switch: a
+        // grant restored from the snapshot would let one of them run inside
+        // the category the visitor just opted out of.
+        _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
     }
     _fazPruneGpcExceptions(gpcActive);
 
@@ -5536,6 +5550,14 @@ function _fazGetServiceConsentSnapshot() {
     if (Array.isArray(_fazStore._services)) {
         _fazStore._services.forEach(function(service) {
             if (!service || !service.id || !service.category) return;
+            // A service in a category the banner does not show has no switch,
+            // and its category can be allowed by a default the store does not
+            // hold. Read from the store it looks refused, and a save would
+            // then write svc.<id>:no for a service nobody refused. Its
+            // inherited state is the category's, which the category snapshot
+            // covers: only an explicit choice is recorded here.
+            if (!_fazCategoryIsConfigured(service.category) &&
+                !_fazRef._fazGetFromStore("svc." + service.id)) return;
             snapshot[service.id] = _fazServiceEffectiveConsent(service.id, service.category);
         });
     }
@@ -9619,6 +9641,35 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
     return _fazIsResourceCategoryBlocked(category);
 }
 
+/**
+ * Whether a category the banner does not show may still be held.
+ *
+ * A page without the list of hidden categories (cached before the list
+ * existed) cannot rule it out: there the resource policy holds any category
+ * it does not know, so the answer is yes. An empty list says there is none.
+ *
+ * @return {boolean}
+ */
+function _fazAnyHiddenCategoryHeld() {
+    var hidden = _fazStore._hiddenCategories;
+    if (!Array.isArray(hidden)) return true;
+    return hidden.some(function (cat) {
+        return cat && cat.slug && _fazIsResourceCategoryBlocked(cat.slug);
+    });
+}
+
+/**
+ * Hidden categories that were allowed before the save in progress and are
+ * held after it. Read by the revocation cleanup while the snapshot is alive.
+ *
+ * @return {string[]}
+ */
+function _fazWithdrawnHiddenCategories() {
+    return (_fazCategoriesBeforeConsent || []).filter(function (slug) {
+        return !_fazCategoryIsConfigured(slug) && _fazIsResourceCategoryBlocked(slug);
+    });
+}
+
 /** Hidden sale/share categories also participate in targeted granular revocation. */
 function _fazHiddenSaleShareSlugs() {
     return (_fazStore._hiddenCategories || []).filter(function (cat) {
@@ -9651,10 +9702,13 @@ function _fazHiddenCategoryDefaultGranted(cat) {
  * refused nothing must not lose what was running. So the default that
  * applied before the record is carried into it.
  *
- * Only a default that allows is written. Under an opt-in law nothing is: a
- * hidden category is never granted by a click on a banner that did not show
- * it. A Reject does not call this, and a binding sale/share opt-out passes
- * the slugs it withholds.
+ * Only a default that allows is written. Under an opt-in law, where no
+ * ruleset allows the category, nothing is: a hidden category is never
+ * granted by a click on a banner that did not show it. A ruleset that allows
+ * the category for the visitor's jurisdiction is the site's own answer that
+ * it needs no consent there, and is carried like an opt-out default. A
+ * Reject does not call this, and a sale/share opt-out passes the slugs it
+ * withholds.
  *
  * @param {string[]} withheldSlugs Hidden slugs this record must not grant.
  */
@@ -10675,9 +10729,7 @@ function _fazAfterConsent() {
     // law, and a script tagged with it and injected later must stay parked.
     var anyBlocked = _fazStore._categories.some(
         function (cat) { return !cat.isNecessary && _fazIsCategoryToBeBlocked(cat.slug); }
-    ) || (_fazStore._hiddenCategories || []).some(
-        function (cat) { return cat && cat.slug && _fazIsResourceCategoryBlocked(cat.slug); }
-    ) || _fazAnyPatternServiceRefused();
+    ) || _fazAnyHiddenCategoryHeld() || _fazAnyPatternServiceRefused();
     if (!anyBlocked) {
         _fazNodeListObserver.disconnect();
         document.createElement = _fazCreateElementBackup;
@@ -10782,6 +10834,12 @@ function _fazCleanupRevokedCookies() {
         });
     });
     var svcRevoked = false;
+    // A hidden category this save has just withdrawn. The cleanup otherwise
+    // leaves hidden categories alone (their cookies were never deleted, and
+    // the cookie map names categories no banner shows), but a category that
+    // was allowed until this click and is held after it has been revoked:
+    // its cookies go, as those of a visible category do.
+    var withdrawnHidden = _fazWithdrawnHiddenCategories();
 
     var currentCookies = document.cookie.split(";");
 
@@ -10804,7 +10862,7 @@ function _fazCleanupRevokedCookies() {
             for (var pattern in cookieMap) {
                 if (!cookieMap.hasOwnProperty(pattern)) continue;
                 var category = cookieMap[pattern];
-                if (!_fazIsCategoryToBeBlocked(category)) continue;
+                if (!_fazIsCategoryToBeBlocked(category) && withdrawnHidden.indexOf(category) === -1) continue;
                 if (_fazCookieNameMatches(cookieName, pattern)) {
                     shouldDelete = true;
                     break;
@@ -10839,7 +10897,7 @@ function _fazCleanupRevokedCookies() {
                 } else if (storageServiceDecision !== "yes" && hasCategoryMap) {
                     for (var kPat in cookieMap) {
                         if (!cookieMap.hasOwnProperty(kPat)) continue;
-                        if (!_fazIsCategoryToBeBlocked(cookieMap[kPat])) continue;
+                        if (!_fazIsCategoryToBeBlocked(cookieMap[kPat]) && withdrawnHidden.indexOf(cookieMap[kPat]) === -1) continue;
                         if (_fazCookieNameMatches(key, kPat)) { del = true; break; }
                     }
                 }
