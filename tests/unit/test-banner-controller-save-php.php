@@ -153,6 +153,8 @@ namespace {
 		/** @var bool Whether update() throws, as a failing filter or listener would. */
 		public $update_throws = false;
 		public function insert( $table, $data, $format = null ) {
+			// Logged, so a test can pin where the INSERT falls in the sequence.
+			$GLOBALS['bcl_log'][] = 'INSERT';
 			++$this->inserts;
 			if ( $this->refuse_insert ) {
 				$this->insert_id = 0;
@@ -345,8 +347,9 @@ namespace {
 	);
 	bcl_check(
 		1 === bcl_count( 'START TRANSACTION' ) && 1 === bcl_count( 'COMMIT' ) && 0 === bcl_count( 'ROLLBACK' )
-			&& 'START TRANSACTION' === $GLOBALS['wpdb']->queries[0],
-		'... in exactly one transaction, opened before the INSERT'
+			&& false !== bcl_at( 'INSERT' ) && bcl_at( 'START TRANSACTION' ) < bcl_at( 'INSERT' )
+			&& bcl_at( 'INSERT' ) < bcl_at( 'COMMIT' ),
+		'... in exactly one transaction, opened before the INSERT and committed after it'
 	);
 	bcl_check(
 		1 === bcl_after_update_hooks()
