@@ -112,11 +112,19 @@ test.describe.serial('Built-in Google tag (#366)', () => {
   });
 
   test('admin keeps only valid IDs and says which were dropped', async ({ page, loginAsAdmin }) => {
-    setGcm({ status: false, advanced_mode: false, google_tag_ids: '' });
+    const storedId = 'G-EXISTING123';
+    setGcm({ status: false, advanced_mode: false, google_tag_ids: storedId });
     await loginAsAdmin(page);
+    // The page fills the form from a GET that can answer after
+    // domcontentloaded. Typing before it does is overwritten by the stored
+    // value, and the save then sends nothing.
+    const loaded = page.waitForResponse((r) => r.url().includes('gcm') && r.request().method() === 'GET' && r.url().includes('faz/v1'),
+      { timeout: 15_000 });
     await page.goto('/wp-admin/admin.php?page=faz-cookie-manager-gcm', { waitUntil: 'domcontentloaded' });
+    expect((await loaded).ok()).toBe(true);
     const input = page.locator('#faz-gcm-google-tag-ids');
     await expect(input).toBeVisible();
+    await expect(input).toHaveValue(storedId);
     await input.fill(IDS_TYPED);
     const saved = page.waitForResponse((r) => r.url().includes('gcm') && r.request().method() === 'POST');
     await page.click('#faz-gcm-save');

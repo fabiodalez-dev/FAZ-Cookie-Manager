@@ -39,10 +39,14 @@ class AMP_Consent {
 	/** @var bool Whether AMP consent component has been output. */
 	private static $consent_output = false;
 
+	/** @var callable|null Shared role and cache policy for the notice. */
+	private $hide_notice_for_role;
+
 	/**
 	 * Constructor — hooks into `wp` to detect AMP pages.
 	 */
-	public function __construct() {
+	public function __construct( $hide_notice_for_role = null ) {
+		$this->hide_notice_for_role = $hide_notice_for_role;
 		// The REST bridge is registered on every public/REST bootstrap, not only
 		// after AMP page detection: checkConsentHref/onUpdateHref are separate
 		// requests and therefore cannot depend on the rendering request's hooks.
@@ -487,7 +491,8 @@ class AMP_Consent {
 		$reject_enabled  = ! isset( $notice_buttons['reject']['status'] ) || ! empty( $notice_buttons['reject']['status'] );
 		$preferences_enabled = ! isset( $preference_cfg['status'] ) || ! empty( $preference_cfg['status'] );
 		$save_enabled    = $preferences_enabled && ( ! isset( $preference_buttons['save']['status'] ) || ! empty( $preference_buttons['save']['status'] ) );
-		$revisit_enabled = ! isset( $config['revisitConsent']['status'] ) || ! empty( $config['revisitConsent']['status'] );
+		$hide_notice = $this->hide_notice_for_role && call_user_func( $this->hide_notice_for_role );
+		$revisit_enabled = ! $hide_notice && ( ! isset( $config['revisitConsent']['status'] ) || ! empty( $config['revisitConsent']['status'] ) );
 
 		// Resolve current language content.
 		$lang    = faz_current_language();
@@ -550,7 +555,6 @@ class AMP_Consent {
 			'consentRequired'   => 'remote',
 			'checkConsentHref'  => $endpoints['check'],
 			'onUpdateHref'      => $endpoints['update'],
-			'promptUI'          => 'faz-amp-consent-ui',
 			'policy'            => array(
 				'default' => array(
 					'timeout' => array(
@@ -564,6 +568,9 @@ class AMP_Consent {
 				'buttonActionCaption'  => __( 'Choose and save your cookie preferences.', 'faz-cookie-manager' ),
 			),
 		);
+		if ( ! $hide_notice ) {
+			$consent_config['promptUI'] = 'faz-amp-consent-ui';
+		}
 		if ( ! empty( $purpose_ids ) ) {
 			$consent_config['purposeConsentRequired'] = $purpose_ids;
 		}
@@ -596,6 +603,7 @@ class AMP_Consent {
 		<amp-consent id="faz-amp-consent" layout="nodisplay">
 			<script type="application/json"><?php echo wp_json_encode( $amp_config, JSON_HEX_TAG ); ?></script>
 
+			<?php if ( ! $hide_notice ) : ?>
 			<div id="faz-amp-consent-ui" class="faz-amp-banner">
 				<div class="faz-amp-banner-inner">
 					<?php if ( $title ) : ?>
@@ -674,6 +682,8 @@ class AMP_Consent {
 					<a href="<?php echo esc_url( $privacy_url ); ?>" class="faz-amp-link"><?php echo esc_html( $settings_label ); ?></a>
 				</div>
 			</div>
+
+			<?php endif; ?>
 
 			<?php if ( $revisit_enabled ) : ?>
 				<div id="faz-amp-post-consent" class="faz-amp-revisit">

@@ -10110,3 +10110,35 @@ msgstr ""
 #: admin/views/languages.php:52
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr ""
+
+#: admin/views/cookie-policy.php:361
+msgid "Link “FAZ Cookie Manager” to the plugin page on fabiodalez.it in the standard disclaimer"
+msgstr "Standart uyarıdaki “FAZ Cookie Manager” adını fabiodalez.it üzerindeki eklenti sayfasına bağla"
+#: admin/views/settings.php:177
+msgid "Consent granularity"
+msgstr "Onay ayrıntı düzeyi"
+
+#: admin/views/settings.php:180
+msgid "By default a visitor accepts or rejects whole categories (Functional, Analytics, Marketing…). These options add a switch for each service inside a category, and optionally for each cookie."
+msgstr "Varsayılan olarak ziyaretçi kategorilerin tamamını kabul eder veya reddeder (İşlevsel, Analitik, Pazarlama…). Bu seçenekler, bir kategorideki her hizmet için ve isteğe bağlı olarak her çerez için ayrı bir anahtar ekler."
+
+#. translators: %s: comma-separated service names, e.g. "Google Analytics, YouTube".
+#: admin/views/cookies.php:85
+#, php-format
+msgid "Visitors currently get one switch per category. This site uses services that can each have their own switch: %s."
+msgstr "Ziyaretçiler şu anda her kategori için tek bir anahtar görüyor. Bu sitede, her biri kendi anahtarına sahip olabilecek hizmetler kullanılıyor: %s."
+
+#. translators: %d: number of further services not listed by name.
+#: admin/views/cookies.php:93
+#, php-format
+msgid "And %d more service."
+msgid_plural "And %d more services."
+msgstr[0] "Ve %d hizmet daha."
+msgstr[1] "Ve %d hizmet daha."
+#: admin/views/settings.php:39
+msgid "Hide the banner for these user roles"
+msgstr "Banner'ı bu kullanıcı rolleri için gizle"
+
+#: admin/views/settings.php:48
+msgid "A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor."
+msgstr "Bu rollerden birine sahip, oturum açmış kişilere çerez banner'ı gösterilmez. Banner'ı gizlemek hiçbir onay kaydetmez ve engelleme kurallarını değiştirmez: betikler ve çerezler onlar için yanıt vermemiş bir ziyaretçideki gibi işlenir ve o tarayıcıda daha önce kaydedilmiş bir seçim geçerli olmaya devam eder. Rolleri listede olduğu sürece banner'ı veya çerez ayarlarını sayfadan açamazlar, dolayısıyla bu seçimi oradan değiştiremezler. Test sırasında izleyicilerin çalıştığını görmek için bunun yerine banner önizlemesini veya tarayıcıyı kullanın. Her ziyaretçiye aynı sayfayı sunan Önbellek Uyumluluk Modu veya önbelleğe uygun yargı bölgesi önyüklemesi ile birlikte etkisi yoktur."

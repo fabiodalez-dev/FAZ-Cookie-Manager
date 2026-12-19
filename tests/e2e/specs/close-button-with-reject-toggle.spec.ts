@@ -403,6 +403,12 @@ test.describe.serial('Close button per-banner override vs Garante/EDPB dark-patt
           )
         );
         $id_b = (int) $wpdb->insert_id;
+        // A raw INSERT does not rotate the controller's cache. The list
+        // cached by get_active_banner() above does not hold the new row,
+        // so new Banner( $id_b ) came back unloaded, save() refused it and
+        // B kept the flag copied from A: a red that only showed on a
+        // database with a single banner.
+        \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Controller::get_instance()->delete_cache();
       }
 
       $a = new \\FazCookie\\Admin\\Modules\\Banners\\Includes\\Banner( $id_a );
@@ -439,6 +445,6 @@ test.describe.serial('Close button per-banner override vs Garante/EDPB dark-patt
 
     const data = JSON.parse(result);
     expect(['1', 'true'].includes(String(data.a)), 'banner A keeps its own override = true').toBe(true);
-    expect(['', '0', 'false', null].includes(data.b), 'banner B keeps its own override = false (no bleed from banner A)').toBe(true);
+    expect(['', '0', 'false', null].includes(data.b), `banner B keeps its own override = false (no bleed from banner A); got ${result}`).toBe(true);
   });
 });

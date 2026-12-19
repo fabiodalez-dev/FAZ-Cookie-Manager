@@ -166,12 +166,127 @@ class Controller extends Base_Controller {
 	}
 
 	/**
+	 * Whether update_item() leaves the cache flush and the
+	 * faz_after_update_banner hook to create_item(), which runs them after its
+	 * own COMMIT.
+	 *
+	 * @var bool
+	 */
+	private $defer_update_tail = false;
+
+	/**
 	 * Create a new banner.
 	 *
-	 * @param object $banner Banner object.
+	 * The INSERT, the `name-{id}` slug update and the default-flag queries are
+	 * one transaction (#431). They used to be two: the INSERT committed on its
+	 * own, and when the slug update or the clear of the other defaults failed
+	 * afterwards the code had to repair a row that was already committed, down
+	 * to a case where two banners stayed marked as default. Now a failure at
+	 * any step rolls everything back, and the answer (no id) always matches
+	 * the database (no row).
+	 *
+	 * When a caller already owns a transaction (POST banners/bulk, the setup
+	 * wizard; `faz_external_db_transaction` is set) no transaction statement is
+	 * issued here: MySQL's START TRANSACTION would commit theirs. A failure is
+	 * answered with no id and the caller rolls back its batch.
+	 *
+	 * Creation requires InnoDB so rollback can undo every write.
+	 *
+	 * @param object $banner Banner object. Its id is 0 after a failed create.
 	 * @return void
 	 */
 	public function create_item( $banner ) {
+		global $wpdb;
+		// Check before the INSERT, including when bulk owns the transaction.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$engine = $wpdb->get_var( $wpdb->prepare(
+			'SELECT ENGINE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',
+			$wpdb->prefix . 'faz_banners'
+		) );
+		if ( 'InnoDB' !== $engine ) {
+			return;
+		}
+		$owns_transaction = empty( $GLOBALS['faz_external_db_transaction'] );
+		$had_flag         = array_key_exists( 'faz_external_db_transaction', $GLOBALS );
+		$flag_value       = $had_flag ? $GLOBALS['faz_external_db_transaction'] : null;
+		if ( $owns_transaction ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+				// Without a transaction a later failure could not be undone.
+				return;
+			}
+			// The nested update_item() must join this transaction, not open
+			// one (which would commit the INSERT), and must leave the cache
+			// flush and the hook until the COMMIT below.
+			$GLOBALS['faz_external_db_transaction'] = true;
+			$this->defer_update_tail                = true;
+		}
+		$created = false;
+		try {
+			$created = $this->insert_with_slug( $banner );
+			if ( $created && $owns_transaction ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$created = false !== $wpdb->query( 'COMMIT' );
+			}
+		} catch ( \Throwable $error ) {
+			$created = false;
+			$banner->set_id( 0 );
+			$banner->set_loaded( false );
+			throw $error;
+		} finally {
+			if ( $owns_transaction ) {
+				// Also on an exception, so a throwing listener or filter cannot
+				// leave the flag set or the transaction open.
+				$this->defer_update_tail = false;
+				if ( $had_flag ) {
+					$GLOBALS['faz_external_db_transaction'] = $flag_value;
+				} else {
+					unset( $GLOBALS['faz_external_db_transaction'] );
+				}
+				if ( ! $created ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$wpdb->query( 'ROLLBACK' );
+					// update_item() reads the new row back while the
+					// transaction is open. Whatever a cache kept of it now
+					// describes a banner that does not exist.
+					$this->delete_cache();
+				}
+			}
+		}
+		// wpdb may reconnect and retry COMMIT on a connection with no transaction.
+		if ( $created && $owns_transaction && ! $this->has_persisted_slug( $banner ) ) {
+			$this->delete_cache();
+			$created = false;
+		}
+		if ( ! $created ) {
+			// No id, as a failed INSERT answers: Banner::save() returns it, the
+			// REST API reports the error and a caller's batch rolls back.
+			$banner->set_id( 0 );
+			$banner->set_loaded( false );
+			return;
+		}
+		if ( $owns_transaction ) {
+			// After the COMMIT, so no reader can repopulate a cache from the
+			// state before it. Inside a caller's transaction update_item() has
+			// already run both, as it always did.
+			$this->delete_cache();
+			if ( ! defined( 'FAZ_BULK_REQUEST' ) || ! FAZ_BULK_REQUEST ) {
+				do_action( 'faz_after_update_banner' );
+			}
+		}
+	}
+
+	/**
+	 * Insert the banner row and give it its `name-{id}` slug.
+	 *
+	 * Runs inside the transaction create_item() or its caller owns, and writes
+	 * nothing durable on its own.
+	 *
+	 * @param object $banner Banner object.
+	 * @return bool Whether the row exists with its final slug and the
+	 *              default-flag queries succeeded.
+	 */
+	private function insert_with_slug( $banner ) {
 		global $wpdb;
 		$date_created = current_time( 'mysql' );
 		$banner->set_date_created( $date_created );
@@ -205,119 +320,40 @@ class Controller extends Base_Controller {
 			)
 		);
 		if ( false === $created || ! $wpdb->insert_id ) {
-			return;
+			return false;
 		}
+		// Read once, here: option and transient writes in the hook chain of the
+		// save below can leave the AUTO_INCREMENT of another table in
+		// $wpdb->insert_id.
 		$id = $wpdb->insert_id;
 		$banner->set_id( $id );
 		// The row exists now. Banner::save() refuses to update a banner that
 		// was never loaded (a PUT for an id with no row must fail), and only
-		// set_data() marks one loaded, so without this every create would
-		// skip update_item() and land in the recovery branch below.
+		// set_data() marks one loaded.
 		$banner->set_loaded( true );
 		$banner->set_slug( $banner->get_name() );
-		$slug = $banner->get_slug() . '-' . $id; // Append ID to the slug of the each banner.
-		$banner->set_slug( $slug );
-		// Persist the freshly-generated slug + invariants.
-		//
-		// F006/F007 fix: $banner->save() routes through update_item()
-		// because get_id() > 0 after the INSERT above. update_item()
-		// itself runs clear_default_on_others() (for default=true rows)
-		// AND fires both delete_cache() and do_action(
-		// 'faz_after_update_banner' ) at its tail. Calling them again
-		// here would double-invalidate every cache adapter.
-		//
-		// F108 fix: the save() call routes to update_item() which can
-		// early-return at `if ( false === $updated ) { return; }` —
-		// leaving the row with a raw `name`-only slug, no
-		// clear_default_on_others() call, and no cache invalidation /
-		// listener notification. That's a half-baked-create regression
-		// vs. the pre-fix behaviour where the tail always fired. Detect
-		// the early-return case here and run the cleanup tail
-		// explicitly. We can't add a return value to save() without a
-		// cascading API change, so check the saved-slug state in the
-		// DB to detect whether update_item completed (the slug we
-		// passed in includes `-{id}`; a pre-update-failure row has the
-		// bare name in its slug column).
-		//
-		// We MUST NOT re-read $wpdb->insert_id after save(): downstream
-		// option/transient writes inside the hook chain can pollute
-		// $wpdb->insert_id with the AUTO_INCREMENT of an unrelated
-		// table (wp_options on busy sites often runs in the millions —
-		// pre-fix this surfaced as banner IDs like 2,513,570 in admin
-		// redirect URLs).
-		$saved = $banner->save();
-		if ( false === $saved && ! empty( $GLOBALS['faz_external_db_transaction'] ) ) {
-			// Inside a caller's transaction the INSERT above is not committed
-			// yet, and a failed save may already have rolled it back with the
-			// whole transaction (InnoDB does on a deadlock). The slug recovery
-			// below would then patch a row that no longer exists and the
-			// create would still answer a positive id. Answer no id instead,
-			// as a failed INSERT does, so the caller rolls back its batch.
-			$banner->set_id( 0 );
-			$banner->set_loaded( false );
-			return;
+		$banner->set_slug( $banner->get_slug() . '-' . $id );
+		// save() routes through update_item(), which writes the slug and, for
+		// a default banner, clears the flag on the others.
+		if ( false === $banner->save() ) {
+			return false;
 		}
+		return $this->has_persisted_slug( $banner );
+	}
+
+	/** Verify the stored slug against the Banner object's normalized slug. */
+	private function has_persisted_slug( $banner ) {
+		global $wpdb;
+		// update_item() also answers true when its UPDATE matched no row. The
+		// slug read back from the row is what says the banner is complete.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$persisted_slug = $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT `slug` FROM `{$wpdb->prefix}faz_banners` WHERE `banner_id` = %d",
-				$id
+				$banner->get_id()
 			)
 		);
-		if ( $persisted_slug !== $slug ) {
-			// update_item early-returned (UPDATE failed or row vanished
-			// between INSERT and UPDATE). The row exists with a stale
-			// slug; rather than leave a half-baked state, run the
-			// invariant tail unconditionally, then attempt the focused
-			// slug UPDATE.
-			//
-			// R4-S002 fix (1.14.4): the prior shape gated the invariant
-			// tail (clear_default_on_others + delete_cache + do_action)
-			// on the focused slug UPDATE FAILING. That conflated two
-			// orthogonal concerns — slug persistence and the
-			// at-most-one-default invariant. If save() failed AND the
-			// focused UPDATE happens to succeed, the invariant could
-			// still be violated (multiple banner_default=1 rows from
-			// the failed save's pre-state), AND the listener event +
-			// cache flush would be skipped. Run the invariant tail
-			// unconditionally so the recovery is complete regardless
-			// of the slug-patch outcome.
-			//
-			// CodeRabbit#2 (1.14.4): the focused slug UPDATE still runs
-			// — it keeps slug uniqueness on the row when the original
-			// save() suffered an intermittent UPDATE failure on
-			// otherwise-valid data. Just no longer gates the invariant
-			// recovery.
-			if ( true === $banner->get_default() && ! $this->clear_default_on_others( $id ) ) {
-				// The repair was refused too, so the committed row would stand
-				// as a second default. Remove it and report the create as
-				// failed: deleting the fresh row (nothing references it yet)
-				// is the only outcome that both keeps one default and matches
-				// a failure answer, where leaving it with the flag cleared
-				// would still create a banner the caller was told failed.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$removed = $wpdb->delete( $wpdb->prefix . 'faz_banners', array( 'banner_id' => $id ), array( '%d' ) );
-				if ( false !== $removed ) {
-					$this->delete_cache();
-					$banner->set_id( 0 );
-					$banner->set_loaded( false );
-					return;
-				}
-				// The removal was refused as well, so the row exists. Answering
-				// a failure would hide its id and a retry would create another
-				// banner; keep the id and finish the recovery instead.
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->update(
-				$wpdb->prefix . 'faz_banners',
-				array( 'slug' => $slug ),
-				array( 'banner_id' => $id ),
-				array( '%s' ),
-				array( '%d' )
-			);
-			$this->delete_cache();
-			do_action( 'faz_after_update_banner' );
-		}
+		return $persisted_slug === $banner->get_slug();
 	}
 
 	/**
@@ -429,6 +465,11 @@ class Controller extends Base_Controller {
 		if ( $owns_transaction ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->query( 'COMMIT' );
+		}
+		if ( $this->defer_update_tail ) {
+			// create_item() owns the transaction this update joined: it
+			// flushes and notifies once, after its COMMIT.
+			return true;
 		}
 		if ( $updated > 0 || $invariant_fired ) {
 			$this->delete_cache();

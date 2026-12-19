@@ -243,6 +243,37 @@ test.describe('Cookie Policy 1.16.2 — regression suite', () => {
     expect(html).not.toContain('<footer class="faz-cookie-policy-disclaimer"');
   });
 
+  test('the standard disclaimer links to the plugin only after explicit opt-in', async () => {
+    const url = 'https://fabiodalez.it/progetti/faz-cookie-manager/';
+    // Start from an older saved configuration without the new key.
+    let settings = previewSettings();
+    await adminPage.route('**/cookie-policy/settings*', route => route.fulfill({ json: settings }));
+    await adminPage.reload();
+    await expect(adminPage.locator('#cp-services-auto-detect')).toBeEnabled();
+    const toggle = adminPage.locator('#cp-disclaimer-link-plugin');
+    await expect(toggle).not.toBeChecked();
+    expect(await callPreview({ settings })).not.toContain(url);
+    await adminPage.locator('label[for="cp-disclaimer-link-plugin"]').click();
+    await expect(toggle).toBeChecked();
+    const preview = adminPage.waitForResponse(r => r.url().includes('/cookie-policy/preview') && r.request().method() === 'POST');
+    await adminPage.locator('#cp-preview-btn').click();
+    const response = await preview;
+    expect(response.ok()).toBeTruthy();
+    expect((await response.json()).html).toContain(`href="${url}"`);
+    settings = response.request().postDataJSON().settings;
+    await adminPage.reload();
+    await expect(toggle).toBeChecked();
+    for (const disclaimer of [
+      { show: true, link_plugin: 'false' },
+      { show: false, link_plugin: true },
+      { show: true, link_plugin: true, text: 'Custom FAZ Cookie Manager notice' },
+    ]) {
+      const html = await callPreview({ settings: previewSettings({ disclaimer }) });
+      expect(html).not.toContain(url);
+      if (disclaimer.text) expect(html).toContain(disclaimer.text);
+    }
+  });
+
   test('#1 Empty fields — orphan "**Register:**" / "**DPO:**" lines stripped', async () => {
     const html = await callPreview({
       settings: previewSettings({

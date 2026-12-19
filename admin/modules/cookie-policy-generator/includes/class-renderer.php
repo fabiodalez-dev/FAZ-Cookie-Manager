@@ -2130,6 +2130,9 @@ class Renderer {
 		return '' !== $target && $target === get_locale();
 	}
 
+	/** Page the plugin's name links to in the standard disclaimer. */
+	const PLUGIN_HOMEPAGE_URL = 'https://fabiodalez.it/progetti/faz-cookie-manager/';
+
 	/**
 	 * Disclaimer block. Admin-configurable since 1.16.2:
 	 *   - `disclaimer.show` (bool, default true): hide the block entirely.
@@ -2175,10 +2178,16 @@ class Renderer {
 				'tr'    => 'Bu çerez politikası, FAZ Cookie Manager tarafından %s yetki alanı için bir şablon iskelet kullanılarak oluşturulmuştur. Şablonlar hukuki tavsiye niteliği taşımaz. Bu sitenin yöneticisi, geçerli yasa kapsamında veri sorumlusu olarak kalır ve yayımlanan içeriğin doğruluğundan ve yeterliliğinden sorumludur. Yetki alanına özgü rehberlik için başvurun: %s.',
 			);
 			$tpl = $texts[ $lang ] ?? $texts['en'];
+			// Keep the URL out of the format string (filters may add percent escapes).
+			$name = 'FAZ Cookie Manager';
+			if ( true === ( $disc['link_plugin'] ?? false ) ) {
+				$tpl  = str_replace( $name, '%3$s', $tpl );
+				$name = '<a href="' . esc_url( self::PLUGIN_HOMEPAGE_URL ) . '" rel="noopener" target="_blank">FAZ Cookie Manager</a>';
+			}
 			$jurisdiction_label = self::jurisdiction_display_name( $jurisdiction, $lang );
 			$url = (string) ( $data['OFFICIAL_RESOURCES_URL'] ?? '' );
 			$url_html = $url ? '<a href="' . esc_url( $url ) . '" rel="noopener" target="_blank">' . esc_html( $url ) . '</a>' : '—';
-			$body = sprintf( $tpl, '<strong>' . esc_html( $jurisdiction_label ) . '</strong>', $url_html );
+			$body = sprintf( $tpl, '<strong>' . esc_html( $jurisdiction_label ) . '</strong>', $url_html, $name );
 		}
 		return "\n" . '<div class="faz-cookie-policy-disclaimer">' . $body . '</div>';
 	}

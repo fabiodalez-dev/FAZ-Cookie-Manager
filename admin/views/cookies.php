@@ -72,6 +72,39 @@ defined( 'ABSPATH' ) || exit;
 					</tbody>
 				</table>
 			</div>
+			<?php
+			// Per-service consent is off by default and nothing else on this
+			// page says it exists (#252). Shown only while it is off and the
+			// scanner found services the catalogue can list separately.
+			$faz_per_service_hint = \FazCookie\Includes\Per_Service_Hint::state();
+			if ( $faz_per_service_hint['show'] ) :
+				$faz_hint_labels = array_slice( $faz_per_service_hint['labels'], 0, 5 );
+				$faz_hint_more   = count( $faz_per_service_hint['labels'] ) - count( $faz_hint_labels );
+				?>
+				<div class="notice notice-info inline" id="faz-per-service-hint" style="margin:12px 0 0;">
+					<p>
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: %s: comma-separated service names, e.g. "Google Analytics, YouTube". */
+								__( 'Visitors currently get one switch per category. This site uses services that can each have their own switch: %s.', 'faz-cookie-manager' ),
+								implode( ', ', $faz_hint_labels )
+							)
+						);
+						if ( $faz_hint_more > 0 ) {
+							echo ' ' . esc_html(
+								sprintf(
+									/* translators: %d: number of further services not listed by name. */
+									_n( 'And %d more service.', 'And %d more services.', $faz_hint_more, 'faz-cookie-manager' ),
+									$faz_hint_more
+								)
+							);
+						}
+						?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=faz-cookie-manager-settings#faz-consent-granularity' ) ); ?>"><?php esc_html_e( 'Enable per-service consent', 'faz-cookie-manager' ); ?></a>
+					</p>
+				</div>
+			<?php endif; ?>
 			<div style="margin-top:12px;">
 				<button class="faz-btn faz-btn-primary faz-btn-sm" id="faz-save-categories" type="button"><?php esc_html_e( 'Save Categories', 'faz-cookie-manager' ); ?></button>
 			</div>

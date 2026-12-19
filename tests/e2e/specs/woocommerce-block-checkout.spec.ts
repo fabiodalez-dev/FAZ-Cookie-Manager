@@ -1,6 +1,8 @@
 import { expect, test } from '../fixtures/wp-fixture';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   activatePlugins,
+  clearAllFazCookieCaches,
   deactivatePluginsExcept,
   ensureFixturePlugin,
   listActivePluginFiles,
@@ -41,6 +43,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
         array(
           'fazSettings'   => get_option( 'faz_settings', array() ),
           'guestCheckout' => get_option( 'woocommerce_enable_guest_checkout', null ),
+          'orderAttribution' => get_option( 'woocommerce_feature_order_attribution_enabled', null ),
         )
       );
     `);
@@ -78,6 +81,9 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       }
 
       update_option( 'woocommerce_enable_guest_checkout', 'yes', false );
+      // WooCommerce enqueues Sourcebuster only with Order Attribution on. The
+      // Sourcebuster tests below wait for that tag, whatever the site had.
+      update_option( 'woocommerce_feature_order_attribution_enabled', 'yes' );
       update_option( 'faz_e2e_woo_lab_lookalike', 'yes', false );
 
       $settings = get_option( 'faz_settings', array() );
@@ -122,6 +128,11 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
           } else {
             update_option( 'woocommerce_enable_guest_checkout', $snapshot['guestCheckout'], false );
           }
+          if ( ! array_key_exists( 'orderAttribution', $snapshot ) || null === $snapshot['orderAttribution'] ) {
+            delete_option( 'woocommerce_feature_order_attribution_enabled' );
+          } else {
+            update_option( 'woocommerce_feature_order_attribution_enabled', $snapshot['orderAttribution'] );
+          }
         }
         delete_option( 'faz_e2e_woo_lab_lookalike' );
         if ( ${productId} > 0 ) {
@@ -137,6 +148,196 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       `);
     }
     restoreActivePluginFiles(initialActivePluginFiles);
+  });
+
+  test('Reject keeps Sourcebuster parked when Marketing is hidden', async ({ browser }) => {
+    const visibility = wpEval(`
+      global $wpdb;
+      echo $wpdb->get_var( "SELECT visibility FROM {$wpdb->prefix}faz_cookie_categories WHERE slug = 'marketing'" );
+    `).trim();
+    expect(visibility).toMatch(/^[01]$/);
+    const setVisibility = (value: string) => wpEval(`
+      global $wpdb;
+      $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${value} ), array( 'slug' => 'marketing' ) );
+      wp_cache_flush();
+    `);
+    const context = await browser.newContext();
+    try {
+      setVisibility('0');
+      clearAllFazCookieCaches();
+      const page = await context.newPage();
+      const requests: string[] = [];
+      page.on('request', request => {
+        if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
+      });
+      await page.goto(new URL('/?faz_hidden_marketing=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      const parked = page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]');
+      await expect(parked).toHaveCount(1);
+      expect(await page.evaluate(() => (window as any)._fazConfig._hiddenCategories
+        .some((cat: any) => cat.slug === 'marketing'))).toBe(true);
+      await page.locator('[data-faz-tag="reject-button"]:visible').first().click();
+      await expect.poll(async () => {
+        const consent = (await context.cookies()).find(c => c.name === 'fazcookie-consent');
+        return decodeURIComponent(consent?.value ?? '');
+      }).toContain('consent:no');
+      await expect(page.locator('[data-faz-tag="revisit-consent"]')).toBeVisible();
+      // Let the restore queue and mutation observers run after the banner closes.
+      // Other page traffic (including WooCommerce) need not become idle.
+      await page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(parked).toHaveCount(1);
+      expect(requests).toEqual([]);
+      expect((await context.cookies()).filter(c => c.name.startsWith('sbjs_'))).toEqual([]);
+    } finally {
+      setVisibility(visibility);
+      clearAllFazCookieCaches();
+      await context.close();
+    }
+  });
+
+  // Marketing's banner visibility, set straight in the table the way the
+  // test above does it, with the caches that would hide the change dropped.
+  const marketingVisibility = () => wpEval(`
+    global $wpdb;
+    echo $wpdb->get_var( "SELECT visibility FROM {$wpdb->prefix}faz_cookie_categories WHERE slug = 'marketing'" );
+  `).trim();
+  const setMarketingVisibility = (value: string) => {
+    wpEval(`
+      global $wpdb;
+      $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'visibility' => ${value} ), array( 'slug' => 'marketing' ) );
+      wp_cache_flush();
+    `);
+    clearAllFazCookieCaches();
+  };
+  const consentCookie = async (context: BrowserContext) =>
+    decodeURIComponent((await context.cookies()).find(c => c.name === 'fazcookie-consent')?.value ?? '');
+  const settle = (page: Page) => page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
+  test('Accept All does not release Sourcebuster when Marketing is hidden', async ({ browser }) => {
+    const visibility = marketingVisibility();
+    expect(visibility).toMatch(/^[01]$/);
+    const context = await browser.newContext();
+    try {
+      setMarketingVisibility('0');
+      const page = await context.newPage();
+      const requests: string[] = [];
+      page.on('request', request => {
+        if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
+      });
+      await page.goto(new URL('/?faz_hidden_marketing_accept=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      const parked = page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]');
+      await expect(parked).toHaveCount(1);
+      await page.locator('[data-faz-tag="accept-button"]:visible').first().click();
+      await expect.poll(() => consentCookie(context)).toContain('consent:yes');
+      await expect(page.locator('[data-faz-tag="revisit-consent"]')).toBeVisible();
+      await settle(page);
+      // The visitor was never shown Marketing, so "all" cannot include it.
+      expect(await consentCookie(context)).not.toContain('marketing:yes');
+      await expect(parked).toHaveCount(1);
+      expect(requests).toEqual([]);
+      expect((await context.cookies()).filter(c => c.name.startsWith('sbjs_'))).toEqual([]);
+      // The next page view is judged by the server from the same cookie.
+      await page.goto(new URL('/?faz_hidden_marketing_accept_2=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      await expect(parked).toHaveCount(1);
+      await settle(page);
+      expect(requests).toEqual([]);
+    } finally {
+      setMarketingVisibility(visibility);
+      await context.close();
+    }
+  });
+
+  test('a Marketing grant given before the category was hidden holds until Reject withdraws it', async ({ browser }) => {
+    const visibility = marketingVisibility();
+    expect(visibility).toMatch(/^[01]$/);
+    const context = await browser.newContext();
+    try {
+      // The visitor accepts everything while Marketing is still offered.
+      setMarketingVisibility('1');
+      const page = await context.newPage();
+      await page.goto(new URL('/?faz_marketing_visible=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-faz-tag="accept-button"]:visible').first().click();
+      await expect.poll(() => consentCookie(context)).toContain('marketing:yes');
+
+      // The administrator then hides Marketing: the grant is still valid.
+      setMarketingVisibility('0');
+      const requests: string[] = [];
+      page.on('request', request => {
+        if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
+      });
+      await page.goto(new URL('/?faz_marketing_hidden_after_grant=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      expect(await page.evaluate(() => (window as any)._fazConfig._hiddenCategories
+        .some((cat: any) => cat.slug === 'marketing'))).toBe(true);
+      await expect.poll(() => requests.length, { message: 'Sourcebuster loads under the earlier grant' })
+        .toBeGreaterThan(0);
+      await settle(page);
+      expect(await consentCookie(context)).toContain('marketing:yes');
+
+      // Reject withdraws it, although the banner has no Marketing toggle.
+      const reloaded = page.waitForEvent('load', { timeout: 15_000 }).then(() => true, () => false);
+      await page.locator('[data-faz-tag="revisit-consent"]').click();
+      await page.locator('[data-faz-tag="reject-button"]:visible').first().click();
+      await expect.poll(() => consentCookie(context)).toContain('consent:no');
+      expect(await consentCookie(context)).not.toContain('marketing:yes');
+      // Executed JavaScript cannot be unloaded: the runtime reloads the page.
+      expect(await reloaded, 'withdrawing a hidden grant reloads the document').toBe(true);
+      await expect(page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]')).toHaveCount(1);
+      requests.length = 0;
+      await page.goto(new URL('/?faz_marketing_hidden_after_reject=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]')).toHaveCount(1);
+      await settle(page);
+      expect(requests).toEqual([]);
+    } finally {
+      setMarketingVisibility(visibility);
+      await context.close();
+    }
+  });
+
+  test('a site without a Marketing category does not hold the video lightbox after Accept All', async ({ browser }) => {
+    // "No Marketing category" without deleting the row: its slug is moved
+    // aside, so no category answers to `marketing`, and moved back afterwards.
+    const renameMarketing = (from: string, to: string) => {
+      wpEval(`
+        global $wpdb;
+        $wpdb->update( $wpdb->prefix . 'faz_cookie_categories', array( 'slug' => '${to}' ), array( 'slug' => '${from}' ) );
+        wp_cache_flush();
+      `);
+      clearAllFazCookieCaches();
+    };
+    expect(marketingVisibility(), 'the Marketing category exists before the test').toMatch(/^[01]$/);
+    const context = await browser.newContext();
+    try {
+      renameMarketing('marketing', 'marketing-e2e-aside');
+      const page = await context.newPage();
+      await page.goto(new URL('/?faz_no_marketing=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
+      const lists = await page.evaluate(() => {
+        const cfg = (window as any)._fazConfig;
+        return {
+          hiddenIsArray: Array.isArray(cfg._hiddenCategories),
+          slugs: cfg._categories.concat(cfg._hiddenCategories).map((cat: any) => cat.slug),
+        };
+      });
+      expect(lists.hiddenIsArray, 'the server always sends the hidden list').toBe(true);
+      expect(lists.slugs).not.toContain('marketing');
+      // The server parks nothing under a category the site does not have.
+      await expect(page.locator('[data-faz-category="marketing"]')).toHaveCount(0);
+      await page.locator('[data-faz-tag="accept-button"]:visible').first().click();
+      await expect.poll(() => consentCookie(context)).toContain('consent:yes');
+      await settle(page);
+      const lightbox = await page.evaluate(() => {
+        const link = document.createElement('a');
+        link.setAttribute('data-video-url', 'https://www.youtube.com/watch?v=abc');
+        document.body.appendChild(link);
+        const allowed = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        return { allowed, intercepted: link.hasAttribute('data-faz-lightbox-intercepted') };
+      });
+      expect(lightbox, 'no choice can grant a category that does not exist').toEqual({ allowed: true, intercepted: false });
+    } finally {
+      renameMarketing('marketing-e2e-aside', 'marketing');
+      await context.close();
+    }
+    expect(marketingVisibility(), 'the Marketing category is back').toMatch(/^[01]$/);
   });
 
   test('wc-settings-js-before executes before consent even when classified as marketing', async ({ browser }) => {
