@@ -43,6 +43,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
         array(
           'fazSettings'   => get_option( 'faz_settings', array() ),
           'guestCheckout' => get_option( 'woocommerce_enable_guest_checkout', null ),
+          'orderAttribution' => get_option( 'woocommerce_feature_order_attribution_enabled', null ),
         )
       );
     `);
@@ -80,6 +81,9 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       }
 
       update_option( 'woocommerce_enable_guest_checkout', 'yes', false );
+      // WooCommerce enqueues Sourcebuster only with Order Attribution on. The
+      // Sourcebuster tests below wait for that tag, whatever the site had.
+      update_option( 'woocommerce_feature_order_attribution_enabled', 'yes' );
       update_option( 'faz_e2e_woo_lab_lookalike', 'yes', false );
 
       $settings = get_option( 'faz_settings', array() );
@@ -123,6 +127,11 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
             delete_option( 'woocommerce_enable_guest_checkout' );
           } else {
             update_option( 'woocommerce_enable_guest_checkout', $snapshot['guestCheckout'], false );
+          }
+          if ( ! array_key_exists( 'orderAttribution', $snapshot ) || null === $snapshot['orderAttribution'] ) {
+            delete_option( 'woocommerce_feature_order_attribution_enabled' );
+          } else {
+            update_option( 'woocommerce_feature_order_attribution_enabled', $snapshot['orderAttribution'] );
           }
         }
         delete_option( 'faz_e2e_woo_lab_lookalike' );
