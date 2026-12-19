@@ -17,6 +17,12 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 - Per-service consent is easier to find (#252). The feature lets each service inside a category have its own switch, so a visitor can accept OpenStreetMap and decline YouTube. It is off by default and was listed in one place only, between the ad-blocker options. Settings now has a **Consent granularity** card with the per-service and per-cookie switches. The setting itself and its stored value are unchanged.
 - The Cookies page now tells you when per-service consent is off and the scanner has found services that could each have their own switch. It names them and links to the setting. The notice is for administrators only; nothing changes for visitors.
 - `readme.txt` lists per-service consent among the features, and the FAQ now says that `fazcookie_consent_ready` carries category slugs only, while `getFazConsent().services` and `getFazCookieConsent()` answer for a single service or cookie.
+### Added
+- **Hide the banner for chosen user roles** (#240). Settings → Banner Control has a new list of the site's roles. A logged-in person with a ticked role is not shown the cookie banner. The list is empty by default, so nothing changes until you tick a role.
+  - Only the banner is hidden. Scripts, iframes and cookies are handled for that person exactly as for a visitor who has not answered the banner (held under an opt-in law, allowed by default under an opt-out law), and no consent is recorded on their behalf. A choice they already stored in that browser is still honoured.
+  - This is deliberately not a way to see trackers fire while testing; the banner preview and the scanner do that.
+  - A page rendered without the banner is kept out of shared page caches. The setting has no effect under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.
+  - While their role is listed, that person has no banner and no revisit button, and a cookie-settings link or shortcode on the page opens nothing, so they cannot change their choice from the page. Untick the role to give it back.
 
 ## [1.42.0] - 2026-12-12
 
