@@ -22,6 +22,9 @@ window.__fazTestShouldBlockResource = _fazShouldBlockResource;
 // Captured BEFORE __fazTestIsolateInit() swaps the binding for a no-op, so the
 // watchdog-delay checks can exercise the real scheduler.
 window.__fazTestRealWatchdog = _fazScheduleBannerWatchdog;
+// Same for the cookie cleanup: the isolated init does not run it, the checks on
+// what it may delete while the jurisdiction is unresolved call the real one.
+window.__fazTestRealDeadCookieCleanup = _fazRunDeadCookieCleanup;
 window.__fazTestRemoveStyles = _fazRemoveStyles;
 window.__fazTestIsolateInit = function () {
   _fazScheduleBannerWatchdog = function () {};
@@ -315,6 +318,52 @@ console.log('cache-safe jurisdiction bootstrap ordering (jsdom)');
   check('a missing endpoint resolves the gate to the fail-closed state', window.fazcookie._diag().geoBootstrapResolved === 'strict-fallback');
   check('an in-scope grant is honoured once the gate resolves', window.__fazTestShouldBlockResource('marketing', '', '') === false);
   check('an in-scope consent cookie survives the endpoint-less fallback', window.document.cookie.includes('fazcookie-consent='));
+}
+
+// Holding a stored grant back while the jurisdiction is unresolved is
+// reversible; deleting the cookies that grant covers is not. The cleanup pass
+// _fazInit() runs before the bootstrap request read every optional category as
+// blocked and deleted a consenting visitor's _ga / _ga_<id> on every page load:
+// Google Analytics then minted a new client and session id per page view.
+{
+  const withAnalyticsCookie = (window) => {
+    window._fazConfig._cookieCategoryMap = { _ga: 'marketing' };
+    window._fazConfig._categories[1].cookies = [{ cookieID: '_ga', domain: 'example.test' }];
+    window.document.cookie = '_ga=GA1.1.111.222; path=/';
+  };
+  const hasGa = (window) => /(?:^|; )_ga=GA1\.1\.111\.222/.test(window.document.cookie);
+
+  // Returning visitor whose stored grant is in scope.
+  const granted = loadFrontend(async () => {
+    throw new Error('the endpoint-less path must never reach the network');
+  }, RETURNING_GDPR_CONSENT);
+  granted._fazConfig._bannerEndpoint = '';
+  withAnalyticsCookie(granted);
+  granted.__fazTestRealDeadCookieCleanup();
+  check('a pending jurisdiction does not delete the cookies of a stored grant', hasGa(granted));
+  await granted.__fazTestInit();
+  granted.__fazTestRealDeadCookieCleanup();
+  check('the consented cookie survives the cleanup after reconciliation', hasGa(granted));
+
+  // No decision on record: the cookie goes, once the jurisdiction is known.
+  const undecided = loadFrontend(async () => {
+    throw new Error('the endpoint-less path must never reach the network');
+  });
+  undecided._fazConfig._bannerEndpoint = '';
+  withAnalyticsCookie(undecided);
+  await undecided.__fazTestInit();
+  undecided.__fazTestRealDeadCookieCleanup();
+  check('without consent the cookie is deleted once the jurisdiction is resolved', !hasGa(undecided));
+
+  // A stored refusal is enforced the same way.
+  const refused = loadFrontend(async () => {
+    throw new Error('the endpoint-less path must never reach the network');
+  }, RETURNING_GDPR_CONSENT.replace('marketing:yes', 'marketing:no'));
+  refused._fazConfig._bannerEndpoint = '';
+  withAnalyticsCookie(refused);
+  await refused.__fazTestInit();
+  refused.__fazTestRealDeadCookieCleanup();
+  check('a refused category has its cookie deleted once the jurisdiction is resolved', !hasGa(refused));
 }
 
 // The fail-open watchdog is armed BEFORE the bootstrap await it protects, so
