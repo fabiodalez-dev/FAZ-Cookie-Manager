@@ -10255,3 +10255,7 @@ msgstr ""
 #: admin/views/languages.php:52
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr ""
+
+#: admin/views/cookie-policy.php:361
+msgid "Link “FAZ Cookie Manager” to the plugin page on fabiodalez.it in the standard disclaimer"
+msgstr "Ve standardním upozornění odkázat z názvu „FAZ Cookie Manager“ na stránku pluginu na webu fabiodalez.it"

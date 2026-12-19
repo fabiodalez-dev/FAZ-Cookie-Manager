@@ -10344,3 +10344,7 @@ msgstr "Scegli \"La lingua della pagina\" se il sito è tradotto con un plugin c
 #: admin/views/languages.php:52
 msgid "With \"The language of the page\" below, it is used for pages whose language is not one of them."
 msgstr "Con \"La lingua della pagina\" qui sotto, viene usata per le pagine in una lingua che non è tra queste."
+
+#: admin/views/cookie-policy.php:361
+msgid "Link “FAZ Cookie Manager” to the plugin page on fabiodalez.it in the standard disclaimer"
+msgstr "Nell’avviso standard, collega “FAZ Cookie Manager” alla pagina del plugin su fabiodalez.it"

@@ -273,6 +273,10 @@
 			var showVal = getDeep(settings, 'disclaimer.show', true);
 			showCb.checked = !!showVal;
 		}
+		var linkCb = document.querySelector('[name="disclaimer.link_plugin"]');
+		if (linkCb) {
+			linkCb.checked = getDeep(settings, 'disclaimer.link_plugin', false) === true;
+		}
 		var emailCb = document.querySelector('[name="obfuscate_emails"]');
 		if (emailCb) {
 			emailCb.checked = !!getDeep(settings, 'obfuscate_emails', true);
