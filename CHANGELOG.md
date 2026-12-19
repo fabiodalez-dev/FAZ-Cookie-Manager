@@ -10,7 +10,6 @@ All notable changes to FAZ Cookie Manager are documented in this file.
   - This is deliberately not a way to see trackers fire while testing; the banner preview and the scanner do that.
   - A page rendered without the banner is kept out of shared page caches. The setting has no effect under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor.
   - While their role is listed, that person has no banner and no revisit button, and a cookie-settings link or shortcode on the page opens nothing, so they cannot change their choice from the page. Untick the role to give it back.
-
 - **The plugin's name in the cookie policy disclaimer can link to its page** (#434). Cookie Policy → Footer disclaimer has a new option that links “FAZ Cookie Manager” in the standard disclaimer to the plugin's page, in all eleven policy languages. It is off by default for new and existing sites, and a custom disclaimer text is never changed.
 
 ### Changed
