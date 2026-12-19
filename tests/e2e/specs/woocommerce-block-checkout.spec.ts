@@ -161,7 +161,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       page.on('request', request => {
         if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
       });
-      await page.goto(new URL('/?faz_hidden_marketing=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_hidden_marketing=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       const parked = page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]');
       await expect(parked).toHaveCount(1);
       expect(await page.evaluate(() => (window as any)._fazConfig._hiddenCategories
@@ -216,7 +216,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       page.on('request', request => {
         if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
       });
-      await page.goto(new URL('/?faz_hidden_marketing_accept=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_hidden_marketing_accept=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       const parked = page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]');
       await expect(parked).toHaveCount(1);
       await page.locator('[data-faz-tag="accept-button"]:visible').first().click();
@@ -229,7 +229,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       expect(requests).toEqual([]);
       expect((await context.cookies()).filter(c => c.name.startsWith('sbjs_'))).toEqual([]);
       // The next page view is judged by the server from the same cookie.
-      await page.goto(new URL('/?faz_hidden_marketing_accept_2=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_hidden_marketing_accept_2=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       await expect(parked).toHaveCount(1);
       await settle(page);
       expect(requests).toEqual([]);
@@ -247,7 +247,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       // The visitor accepts everything while Marketing is still offered.
       setMarketingVisibility('1');
       const page = await context.newPage();
-      await page.goto(new URL('/?faz_marketing_visible=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_marketing_visible=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       await page.locator('[data-faz-tag="accept-button"]:visible').first().click();
       await expect.poll(() => consentCookie(context)).toContain('marketing:yes');
 
@@ -257,7 +257,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       page.on('request', request => {
         if (/sourcebuster(\.min)?\.js/i.test(request.url())) requests.push(request.url());
       });
-      await page.goto(new URL('/?faz_marketing_hidden_after_grant=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_marketing_hidden_after_grant=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       expect(await page.evaluate(() => (window as any)._fazConfig._hiddenCategories
         .some((cat: any) => cat.slug === 'marketing'))).toBe(true);
       await expect.poll(() => requests.length, { message: 'Sourcebuster loads under the earlier grant' })
@@ -275,7 +275,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
       expect(await reloaded, 'withdrawing a hidden grant reloads the document').toBe(true);
       await expect(page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]')).toHaveCount(1);
       requests.length = 0;
-      await page.goto(new URL('/?faz_marketing_hidden_after_reject=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_marketing_hidden_after_reject=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('script[data-faz-category="marketing"][src*="sourcebuster"]')).toHaveCount(1);
       await settle(page);
       expect(requests).toEqual([]);
@@ -301,7 +301,7 @@ test.describe('WooCommerce block checkout strictly-necessary configuration', () 
     try {
       renameMarketing('marketing', 'marketing-e2e-aside');
       const page = await context.newPage();
-      await page.goto(new URL('/?faz_no_marketing=' + Date.now(), checkoutUrl).href);
+      await page.goto(new URL('/?faz_no_marketing=' + Date.now(), checkoutUrl).href, { waitUntil: 'domcontentloaded' });
       const lists = await page.evaluate(() => {
         const cfg = (window as any)._fazConfig;
         return {

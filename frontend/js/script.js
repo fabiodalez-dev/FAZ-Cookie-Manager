@@ -1029,9 +1029,10 @@ function _fazInvalidateStoredConsent() {
         fazcookieConsentMap[k] = "";
         _fazRef._fazConsentStore.set(k, "");
     });
-    _fazStore._categories.concat(_fazStore._hiddenCategories || []).forEach(({ slug }) => {
-        fazcookieConsentMap[slug] = "";
-        _fazRef._fazConsentStore.set(slug, "");
+    _fazStore._categories.concat(_fazStore._hiddenCategories || []).forEach((cat) => {
+        if (!cat || !cat.slug) return;
+        fazcookieConsentMap[cat.slug] = "";
+        _fazRef._fazConsentStore.set(cat.slug, "");
     });
     _fazClearStoredServiceConsent();
     _fazClearGpcExceptions();
@@ -1075,6 +1076,7 @@ if (_fazConsentInvalidated) {
 // A binding opt-out overrides the cookie just as it does on the server.
 if (!_fazConsentInvalidated) {
     (_fazStore._hiddenCategories || []).forEach(function (cat) {
+        if (!cat || !cat.slug) return;
         if (cat.ccpaDoNotSell && (_fazGpcActive() || _fazDnsmpiCookieActive())) return;
         if (fazcookieConsentMap[cat.slug] === "yes") _fazRef._fazConsentStore.set(cat.slug, "yes");
     });
@@ -1869,6 +1871,9 @@ function _fazApplyDnsmpiOptOut() {
         // answered the banner yet. _fazInitOperations() keeps showing it
         // until they do; _fazAcceptCookies() clears the flag.
         _fazRef._fazSetInStore("undecided", "1");
+        // The record is new: what the request does not opt out of keeps its
+        // pre-consent default instead of reading as denied from here on.
+        _fazCarryHiddenCategoryDefaults(saleShareSlugs);
     }
     // Audit marker, mirroring the gpc:1 marker: the recorded state says WHY it
     // changed without a banner interaction.
@@ -1950,6 +1955,8 @@ function _fazApplyGpcOptOut() {
             // answered the banner yet. _fazInitOperations() keeps showing it
             // until they do; _fazAcceptCookies() clears the flag.
             _fazRef._fazSetInStore("undecided", "1");
+            // As for a Do Not Sell request: see _fazCarryHiddenCategoryDefaults.
+            _fazCarryHiddenCategoryDefaults(saleShareSlugs);
         }
         _fazRef._fazSetInStore("gpc", "1");
     }
@@ -4994,14 +5001,36 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // choices, even if stale controls remain in the hidden preference panel.
     if (!popupOptOut) _fazClearStoredServiceConsent();
 
-    // A hidden category has no toggle. Never grant it via Accept All, and
-    // include an existing grant in the reload decision when it is withdrawn.
+    // A hidden category has no toggle. A click never grants it beyond its
+    // pre-consent default.
+    const hadConsentRecord = !!_fazRef._fazGetFromStore("action");
+    // Every form of sale/share opt-out withholds the hidden sale/share
+    // categories: a binding one (GPC, a Do Not Sell request, the popup), and
+    // a ticked opt-out box saved from any other surface under an opt-out
+    // law, which the loop below treats as an opt-out as well.
+    const saleShareOptOut = bindingSaleShareOptOut ||
+        (activeLaw === "ccpa" && choice === "custom" && ccpaCheckBoxValue);
     (_fazStore._hiddenCategories || []).forEach(function (cat) {
-        if (choice !== "reject" && !(bindingSaleShareOptOut && cat.ccpaDoNotSell)) return;
-        if (_fazRef._fazGetFromStore(cat.slug) !== "yes") return;
-        _fazCategoriesBeforeConsent.push(cat.slug);
-        _fazRef._fazConsentStore.delete(cat.slug);
+        if (!cat || !cat.slug) return;
+        // Snapshot what is allowed NOW, by the policy and not by the store:
+        // under an opt-out law a hidden category runs on the first visit with
+        // nothing stored. If this save holds it, _fazAfterConsent() has to
+        // reload, because its scripts already ran and cannot be unloaded.
+        if (!_fazIsResourceCategoryBlocked(cat.slug) &&
+            _fazCategoriesBeforeConsent.indexOf(cat.slug) === -1) {
+            _fazCategoriesBeforeConsent.push(cat.slug);
+        }
+        if (choice !== "reject" && !(saleShareOptOut && cat.ccpaDoNotSell)) return;
+        if (_fazRef._fazGetFromStore(cat.slug) === "yes") _fazRef._fazConsentStore.delete(cat.slug);
     });
+    // Anything but a Reject keeps the default the hidden categories had
+    // before this record (allowed under an opt-out law, held under opt-in),
+    // or Accept All would stop the tags that ran on the first visit. The Do
+    // Not Sell popup is a targeted withdrawal and grants nothing new, so on
+    // an existing record it leaves the hidden categories as they are.
+    if (choice !== "reject" && !(popupOptOut && hadConsentRecord)) {
+        _fazCarryHiddenCategoryDefaults(saleShareOptOut ? bindingSaleShareSlugs : []);
+    }
 
     // Generate a consentid now (first user action) — deferred from init so no
     // stable tracker is created before the user gives or refuses consent.
@@ -9526,20 +9555,78 @@ function _fazShouldBlockOwnGoogleTag(category, provider) {
         category = _fazUndetectedProviderCategory(provider) || _fazKnownServiceCategory(provider);
         if (!category || !_fazCategoryIsConfigured(category)) return true;
     }
-    return _fazIsCategoryToBeBlocked(category);
+    // The resource policy, so a tag parked under a category the banner does
+    // not show is held like every other resource of that category.
+    return _fazIsResourceCategoryBlocked(category);
 }
 
 /** Hidden sale/share categories also participate in targeted granular revocation. */
 function _fazHiddenSaleShareSlugs() {
     return (_fazStore._hiddenCategories || []).filter(function (cat) {
-        return cat.ccpaDoNotSell;
+        return cat && cat.slug && cat.ccpaDoNotSell;
     }).map(function (cat) { return cat.slug; });
 }
 
 /**
- * Block a resource using the same category policy as the server. Keep this
- * separate from _fazIsCategoryToBeBlocked(), which also governs destructive
- * cleanup and must preserve cookies and storage mapped to internal categories.
+ * Whether a hidden category is allowed before any choice: the resolved
+ * ruleset's answer when it names the category, the law's otherwise (opt-out
+ * allows, opt-in holds). The server's rule in compute_blocked_categories().
+ *
+ * @param {Object} cat Entry of _fazStore._hiddenCategories.
+ * @return {boolean}
+ */
+function _fazHiddenCategoryDefaultGranted(cat) {
+    if (typeof cat.rulesetDefault === "boolean") return cat.rulesetDefault;
+    return _fazGetLaw() === "ccpa";
+}
+
+/**
+ * Write the pre-consent default of the hidden categories into a consent
+ * record that is being written.
+ *
+ * Once a record exists, both the server and _fazIsResourceCategoryBlocked()
+ * read a category the record does not mention as denied. A hidden category
+ * has no toggle, so no choice ever mentioned it: under an opt-out law its
+ * tags ran on the first visit and stopped the moment the visitor clicked
+ * Accept All, or the moment a GPC signal created a record. A visitor who has
+ * refused nothing must not lose what was running. So the default that
+ * applied before the record is carried into it.
+ *
+ * Only a default that allows is written. Under an opt-in law nothing is: a
+ * hidden category is never granted by a click on a banner that did not show
+ * it. A Reject does not call this, and a binding sale/share opt-out passes
+ * the slugs it withholds.
+ *
+ * @param {string[]} withheldSlugs Hidden slugs this record must not grant.
+ */
+function _fazCarryHiddenCategoryDefaults(withheldSlugs) {
+    (_fazStore._hiddenCategories || []).forEach(function (cat) {
+        if (!cat || !cat.slug || withheldSlugs.indexOf(cat.slug) !== -1) return;
+        if (_fazRef._fazGetFromStore(cat.slug) === "yes") return;
+        if (_fazHiddenCategoryDefaultGranted(cat)) _fazRef._fazSetInStore(cat.slug, "yes");
+    });
+}
+
+/**
+ * Block decision for a RESOURCE (script, frame, image) held under `category`,
+ * using the same category policy as the server.
+ *
+ * Resources only, on purpose. _fazIsCategoryToBeBlocked() also governs the
+ * cookie and storage shredders, whose category comes from the cookie map; that
+ * map names categories the banner does not show, and failing closed there
+ * would start deleting cookies (a WooCommerce cart or session among them)
+ * that were never deleted before.
+ *
+ * Hidden is not deleted. The server parks tags only for categories that still
+ * exist and lists the ones the banner does not show in `_hiddenCategories`. A
+ * slug on neither list is a category the site no longer has: nothing is parked
+ * under it and no choice can grant it, so holding it would be permanent (the
+ * video lightbox, which falls back to `marketing`, stayed shut after Accept
+ * All on a site that had deleted Marketing). A page without the list, cached
+ * before the list existed, cannot tell the two apart and fails closed.
+ *
+ * @param {string} category Category slug the resource is held under.
+ * @return {boolean}
  */
 function _fazIsResourceCategoryBlocked(category) {
     if (_fazIsCategoryToBeBlocked(category)) return true;
@@ -9556,8 +9643,7 @@ function _fazIsResourceCategoryBlocked(category) {
     // Once there is a record, a missing grant means denied. On a first visit
     // use the resolved jurisdiction default without persisting it as consent.
     if (_fazRef._fazGetFromStore("action")) return true;
-    if (typeof hiddenCategory.rulesetDefault === "boolean") return !hiddenCategory.rulesetDefault;
-    return _fazGetLaw() !== "ccpa";
+    return !_fazHiddenCategoryDefaultGranted(hiddenCategory);
 }
 
 /** Whether a category slug is one of this site's configured categories. */
@@ -10525,8 +10611,13 @@ function _fazAfterConsent() {
     // that grants every category and switches one service off revokes
     // nothing, so no reload follows, and without the interceptors that
     // service's script injected later would load unchecked.
+    // So does a held category the banner does not show: Accept All grants
+    // every visible category and leaves a hidden one held under an opt-in
+    // law, and a script tagged with it and injected later must stay parked.
     var anyBlocked = _fazStore._categories.some(
         function (cat) { return !cat.isNecessary && _fazIsCategoryToBeBlocked(cat.slug); }
+    ) || (_fazStore._hiddenCategories || []).some(
+        function (cat) { return cat && cat.slug && _fazIsResourceCategoryBlocked(cat.slug); }
     ) || _fazAnyPatternServiceRefused();
     if (!anyBlocked) {
         _fazNodeListObserver.disconnect();
