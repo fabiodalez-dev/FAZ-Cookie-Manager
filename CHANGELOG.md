@@ -2,6 +2,16 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Clicking **Reject** no longer releases a script held under a category the banner does not show (#433). The server parks a tag under its category whether or not the banner offers that category; the browser then released it on Reject, because a hidden category never receives a decision. Reported with WooCommerce's order-attribution script on a site whose banner had no Marketing category. A category hidden from the banner now follows the same rule in the browser as on the server.
+- A hidden category follows the visitor's law before any choice: held under an opt-in law (GDPR), allowed under an opt-out law (CCPA / US State Laws), or as the resolved jurisdiction ruleset says. A Global Privacy Control signal or a Do Not Sell request also holds a hidden category flagged Sale or Sharing, and revokes per-service choices inside it.
+- Under an opt-out law, clicking **Accept All** no longer stops the scripts of a hidden category that were already running. The consent record now carries the default those categories had before it. Reject still holds them, and under GDPR a hidden category is still never granted by a click.
+- A save that holds a hidden category whose scripts were already running (Reject, or a Do Not Sell request, on a first visit under an opt-out law) now reloads the page, as it does for a visible category. The plugin's own Google tag parked under a hidden category is held with it, and scripts injected after Accept All under a still-held hidden category stay blocked.
+- A later partial save (the preference center, an Accept on one embed) no longer grants a hidden category again after a Reject; only Accept All does. A Do Not Sell request saved from the category panel also withdraws the services of a hidden Sale or Sharing category, and when a hidden category is withdrawn its cookies are deleted in the browser. A consent cookie that grants Marketing under the old `advertisement` key is honoured for a hidden Marketing category, as it is on the server.
+- A category the site has deleted is no longer held forever: the video lightbox stayed closed after Accept All on a site that had removed Marketing.
+
 ## [1.42.0] - 2026-12-12
 
 ### Added
