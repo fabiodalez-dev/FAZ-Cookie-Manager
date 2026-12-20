@@ -16,7 +16,7 @@
  */
 
 import { test, expect } from '../fixtures/wp-fixture';
-import { WP_PATH, wpEval } from '../utils/wp-env';
+import { WP_PATH, activatePluginForTest, isPluginInstalled, wpEval } from '../utils/wp-env';
 
 const COOKIES_PAGE = '/wp-admin/admin.php?page=faz-cookie-manager-cookies';
 const CARD = '.faz-template-card-inert';
@@ -41,31 +41,31 @@ function readGdpr(): string {
   ).trim();
 }
 
-function instagramFeedActive(): boolean {
-  return wpEval("echo in_array( 'instagram-feed/instagram-feed.php', (array) get_option( 'active_plugins', array() ), true ) ? '1' : '';").trim() === '1';
-}
-
 test.describe('Smash Balloon: a rule that cannot take effect says so', () => {
   let restore = '';
+  let restorePlugin: () => void = () => {};
 
   test.beforeAll(() => {
     test.skip(!WP_PATH, 'requires WP_PATH to read and set Instagram Feed’s own option');
+    // The accommodation requires a runtime signal that the plugin is loaded, so
+    // with it inactive the correct outcome is "no badge" for a reason unrelated
+    // to the wording under test. A shared test site keeps Instagram Feed
+    // installed but switched off, so the spec turns it on for itself and puts
+    // the site back afterwards; it skips only where the plugin is not there.
+    test.skip(!isPluginInstalled('instagram-feed'), 'Instagram Feed is not installed on this environment');
     restore = readGdpr();
+    restorePlugin = activatePluginForTest('instagram-feed');
   });
 
   test.afterAll(() => {
     if (WP_PATH) {
       setGdpr(restore || 'auto');
+      restorePlugin();
     }
   });
 
   test('the card is marked inert only while Instagram Feed is limiting itself', async ({ page, loginAsAdmin }) => {
     test.skip(!WP_PATH, 'requires WP_PATH');
-    // The accommodation requires a runtime signal that the plugin is loaded, so
-    // with it inactive the correct outcome is "no badge" for a reason unrelated
-    // to the wording under test. Skipping beats asserting the right thing for
-    // the wrong reason.
-    test.skip(!instagramFeedActive(), 'Instagram Feed is not active on this install');
 
     await loginAsAdmin(page);
 
