@@ -627,6 +627,56 @@ console.log('A category hidden from the banner (jsdom)');
   neverAllowed.eval('_fazCleanupRevokedCookies')();
   eq('a hidden category that was never allowed: its cookies are left alone', /sbjs_current=/.test(neverAllowed.document.cookie), true);
   neverAllowed.close();
+
+  // A binding sale/share signal withdraws a hidden sale/share category on
+  // every page, with no save: what the category already wrote goes too.
+  const seedStorage = (w) => {
+    w.localStorage.setItem('sbjs_current', 'typ=organic');
+    w.sessionStorage.setItem('sbjs_current', 'typ=organic');
+  };
+  // A string, because eq() compares with ===.
+  const stillThere = (w) => [
+    /sbjs_current=/.test(w.document.cookie) ? 'cookie' : '',
+    w.localStorage.getItem('sbjs_current') !== null ? 'localStorage' : '',
+    w.sessionStorage.getItem('sbjs_current') !== null ? 'sessionStorage' : '',
+  ].filter(Boolean).join(',');
+  const GONE = '';
+  const KEPT = 'cookie,localStorage,sessionStorage';
+  const CCPA_MAP = { ...MAP, _activeLaw: 'ccpa' };
+
+  const gpcSale = loadFrontend({ cookies: ['fazcookie-consent=' + GRANTED, 'sbjs_current=1'], config: { ...HIDDEN_SALE, ...CCPA_MAP }, gpc: true });
+  seedStorage(gpcSale);
+  gpcSale.eval('_fazApplyGpcOptOut')();
+  gpcSale.eval('_fazRunDeadCookieCleanup')();
+  eq('GPC holds a hidden sale/share category: its cookie and storage keys are removed', stillThere(gpcSale), GONE);
+  gpcSale.close();
+
+  const dnsSale = loadFrontend({ cookies: ['fazcookie-consent=' + GRANTED, 'fazcookie-dnsmpi=1', 'sbjs_current=1'], config: { ...HIDDEN_SALE, ...CCPA_MAP } });
+  seedStorage(dnsSale);
+  dnsSale.eval('_fazApplyDnsmpiOptOut')();
+  dnsSale.eval('_fazRunDeadCookieCleanup')();
+  eq('a Do Not Sell request does the same', stillThere(dnsSale), GONE);
+  dnsSale.close();
+
+  const gpcReturning = loadFrontend({ cookies: ['fazcookie-consent=action:yes,consent:no,necessary:yes,analytics:yes,gpc:1,rev:1'], config: { ...HIDDEN_SALE, ...CCPA_MAP }, gpc: true });
+  gpcReturning.document.cookie = 'sbjs_current=1; path=/';
+  seedStorage(gpcReturning);
+  gpcReturning.eval('_fazRunDeadCookieCleanup')();
+  eq('... also on a later page, where the signal changes nothing and nothing is saved', stillThere(gpcReturning), GONE);
+  gpcReturning.close();
+
+  const gpcPlain = loadFrontend({ cookies: ['fazcookie-consent=' + GRANTED, 'sbjs_current=1'], config: { ...HIDDEN_PLAIN, ...CCPA_MAP }, gpc: true });
+  seedStorage(gpcPlain);
+  gpcPlain.eval('_fazApplyGpcOptOut')();
+  gpcPlain.eval('_fazRunDeadCookieCleanup')();
+  eq('GPC leaves a hidden category that is not sale/share alone', stillThere(gpcPlain), KEPT);
+  gpcPlain.close();
+
+  const noSignal = loadFrontend({ cookies: ['fazcookie-consent=' + GRANTED, 'sbjs_current=1'], config: { ...HIDDEN_SALE, ...CCPA_MAP } });
+  seedStorage(noSignal);
+  noSignal.eval('_fazRunDeadCookieCleanup')();
+  eq('no signal: a granted hidden sale/share category keeps what it wrote', stillThere(noSignal), KEPT);
+  noSignal.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

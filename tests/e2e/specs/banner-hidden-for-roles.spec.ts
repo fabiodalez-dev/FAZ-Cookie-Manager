@@ -9,11 +9,14 @@
  *
  *   administrator → ticks a role under Settings → Banner Control, saves
  *   anonymous     → still gets the banner
- *   listed role   → no banner markup at all, and the tracker tags are STILL
- *                   held; nothing is consented for them
+ *   listed role   → the notice stays closed and the tracker tags are STILL
+ *                   held; nothing is consented for them. The rest of the
+ *                   consent UI is on the page: the revisit button opens the
+ *                   notice, and a choice can be made from it
  *   other role    → still gets the banner
  *   listed role with a choice already stored in that browser → the choice is
- *                   honoured (accepted tags run), still no banner
+ *                   honoured (accepted tags run), the notice stays closed,
+ *                   and the revisit button withdraws the choice
  *
  * Two tags, as in banner-consent-lifecycle.spec.ts: a server-rendered GTM tag
  * (parked by the output buffer, restored by the runtime) and a script built by
@@ -95,7 +98,9 @@ async function consentCookie(page: Page): Promise<string> {
 }
 
 const notice = (page: Page) => page.locator('[data-faz-tag="notice"]');
-const bannerMarkup = (page: Page) => page.locator('#fazBannerTemplate, [data-faz-tag="notice"], .faz-btn-revisit-wrapper');
+const revisit = (page: Page) => page.locator('.faz-btn-revisit-wrapper');
+const REVISIT = ['.faz-btn-revisit-wrapper button', '.faz-btn-revisit'];
+const REJECT = ['[data-faz-tag="reject-button"]', '.faz-btn-reject'];
 
 test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
   test.beforeAll(() => {
@@ -181,17 +186,22 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
     await context.close();
   });
 
-  test('the listed role gets no banner, and blocking stays on with nothing consented', async ({ browser, wpBaseURL }) => {
+  test('the listed role gets no notice, and blocking stays on with nothing consented', async ({ browser, wpBaseURL }) => {
     const context = await browser.newContext();
     await routeGtm(context);
     const page = await context.newPage();
     await completeAdminLogin(page, wpBaseURL, EDITOR_USER, EDITOR_PASS);
 
     const headers = await open(page);
-    await expect(bannerMarkup(page), 'no banner template, notice or revisit button in the page').toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as any)._fazConfig?._noticeHiddenForRole),
+      'the server tells the runtime to keep the notice closed',
+    ).toBe(true);
+    await expect(revisit(page), 'the revisit button stands in for the notice').toBeVisible({ timeout: 10_000 });
+    await expect(notice(page), 'the notice is not shown').toBeHidden();
     // The fail-open watchdog and the late language swap both had a chance.
-    await page.waitForTimeout(2_500);
-    await expect(bannerMarkup(page)).toHaveCount(0);
+    await page.waitForTimeout(3_000);
+    await expect(notice(page), 'and nothing brings it up later').toBeHidden();
 
     await expectHeld(page);
 
@@ -208,8 +218,19 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
 
     // The same on the next page: it is the role, not a one-off.
     await open(page);
-    await expect(bannerMarkup(page)).toHaveCount(0);
+    await expect(revisit(page)).toBeVisible({ timeout: 10_000 });
+    await expect(notice(page)).toBeHidden();
     await expectHeld(page);
+
+    // What the person opens, opens: the revisit button brings the notice
+    // up, and a choice made there is recorded like anyone's.
+    expect(await clickFirstVisible(page, REVISIT, 5_000)).toBeTruthy();
+    await expect(notice(page), 'the revisit button opens the notice for a listed role').toBeVisible({ timeout: 10_000 });
+    expect(await clickFirstVisible(page, REJECT, 5_000)).toBeTruthy();
+    await expect(notice(page)).toBeHidden({ timeout: 10_000 });
+    const rejected = await consentCookie(page);
+    expect(rejected, 'the choice is recorded').toMatch(/(?:^|,)action:yes/);
+    expect(rejected).toMatch(/(?:^|,)analytics:no/);
     await context.close();
   });
 
@@ -224,7 +245,7 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
     await context.close();
   });
 
-  test('a choice the person already stored is honoured, still without the banner', async ({ browser, wpBaseURL }) => {
+  test('a choice the person already stored is honoured, and can be withdrawn', async ({ browser, wpBaseURL }) => {
     const context = await browser.newContext();
     await routeGtm(context);
     const page = await context.newPage();
@@ -239,9 +260,17 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
     // Then log in with the listed role.
     await completeAdminLogin(page, wpBaseURL, EDITOR_USER, EDITOR_PASS);
     await open(page);
-    await expect(bannerMarkup(page)).toHaveCount(0);
+    await expect(notice(page), 'still no notice').toBeHidden();
     await page.waitForFunction(() => ((window as any).__fazRoleGtm || 0) >= 1, undefined, { timeout: 8_000 });
     expect(await consentCookie(page), 'their own stored choice is untouched').toMatch(/(?:^|,)analytics:yes/);
+
+    // The withdrawal route is still there: this is what the role setting
+    // used to take away together with the notice.
+    await expect(revisit(page)).toBeVisible({ timeout: 10_000 });
+    expect(await clickFirstVisible(page, REVISIT, 5_000)).toBeTruthy();
+    await expect(notice(page)).toBeVisible({ timeout: 10_000 });
+    expect(await clickFirstVisible(page, REJECT, 5_000)).toBeTruthy();
+    await expect.poll(() => consentCookie(page), { message: 'the stored grant is withdrawn', timeout: 10_000 }).toMatch(/(?:^|,)analytics:no/);
     await context.close();
   });
 

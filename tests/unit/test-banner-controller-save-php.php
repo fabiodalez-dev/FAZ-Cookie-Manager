@@ -199,11 +199,12 @@ namespace {
 		public function prepare( $query, ...$args ) {
 			return array( $query, $args );
 		}
-		public $engine = 'InnoDB';
 		public $reconnect_on_commit = false;
 		public function get_var( $prepared ) {
-			if ( false !== strpos( $prepared[0], 'INFORMATION_SCHEMA.TABLES' ) ) {
-				return $this->engine;
+			if ( false !== stripos( $prepared[0], 'INFORMATION_SCHEMA' ) ) {
+				// A table the activator could not convert.
+				$GLOBALS['bcl_log'][] = 'engine-query';
+				return 'MyISAM';
 			}
 			if ( false !== strpos( $prepared[0], 'SELECT `banner_default`' ) ) {
 				// delete_item(): the row's own flag, locked.
@@ -450,10 +451,12 @@ namespace {
 	bcl_default_change( 3, true )->save();
 	bcl_check( 1 === bcl_after_update_hooks(), '... and does not leave later updates with their hook deferred' );
 
-	$before = bcl_two_banners();
-	$GLOBALS['wpdb']->engine = 'MyISAM';
-	bcl_check( ! bcl_new_banner( true )->save() && $before === $GLOBALS['wpdb']->rows, 'a non-transactional table refuses creation before writing' );
-	$GLOBALS['wpdb']->engine = 'InnoDB';
+	// The storage engine is not a condition of a create: a site whose table
+	// the activator could not convert must still get its banners.
+	bcl_two_banners();
+	$GLOBALS['bcl_log'] = array();
+	bcl_check( bcl_new_banner()->save() > 0, 'a create does not depend on the storage engine' );
+	bcl_check( false === bcl_at( 'engine-query' ), '... and asks the server nothing about it' );
 
 	bcl_two_banners();
 	$punctuation = bcl_new_banner();
