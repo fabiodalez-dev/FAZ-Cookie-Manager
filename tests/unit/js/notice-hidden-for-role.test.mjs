@@ -179,9 +179,16 @@ console.log('\n== Paths that must still show the notice ==');
   const w = page({ store: { _adminBannerTest: true } });
   check('the admin banner test shows the notice whatever the flag says', noticeShown(w));
 }
+
+console.log('\n== The flag as the page carries it ==');
 {
-  const w = page({ store: { _noticeHiddenForRole: 'true' } });
-  check('only the boolean the server writes hides the notice', noticeShown(w));
+  // wp_localize_script() prints a top-level boolean as "1" or "": the first
+  // version of this check compared with `=== true` and never fired on a
+  // real page.
+  check('"1", which is how WordPress prints true, hides the notice', !noticeShown(page({ store: { _noticeHiddenForRole: '1' } })));
+  check('"", which is how WordPress prints false, shows it', noticeShown(page({ store: { _noticeHiddenForRole: '' } })));
+  check('a missing flag (a page cached before it existed) shows it', noticeShown(page({ store: { _noticeHiddenForRole: undefined } })));
+  check('any other string is not the flag', noticeShown(page({ store: { _noticeHiddenForRole: 'true' } })));
 }
 
 console.log('\n== The watchdog ==');

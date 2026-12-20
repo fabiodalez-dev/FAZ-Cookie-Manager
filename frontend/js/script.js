@@ -1543,7 +1543,9 @@ function _fazIsUndecidedRecord(storedAction) {
  * @returns {boolean}
  */
 function _fazNoticeHiddenForRole() {
-    return !!_fazStore && _fazStore._noticeHiddenForRole === true &&
+    // wp_localize_script() prints a top-level boolean as "1" or "".
+    var flag = _fazStore ? _fazStore._noticeHiddenForRole : false;
+    return (flag === true || flag === "1" || flag === 1) &&
         !_fazStore._adminBannerTest && !_fazPreviewEnabled();
 }
 

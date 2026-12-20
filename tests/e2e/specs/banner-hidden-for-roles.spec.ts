@@ -193,10 +193,11 @@ test.describe.serial('Banner hidden for chosen user roles (#240)', () => {
     await completeAdminLogin(page, wpBaseURL, EDITOR_USER, EDITOR_PASS);
 
     const headers = await open(page);
+    // wp_localize_script() prints the boolean as "1".
     expect(
       await page.evaluate(() => (window as any)._fazConfig?._noticeHiddenForRole),
       'the server tells the runtime to keep the notice closed',
-    ).toBe(true);
+    ).toBe('1');
     await expect(revisit(page), 'the revisit button stands in for the notice').toBeVisible({ timeout: 10_000 });
     await expect(notice(page), 'the notice is not shown').toBeHidden();
     // The fail-open watchdog and the late language swap both had a chance.
