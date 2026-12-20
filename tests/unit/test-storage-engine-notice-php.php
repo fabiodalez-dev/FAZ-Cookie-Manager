@@ -10,8 +10,10 @@
  * nothing, and the plugin keeps writing there on purpose. The activator
  * recorded the failed conversion in `faz_innodb_migration_pending`, but only
  * the PHP error log said it. Admin::storage_engine_notice() now shows it on
- * the plugin's screens, re-reads the engine each time and clears the record
- * once the tables are converted.
+ * the plugin's screens. It reads the engine of all three tables each time,
+ * record or no record (a table moved to MyISAM later, or one the activator
+ * could not read, has no record), and clears the record once the tables are
+ * converted.
  *
  * Run from project root:
  *   php tests/unit/test-storage-engine-notice-php.php
@@ -69,10 +71,24 @@ namespace {
 		public function prepare( $query, ...$args ) {
 			return array( $query, $args );
 		}
-		public function get_var( $prepared ) {
-			$table         = $prepared[1][0];
-			$this->asked[] = $table;
-			return array_key_exists( $table, $this->engines ) ? $this->engines[ $table ] : null;
+		public $queries = 0;
+		public $fail    = false;
+		public function get_results( $prepared ) {
+			$this->queries++;
+			if ( $this->fail ) {
+				return null;
+			}
+			$rows = array();
+			foreach ( $prepared[1] as $table ) {
+				$this->asked[] = $table;
+				if ( array_key_exists( $table, $this->engines ) ) {
+					$rows[] = (object) array(
+						'table_name'   => $table,
+						'table_engine' => $this->engines[ $table ],
+					);
+				}
+			}
+			return $rows;
 		}
 	}
 	$GLOBALS['wpdb'] = new Sen_Wpdb();
@@ -105,6 +121,7 @@ namespace {
 		}
 		$GLOBALS['wpdb']->engines = $engines;
 		$GLOBALS['wpdb']->asked   = array();
+		$GLOBALS['wpdb']->queries = 0;
 		ob_start();
 		$admin->storage_engine_notice();
 		return (string) ob_get_clean();
@@ -116,12 +133,42 @@ namespace {
 
 	echo "\n\033[1mA table that is not on InnoDB: admin notice\033[0m\n\n";
 
+	$all_innodb = array( 'wp_faz_banners' => 'InnoDB', 'wp_faz_cookies' => 'InnoDB', 'wp_faz_cookie_categories' => 'InnoDB' );
+	$three      = array( 'wp_faz_banners', 'wp_faz_cookies', 'wp_faz_cookie_categories' );
+
+	$html = sen_render( $admin, null, $all_innodb );
+	sen_ok( '' === $html, 'no record and every table on InnoDB: no notice' );
+	sen_ok( $three === $GLOBALS['wpdb']->asked && 1 === $GLOBALS['wpdb']->queries, '... after one query that asks for the three tables' );
+	sen_ok( null === sen_pending(), '... and no record is written' );
+
+	// The case the record alone missed: nothing recorded, table not on InnoDB.
+	$html = sen_render( $admin, null, array( 'wp_faz_cookies' => 'MyISAM' ) + $all_innodb );
+	sen_ok(
+		false !== strpos( $html, 'are not on InnoDB: wp_faz_cookies.' ) && false !== strpos( $html, '<code>ALTER TABLE `wp_faz_cookies` ENGINE=InnoDB;</code>' ),
+		'no record, a table moved to MyISAM after the upgrade: the notice names it'
+	);
+	sen_ok( false === strpos( $html, 'wp_faz_banners' ), '... and only it' );
+	sen_ok( null === sen_pending(), '... and the record is left alone (it only ever shrinks)' );
+
+	$html = sen_render( $admin, array(), array( 'wp_faz_banners' => 'Aria' ) + $all_innodb );
+	sen_ok( false !== strpos( $html, 'wp_faz_banners' ), 'an empty record does not hide a table on another engine' );
+
 	$html = sen_render( $admin, null, array() );
-	sen_ok( '' === $html && array() === $GLOBALS['wpdb']->asked, 'no failed conversion on record: no notice and no query' );
+	sen_ok( '' === $html, 'no record and an engine the server does not report: no notice (no evidence of MyISAM)' );
+
+	$GLOBALS['wpdb']->fail = true;
+	$html                  = sen_render( $admin, null, $all_innodb );
+	sen_ok( '' === $html, 'no record and the metadata query fails: no notice' );
+	$html = sen_render( $admin, array( 'wp_faz_banners' ), $all_innodb );
+	sen_ok(
+		false !== strpos( $html, 'wp_faz_banners' ) && array( 'wp_faz_banners' ) === sen_pending(),
+		'a table on record and the metadata query fails: the notice and the record stay'
+	);
+	$GLOBALS['wpdb']->fail = false;
 
 	$html = sen_render( $admin, array( 'wp_faz_banners' ), array( 'wp_faz_banners' => 'MyISAM' ) );
 	sen_ok( false !== strpos( $html, 'id="faz-storage-engine-notice"' ), 'a banners table still on MyISAM: the notice is shown' );
-	sen_ok( false !== strpos( $html, 'could not convert these database tables to InnoDB: wp_faz_banners.' ), '... names the table' );
+	sen_ok( false !== strpos( $html, 'are not on InnoDB: wp_faz_banners.' ), '... names the table' );
 	sen_ok( false !== strpos( $html, '<code>ALTER TABLE `wp_faz_banners` ENGINE=InnoDB;</code>' ), '... and gives the statement that converts it' );
 	sen_ok( false === strpos( $html, 'is-dismissible' ), '... and cannot be dismissed' );
 	sen_ok( array( 'wp_faz_banners' ) === sen_pending(), '... and the record stays' );
@@ -129,7 +176,6 @@ namespace {
 	$html = sen_render( $admin, array( 'wp_faz_banners' ), array( 'wp_faz_banners' => 'InnoDB' ) );
 	sen_ok( '' === $html, 'the table has been converted since: no notice' );
 	sen_ok( null === sen_pending(), '... and the record is cleared' );
-	sen_ok( '' === sen_render( $admin, null, array() ) && array() === $GLOBALS['wpdb']->asked, '... so the next screen asks the server nothing' );
 
 	$html = sen_render( $admin, array( 'wp_faz_banners' ), array( 'wp_faz_banners' => 'innodb' ) );
 	sen_ok( '' === $html, 'the engine name compares without case' );
@@ -152,10 +198,11 @@ namespace {
 	);
 
 	$html = sen_render( $admin, array( 'wp_posts`; DROP TABLE x; --', '<script>' ), array( 'wp_posts`; DROP TABLE x; --' => 'MyISAM' ) );
-	sen_ok( '' === $html && array() === $GLOBALS['wpdb']->asked, 'a record naming anything but the plugin\'s own tables is ignored, unasked and unprinted' );
+	sen_ok( '' === $html && $three === $GLOBALS['wpdb']->asked, 'a record naming anything but the plugin\'s own tables is ignored, unasked and unprinted' );
 	sen_ok( null === sen_pending(), '... and cleared' );
 
-	sen_ok( '' === sen_render( $admin, 'corrupt', array() ), 'a record that is not a list: no notice' );
+	sen_ok( '' === sen_render( $admin, 'corrupt', $all_innodb ), 'a record that is not a list: no notice' );
+	sen_ok( null === sen_pending(), '... and it is cleared' );
 
 	$GLOBALS['sen_is_faz'] = false;
 	$html                  = sen_render( $admin, array( 'wp_faz_banners' ), array( 'wp_faz_banners' => 'MyISAM' ) );
