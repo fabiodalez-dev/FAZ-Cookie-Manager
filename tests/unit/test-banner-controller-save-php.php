@@ -200,6 +200,8 @@ namespace {
 			return array( $query, $args );
 		}
 		public $reconnect_on_commit = false;
+		/** @var bool False for a table without transactions: ROLLBACK undoes nothing. */
+		public $transactional = true;
 		public function get_var( $prepared ) {
 			if ( false !== stripos( $prepared[0], 'INFORMATION_SCHEMA' ) ) {
 				// A table the activator could not convert.
@@ -243,19 +245,20 @@ namespace {
 				&& ( null === $this->refuse_query_times || $this->refuse_query_times-- > 0 ) ) {
 				return false;
 			}
-			if ( false !== strpos( $sql, 'SET `banner_default` = 0' ) ) {
-				// clear_default_on_others(): every row but the kept one loses the flag.
+			if ( false !== strpos( $sql, 'SET `banner_default` = IF( `banner_id` = %d, 1, 0 ) WHERE `banner_default` = 1 OR `banner_id` = %d' ) ) {
+				// clear_default_on_others(): one statement, the kept row gets
+				// the flag and every other row loses it.
 				foreach ( $this->rows as $id => $row ) {
-					if ( (int) $args[0] !== $id ) {
-						$this->rows[ $id ]['banner_default'] = 0;
-					}
+					$this->rows[ $id ]['banner_default'] = ( (int) $args[0] === $id && (int) $args[1] === $id ) ? 1 : 0;
 				}
 			}
 			// START TRANSACTION snapshots the rows, ROLLBACK restores them.
 			if ( 'START TRANSACTION' === $sql ) {
 				$this->snapshot = $this->rows;
 			} elseif ( 'ROLLBACK' === $sql && null !== $this->snapshot ) {
-				$this->rows     = $this->snapshot;
+				if ( $this->transactional ) {
+					$this->rows = $this->snapshot;
+				}
 				$this->snapshot = null;
 			} elseif ( 'COMMIT' === $sql ) {
 				if ( $this->reconnect_on_commit ) {
@@ -382,7 +385,7 @@ namespace {
 		'the INSERT'                          => function ( $wpdb ) { $wpdb->refuse_insert = true; },
 		'the slug UPDATE'                     => function ( $wpdb ) { $wpdb->refuse = true; },
 		'a slug UPDATE that matches no row'   => function ( $wpdb ) { $wpdb->update_matches_nothing = true; },
-		'the clear of the other defaults'     => function ( $wpdb ) { $wpdb->refuse_query = 'SET `banner_default` = 0'; },
+		'the clear of the other defaults'     => function ( $wpdb ) { $wpdb->refuse_query = 'SET `banner_default` = IF'; },
 		'the COMMIT'                          => function ( $wpdb ) { $wpdb->refuse_query = 'COMMIT'; },
 	);
 	foreach ( $failures as $point => $arm ) {
@@ -457,6 +460,36 @@ namespace {
 	$GLOBALS['bcl_log'] = array();
 	bcl_check( bcl_new_banner()->save() > 0, 'a create does not depend on the storage engine' );
 	bcl_check( false === bcl_at( 'engine-query' ), '... and asks the server nothing about it' );
+
+	// On such a table ROLLBACK undoes nothing. The documented, accepted cost:
+	// a failed create still answers no id, but its row can stay behind.
+	$before                          = bcl_two_banners();
+	$GLOBALS['wpdb']->transactional  = false;
+	$GLOBALS['wpdb']->refuse         = true;
+	$left_behind                     = bcl_new_banner();
+	bcl_check(
+		0 === $left_behind->save() && 0 === $left_behind->get_id() && false === $left_behind->get_loaded(),
+		'without transactions a failed slug UPDATE still answers no id'
+	);
+	bcl_check(
+		isset( $GLOBALS['wpdb']->rows[7] ) && $before === array_diff_key( $GLOBALS['wpdb']->rows, array( 7 => true ) ),
+		'... its row stays behind (accepted), every other row is untouched'
+	);
+	bcl_check(
+		array( 4 ) === bcl_default_ids() && 0 === bcl_after_update_hooks() && false !== bcl_at( 'delete_cache' )
+			&& ! array_key_exists( 'faz_external_db_transaction', $GLOBALS ),
+		'... the default is the one it was, no hook fires, the cache is flushed and no flag is left set'
+	);
+	$GLOBALS['wpdb']->refuse = false;
+	bcl_two_banners();
+	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = IF';
+	$second_default                = bcl_new_banner( true );
+	bcl_check(
+		0 === $second_default->save() && 0 === $second_default->get_id(),
+		'without transactions a failed clear of the other defaults answers no id'
+	);
+	$GLOBALS['wpdb']->refuse_query  = null;
+	$GLOBALS['wpdb']->transactional = true;
 
 	bcl_two_banners();
 	$punctuation = bcl_new_banner();
@@ -612,7 +645,7 @@ namespace {
 	);
 
 	$before                         = bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query  = 'SET `banner_default` = 0';
+	$GLOBALS['wpdb']->refuse_query  = 'SET `banner_default` = IF';
 	$result                         = bcl_default_change( 3, true )->save();
 	bcl_check(
 		false === $result
@@ -623,7 +656,7 @@ namespace {
 	);
 
 	$before                        = bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = 0';
+	$GLOBALS['wpdb']->refuse_query = 'SET `banner_default` = IF';
 	$GLOBALS['faz_external_db_transaction'] = true;
 	$result                        = bcl_default_change( 3, true )->save();
 	$own_tx_sql                    = array_intersect( $GLOBALS['wpdb']->queries, array( 'START TRANSACTION', 'COMMIT', 'ROLLBACK' ) );
@@ -683,7 +716,7 @@ namespace {
 	// A batch in one caller-owned transaction, as POST banners/bulk runs it:
 	// the first save succeeds, the second fails on its invariant query.
 	$before                                 = bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query          = 'SET `banner_default` = 0';
+	$GLOBALS['wpdb']->refuse_query          = 'SET `banner_default` = IF';
 	$GLOBALS['faz_external_db_transaction'] = true;
 	$GLOBALS['wpdb']->query( 'START TRANSACTION' );
 	$first = new Banner( 4 );
@@ -705,7 +738,7 @@ namespace {
 	// As POST banners/bulk runs it: the INSERT is not committed yet, and a
 	// failed invariant query (a deadlock, say) may have rolled it back.
 	$before                                 = bcl_two_banners();
-	$GLOBALS['wpdb']->refuse_query          = 'SET `banner_default` = 0';
+	$GLOBALS['wpdb']->refuse_query          = 'SET `banner_default` = IF';
 	$GLOBALS['faz_external_db_transaction'] = true;
 	$GLOBALS['wpdb']->query( 'START TRANSACTION' );
 	$created = new Banner( 0 );
@@ -760,6 +793,21 @@ namespace {
 	bcl_check(
 		1 === Banner::$controller->delete_item( 4 ) && array() === $GLOBALS['wpdb']->rows && 'COMMIT' === end( $GLOBALS['wpdb']->queries ),
 		'deleting the last banner, with no peer to promote, still commits'
+	);
+
+	echo "\n== Two saves racing for the default on a table without transactions ==\n";
+	// Both rows are already written as default (no transaction isolates
+	// them), then each save clears "the others" in turn.
+	bcl_two_banners();
+	$GLOBALS['wpdb']->rows[3]['banner_default'] = 1;
+	$GLOBALS['wpdb']->rows[5]                   = array( 'name' => 'Five', 'slug' => 'five-5', 'priority' => 3, 'default' => true, 'banner_default' => 1 );
+	bcl_check(
+		true === Banner::$controller->clear_default_on_others( 3 ) && array( 3 ) === bcl_default_ids(),
+		'the first clear leaves its own row as the only default'
+	);
+	bcl_check(
+		true === Banner::$controller->clear_default_on_others( 5 ) && array( 5 ) === bcl_default_ids(),
+		'the second clear leaves one default, not none: its own row gets the flag back'
 	);
 
 	echo "\n== Update of an id that does not exist ==\n";

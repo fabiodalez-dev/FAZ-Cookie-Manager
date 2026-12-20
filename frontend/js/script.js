@@ -2704,13 +2704,15 @@ function _fazRunQueuedReopen() {
 }
 
 /**
- * Whether the consent UI is mounted, fully hidden and owned by a visitor with
- * a stored decision: the only state in which it can be rebuilt unseen.
+ * Whether the consent UI is mounted, fully hidden and stays that way by
+ * itself: a visitor with a stored decision, or one whose role keeps the
+ * notice closed (no decision needed for that). The only state in which it
+ * can be rebuilt unseen.
  *
  * @returns {boolean}
  */
 function _fazHiddenUiIsRebuildable() {
-    if (!_fazRef._fazGetFromStore('action')) return false;
+    if (!_fazRef._fazGetFromStore('action') && !_fazNoticeHiddenForRole()) return false;
     if (!Array.isArray(_fazRenderedNodes) || !_fazRenderedNodes.length || !_fazFindBannerTemplate()) return false;
     var banner = _fazGetBanner();
     if (!banner || !banner.classList.contains('faz-hide')) return false;

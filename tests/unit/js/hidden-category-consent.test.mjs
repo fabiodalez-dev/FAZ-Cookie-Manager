@@ -665,6 +665,31 @@ console.log('A category hidden from the banner (jsdom)');
   eq('... also on a later page, where the signal changes nothing and nothing is saved', stillThere(gpcReturning), GONE);
   gpcReturning.close();
 
+  // A service the visitor allowed from its own embed despite the signal
+  // (svc.<id>:yes with the gpcx.<id>:1 marker) keeps what it wrote; the rest
+  // of the same hidden category still goes.
+  const SVC_MAP = {
+    ...HIDDEN_SALE, ...CCPA_MAP,
+    _cookieCategoryMap: { sbjs_current: 'marketing', yt_pref: 'marketing' },
+    _perServiceConsent: true,
+    _services: [{ id: 'yt', category: 'marketing', cookies: ['yt_pref'] }],
+  };
+  const gpcService = loadFrontend({
+    cookies: ['fazcookie-consent=action:yes,consent:no,necessary:yes,analytics:yes,gpc:1,svc.yt:yes,gpcx.yt:1,rev:1'],
+    config: SVC_MAP, gpc: true,
+  });
+  gpcService.document.cookie = 'sbjs_current=1; path=/';
+  gpcService.document.cookie = 'yt_pref=1; path=/';
+  seedStorage(gpcService);
+  gpcService.localStorage.setItem('yt_pref', '1');
+  gpcService.sessionStorage.setItem('yt_pref', '1');
+  gpcService.eval('_fazRunDeadCookieCleanup')();
+  eq('a service allowed from its own embed keeps its cookie and storage keys under the signal', [
+    /yt_pref=/.test(gpcService.document.cookie), gpcService.localStorage.getItem('yt_pref'), gpcService.sessionStorage.getItem('yt_pref'),
+  ].join(','), 'true,1,1');
+  eq('... while the rest of that hidden category is still removed', stillThere(gpcService), GONE);
+  gpcService.close();
+
   const gpcPlain = loadFrontend({ cookies: ['fazcookie-consent=' + GRANTED, 'sbjs_current=1'], config: { ...HIDDEN_PLAIN, ...CCPA_MAP }, gpc: true });
   seedStorage(gpcPlain);
   gpcPlain.eval('_fazApplyGpcOptOut')();

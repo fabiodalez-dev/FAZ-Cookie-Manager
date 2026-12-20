@@ -419,8 +419,8 @@ class Frontend {
 		// unless legal_links.enabled is on and at least one published page is
 		// selected, so instantiating it unconditionally costs one option read.
 		new \FazCookie\Frontend\Modules\Legal_Links\Legal_Links();
-		new AMP_Consent( function () {
-			return $this->amp_notice_hidden_for_role();
+		new AMP_Consent( function ( $banner = null ) {
+			return $this->amp_notice_hidden_for_role( $banner );
 		} );
 		new Translation_Compat();
 		add_action( 'init', array( $this, 'load_banner' ) );
@@ -3049,18 +3049,25 @@ class Frontend {
 	 * no longer opens by itself, and the normal markup is rendered so the
 	 * revisit control can withdraw that choice.
 	 *
+	 * "A choice exists" is the answer of the AMP check endpoint, not a looser
+	 * one: a record a privacy signal wrote before anyone answered
+	 * (undecided:1), one for another banner or law, or an expired one is
+	 * reported there as unknown, and amp-consent would open the prompt for
+	 * it. Those keep the prompt withheld.
+	 *
+	 * @param object|null $banner The banner the AMP page renders.
 	 * @return bool
 	 */
-	private function amp_notice_hidden_for_role() {
+	private function amp_notice_hidden_for_role( $banner = null ) {
 		if ( ! $this->role_suppression_applies() ) {
 			return false;
 		}
-		$cookie = function_exists( 'faz_get_valid_consent_cookie' ) ? (string) faz_get_valid_consent_cookie() : '';
-		if ( '' === $cookie || ! function_exists( 'faz_parse_consent_cookie' ) ) {
+		if ( ! is_object( $banner ) || ! class_exists( AMP_Consent_Rest::class ) || ! function_exists( 'faz_get_valid_consent_cookie' ) ) {
 			return true;
 		}
-		$parsed = faz_parse_consent_cookie( $cookie );
-		return ! ( is_array( $parsed ) && isset( $parsed['action'] ) && 'yes' === $parsed['action'] );
+		$context = AMP_Consent_Rest::context_for_banner( $banner );
+		$cookie  = (string) faz_get_valid_consent_cookie( '', AMP_Consent_Rest::cookie_scope( $context ) );
+		return false === AMP_Consent_Rest::state_from_cookie( $cookie, $context );
 	}
 
 	/**
