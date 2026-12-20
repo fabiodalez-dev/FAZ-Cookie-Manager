@@ -191,6 +191,18 @@ namespace {
 	);
 	sen_ok( array( 'wp_faz_cookies' ) === sen_pending(), '... and the record keeps only that one' );
 
+	// On record and found are two different lists once the record is not empty.
+	$html = sen_render(
+		$admin,
+		array( 'wp_faz_banners' ),
+		array( 'wp_faz_banners' => 'MyISAM', 'wp_faz_cookies' => 'MyISAM', 'wp_faz_cookie_categories' => 'InnoDB' )
+	);
+	sen_ok(
+		false !== strpos( $html, 'are not on InnoDB: wp_faz_banners, wp_faz_cookies.' ),
+		'one on record, a second found on MyISAM: the notice names both'
+	);
+	sen_ok( array( 'wp_faz_banners' ) === sen_pending(), '... and the record keeps only the one it had' );
+
 	$html = sen_render( $admin, array( 'wp_faz_banners' ), array() );
 	sen_ok(
 		false !== strpos( $html, 'wp_faz_banners' ) && array( 'wp_faz_banners' ) === sen_pending(),
