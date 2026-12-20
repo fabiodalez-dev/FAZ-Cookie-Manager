@@ -103,25 +103,41 @@ test('a menu copy carrying a parked script stays synchronous, and the tracker do
     try {
       await expect(parked).toHaveAttribute('type', 'text/plain', { timeout: 10_000 });
     } catch (error) {
-      const servedPath = testInfo.outputPath('served-document.html');
-      fs.writeFileSync(servedPath, served);
-      await testInfo.attach('served-document.html', { path: servedPath, contentType: 'text/html' });
-      const factsPath = testInfo.outputPath('served-document-facts.json');
-      fs.writeFileSync(factsPath, JSON.stringify({
-          headers: servedHeaders,
-          bytes: served.length,
-          bannerTemplate: served.includes('faz-consent'),
-          parkedScripts: (served.match(/type=["']text\/plain["']/g) || []).length,
-          trackerTags: served.match(/<script[^>]*fbevents[^>]*>/g) || [],
-          state: wpEval(`
+      // Diagnostics only: whatever goes wrong while collecting them, the
+      // assertion's own error is the one the test reports.
+      try {
+        const servedPath = testInfo.outputPath('served-document.html');
+        fs.writeFileSync(servedPath, served);
+        await testInfo.attach('served-document.html', { path: servedPath, contentType: 'text/html' });
+      } catch (diagnosticError) {
+        console.warn('[divi-menu-clone] could not save the served document:', diagnosticError);
+      }
+      try {
+        let state: string;
+        try {
+          state = wpEval(`
             echo wp_json_encode( array(
               'theme'           => get_stylesheet(),
               'banner_disabled' => function_exists( 'faz_disable_banner' ) ? faz_disable_banner() : null,
               'doing_cron'      => (bool) get_transient( 'doing_cron' ),
             ) );
-          `).trim(),
-      }, null, 2));
-      await testInfo.attach('served-document-facts.json', { path: factsPath, contentType: 'application/json' });
+          `).trim();
+        } catch (stateError) {
+          state = 'wpEval failed: ' + String(stateError);
+        }
+        const factsPath = testInfo.outputPath('served-document-facts.json');
+        fs.writeFileSync(factsPath, JSON.stringify({
+          headers: servedHeaders,
+          bytes: Buffer.byteLength(served, 'utf8'),
+          bannerTemplate: served.includes('faz-consent'),
+          parkedScripts: (served.match(/type=["']text\/plain["']/g) || []).length,
+          trackerTags: served.match(/<script[^>]*fbevents[^>]*>/g) || [],
+          state,
+        }, null, 2));
+        await testInfo.attach('served-document-facts.json', { path: factsPath, contentType: 'application/json' });
+      } catch (diagnosticError) {
+        console.warn('[divi-menu-clone] could not save the served-document facts:', diagnosticError);
+      }
       throw error;
     }
 
