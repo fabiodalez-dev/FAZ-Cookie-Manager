@@ -133,6 +133,7 @@ class Admin {
 		add_action( 'admin_notices', array( $this, 'smash_balloon_notice' ) );
 		add_action( 'admin_notices', array( $this, 'unmatched_vendors_notice' ) );
 		add_action( 'admin_notices', array( $this, 'tcf_gvl_missing_notice' ) );
+		add_action( 'admin_notices', array( $this, 'storage_engine_notice' ) );
 		add_action( 'admin_notices', array( $this, 'redundant_geo_routing_notice' ) );
 		add_action( 'admin_notices', array( $this, 'geo_enforcement_migration_notice' ) );
 		add_action( 'admin_notices', array( $this, 'functional_optout_migration_notice' ) );
@@ -2459,6 +2460,91 @@ class Admin {
 			esc_html__( 'No GVL data downloaded yet. Click "Update GVL Now" to download.', 'faz-cookie-manager' ),
 			esc_url( admin_url( 'admin.php?page=faz-cookie-manager-gvl' ) ),
 			esc_html__( 'Go to Vendor List', 'faz-cookie-manager' )
+		);
+	}
+
+	/**
+	 * Tables the upgrade could not convert to InnoDB and that still are not.
+	 *
+	 * The activator records the tables whose ALTER TABLE failed in
+	 * `faz_innodb_migration_pending`. That list is a claim from the past: the
+	 * engine is read again here, so a table converted by hand since then
+	 * drops out, and the option is cleared once none is left.
+	 *
+	 * @return string[] Table names, a subset of the plugin's transactional tables.
+	 */
+	public static function tables_not_on_innodb() {
+		global $wpdb;
+		$pending = get_option( 'faz_innodb_migration_pending', array() );
+		if ( empty( $pending ) || ! is_array( $pending ) ) {
+			return array();
+		}
+		$known = array(
+			$wpdb->prefix . 'faz_banners',
+			$wpdb->prefix . 'faz_cookies',
+			$wpdb->prefix . 'faz_cookie_categories',
+		);
+		$still = array();
+		foreach ( $known as $table ) {
+			if ( ! in_array( $table, $pending, true ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$engine = $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT `ENGINE` FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',
+					$table
+				)
+			);
+			// An engine that cannot be read is not proof of a conversion.
+			if ( ! is_string( $engine ) || 0 !== strcasecmp( 'InnoDB', $engine ) ) {
+				$still[] = $table;
+			}
+		}
+		if ( empty( $still ) ) {
+			delete_option( 'faz_innodb_migration_pending' );
+		} elseif ( $still !== array_values( $pending ) ) {
+			update_option( 'faz_innodb_migration_pending', $still, false );
+		}
+		return $still;
+	}
+
+	/**
+	 * Warn when a table the plugin writes in transactions is not on InnoDB.
+	 *
+	 * On such a table ROLLBACK undoes nothing: a banner create, a bulk save,
+	 * the setup wizard or a settings import that fails part-way stays saved
+	 * in part. The plugin keeps working there on purpose (refusing to write
+	 * would leave the site with no banner), so the administrator has to be
+	 * told; until now only the PHP error log said it. Shown on the plugin's
+	 * screens, not dismissible: it goes away once the tables are converted.
+	 *
+	 * @return void
+	 */
+	public function storage_engine_notice() {
+		if ( ! current_user_can( 'manage_options' ) || ! faz_is_admin_page() ) {
+			return;
+		}
+		$tables = self::tables_not_on_innodb();
+		if ( empty( $tables ) ) {
+			return;
+		}
+		$statements = array();
+		foreach ( $tables as $table ) {
+			$statements[] = '<code>' . esc_html( 'ALTER TABLE `' . $table . '` ENGINE=InnoDB;' ) . '</code>';
+		}
+		printf(
+			'<div class="notice notice-warning" id="faz-storage-engine-notice"><p><strong>%s</strong></p><p>%s</p><p>%s</p><p>%s</p></div>',
+			esc_html__( 'Database tables not on InnoDB', 'faz-cookie-manager' ),
+			esc_html(
+				sprintf(
+					/* translators: %s: comma-separated database table names */
+					__( 'FAZ Cookie Manager could not convert these database tables to InnoDB: %s. The plugin keeps working, but a change to banners, cookies or categories that fails part-way cannot be undone on them and can stay saved only in part.', 'faz-cookie-manager' ),
+					implode( ', ', $tables )
+				)
+			),
+			esc_html__( 'Ask your host or database administrator to convert them. This notice goes away once that is done. The statement for each table is:', 'faz-cookie-manager' ),
+			implode( '<br>', $statements ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- each statement is escaped above.
 		);
 	}
 
