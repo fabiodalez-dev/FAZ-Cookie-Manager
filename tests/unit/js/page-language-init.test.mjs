@@ -855,5 +855,33 @@ for (const [label, cfg, answer, rtl] of [
   window.close();
 }
 
+// 9. A role that keeps the notice closed (#240), first visit: nothing is on
+//    screen and nothing is stored, so the UI is localized unseen like a
+//    returning visitor's. The revisit control and what it opens must not stay
+//    in the server language.
+for (const flag of ['1', true]) {
+  const label = `[role-hidden, flag ${JSON.stringify(flag)}]`;
+  const window = load(fullConfig({ _noticeHiddenForRole: flag }), '', { template: ui('en'), realOperations: true, answer: fullPayload });
+  window.Element.prototype.checkVisibility = function () { return this.isConnected; };
+  await window.__fazTestInit();
+  const before = view(window);
+  check(`${label} after init: notice closed, revisit shown, server language, nothing stored`,
+    !before.noticeShown && before.revisitShown && before.language === 'en' && !window.__fazTestConsent('action'));
+  check(`${label} one page-language request, through the HTTP cache`,
+    window.__requests.length === 1 && /\/banner\/de(\?|$)/.test(window.__requests[0].url) && window.__requests[0].cache === 'default');
+  window.__release();
+  await tick();
+  const after = view(window);
+  check(`${label} the hidden UI is rebuilt in German, once`, after.language === 'de' && after.single && after.save === TEXT.de.save);
+  check(`${label} the notice stays closed and the revisit control is in German`,
+    !after.noticeShown && after.revisitShown && after.revisitLabel === TEXT.de.revisit);
+  check(`${label} the rebuild seeded nothing, unblocked nothing, wrote nothing, fired nothing`, window.__duringRebuild.length === 0);
+  check(`${label} still no decision stored`, !window.__fazTestConsent('action'));
+  revisitButton(window).click();
+  check(`${label} the revisit control opens the notice in German, at no further request`,
+    view(window).noticeShown && view(window).language === 'de' && window.__requests.length === 1);
+  window.close();
+}
+
 console.log(`page-language-init: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

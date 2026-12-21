@@ -491,7 +491,7 @@ class AMP_Consent {
 		$reject_enabled  = ! isset( $notice_buttons['reject']['status'] ) || ! empty( $notice_buttons['reject']['status'] );
 		$preferences_enabled = ! isset( $preference_cfg['status'] ) || ! empty( $preference_cfg['status'] );
 		$save_enabled    = $preferences_enabled && ( ! isset( $preference_buttons['save']['status'] ) || ! empty( $preference_buttons['save']['status'] ) );
-		$hide_notice = $this->hide_notice_for_role && call_user_func( $this->hide_notice_for_role );
+		$hide_notice = $this->hide_notice_for_role && call_user_func( $this->hide_notice_for_role, $banner );
 		$revisit_enabled = ! $hide_notice && ( ! isset( $config['revisitConsent']['status'] ) || ! empty( $config['revisitConsent']['status'] ) );
 
 		// Resolve current language content.

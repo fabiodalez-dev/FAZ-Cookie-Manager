@@ -419,8 +419,8 @@ class Frontend {
 		// unless legal_links.enabled is on and at least one published page is
 		// selected, so instantiating it unconditionally costs one option read.
 		new \FazCookie\Frontend\Modules\Legal_Links\Legal_Links();
-		new AMP_Consent( function () {
-			return $this->role_suppression_applies();
+		new AMP_Consent( function ( $banner = null ) {
+			return $this->amp_notice_hidden_for_role( $banner );
 		} );
 		new Translation_Compat();
 		add_action( 'init', array( $this, 'load_banner' ) );
@@ -2978,7 +2978,8 @@ class Frontend {
 	 * Whether this response withholds the banner notice because of the
 	 * logged-in person's role (#240).
 	 *
-	 * Only the notice. Blocking stays on and no consent is assumed: this is
+	 * Only the notice. Blocking stays on, no consent is assumed, and the
+	 * preference center and the revisit control are still rendered: this is
 	 * not a branch of faz_disable_banner() on purpose, see Banner_Role_Gate.
 	 *
 	 * False under Cache Compatibility Mode and the cached jurisdiction shell
@@ -3036,6 +3037,37 @@ class Frontend {
 		}
 		$this->role_variance_cache_vetoed = true;
 		return true;
+	}
+
+	/**
+	 * Whether the AMP prompt is withheld for this person's role (#240).
+	 *
+	 * amp-consent shows its prompt whenever consent is required and unknown,
+	 * and its revisit control only reopens that prompt: there is no way to
+	 * keep the prompt available without showing it. So on AMP the role rule
+	 * applies only while nothing is stored. Once a choice exists the prompt
+	 * no longer opens by itself, and the normal markup is rendered so the
+	 * revisit control can withdraw that choice.
+	 *
+	 * "A choice exists" is the answer of the AMP check endpoint, not a looser
+	 * one: a record a privacy signal wrote before anyone answered
+	 * (undecided:1), one for another banner or law, or an expired one is
+	 * reported there as unknown, and amp-consent would open the prompt for
+	 * it. Those keep the prompt withheld.
+	 *
+	 * @param object|null $banner The banner the AMP page renders.
+	 * @return bool
+	 */
+	private function amp_notice_hidden_for_role( $banner = null ) {
+		if ( ! $this->role_suppression_applies() ) {
+			return false;
+		}
+		if ( ! is_object( $banner ) || ! class_exists( AMP_Consent_Rest::class ) || ! function_exists( 'faz_get_valid_consent_cookie' ) ) {
+			return true;
+		}
+		$context = AMP_Consent_Rest::context_for_banner( $banner );
+		$cookie  = (string) faz_get_valid_consent_cookie( '', AMP_Consent_Rest::cookie_scope( $context ) );
+		return false === AMP_Consent_Rest::state_from_cookie( $cookie, $context );
 	}
 
 	/**
@@ -3398,14 +3430,11 @@ class Frontend {
 		if ( $this->is_banner_ui_suppressed() ) {
 			return;
 		}
-		// Hidden for this person's role (#240). Only the markup is withheld:
-		// the runtime still loads and blocks, script.js copes with an absent
-		// template (the same state as the geo fallback above), and nothing is
-		// consented on their behalf. Not folded into is_banner_ui_suppressed()
-		// because that also drops the placeholder CSS blocked embeds need.
-		if ( $this->role_suppression_applies() ) {
-			return;
-		}
+		// A notice hidden for this person's role (#240) does not drop the
+		// template: the preference center and the revisit control in it are
+		// how a choice is made or withdrawn, and a jurisdiction rule can
+		// require that route. get_store_data() tells script.js to keep the
+		// notice itself closed.
 		// AMP pages use <amp-consent> — skip regular banner template.
 		if ( apply_filters( 'faz_is_amp_request', false ) ) {
 			return;
@@ -4453,6 +4482,9 @@ class Frontend {
 			'_rootDomain'   => $this->get_cookie_domain(),
 			'_block'        => true,
 			'_showBanner'   => true,
+			// The notice stays closed for this logged-in person's role (#240).
+			// True only on a response already kept out of shared caches.
+			'_noticeHiddenForRole' => $this->role_suppression_applies(),
 			'_bannerConfig' => $this->prepare_config(),
 			'_version'      => $this->version,
 			'_logConsent'   => isset( $settings['consent_logs']['status'] ) && true === $settings['consent_logs']['status'] ? true : false,

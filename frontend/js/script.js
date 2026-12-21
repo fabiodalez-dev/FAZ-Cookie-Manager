@@ -1532,6 +1532,38 @@ function _fazIsUndecidedRecord(storedAction) {
 }
 
 /**
+ * Whether the notice is withheld because of the logged-in person's role (#240).
+ *
+ * Only the notice. The rest of the consent UI is rendered and stays reachable
+ * (the revisit widget where the banner has one or a jurisdiction rule forces
+ * it, a settings link, the preference center), so a choice can still be made
+ * or withdrawn. The server sets the flag on a response it has kept out of
+ * shared caches.
+ *
+ * @returns {boolean}
+ */
+function _fazNoticeHiddenForRole() {
+    // wp_localize_script() prints a top-level boolean as "1" or "".
+    var flag = _fazStore ? _fazStore._noticeHiddenForRole : false;
+    return (flag === true || flag === "1" || flag === 1) &&
+        !_fazStore._adminBannerTest && !_fazPreviewEnabled();
+}
+
+/**
+ * Put the notice on screen because the page, not the visitor, asks for it:
+ * a first visit, an undecided record, a preference center closed without a
+ * choice, the watchdog. For a role the notice is hidden for, the notice stays
+ * hidden and the revisit control is shown in its place, as after a decision.
+ */
+function _fazOfferBanner() {
+    if (_fazNoticeHiddenForRole()) {
+        _fazRemoveBanner();
+        return;
+    }
+    _fazShowBanner();
+}
+
+/**
  * Whether _fazInitOperations() will put the notice on screen for this page
  * load. Reads the same inputs in the same order and changes nothing: no
  * stored action, a record it is about to invalidate, preview, or an undecided
@@ -1542,6 +1574,7 @@ function _fazIsUndecidedRecord(storedAction) {
  * @returns {boolean}
  */
 function _fazNoticeShownOnLoad() {
+    if (_fazNoticeHiddenForRole()) return false;
     var storedAction = _fazRef._fazGetFromStore("action");
     if (!storedAction) return true;
     if (_fazConsentScopeChanged() ||
@@ -1612,7 +1645,7 @@ function _fazInitOperations() {
         if (!_fazStoredAction && !_fazGpcActive()) {
             // DNSMPI is targeted, not blanket consent: keep the banner available
             // for choices outside sale/sharing while preserving the opt-out.
-            _fazShowBanner();
+            _fazOfferBanner();
             _fazFireConsentReadyEvent(_fazDnsmpiChanged ? 'dnsmpi' : 'init');
             return;
         }
@@ -1638,7 +1671,7 @@ function _fazInitOperations() {
         } else {
             // GPC is not blanket consent. Keep the notice/preferences visible
             // so separate sensitive or ordinary opt-in choices remain possible.
-            _fazShowBanner();
+            _fazOfferBanner();
         }
         _fazFireConsentReadyEvent(_fazGpcChanged ? 'gpc' : (_fazStoredAction ? 'restore' : 'init'));
         // The GPC opt-out above has already denied the sale/share categories in
@@ -1647,7 +1680,7 @@ function _fazInitOperations() {
         return;
     }
     if (!_fazStoredAction || _fazPreviewEnabled()) {
-        _fazShowBanner();
+        _fazOfferBanner();
         _fazSetInitialState();
         // Fire on the first visit too, so a listener binds ONE event and is
         // told the state on every page load — pre-consent defaults here, the
@@ -1662,7 +1695,7 @@ function _fazInitOperations() {
         // An undecided record whose signal is gone (GPC switched off, the Do
         // Not Sell cookie expired) still has not been answered: offer the
         // banner, but keep the stored state rather than re-seeding defaults.
-        if (_fazUndecided) _fazShowBanner();
+        if (_fazUndecided) _fazOfferBanner();
         else _fazRemoveBanner();
         _fazFireConsentReadyEvent('restore');
         _fazScheduleRestoreUnblock();
@@ -2671,13 +2704,15 @@ function _fazRunQueuedReopen() {
 }
 
 /**
- * Whether the consent UI is mounted, fully hidden and owned by a visitor with
- * a stored decision: the only state in which it can be rebuilt unseen.
+ * Whether the consent UI is mounted, fully hidden and stays that way by
+ * itself: a visitor with a stored decision, or one whose role keeps the
+ * notice closed (no decision needed for that). The only state in which it
+ * can be rebuilt unseen.
  *
  * @returns {boolean}
  */
 function _fazHiddenUiIsRebuildable() {
-    if (!_fazRef._fazGetFromStore('action')) return false;
+    if (!_fazRef._fazGetFromStore('action') && !_fazNoticeHiddenForRole()) return false;
     if (!Array.isArray(_fazRenderedNodes) || !_fazRenderedNodes.length || !_fazFindBannerTemplate()) return false;
     var banner = _fazGetBanner();
     if (!banner || !banner.classList.contains('faz-hide')) return false;
@@ -3019,7 +3054,7 @@ function _fazScheduleBannerWatchdog() {
             if (!_fazRef._fazGetFromStore('action')) {
                 var notice = _fazGetBanner();
                 if (notice && notice.classList.contains('faz-hide')) {
-                    _fazShowBanner();
+                    _fazOfferBanner();
                 }
             }
         } catch (e) {
@@ -3774,7 +3809,7 @@ function _fazHidePreferenceCenter() {
 
     if (!isPushdown) {
         _fazHideOverLay();
-        if (!_fazRef._fazGetFromStore("action")) _fazShowBanner();
+        if (!_fazRef._fazGetFromStore("action")) _fazOfferBanner();
     } else {
         _fazToggleAriaExpandStatus("=settings-button", "false");
         // Symmetry with the open path (#253): if the container was un-hidden
@@ -3927,7 +3962,7 @@ function _fazTogglePreferenceCenter() {
             _fazHideBanner();
         } else {
             _fazHideOverLay();
-            if (!_fazRef._fazGetFromStore("action")) _fazShowBanner();
+            if (!_fazRef._fazGetFromStore("action")) _fazOfferBanner();
         }
     }
     if (_fazRef._fazGetFromStore("action")) _fazShowRevisit();
@@ -9660,15 +9695,29 @@ function _fazAnyHiddenCategoryHeld() {
 }
 
 /**
- * Hidden categories that were allowed before the save in progress and are
- * held after it. Read by the revocation cleanup while the snapshot is alive.
+ * Hidden categories whose cookies and storage the revocation cleanup removes.
+ *
+ * Two ways a hidden category is withdrawn. A save: it was allowed before the
+ * save in progress and is held after it (read while the snapshot is alive).
+ * A binding sale/share signal (GPC, a Do Not Sell request): it holds the
+ * hidden sale/share categories on every page, with no save and so no
+ * snapshot. Without this second case the signal stopped their scripts and
+ * left the identifiers they had already written, in localStorage for good:
+ * the server cannot delete those.
  *
  * @return {string[]}
  */
 function _fazWithdrawnHiddenCategories() {
-    return (_fazCategoriesBeforeConsent || []).filter(function (slug) {
+    var withdrawn = (_fazCategoriesBeforeConsent || []).filter(function (slug) {
         return !_fazCategoryIsConfigured(slug) && _fazIsResourceCategoryBlocked(slug);
     });
+    if (!_fazPreviewEnabled() && (_fazGpcActive() || _fazDnsmpiCookieActive())) {
+        _fazHiddenSaleShareSlugs().forEach(function (slug) {
+            if (withdrawn.indexOf(slug) === -1 && !_fazCategoryIsConfigured(slug) &&
+                _fazIsResourceCategoryBlocked(slug)) withdrawn.push(slug);
+        });
+    }
+    return withdrawn;
 }
 
 /** Hidden sale/share categories also participate in targeted granular revocation. */

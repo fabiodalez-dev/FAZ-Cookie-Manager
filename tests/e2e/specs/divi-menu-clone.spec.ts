@@ -69,7 +69,7 @@ test.afterAll(() => {
   `);
 });
 
-test('a menu copy carrying a parked script stays synchronous, and the tracker does not load', async ({ browser, wpBaseURL }) => {
+test('a menu copy carrying a parked script stays synchronous, and the tracker does not load', async ({ browser, wpBaseURL }, testInfo) => {
   test.skip(!hasDivi, 'Divi theme not installed');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const requests: string[] = [];
@@ -84,10 +84,62 @@ test('a menu copy carrying a parked script stays synchronous, and the tracker do
     await new Promise((resolve) => setTimeout(resolve, 12000));
     await route.continue();
   });
+  // The document as the server sent it. This test failed once in a full run
+  // with the script served unparked and passed in every rerun; the served
+  // markup is what tells a buffer that did not run from one that ran and let
+  // the script through, so a failure here keeps it.
+  let served = '';
+  let servedHeaders: Record<string, string> = {};
+  page.on('response', (response) => {
+    const request = response.request();
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      servedHeaders = response.headers();
+      response.text().then((body) => { served = body; }).catch(() => {});
+    }
+  });
   try {
     void page.goto(wpBaseURL + '/', { waitUntil: 'domcontentloaded' }).catch(() => {});
     const parked = page.locator('#top-menu script[src*="fbevents"]').first();
-    await expect(parked).toHaveAttribute('type', 'text/plain', { timeout: 10_000 });
+    try {
+      await expect(parked).toHaveAttribute('type', 'text/plain', { timeout: 10_000 });
+    } catch (error) {
+      // Diagnostics only: whatever goes wrong while collecting them, the
+      // assertion's own error is the one the test reports.
+      try {
+        const servedPath = testInfo.outputPath('served-document.html');
+        fs.writeFileSync(servedPath, served);
+        await testInfo.attach('served-document.html', { path: servedPath, contentType: 'text/html' });
+      } catch (diagnosticError) {
+        console.warn('[divi-menu-clone] could not save the served document:', diagnosticError);
+      }
+      try {
+        let state: string;
+        try {
+          state = wpEval(`
+            echo wp_json_encode( array(
+              'theme'           => get_stylesheet(),
+              'banner_disabled' => function_exists( 'faz_disable_banner' ) ? faz_disable_banner() : null,
+              'doing_cron'      => (bool) get_transient( 'doing_cron' ),
+            ) );
+          `).trim();
+        } catch (stateError) {
+          state = 'wpEval failed: ' + String(stateError);
+        }
+        const factsPath = testInfo.outputPath('served-document-facts.json');
+        fs.writeFileSync(factsPath, JSON.stringify({
+          headers: servedHeaders,
+          bytes: Buffer.byteLength(served, 'utf8'),
+          bannerTemplate: served.includes('faz-consent'),
+          parkedScripts: (served.match(/type=["']text\/plain["']/g) || []).length,
+          trackerTags: served.match(/<script[^>]*fbevents[^>]*>/g) || [],
+          state,
+        }, null, 2));
+        await testInfo.attach('served-document-facts.json', { path: factsPath, contentType: 'application/json' });
+      } catch (diagnosticError) {
+        console.warn('[divi-menu-clone] could not save the served-document facts:', diagnosticError);
+      }
+      throw error;
+    }
 
     const during = await page.evaluate(() => {
       const copy = document.querySelector('#top-menu')!.cloneNode(true) as HTMLElement;

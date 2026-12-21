@@ -10140,5 +10140,19 @@ msgid "Hide the banner for these user roles"
 msgstr "Banner'ı bu kullanıcı rolleri için gizle"
 
 #: admin/views/settings.php:48
-msgid "A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor."
-msgstr "Bu rollerden birine sahip, oturum açmış kişilere çerez banner'ı gösterilmez. Banner'ı gizlemek hiçbir onay kaydetmez ve engelleme kurallarını değiştirmez: betikler ve çerezler onlar için yanıt vermemiş bir ziyaretçideki gibi işlenir ve o tarayıcıda daha önce kaydedilmiş bir seçim geçerli olmaya devam eder. Rolleri listede olduğu sürece banner'ı veya çerez ayarlarını sayfadan açamazlar, dolayısıyla bu seçimi oradan değiştiremezler. Test sırasında izleyicilerin çalıştığını görmek için bunun yerine banner önizlemesini veya tarayıcıyı kullanın. Her ziyaretçiye aynı sayfayı sunan Önbellek Uyumluluk Modu veya önbelleğe uygun yargı bölgesi önyüklemesi ile birlikte etkisi yoktur."
+msgid "A logged-in person with one of these roles is not shown the cookie banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice already stored in that browser still applies. They can still make or change a choice from the cookie settings button, where the banner has one or the visitor's jurisdiction requires it, and from a cookie settings link or shortcode on the page. On AMP pages those controls appear only once a choice is stored. To see trackers fire while testing, use the banner preview or the scanner instead. Has no effect with Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, which serve the same page to every visitor."
+msgstr "Bu rollerden birine sahip, oturum açmış kişilere çerez banner'ı gösterilmez. Banner'ı gizlemek hiçbir onay kaydetmez ve engelleme kurallarını değiştirmez: betikler ve çerezler onlar için yanıt vermemiş bir ziyaretçideki gibi işlenir ve o tarayıcıda daha önce kaydedilmiş bir seçim geçerli olmaya devam eder. Yine de, banner'da varsa veya ziyaretçinin yargı bölgesi gerektiriyorsa çerez ayarları düğmesinden ve sayfadaki bir çerez ayarları bağlantısından veya kısa kodundan seçim yapabilir ya da seçimlerini değiştirebilirler. AMP sayfalarında bu denetimler yalnızca bir seçim kaydedildikten sonra görünür. Test sırasında izleyicilerin çalıştığını görmek için bunun yerine banner önizlemesini veya tarayıcıyı kullanın. Her ziyaretçiye aynı sayfayı sunan Önbellek Uyumluluk Modu veya önbelleğe uygun yargı bölgesi önyüklemesi ile birlikte etkisi yoktur."
+
+#: admin/class-admin.php:2558
+msgid "Database tables not on InnoDB"
+msgstr "InnoDB kullanmayan veritabanı tabloları"
+
+#. translators: %s: comma-separated database table names
+#: admin/class-admin.php:2562
+#, php-format
+msgid "These FAZ Cookie Manager database tables are not on InnoDB: %s. The plugin keeps working, but a change to banners, cookies or categories that fails part-way cannot be undone on them and can stay saved only in part."
+msgstr "FAZ Cookie Manager'ın şu veritabanı tabloları InnoDB kullanmıyor: %s. Eklenti çalışmaya devam eder, ancak bu tablolarda banner, çerez veya kategorilerde yarıda başarısız olan bir değişiklik geri alınamaz ve yalnızca kısmen kaydedilmiş olarak kalabilir."
+
+#: admin/class-admin.php:2566
+msgid "Ask your host or database administrator to convert them. This notice goes away once that is done. The statement for each table is:"
+msgstr "Barındırma sağlayıcınızdan veya veritabanı yöneticinizden bunları dönüştürmesini isteyin. Bu yapıldığında bu uyarı kaybolur. Her tablo için komut şudur:"
