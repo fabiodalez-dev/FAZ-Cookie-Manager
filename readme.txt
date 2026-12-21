@@ -537,14 +537,14 @@ and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 
 = 1.43.0 =
-* Added: Settings → Banner Control can hide the first notice from chosen user roles. Blocking stays on, no consent is recorded for them, and the preference center stays reachable (#240).
+* Added: Settings → Banner Control can hide the first notice from chosen user roles. Blocking stays on, no consent is recorded for them, and the preference center stays reachable from the revisit button or a cookie-settings link; on AMP pages only once a choice is stored (#240).
 * Added: the plugin's name in the cookie policy disclaimer can link to its page; off by default (#434).
 * Added: the admin screens warn when one of the plugin's tables is not on InnoDB, and give the statement that converts it.
 * Changed: per-service consent has its own Consent granularity card in Settings, and the Cookies page names the services that could each have a switch (#252).
 * Fixed: with Cache-safe jurisdiction bootstrap on, Google Analytics counted a new user and session on every page, because the cookie cleanup ran before the jurisdiction was resolved (1.28.0 to 1.42.0).
 * Fixed: Reject released a script held under a category the banner does not show, such as WooCommerce order attribution (#433). Hidden categories now follow the visitor's law, Global Privacy Control and Do Not Sell.
 * Fixed: closing the preference center without saving now discards the changed switches (#432).
-* Fixed: creating a banner is a single database transaction, so a failed create leaves no banner and never two defaults (#431).
+* Fixed: creating a banner is a single database transaction, so a failed create leaves no banner behind on InnoDB tables; on MyISAM a failed step cannot be undone, which the new notice reports (#431).
 
 = 1.42.0 =
 * Added: the banner can follow the language of the page instead of the browser's, for sites translated by a plugin FAZ does not detect (Languages → Banner language follows) (#424).

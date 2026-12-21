@@ -719,13 +719,13 @@ Only the most recent release is listed here. The complete history is in [CHANGEL
 
 ### 1.43.0 — 2026-12-21
 
-- **Hide the banner for chosen user roles**: Settings → Banner Control lists the site's roles, empty by default. Only the first notice is withheld; blocking stays on and the preference center stays reachable (#240).
+- **Hide the banner for chosen user roles**: Settings → Banner Control lists the site's roles, empty by default. Only the first notice is withheld; blocking stays on and the preference center stays reachable (on AMP pages only once a choice is stored) (#240).
 - **Per-service consent is easier to find**: a new Consent granularity card in Settings, and the Cookies page names the services that could each have their own switch (#252).
 - The plugin's name in the cookie policy disclaimer can link to its page, off by default (#434).
 - With Cache-safe jurisdiction bootstrap on, Google Analytics no longer counts a new user and session on every page: the cookie cleanup waits for the jurisdiction and the stored consent (affected 1.28.0 to 1.42.0).
 - Reject no longer releases a script held under a category the banner does not show (#433); hidden categories follow the visitor's law, Global Privacy Control and Do Not Sell, and lose their cookies and storage keys when withdrawn.
 - Closing the preference center without saving discards the changed switches (#432).
-- Creating a banner is a single database transaction (#431), and the admin screens warn when a plugin table is not on InnoDB.
+- Creating a banner is a single database transaction on InnoDB tables (#431), and the admin screens warn when a plugin table is not on InnoDB, where a failed step cannot be undone.
 
 ### 1.42.0 — 2026-12-12
 
