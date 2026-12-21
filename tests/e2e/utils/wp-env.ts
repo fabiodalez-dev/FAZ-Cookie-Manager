@@ -233,6 +233,48 @@ export function isPluginActive(slug: string): boolean {
   }
 }
 
+export function isPluginInstalled(slug: string): boolean {
+  try {
+    wp(['plugin', 'is-installed', slug]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Activate an installed third-party plugin for the duration of one test and
+ * return the function that puts the site back.
+ *
+ * A spec that only checked "is it active?" skipped on every box where the
+ * plugin sat installed but switched off, which is the normal state of a shared
+ * test site: nobody keeps Koko Analytics or Instagram Feed running for the
+ * whole suite, because their frontend output would change what every other
+ * spec sees. So the spec turns the plugin on itself and turns it off again.
+ *
+ * The restore goes through `wp plugin deactivate` first, so the plugin's own
+ * deactivation hook runs (cron, rewrite rules), then compares the active set
+ * with the snapshot taken before and writes the snapshot back if anything else
+ * moved. When the plugin was already active the restore does nothing.
+ */
+export function activatePluginForTest(slug: string): () => void {
+  if (isPluginActive(slug)) {
+    return () => {};
+  }
+  const before = listActivePluginFiles();
+  wp(['plugin', 'activate', slug]);
+  return () => {
+    try {
+      wp(['plugin', 'deactivate', slug]);
+    } finally {
+      const after = listActivePluginFiles();
+      if (JSON.stringify([...after].sort()) !== JSON.stringify([...before].sort())) {
+        restoreActivePluginFiles(before);
+      }
+    }
+  };
+}
+
 export function listActivePluginFiles(): string[] {
   const raw = wpEval(`echo wp_json_encode( array_values( (array) get_option( 'active_plugins', array() ) ) );`);
   const parsed = JSON.parse(raw) as unknown;
