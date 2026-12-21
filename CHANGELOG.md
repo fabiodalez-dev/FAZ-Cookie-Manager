@@ -2,7 +2,7 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
-## [Unreleased]
+## [1.43.0] - 2026-12-21
 
 ### Added
 - **Hide the banner for chosen user roles** (#240). Settings → Banner Control has a new list of the site's roles. A logged-in person with a ticked role is not shown the cookie banner. The list is empty by default, so nothing changes until you tick a role.

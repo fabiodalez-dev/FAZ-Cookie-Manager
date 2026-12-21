@@ -1,0 +1,37 @@
+<p>FAZ Cookie Manager 1.43.0 è nata da segnalazioni, come la precedente: un sito che con Google Analytics contava una nuova sessione a ogni pagina, uno script di WooCommerce che partiva dopo un clic su <em>Rifiuta</em>, un pannello delle preferenze che ricordava un interruttore mai salvato. Arrivano anche due richieste che aspettavano da tempo: nascondere il banner a chi ha certi ruoli, e rendere più facile da trovare il consenso per singolo servizio.</p>
+
+<h2>Una sessione nuova a ogni pagina</h2>
+
+<p>La segnalazione è arrivata dal forum di wordpress.org: con Google Tag Manager e Analytics, ogni pagina vista risultava un nuovo utente con una nuova sessione, anche dopo che il visitatore aveva accettato i cookie di analisi. Il sito usava il <em>bootstrap della giurisdizione compatibile con la cache</em>, l'opzione che risolve in un secondo momento la legge da applicare al visitatore, così che la pagina in cache sia la stessa per tutti.</p>
+
+<p>Il difetto stava nell'ordine. A ogni caricamento la pulizia dei cookie partiva prima che la giurisdizione fosse risolta. In quell'istante tutte le categorie facoltative risultano bloccate, quindi la pulizia cancellava <code>_ga</code> e <code>_ga_&lt;id&gt;</code> anche se il consenso salvato li permetteva, e il tag che si caricava subito dopo creava un cliente nuovo. Ora la pulizia aspetta che la giurisdizione sia risolta e che il consenso salvato sia stato letto. Il problema riguardava le versioni dalla 1.28.0 alla 1.42.0, e solo con quell'opzione accesa, che di serie è spenta.</p>
+
+<h2>Le categorie che il banner non mostra</h2>
+
+<p>Un sito senza la categoria Marketing nel banner vedeva partire lo script di attribuzione degli ordini di WooCommerce dopo un clic su <em>Rifiuta</em>. Il server parcheggia uno script sotto la sua categoria anche quando il banner non la offre, e il browser lo liberava al rifiuto, perché una categoria nascosta non riceve mai una decisione.</p>
+
+<p>La correzione sembrava una riga, ed è diventata la parte più lunga del rilascio. Una categoria nascosta deve seguire la legge del visitatore prima di qualunque scelta: bloccata dove serve il consenso preventivo, permessa dove vale l'opt-out. Poi deve reggere tutto il resto: <em>Accetta tutto</em> sotto una legge opt-out non deve fermare gli script che già giravano, un salvataggio parziale dopo un rifiuto non deve riaprirla, un segnale Global Privacy Control o una richiesta Do Not Sell devono chiuderla e cancellare cookie e chiavi di <code>localStorage</code> che aveva già scritto. Ognuno di questi casi è arrivato da una review o da un test che falliva, non da una lista scritta in partenza, ed è il motivo per cui ora ha una sua prova.</p>
+
+<h2>Un interruttore che non era stato salvato</h2>
+
+<p>Chi rifiutava tutto, apriva le preferenze, accendeva Analytics e chiudeva il pannello senza salvare, riaprendolo trovava l'interruttore ancora acceso. Non veniva tracciato niente, ma un salvataggio successivo per un'altra categoria registrava anche quell'interruttore abbandonato. Ora ogni modo di chiudere il pannello riporta gli interruttori al consenso salvato.</p>
+
+<h2>Nascondere il banner a certi ruoli</h2>
+
+<p>Era una richiesta frequente: chi amministra il sito non vuole vedere il banner a ogni visita. In <em>Impostazioni → Controllo banner</em> c'è ora l'elenco dei ruoli del sito, vuoto di serie. A chi ha un ruolo selezionato non viene mostrato il primo avviso. Non è però un modo per vedere i tracker in azione durante le prove: script e cookie restano gestiti come per un visitatore che non ha ancora risposto, e a suo nome non viene registrato nessun consenso.</p>
+
+<p>La prima versione toglieva anche il pulsante per riaprire le preferenze e rendeva inerti i link alle impostazioni dei cookie. Rileggendola mi sono accorto che così una persona con quel ruolo non poteva più cambiare la scelta che aveva già fatto, nemmeno ritirarla. Ora sparisce solo il primo avviso, e il centro preferenze resta raggiungibile. Su AMP c'è un limite che non posso aggirare: il pannello di AMP non si può tenere disponibile senza mostrarlo, quindi lì i controlli compaiono solo dopo che una scelta è stata salvata.</p>
+
+<h2>Il database che non annulla</h2>
+
+<p>La creazione di un banner scriveva la riga, il suo slug e il cambio del banner predefinito in due momenti separati, e se il secondo falliva potevano restare due banner predefiniti. Ora è un'unica transazione: o va a buon fine tutta, o non resta niente.</p>
+
+<p>Una transazione però si annulla solo se la tabella è InnoDB. Su MyISAM, che alcuni hosting usano ancora o su cui una tabella può finire dopo una migrazione, un'operazione interrotta a metà resta salvata a metà. Finora l'unica traccia di una conversione fallita era una riga nel log degli errori di PHP, che nessuno legge. Le schermate del plugin ora avvisano quando una delle sue tabelle non è su InnoDB, dicono quale e danno il comando per convertirla.</p>
+
+<h2>Le altre novità</h2>
+
+<p>Il consenso per singolo servizio, quello che permette di accettare OpenStreetMap e rifiutare YouTube nella stessa categoria, era elencato fra le opzioni dell'ad blocker, dove nessuno lo cercava. Ora ha una sua scheda, <em>Granularità del consenso</em>, e la pagina dei cookie segnala quando lo scanner ha trovato servizi che potrebbero avere un interruttore ciascuno. Il nome del plugin nella nota a piè di pagina della cookie policy può diventare un link alla sua pagina: è un'opzione spenta di serie, e un testo personalizzato non viene mai toccato.</p>
+
+<h2>Cosa resta aperto</h2>
+
+<p>Una volta su quattro esecuzioni complete della suite, il test sul menu clonato di Divi ha trovato un tracker servito senza blocco. Non sono riuscito a riprodurlo, né da solo né insieme ai test che lo precedono, quindi non ne conosco la causa. Il test ora salva la pagina servita quando fallisce, così la prossima volta avrò qualcosa da leggere invece di un'ipotesi.</p>
