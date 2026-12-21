@@ -15,7 +15,7 @@
  *
  * Exits non-zero when the target is unreachable or the banner never appears —
  * a release post with a broken or blank image is worse than a loud failure,
- * and publish-release-post.sh treats a non-zero exit as fatal.
+ * and the write-up publisher treats a non-zero exit as fatal.
  */
 
 import { chromium } from 'playwright';

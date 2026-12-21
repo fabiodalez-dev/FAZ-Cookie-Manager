@@ -210,32 +210,26 @@ else
     red "  ! wp.org still serves ${live:-unknown}"
 fi
 
-# ── F. The release write-up on fabiodalez.it ─────────────────────────────
-# Every release gets an article in the FAZ category: what it fixes, what was
-# hit on the way, what was done about it. Deliberately AFTER the SVN commit —
-# the post links a release that is already live, and a post published for a
-# release that then failed would have to be retracted.
-#
-# The body is authored per release at .release-post-X.Y.Z.html. It is not
-# generated from the changelog on purpose: what I ran into is the half a
-# diff cannot produce, and it is the half worth reading. Without that file the
-# release still completes and this step reports what is missing — a blog post
-# is not worth failing a published release over.
+# ── F. The release write-up ──────────────────────────────────────────────
+# Publishing the article is the maintainer's own blog tooling and does not
+# live in this repository. When FAZ_RELEASE_POST_CMD (default
+# ~/repos/faz-release-tools/publish-release-post.sh) is executable it is
+# called with --version and --content; otherwise this step only says so.
+# Deliberately AFTER the SVN commit, and never fatal: a blog post is not worth
+# failing a published release over.
 cyan "═══ F. Release write-up ═══"
+POST_CMD="${FAZ_RELEASE_POST_CMD:-${HOME}/repos/faz-release-tools/publish-release-post.sh}"
 POST_BODY="${PLUGIN_SRC}/docs/releases/${VERSION}.html"
 [[ -f "${POST_BODY}" ]] || POST_BODY="${PLUGIN_SRC}/.release-post-${VERSION}.html"
-if [[ -f "${POST_BODY}" ]]; then
-    if bash "${PLUGIN_SRC}/scripts/publish-release-post.sh" \
-            --version="${VERSION}" --content="${POST_BODY}"; then
-        green "  ✓ write-up published; source retained"
-    else
-        red "  ! the write-up did not publish — the release itself is fine."
-        red "    Retry: scripts/publish-release-post.sh --version=${VERSION} --content=${POST_BODY}"
-    fi
-else
+if [[ ! -f "${POST_BODY}" ]]; then
     red "  ! no ${POST_BODY} — no article was published for ${VERSION}."
-    red "    Write the body as classic HTML (<h2>/<p>), then run:"
-    red "    scripts/publish-release-post.sh --version=${VERSION} --content=<file>"
+elif [[ ! -x "${POST_CMD}" ]]; then
+    red "  ! no write-up publisher at ${POST_CMD} — skipped (set FAZ_RELEASE_POST_CMD)."
+elif PLUGIN_SRC="${PLUGIN_SRC}" "${POST_CMD}" --version="${VERSION}" --content="${POST_BODY}"; then
+    green "  ✓ write-up published; source retained"
+else
+    red "  ! the write-up did not publish — the release itself is fine."
+    red "    Retry: ${POST_CMD} --version=${VERSION} --content=${POST_BODY}"
 fi
 
 rm -f "${PLUGIN_SRC}/.release-notes-${VERSION}.md"
