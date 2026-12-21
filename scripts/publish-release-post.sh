@@ -7,6 +7,13 @@
 # WHAT changed; the article is where the reasoning lives, and it is the only
 # artefact of a release a human actually reads.
 #
+# fabiodalez.it is no longer WordPress. Since December 2026 it is an EmDash
+# site (Astro + SQLite) in ~/fdz-live on the same host, and the server process
+# reads data/emdash.db on every request: a post written there is live at once,
+# with no build. The writing is done by scripts/blog/emdash-release-post.mjs,
+# copied into the site and run from its root, because it needs the site's own
+# node_modules. This script is the local half: screenshot, upload, backup, run.
+#
 # Usage:
 #   scripts/publish-release-post.sh --version=1.28.0 \
 #       --content=/path/to/article.html \
@@ -14,25 +21,30 @@
 #       [--dry-run]
 #
 # --content is REQUIRED and holds the article body as classic HTML (<h2>, <p>,
-#   <blockquote>) — the format fabiodalez.it uses. It is written per release
-#   rather than generated, because what I ran into cannot be derived
-#   from a diff: only whoever lived the release knows which wrong turns were
-#   worth recording.
+#   <blockquote>). It is written per release rather than generated, because
+#   what I ran into cannot be derived from a diff: only whoever lived the
+#   release knows which wrong turns were worth recording. It is converted to
+#   EmDash's Portable Text on the server.
 # --screenshot defaults to a fresh capture of the consent banner via
 #   capture-release-screenshot.mjs. Passing --screenshot= (empty) skips the
 #   image entirely; the post then has no featured image, which is a visible
 #   regression on the blog and should be deliberate.
+# --dry-run uploads to a temporary directory and runs the converter in preview
+#   mode: it reports what would be created and writes nothing to the site.
 #
-# Publishing is idempotent per version: if an article already exists whose slug
-# is faz-cookie-manager-<version>, the script refuses rather than posting a
-# duplicate. Re-running after a failure is therefore safe.
+# Publishing is idempotent per version: if a post whose slug is
+# faz-cookie-manager-<version> exists (even in the trash), the server side
+# refuses rather than creating a twin. Re-running after a failure is safe.
+# Before writing, the database is backed up next to it as
+# data/emdash.db.before-faz-<version>-<epoch ms>.sqlite, the site's convention.
 #
 set -euo pipefail
 
 PLUGIN_SRC="${PLUGIN_SRC:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 SSH_HOST="${FAZ_BLOG_SSH_HOST:-fabiodalez.it}"
-WP_PATH="${FAZ_BLOG_WP_PATH:-~/public_html}"
-CATEGORY_SLUG="${FAZ_BLOG_CATEGORY:-faz}"
+SITE_DIR="${FAZ_BLOG_SITE_DIR:-fdz-live}"            # relative to the remote home
+NODE_BIN="${FAZ_BLOG_NODE_BIN:-\$HOME/.nvm/versions/node/v24.13.0/bin}"
+SITE_URL="${FAZ_BLOG_URL:-https://fabiodalez.it}"
 
 VERSION=""; CONTENT=""; TITLE=""; STATUS="publish"; DRY_RUN=false
 SCREENSHOT="__auto__"
@@ -55,48 +67,36 @@ cyan()  { printf '\033[36m%s\033[0m\n' "$*"; }
 die()   { red "FAIL: $*"; exit 1; }
 
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "--version=X.Y.Z required"
+[[ "${STATUS}" == "publish" || "${STATUS}" == "draft" ]] || die "--status must be publish or draft"
 [[ -n "${CONTENT}" ]] || die "--content=<file.html> required — see the header of this script for why it is not generated"
 [[ -f "${CONTENT}" ]] || die "content file not found: ${CONTENT}"
 [[ -s "${CONTENT}" ]] || die "content file is empty: ${CONTENT}"
+WRITER="${PLUGIN_SRC}/scripts/blog/emdash-release-post.mjs"
+[[ -f "${WRITER}" ]] || die "missing ${WRITER}"
 
 SLUG="faz-cookie-manager-${VERSION//./-}"
-[[ -n "${TITLE}" ]] || TITLE="FAZ Cookie Manager ${VERSION}"
 
-# shellcheck disable=SC2029 # WP_PATH must expand HERE: it names the remote
-# directory and is ours, not user input. Expanding it on the far side would
-# send the literal string and break every call.
-wp_remote() { ssh "${SSH_HOST}" "cd ${WP_PATH} && wp $*"; }
+# The login shell on the host prints nvm's help on every ssh command, so
+# commands run under a non-login `bash -c` with an explicit PATH, and their
+# output is read after a marker.
+remote() {
+    # shellcheck disable=SC2029 # the command is built here, from our own values
+    ssh -o BatchMode=yes "${SSH_HOST}" "bash --noprofile --norc -c $(printf '%q' "export PATH=${NODE_BIN}:/usr/bin:/bin; cd \"\$HOME/${SITE_DIR}\" && echo __FAZ__ && $1")" \
+        | sed -n '/^__FAZ__$/,$p' | sed '1d'
+}
 
 cyan "═══ Preflight ═══"
-ssh -o BatchMode=yes -o ConnectTimeout=10 "${SSH_HOST}" true 2>/dev/null \
+ssh -o BatchMode=yes -o ConnectTimeout=10 "${SSH_HOST}" true >/dev/null 2>&1 \
     || die "cannot reach ${SSH_HOST} over ssh"
-wp_remote core version >/dev/null 2>&1 || die "wp-cli not usable at ${SSH_HOST}:${WP_PATH}"
-green "  ✓ ${SSH_HOST} reachable, wp-cli responds"
-
-# Idempotence. A second run after a partial failure must not create a twin.
-EXISTING="$(wp_remote post list --post_type=post --name="${SLUG}" --field=ID --post_status=any 2>/dev/null | tr -d '\r')"
-[[ -z "${EXISTING}" ]] || die "a post with slug '${SLUG}' already exists (ID ${EXISTING}) — delete it first, or bump the version"
-green "  ✓ no existing post for ${VERSION}"
-
-CAT_ID="$(wp_remote term list category --slug="${CATEGORY_SLUG}" --field=term_id 2>/dev/null | tr -d '\r')"
-if [[ -n "${CAT_ID}" ]]; then
-    green "  ✓ category '${CATEGORY_SLUG}' exists (${CAT_ID})"
-elif [[ "${DRY_RUN}" == "true" ]]; then
-    # A dry run must not touch the remote site. Creating the category here made
-    # --dry-run mutate production while printing "Nothing was published."
-    CAT_ID="<would be created>"
-    green "  ✓ category '${CATEGORY_SLUG}' would be created"
-else
-    CAT_ID="$(wp_remote term create category "FAZ" --slug="${CATEGORY_SLUG}" --porcelain 2>/dev/null | tr -d '\r')"
-    [[ -n "${CAT_ID}" ]] || die "could not create the '${CATEGORY_SLUG}' category"
-    green "  ✓ category '${CATEGORY_SLUG}' created (${CAT_ID})"
-fi
+CHECK="$(remote 'test -f data/emdash.db && test -d node_modules/emdash && node --version' 2>/dev/null || true)"
+[[ "${CHECK}" == v* ]] || die "no EmDash site with node at ${SSH_HOST}:~/${SITE_DIR}"
+green "  ✓ ${SSH_HOST}:~/${SITE_DIR} is an EmDash site (node ${CHECK})"
 
 # ── Screenshot ───────────────────────────────────────────────────────────
 SHOT=""
 if [[ "${SCREENSHOT}" == "__auto__" ]]; then
     cyan "═══ Capturing the banner ═══"
-    SHOT="/tmp/faz-release-${VERSION}.png"
+    SHOT="$(mktemp -d)/faz-release-${VERSION}.png"
     node "${PLUGIN_SRC}/scripts/capture-release-screenshot.mjs" --out="${SHOT}" >/dev/null \
         || die "screenshot capture failed — is the local test site up on 127.0.0.1:9998?"
     green "  ✓ captured ${SHOT} ($(du -h "${SHOT}" | cut -f1))"
@@ -108,60 +108,46 @@ else
     red "  ! no screenshot — the post will have no featured image"
 fi
 
+# ── Upload ───────────────────────────────────────────────────────────────
+# mktemp on the far side, not a path built from the version and our PID: on a
+# shared host that name is guessable and could be pre-created or symlinked.
+REMOTE_TMP="$(remote 'mktemp -d /tmp/faz-release.XXXXXXXX' | tail -1)"
+[[ "${REMOTE_TMP}" == /tmp/faz-release.* ]] || die "could not create a remote temporary directory"
+# shellcheck disable=SC2064 # expand REMOTE_TMP now: the trap must survive the var going out of scope
+trap "ssh -o BatchMode=yes '${SSH_HOST}' 'rm -rf ${REMOTE_TMP}' >/dev/null 2>&1 || true" EXIT
+
+scp -q "${CONTENT}" "${SSH_HOST}:${REMOTE_TMP}/body.html"
+scp -q "${WRITER}" "${SSH_HOST}:${SITE_DIR}/scripts/faz-release-post.mjs"
+ARGS="--version=${VERSION} --html=${REMOTE_TMP}/body.html"
+if [[ -n "${SHOT}" ]]; then
+    scp -q "${SHOT}" "${SSH_HOST}:${REMOTE_TMP}/shot.png"
+    ARGS+=" --image=${REMOTE_TMP}/shot.png"
+fi
+[[ -n "${TITLE}" ]] && ARGS+=" --title=$(printf '%q' "${TITLE}")"
+[[ "${STATUS}" == "draft" ]] && ARGS+=" --draft"
+
 if [[ "${DRY_RUN}" == "true" ]]; then
     cyan "═══ Dry run ═══"
-    echo "  title:    ${TITLE}"
-    echo "  slug:     ${SLUG}"
-    echo "  category: ${CATEGORY_SLUG} (${CAT_ID})"
-    echo "  status:   ${STATUS}"
-    echo "  content:  ${CONTENT} ($(wc -c <"${CONTENT}" | tr -d ' ') bytes)"
-    echo "  image:    ${SHOT:-<none>}"
+    remote "node --no-warnings scripts/faz-release-post.mjs ${ARGS}" || die "preview failed"
     green "Nothing was published."
     exit 0
 fi
 
-# ── Upload the image and create the post ─────────────────────────────────
-# mktemp on the far side, not a path built from the version and our PID. On a
-# shared host that name is guessable: another user could pre-create it, or leave
-# a symlink there before scp runs, and the article body and screenshot would be
-# written somewhere else entirely.
-REMOTE_TMP="$(ssh "${SSH_HOST}" 'mktemp -d /tmp/faz-release.XXXXXXXX')" \
-    || die "could not create a remote temporary directory"
-[[ -n "${REMOTE_TMP}" ]] || die "remote mktemp returned nothing"
-# shellcheck disable=SC2064 # expand REMOTE_TMP now: the trap must survive the var going out of scope
-trap "ssh '${SSH_HOST}' 'rm -rf ${REMOTE_TMP}' >/dev/null 2>&1 || true" EXIT
-
-ATT_ID=""
-if [[ -n "${SHOT}" ]]; then
-    cyan "═══ Uploading the image ═══"
-    scp -q "${SHOT}" "${SSH_HOST}:${REMOTE_TMP}/$(basename "${SHOT}")"
-    ATT_ID="$(wp_remote media import "${REMOTE_TMP}/$(basename "${SHOT}")" \
-        --title="'FAZ Cookie Manager ${VERSION}'" \
-        --alt="'Il banner di consenso di FAZ Cookie Manager ${VERSION}'" \
-        --porcelain 2>/dev/null | tr -d '\r')"
-    [[ -n "${ATT_ID}" ]] || die "media import failed"
-    green "  ✓ attachment ${ATT_ID}"
-fi
-
+# ── Backup, then write ───────────────────────────────────────────────────
 cyan "═══ Creating the post ═══"
-scp -q "${CONTENT}" "${SSH_HOST}:${REMOTE_TMP}/body.html"
-# shellcheck disable=SC2029 # Same as above: both paths are local values that
-# have to be baked into the command before it is sent.
-POST_ID="$(ssh "${SSH_HOST}" "cd ${WP_PATH} && wp post create ${REMOTE_TMP}/body.html \
-    --post_title=$(printf '%q' "${TITLE}") \
-    --post_name='${SLUG}' \
-    --post_status='${STATUS}' \
-    --post_category='${CAT_ID}' \
-    --porcelain" 2>/dev/null | tr -d '\r')"
-[[ -n "${POST_ID}" ]] || die "post creation failed"
+BACKUP="data/emdash.db.before-faz-${VERSION}-$(date +%s%3N).sqlite"
+remote "sqlite3 data/emdash.db \".backup ${BACKUP}\" && test -s ${BACKUP}" >/dev/null \
+    || die "could not back up the site database"
+green "  ✓ database backed up to ~/${SITE_DIR}/${BACKUP}"
+OUT="$(remote "node --no-warnings scripts/faz-release-post.mjs ${ARGS} --apply" 2>&1)" || { echo "${OUT}"; die "post creation failed"; }
+echo "${OUT}" | sed 's/^/  /'
+grep -q '^CREATED ' <<<"${OUT}" || die "the writer did not report a created post"
 
-if [[ -n "${ATT_ID}" ]]; then
-    wp_remote post meta update "${POST_ID}" _thumbnail_id "${ATT_ID}" >/dev/null 2>&1 \
-        || red "  ! could not set the featured image (post ${POST_ID}, attachment ${ATT_ID})"
-    wp_remote post update "${ATT_ID}" --post_parent="${POST_ID}" >/dev/null 2>&1 || true
+URL="${SITE_URL}/faz/${SLUG}/"
+if [[ "${STATUS}" == "publish" ]]; then
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' "${URL}")"
+    [[ "${CODE}" == "200" ]] || die "the post was created but ${URL} answers ${CODE}"
 fi
-
-URL="$(wp_remote post list --post__in="${POST_ID}" --field=url --post_status=any 2>/dev/null | tr -d '\r')"
 green "════════════════════════════════════════════════════════════════════"
-green "  ✓ Post ${POST_ID} (${STATUS}) — ${URL:-slug ${SLUG}}"
+green "  ✓ ${STATUS} — ${URL}"
 green "════════════════════════════════════════════════════════════════════"
