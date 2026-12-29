@@ -332,6 +332,13 @@ namespace {
 	cf_check( 1 === cf_placeholders( $out ) && 4 === count( cf_live_fbcdn( $out ) ), 'an exempt feed does not exempt the next one' );
 	$out = cf_view( cf_request(), $skip_wrapper . '<link rel="stylesheet" id="cff-extra-css" href="http://example.test/wp-content/plugins/custom-facebook-feed-pro/x.css">' );
 	cf_check( 1 === preg_match( '#<link(?=[^>]*id="cff-extra-css")[^>]*data-faz-href=#', $out ), 'only the feed\'s own two files are released', $out );
+	$tip = '<div data-tip="<link id=\'cff-css\' rel=\'stylesheet\' href=\'/foo.css\'><script id=\'cffscripts-js\'>">tip</div>';
+	$out = cf_view( cf_request(), $skip_wrapper . $tip );
+	cf_check( false !== strpos( $out, $tip ), 'a tag spelled inside an attribute is left as it is', $out );
+	foreach ( array( 'cffscripts-js-before', 'cffscripts-js-after', 'cffscripts-js' ) as $id ) {
+		$out = cf_view( cf_request(), $skip_wrapper . '<script id="' . $id . '">fbq("track","PageView");</script>' );
+		cf_check( 1 === preg_match( '#<script(?=[^>]*id="' . $id . '")(?![^>]*\ssrc=)[^>]*type="text/plain"#', $out ), "inline code under the id {$id} is not one of them: a pixel in it stays held", $out );
+	}
 	$out = cf_view( cf_request( $accepted ), $skip_wrapper );
 	cf_check( cf_css_live( $out ) && cf_js_live( $out ) && false === strpos( $out, 'data-faz-' ), 'with marketing accepted there is nothing to release' );
 	foreach ( array( 'the plugin directory' => array( 'plugins/custom-facebook-feed' ), 'both handles' => array( 'cff', 'cffscripts' ) ) as $what => $entries ) {

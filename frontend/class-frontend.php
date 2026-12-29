@@ -16830,19 +16830,25 @@ class Frontend {
 	 * did, and adds faz-skip so that no later pass, here or in script.js, holds
 	 * them again. Another feed on the page that is not exempt stays hidden.
 	 *
+	 * Only the two files: code attached to the script with
+	 * wp_add_inline_script() (`-js-before`, `-js-after`) can be anyone's, a
+	 * pixel included, and the exemption of a feed says nothing about it.
+	 *
 	 * @param string $content HTML content, inert spans stashed.
 	 * @return string
 	 */
 	private function release_facebook_feed_assets( $content ) {
 		$result = preg_replace_callback(
-			'#' . self::non_opening_token_skip() . '<(link|script)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
+			'#' . self::tag_token_skip( '(?:link|script)' ) . '<(link|script)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
 			function ( $m ) {
-				$attrs = $m[2];
-				if ( ! preg_match( '/^(?:cff-css|cffscripts-js(?:-before|-after)?)$/', $this->extract_tag_attr( $attrs, 'id' ) ) ) {
+				$attrs   = $m[2];
+				$is_link = 'link' === strtolower( $m[1] );
+				if ( ( $is_link ? 'cff-css' : 'cffscripts-js' ) !== $this->extract_tag_attr( $attrs, 'id' )
+					|| ( ! $is_link && ! $this->has_attr_token( $attrs, 'src' ) ) ) {
 					return $m[0];
 				}
 				if ( $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
-					if ( 'link' === strtolower( $m[1] ) ) {
+					if ( $is_link ) {
 						$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-href' => 'href' ) )[0];
 					} else {
 						$attrs = $this->strip_attr_tokens( $attrs, 'type' );
