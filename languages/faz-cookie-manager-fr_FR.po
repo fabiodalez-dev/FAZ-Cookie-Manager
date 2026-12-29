@@ -5428,8 +5428,8 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Ce qu'il bloque se décide sur la page Cookies : pour un visiteur qui envoie le GPC (Brave, DuckDuckGo, Firefox avec le réglage activé), toutes les catégories signalées Vente ou Partage sont refusées, et aucune autre catégorie n'est touchée. Sur un site utilisant l'IAB TCF, ses consentements aux vendeurs sont également retirés. Si ces visiteurs signalent que les cartes ou les vidéos ne se chargent jamais, vérifiez que la catégorie Fonctionnelle n'y est pas signalée."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Une exception : avec le consentement par service activé, un visiteur qui clique sur Accepter sur un contenu intégré bloqué (une carte, une vidéo) obtient ce seul service, même avec le GPC. La catégorie reste refusée, tous les autres services restent bloqués, et une demande « Ne pas vendre ni partager » l'emporte toujours sur le clic. Le journal de consentement l'enregistre comme une exception GPC."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Une exception : un visiteur qui clique sur Accepter sur un contenu intégré bloqué (une carte, une vidéo) obtient ce seul service, même avec le GPC. La catégorie reste refusée, tous les autres services restent bloqués, et une demande « Ne pas vendre ni partager » l'emporte toujours sur le clic. Le journal de consentement l'enregistre comme une exception GPC."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"

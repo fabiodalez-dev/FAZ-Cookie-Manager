@@ -5429,8 +5429,8 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Wat het blokkeert, bepaal je op de pagina Cookies: voor een bezoeker die GPC verstuurt (Brave, DuckDuckGo, Firefox met de instelling aan) worden alle categorieën geweigerd die als Verkoop of Delen zijn gemarkeerd, en geen enkele andere categorie wordt geraakt. Op een site met IAB TCF worden ook zijn toestemmingen aan vendors ingetrokken. Als die bezoekers melden dat kaarten of video's nooit laden, controleer dan of Functioneel daar niet is gemarkeerd."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Eén uitzondering: met toestemming per dienst ingeschakeld krijgt een bezoeker die op Accepteren klikt bij een geblokkeerde embed (een kaart, een video) die ene dienst, ook met GPC. De categorie blijft geweigerd, elke andere dienst blijft geblokkeerd en een verzoek \"Niet verkopen of delen\" gaat nog steeds voor op de klik. Het toestemmingslog registreert dit als GPC-uitzondering."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Eén uitzondering: een bezoeker die op Accepteren klikt bij een geblokkeerde embed (een kaart, een video) krijgt die ene dienst, ook met GPC. De categorie blijft geweigerd, elke andere dienst blijft geblokkeerd en een verzoek \"Niet verkopen of delen\" gaat nog steeds voor op de klik. Het toestemmingslog registreert dit als GPC-uitzondering."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"

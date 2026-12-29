@@ -5428,8 +5428,8 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Was es blockiert, wird auf der Seite Cookies festgelegt: Für einen Besucher, der GPC sendet (Brave, DuckDuckGo, Firefox mit aktivierter Einstellung), werden alle als Verkauf oder Weitergabe gekennzeichneten Kategorien abgelehnt, und keine andere Kategorie wird angetastet. Auf einer Website mit IAB TCF werden zusätzlich seine Vendor-Einwilligungen widerrufen. Wenn diese Besucher melden, dass Karten oder Videos nie laden, prüfen Sie, ob die Kategorie Funktionale dort gekennzeichnet ist."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Eine Ausnahme: Ist die dienst-spezifische Einwilligung aktiviert, erhält ein Besucher, der bei einer blockierten Einbettung (einer Karte, einem Video) auf Akzeptieren klickt, genau diesen einen Dienst, auch mit GPC. Die Kategorie bleibt abgelehnt, jeder andere Dienst bleibt blockiert, und eine „Nicht verkaufen oder weitergeben“-Anfrage hat weiterhin Vorrang vor dem Klick. Das Einwilligungsprotokoll verzeichnet dies als GPC-Ausnahme."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Eine Ausnahme: Ein Besucher, der bei einer blockierten Einbettung (einer Karte, einem Video) auf Akzeptieren klickt, erhält genau diesen einen Dienst, auch mit GPC. Die Kategorie bleibt abgelehnt, jeder andere Dienst bleibt blockiert, und eine „Nicht verkaufen oder weitergeben“-Anfrage hat weiterhin Vorrang vor dem Klick. Das Einwilligungsprotokoll verzeichnet dies als GPC-Ausnahme."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"

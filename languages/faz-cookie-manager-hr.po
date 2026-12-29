@@ -5431,8 +5431,8 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Što blokira, određuje se na stranici Kolačići: posjetitelju koji šalje GPC (Brave, DuckDuckGo, Firefox s uključenom postavkom) odbijaju se sve kategorije označene kao Prodaja ili Dijeljenje, a nijedna druga kategorija nije dirnuta. Na web-stranici s IAB TCF-om povlače mu se i privole dodijeljene dobavljačima. Ako ti posjetitelji javljaju da se karte ili videozapisi nikad ne učitavaju, provjerite da kategorija „Functional” (funkcionalni kolačići) ondje nije označena."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Jedna iznimka: uz uključenu privolu po usluzi, posjetitelj koji klikne Prihvati na blokiranom ugrađenom sadržaju (karti, videozapisu) dobiva samo tu jednu uslugu, čak i uz GPC. Kategorija ostaje odbijena, sve ostale usluge ostaju blokirane, a zahtjev „Ne prodaj niti dijeli“ i dalje ima prednost pred klikom. Zapisi privola bilježe to kao GPC iznimku."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Jedna iznimka: posjetitelj koji klikne Prihvati na blokiranom ugrađenom sadržaju (karti, videozapisu) dobiva samo tu jednu uslugu, čak i uz GPC. Kategorija ostaje odbijena, sve ostale usluge ostaju blokirane, a zahtjev „Ne prodaj niti dijeli“ i dalje ima prednost pred klikom. Zapisi privola bilježe to kao GPC iznimku."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"

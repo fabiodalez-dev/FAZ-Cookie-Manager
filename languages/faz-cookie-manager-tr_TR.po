@@ -5511,8 +5511,8 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Neyi engellediği Çerezler sayfasında belirlenir: GPC gönderen bir ziyaretçi (Brave, DuckDuckGo, ayarı açık Firefox), Satış veya Paylaşım olarak işaretlenen her kategoriden çıkış yapmış kabul edilir ve başka hiçbir kategoriye dokunulmaz. IAB TCF çalıştıran bir sitede, tedarikçi onayları da geri alınır. Bu ziyaretçiler haritaların veya videoların hiç yüklenmediğini bildirirse, İşlevsel kategorisinin orada işaretli olmadığını kontrol edin."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Bir istisna: hizmet bazında onay açıkken, bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Bir istisna: bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
