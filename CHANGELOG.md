@@ -4,6 +4,9 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **A visitor whose browser sends Global Privacy Control is told why some cookies stay off after Accept All.** The signal keeps the Sale or Sharing categories closed whatever is clicked, and until now the banner simply went away, as if the answer had been ignored. A small notice in the banner's colours now names the signal and those categories, and says that most blocked content can still be opened with its own button. It appears only after that click, stays until it is closed or the page is left, and changes nothing about what is blocked. Translated into the seven languages shipped with the plugin.
+
 ### Fixed
 - **Custom Facebook Feed (Smash Balloon) no longer breaks the page before consent.** The plugin prints its feed on the server. FAZ held the feed's stylesheet and script but left that markup in the page, so every icon grew to the width of the column and the page became several times taller. The whole feed, page header included, is now hidden behind one placeholder with an Accept button, as the Instagram feed of the same author already is. It comes back once its stylesheet has loaded; if that fails, or takes more than five seconds, the feed is shown anyway. Both the free and the Pro plugin are covered.
 - Images, avatars and backgrounds on Meta's image CDN (`fbcdn.net`) are now held until the visitor accepts the category (Marketing by default). They used to load before any choice. The rule applies to the whole page, not only to the feed. A feed exempted with the `faz-skip` class or with a whitelist entry works in full before consent: stylesheet, script and images, those of posts added later included. If you exempted another plugin that shows Facebook images, add `fbcdn.net` to the whitelist as well.

@@ -241,8 +241,55 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
       // gpcx.<id>:1 here would leave the map blocked and pass the line above.
       expect(parsed['gpcx.google-maps']).not.toBe('1');
 
+      // The banner is gone and the map is still blocked: the page says why.
+      const why = page.locator('#faz-gpc-notice');
+      await expect(why.locator('[role="status"]')).toContainText('Global Privacy Control');
+      await expect(why.locator('[role="status"]'), 'naming what the signal closed').toContainText(/Functional/);
+      await why.locator('button').click();
+      await expect(why).toHaveCount(0);
+
       await openPage(page, url);
       await expect(placeholder(page), 'and after a reload').toHaveCount(1);
+      await expect(why, 'the explanation belongs to the click, not to every page').toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('the explanation survives "reload after Accept" and fits beside the revisit icon on a phone', async ({ browser }) => {
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    try {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await openPage(page, url);
+      await page.evaluate(() => {
+        // @ts-expect-error runtime global of script.js
+        _fazStore._bannerConfig.behaviours.reloadBannerOnAccept = true;
+      });
+      const reloaded = page.waitForEvent('load');
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      await reloaded;
+      const why = page.locator('#faz-gpc-notice');
+      await expect(why.locator('[role="status"]')).toContainText('Global Privacy Control', { timeout: 10_000 });
+      const icon = page.locator('[data-faz-tag="revisit-consent"]');
+      await expect(icon).toBeVisible();
+      const [box, iconBox] = [(await why.boundingBox())!, (await icon.boundingBox())!];
+      expect(box.x >= 0 && box.x + box.width <= 360, 'inside the screen').toBe(true);
+      expect(box.y + box.height <= iconBox.y, 'above the icon, not over it').toBe(true);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('a visitor without the signal gets no explanation', async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    try {
+      await ctx.route(/^https:\/\/www\.google\.com\/maps\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'map' }));
+      await openPage(page, url);
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      await expect(liveMap(page)).toHaveCount(1, { timeout: 10_000 });
+      await expect(page.locator('#faz-gpc-notice')).toHaveCount(0);
     } finally {
       await ctx.close();
     }

@@ -639,6 +639,9 @@ class Banner_Rest {
 			'age_confirm_error'                   => __( 'Please confirm you meet the minimum age to accept optional cookies.', 'faz-cookie-manager' ),
 			// translators: %d is a number of seconds.
 			'optout_autoclose_countdown'          => sprintf( __( 'Banner closes automatically in %d s...', 'faz-cookie-manager' ), 0 ),
+			// translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+			'gpc_notice'                          => __( 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.', 'faz-cookie-manager' ),
+			'gpc_notice_close'                    => __( 'Close', 'faz-cookie-manager' ),
 			// IAB TCF section of the preference centre, including the Right-to-Object
 			// controls: a legal notice to the visitor, so translated like the rest.
 			'iab_consent'                         => __( 'Consent', 'faz-cookie-manager' ),

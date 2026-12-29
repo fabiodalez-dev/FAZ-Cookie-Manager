@@ -1681,6 +1681,7 @@ function _fazInitOperations() {
         if (_fazStoredAction) _fazScheduleRestoreUnblock();
         if (_fazStoredAction && !_fazUndecided) {
             _fazRemoveBanner();
+            _fazResumeGpcNotice();
         } else {
             // GPC is not blanket consent. Keep the notice/preferences visible
             // so separate sensitive or ordinary opt-in choices remain possible.
@@ -4992,6 +4993,97 @@ function _fazAnnounceConsent() {
     });
 }
 
+/**
+ * Names of the categories a Global Privacy Control signal keeps closed for a
+ * visitor who has accepted everything. Empty when the signal is not the
+ * reason: not asserted, not applied (admin preview), or next to a Do Not Sell
+ * request, which the visitor made themselves.
+ *
+ * @returns {string[]}
+ */
+function _fazGpcHeldCategoryNames() {
+    if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return [];
+    return (_fazStore._categories || []).filter(function (category) {
+        return !category.isNecessary && category.ccpaDoNotSell && _fazRef._fazGetFromStore(category.slug) !== "yes";
+    }).map(function (category) { return category.name || category.slug; });
+}
+
+/**
+ * Set while a reload keeps the notice for the next load of the page. `var`:
+ * Safari before 17 cannot read a block-level const from these functions.
+ */
+var _FAZ_GPC_NOTICE_KEY = 'faz_gpc_notice';
+
+/**
+ * Tell a visitor who has accepted everything why some categories stay off.
+ *
+ * The signal wins over Accept All (see _fazApplyGpcOptOut) and the banner goes
+ * away all the same, so without this the site looks as if it had ignored the
+ * answer. The notice explains and changes nothing. It stays until it is closed
+ * or the page is left, and does not take the focus.
+ *
+ * @returns {void}
+ */
+function _fazShowGpcNotice() {
+    _fazCloseGpcNotice();
+    const names = _fazGpcHeldCategoryNames();
+    if (!names.length) return;
+    _fazWhenBannerCssReady(function () {
+        // Two answers can both be waiting for a slow stylesheet.
+        _fazCloseGpcNotice();
+        const notice = document.createElement('div');
+        notice.id = 'faz-gpc-notice';
+        // The banner's colours are custom properties of its own container.
+        const banner = document.querySelector('.faz-consent-container');
+        if (banner) {
+            const colours = window.getComputedStyle(banner);
+            ['--faz-notice-background-color', '--faz-notice-border-color', '--faz-description-color'].forEach(function (name) {
+                const value = colours.getPropertyValue(name).trim();
+                if (value) notice.style.setProperty(name, value);
+            });
+        }
+        const text = document.createElement('p');
+        text.setAttribute('role', 'status');
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '\u00d7';
+        close.setAttribute('aria-label', _fazTranslate('gpc_notice_close', 'Close'));
+        close.addEventListener('click', function () {
+            _fazCloseGpcNotice();
+            _fazFocusRevisitIfFocusLost(true);
+        });
+        notice.appendChild(text);
+        notice.appendChild(close);
+        document.body.appendChild(notice);
+        const message = _fazTranslate('gpc_notice', 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.')
+            .replace('%s', function () { return names.join(', '); });
+        // A live region is announced when its text changes, not when it is
+        // inserted with the text already in it.
+        (window.requestAnimationFrame || function (cb) { setTimeout(cb, 16); })(function () {
+            text.textContent = message;
+        });
+    });
+}
+
+function _fazCloseGpcNotice() {
+    const notice = document.getElementById('faz-gpc-notice');
+    if (notice) notice.remove();
+}
+
+/** The page is about to reload: show the notice again after it, if it is open. */
+function _fazKeepGpcNoticeForReload() {
+    if (!document.getElementById('faz-gpc-notice')) return;
+    try { sessionStorage.setItem(_FAZ_GPC_NOTICE_KEY, '1'); } catch (e) { /* storage blocked */ }
+}
+
+function _fazResumeGpcNotice() {
+    try {
+        if (sessionStorage.getItem(_FAZ_GPC_NOTICE_KEY) !== '1') return;
+        sessionStorage.removeItem(_FAZ_GPC_NOTICE_KEY);
+    } catch (e) { return; /* storage blocked */ }
+    _fazShowGpcNotice();
+}
+
 function _fazAcceptReject(option = "custom") {
     return () => {
         // The screen-reader announcement is fired centrally inside
@@ -5001,12 +5093,15 @@ function _fazAcceptReject(option = "custom") {
         if (_fazAcceptCookies(option) === false) return;
         _fazRemoveBanner();
         _fazHidePreferenceCenter();
+        if (option === "all") _fazShowGpcNotice();
+        else _fazCloseGpcNotice();
         _fazAfterConsent();
     };
 }
 
 function _fazActionClose() {
     _fazAcceptCookies("reject");
+    _fazCloseGpcNotice();
     _fazRemoveBanner();
     _fazHidePreferenceCenter();
     _fazAfterConsent();
@@ -10920,6 +11015,7 @@ function _fazAfterConsent() {
     if (revokedServiceCookie || serviceRevoked || revoked || _fazStore._bannerConfig.behaviours.reloadBannerOnAccept === true) {
         _fazCategoriesBeforeConsent = null;
         _fazServicesBeforeConsent = null;
+        _fazKeepGpcNoticeForReload();
         _storageCleanupPromise.then(function() { window.location.reload(); });
         return;
     }

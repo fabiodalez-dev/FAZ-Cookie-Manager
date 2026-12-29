@@ -8548,6 +8548,13 @@ msgstr "Conferma di avere l’età minima per accettare i cookie facoltativi."
 msgid "Banner closes automatically in %d s..."
 msgstr "Il banner si chiude automaticamente tra %d s..."
 
+#. translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+#: frontend/class-frontend.php:4526
+#: frontend/modules/banner-rest/class-banner-rest.php:643
+#, php-format
+msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr "Il tuo browser invia il segnale Global Privacy Control, che chiede ai siti web di non vendere né condividere i tuoi dati. Per questo i cookie di queste categorie restano disattivati anche se hai accettato: %s. Puoi comunque aprire la maggior parte dei contenuti bloccati uno alla volta, con il loro pulsante."
+
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626
 msgid "Consent"

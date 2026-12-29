@@ -4521,6 +4521,10 @@ class Frontend {
 				// non-English site.
 				// translators: %d is a number of seconds.
 				'optout_autoclose_countdown'            => sprintf( __( 'Banner closes automatically in %d s...', 'faz-cookie-manager' ), 0 ),
+				// Shown after Accept All to a visitor whose browser sends GPC.
+				// translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+				'gpc_notice'                            => __( 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.', 'faz-cookie-manager' ),
+				'gpc_notice_close'                      => __( 'Close', 'faz-cookie-manager' ),
 				// IAB TCF section of the preference centre, including the Right-to-Object
 				// controls: a legal notice to the visitor, so translated like the rest.
 				'iab_consent'                           => __( 'Consent', 'faz-cookie-manager' ),
@@ -12615,7 +12619,8 @@ class Frontend {
 		// DOM order and the classic chevron keeps its padding. Same reason.
 		// v7: style the consent identifier in both inline and detached modals.
 		// v8: the comfortable phone layout follows the markup order (#368).
-		$cache_key = 'faz_boosted_css_v8_' . FAZ_VERSION . '_' . $layout . '_' . md5( $raw_css );
+		// v9: the notice shown after Accept All under Global Privacy Control.
+		$cache_key = 'faz_boosted_css_v9_' . FAZ_VERSION . '_' . $layout . '_' . md5( $raw_css );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			return $cached;
@@ -12650,10 +12655,32 @@ class Frontend {
 		$css_fixes .= '#faz-consent [data-faz-tag="detail-consent-id"],.faz-modal [data-faz-tag="detail-consent-id"]{display:block;margin:12px 24px;font-size:12px;color:var(--faz-detail-description-color,#212121);}'
 			. '#faz-consent [data-faz-tag="detail-consent-id"][hidden],.faz-modal [data-faz-tag="detail-consent-id"][hidden]{display:none;}'
 			. '#faz-consent [data-faz-tag="detail-consent-id"] input,.faz-modal [data-faz-tag="detail-consent-id"] input{display:block;width:100%;max-width:100%;margin-top:4px;padding:6px 8px;border:1px solid #c5c7cb;border-radius:4px;background:transparent;color:inherit;font-size:12px;}';
-		$css = $css_reset . $css . $css_fixes . self::settings_button_css() . self::markup_order_mobile_css() . self::compact_mobile_css( $layout );
+		$css = $css_reset . $css . $css_fixes . self::settings_button_css() . self::gpc_notice_css() . self::markup_order_mobile_css() . self::compact_mobile_css( $layout );
 
 		set_transient( $cache_key, $css, DAY_IN_SECONDS );
 		return $css;
+	}
+
+	/**
+	 * The notice script.js shows after Accept All to a visitor whose browser
+	 * sends Global Privacy Control.
+	 *
+	 * It sits outside #faz-consent, so it carries its own font and box rules,
+	 * and script.js copies the banner's colours onto it. Centred between the
+	 * two corners the revisit widget can take; on a phone, above the widget.
+	 *
+	 * @return string
+	 */
+	private static function gpc_notice_css() {
+		return '#faz-gpc-notice{position:fixed;z-index:999999;left:0;right:0;bottom:15px;margin:0 auto;box-sizing:border-box;width:calc(100% - 30px);max-width:480px;'
+			. 'display:flex;align-items:flex-start;gap:8px;padding:14px 16px;border:1px solid var(--faz-notice-border-color,#f4f4f4);border-radius:6px;'
+			. 'background:var(--faz-notice-background-color,#fff);color:var(--faz-description-color,#212121);box-shadow:0 2px 12px rgba(0,0,0,.25);'
+			. 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;}'
+			. '#faz-gpc-notice p{flex:1 1 auto;min-width:0;margin:0;padding:0;color:inherit;font-size:14px;line-height:1.5;overflow-wrap:anywhere;}'
+			. '#faz-gpc-notice button{flex:0 0 auto;width:32px;height:32px;min-width:0;min-height:0;margin-block:-6px 0;margin-inline:0 -8px;padding:0;border:0;'
+			. 'background:transparent;box-shadow:none;color:inherit;font-size:22px;line-height:1;cursor:pointer;}'
+			. '#faz-gpc-notice button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}'
+			. '@media (max-width:640px){#faz-gpc-notice{bottom:75px;}}';
 	}
 
 	/**

@@ -8631,6 +8631,13 @@ msgstr "İsteğe bağlı çerezleri kabul etmek için asgari yaşı karşıladı
 msgid "Banner closes automatically in %d s..."
 msgstr "Banner %d saniye içinde otomatik olarak kapanır..."
 
+#. translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+#: frontend/class-frontend.php:4526
+#: frontend/modules/banner-rest/class-banner-rest.php:643
+#, php-format
+msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr "Tarayıcınız, web sitelerinden verilerinizi satmamasını ve paylaşmamasını isteyen Global Privacy Control sinyalini gönderiyor. Bu nedenle, kabul etmiş olsanız da şu kategorilerdeki çerezler kapalı kalır: %s. Engellenen içeriklerin çoğunu yine de kendi düğmesiyle tek tek açabilirsiniz."
+
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626
 msgid "Consent"
