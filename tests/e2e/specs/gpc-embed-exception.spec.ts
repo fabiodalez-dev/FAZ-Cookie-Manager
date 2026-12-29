@@ -273,7 +273,8 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
       await expect(liveMap(page), 'the button opens the map').toHaveCount(1, { timeout: 10_000 });
       await expect(page.locator('#faz-gpc-notice')).toHaveCount(0);
       const parsed = await cookie();
-      expect([parsed.functional, parsed.gpc_override, parsed.gpc]).toEqual(['yes', '1', undefined]);
+      expect([parsed.functional, parsed.gpc]).toEqual(['yes', undefined]);
+      expect(parsed.gpc_override.split('.'), 'the categories the notice named').toContain('functional');
       await expect.poll(() => logged.some((body) => body.includes('meta.gpc_override')), { message: 'the log row says why' }).toBe(true);
 
       // The server decides on the next page: it must not park the map again.

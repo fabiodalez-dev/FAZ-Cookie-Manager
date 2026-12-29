@@ -236,8 +236,8 @@ function main() {
   r = run(GDPR_EU, euConfig(), { change: null });
   eq('a live change that removes the record returns to the baseline', last(r.updates) && last(r.updates).ad_storage, 'denied');
 
-  // gpc_override:1 is why the category is on, not a category of its own.
-  r = run(`${GDPR_EU},gpc_override:1`, euConfig());
+  // gpc_override is why the category is on, not a category of its own.
+  r = run(`${GDPR_EU},gpc_override:marketing`, euConfig());
   eq('what a visitor turned on despite GPC reaches Google as granted', last(r.updates) && last(r.updates).ad_storage, 'granted');
 
   console.log(`\n  gcm-scope-invalidation: ${passed} passed, ${failed} failed`);

@@ -4,8 +4,9 @@
  *
  * The signal keeps the sale/share categories closed whatever is clicked. A
  * visitor who has been told so, category by category, can still allow them on
- * this site. That consent is recorded as gpc_override:1 and lasts only as long
- * as what it answers: the signal, the consent record, and no later opt-out.
+ * this site. That consent is recorded as gpc_override:<slug>.<slug>, covers the
+ * categories the notice named and no other, and lasts only as long as what it
+ * answers: the signal, the consent record, and no later opt-out.
  */
 import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
@@ -29,7 +30,7 @@ const BODY = `
 
 function load({
   gpc = true, law = 'gdpr', cookie = '', dnsmpi = false, revision = 1, body = '', hidden = [], ageGate = false,
-  perService = false, services = [], separate = [], session = {}, i18n, vendors, vendorCookie = '',
+  perService = false, services = [], separate = [], share = ['analytics', 'marketing'], session = {}, i18n, vendors, vendorCookie = '',
 } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${BODY}${body}</body></html>`, {
     runScripts: 'outside-only', url: 'https://site.example.test/',
@@ -45,7 +46,7 @@ function load({
     defaultConsent: { gdpr: slug === 'necessary', ccpa: true }, requiresSeparateOptIn: separate.includes(slug),
   });
   window._fazConfig = {
-    _categories: [category('necessary', false), category('functional', false), category('analytics', true), category('marketing', true)],
+    _categories: ['necessary', 'functional', 'analytics', 'marketing'].map((slug) => category(slug, share.includes(slug))),
     _hiddenCategories: hidden,
     _services: services, _serviceCatalogue: {}, _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
     _providersToBlock: [
@@ -72,6 +73,7 @@ function load({
   return window;
 }
 
+const NAMED = 'analytics.marketing';
 const frame = () => new Promise((done) => setTimeout(done, 40));
 const get = (w, k) => w.fazcookie._fazConsentStore.get(k);
 const cookieValue = (w) => (w.document.cookie.split('; ').find((c) => c.startsWith('fazcookie-consent=')) || '').substring('fazcookie-consent='.length);
@@ -102,7 +104,7 @@ console.log('Turning on what Global Privacy Control closes (jsdom)');
   check('and not held any more', !held(w, 'marketing') && !held(w, 'analytics'));
   check('the parked script is released', !w.document.querySelector(`script[type="text/plain"][src="${TRACKER}"]`));
   check('the notice goes', !notice(w));
-  check('the cookie says why', pairs(w).gpc_override === '1' && pairs(w).marketing === 'yes');
+  check('the cookie says which ones were named', pairs(w).gpc_override === NAMED && pairs(w).marketing === 'yes');
   check('and no longer that the signal decided', pairs(w).gpc === undefined);
   const last = w.__updates[w.__updates.length - 1];
   check('integrations are told everything was accepted', last?.action === 'all' && last?.accepted.includes('marketing') && !last?.gpc);
@@ -129,7 +131,7 @@ console.log('Turning on what Global Privacy Control closes (jsdom)');
   const w = load({ cookie: cookieValue(first) });
   check('next page: still on from the start', get(w, 'marketing') === 'yes' && !held(w, 'marketing'));
   await init(w);
-  check('and after the start', get(w, 'marketing') === 'yes' && pairs(w).gpc_override === '1' && pairs(w).gpc === undefined);
+  check('and after the start', get(w, 'marketing') === 'yes' && pairs(w).gpc_override === NAMED && pairs(w).gpc === undefined);
   check('without recording anything again', w.__updates.length === 0);
   check('no banner, no notice', !notice(w));
   await press(w, 'all');
@@ -152,7 +154,7 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   const w = load({ cookie: cookieValue(await turnOn()), body: '<input type="checkbox" id="fazSwitchanalytics" checked><input type="checkbox" id="fazSwitchmarketing">' });
   await press(w, '');
   check('a selection that keeps one of them: that one stays, the other goes', get(w, 'analytics') === 'yes' && get(w, 'marketing') === 'no');
-  check('and so does the consent', pairs(w).gpc_override === '1');
+  check('and so does the consent', pairs(w).gpc_override === NAMED);
   const next = load({ cookie: cookieValue(w) });
   await init(next);
   check('also on the next page', get(next, 'analytics') === 'yes' && !held(next, 'analytics') && held(next, 'marketing'));
@@ -177,17 +179,27 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   const w5 = load({ cookie: cookieValue(w4) });
   await init(w5);
   check('so a signal switched on later binds', get(w5, 'marketing') === 'no');
-  const w6 = load({ cookie: decodeURIComponent(cookie).replace('gpc_override:1', 'gpc_override:yes') });
-  await init(w6);
-  check('any other value counts for nothing', get(w6, 'marketing') === 'no');
+  for (const forged of ['1', 'yes', 'other', 'functional', 'marketing2']) {
+    const w6 = load({ cookie: decodeURIComponent(cookie).replace(`gpc_override:${NAMED}`, `gpc_override:${forged}`) });
+    await init(w6);
+    check(`gpc_override:${forged} names none of them and opens nothing`, get(w6, 'marketing') === 'no' && get(w6, 'analytics') === 'no' && pairs(w6).gpc_override === undefined && pairs(w6).gpc === '1');
+  }
 }
 
 {
-  // A hidden category has no switch. Under an opt-out law it runs by default,
-  // and the signal holds it.
-  const hidden = [{ slug: 'secret', ccpaDoNotSell: true }];
+  // A hidden category has no switch and no name in the notice. Under an opt-out
+  // law it runs by default; the signal holds it, and this consent is not about it.
+  const hidden = [{ slug: 'secret', ccpaDoNotSell: true }, { slug: 'plain', ccpaDoNotSell: false }];
+  const before = load({ law: 'ccpa', hidden, gpc: false });
+  check('opt-out law, no signal: the hidden category runs', !held(before, 'secret'));
   const w = await turnOn({ law: 'ccpa', hidden });
-  check('opt-out law: a hidden category gets its default back', !held(w, 'secret'));
+  check('opt-out law: a hidden sale/share category was not named and stays closed', !held(w, 'marketing') && held(w, 'secret') && pairs(w).secret !== 'yes');
+  check('one the signal never closed keeps its default', !held(w, 'plain'));
+  const next = load({ law: 'ccpa', hidden, cookie: `${decodeURIComponent(cookieValue(w))},secret:yes` });
+  await init(next);
+  check('also on the next page, whatever the cookie says of it', !held(next, 'marketing') && held(next, 'secret'));
+  await press(next, 'all');
+  check('and after another Accept All, which has nothing to explain', held(next, 'secret') && !notice(next));
   const w2 = load({ law: 'ccpa', hidden, cookie: cookieValue(w), body: '<input type="checkbox" id="fazCCPAOptOut" checked>' });
   await press(w2, '');
   check('opt-out law: ticking Do Not Sell ends it', get(w2, 'marketing') === 'no' && held(w2, 'secret') && pairs(w2).gpc_override === undefined);
@@ -208,7 +220,7 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   const w2 = load({ ...opts, cookie: `${decodeURIComponent(cookieValue(w)).replace('marketing:yes', 'marketing:no').replace('analytics:yes', 'analytics:no')},svc.maps:yes`,
     body: '<input type="checkbox" id="fazSwitchanalytics"><input type="checkbox" id="fazSwitchmarketing"><input type="checkbox" class="faz-service-toggle" data-service="maps" data-category="marketing" checked><input type="checkbox" class="faz-service-toggle" data-service="ads" data-category="marketing">' });
   await press(w2, '');
-  check('a selection that keeps one service of theirs keeps the consent', pairs(w2)['svc.maps'] === 'yes' && pairs(w2).gpc_override === '1');
+  check('a selection that keeps one service of theirs keeps the consent', pairs(w2)['svc.maps'] === 'yes' && pairs(w2).gpc_override === NAMED);
 }
 
 {
@@ -222,6 +234,64 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   check('an embed opened on its own needs no exception now', !Object.keys(pairs(w)).some((k) => k.startsWith('gpcx.')) && get(w, 'marketing') === 'yes');
   await press(w, 'reject');
   check('and Reject closes it too', w.eval("_fazShouldBlockResource('marketing', 'https://maps.example.net/m', 'maps')"));
+}
+
+{
+  // Marked Sale or Sharing after the visitor's answer: the notice never named it.
+  const cookie = cookieValue(await turnOn({ share: ['marketing'], services: [{ id: 'stats', category: 'analytics' }] }));
+  const w = load({ cookie: `${decodeURIComponent(cookie)},svc.stats:yes`, perService: true, services: [{ id: 'stats', category: 'analytics' }] });
+  await init(w);
+  check('a category flagged later closes, the named one stays on', get(w, 'analytics') === 'no' && get(w, 'marketing') === 'yes' && pairs(w).analytics === 'no');
+  check('with the services accepted inside it', pairs(w)['svc.stats'] === undefined);
+  check('and integrations are told once', w.__updates.length === 1 && w.__updates[0].rejected.includes('analytics') && w.__updates[0].accepted.includes('marketing'));
+  const again = load({ cookie: cookieValue(w) });
+  await init(again);
+  check('not on every page', again.__updates.length === 0);
+  await press(again, 'all');
+  const text = notice(again)?.textContent || '';
+  check('the next Accept All names that one only', text.includes('Analytics') && !text.includes('Marketing') && get(again, 'marketing') === 'yes' && get(again, 'analytics') === 'no');
+  button(again)?.click();
+  await frame();
+  check('and its button adds it', get(again, 'analytics') === 'yes' && get(again, 'marketing') === 'yes' && pairs(again).gpc_override.split('.').sort().join('.') === NAMED);
+}
+
+{
+  // A category with an opt-in of its own is not named, so its own switch does
+  // not outrank the signal either.
+  const opts = { separate: ['marketing'] };
+  const w = load({ ...opts, cookie: cookieValue(await turnOn(opts)), body: '<input type="checkbox" id="fazSwitchanalytics" checked><input type="checkbox" id="fazSwitchmarketing" checked>' });
+  await press(w, '');
+  check('a category that was not named is not opened by a save', get(w, 'analytics') === 'yes' && get(w, 'marketing') === 'no');
+}
+
+{
+  // An embed of a category that stays closed is still opened by its own button.
+  const hidden = [{ slug: 'secret', ccpaDoNotSell: true }];
+  const services = [{ id: 'clip', category: 'secret' }];
+  const open = (win) => !win.eval("_fazShouldBlockResource('secret', 'https://hidden.example.net/c', 'clip')");
+  const w = load({ hidden, services, cookie: 'consentid:x,consent:yes,action:yes,necessary:yes,functional:yes,analytics:no,marketing:no,gpc:1,svc.clip:yes,gpcx.clip:1,rev:1' });
+  await init(w);
+  check('an embed of a hidden category opened on its own', open(w));
+  await press(w, 'all');
+  button(w)?.click();
+  await frame();
+  check('stays open next to the wider consent', get(w, 'marketing') === 'yes' && open(w) && held(w, 'secret') && pairs(w)['gpcx.clip'] === '1');
+  const next = load({ hidden, services, cookie: cookieValue(w) });
+  await init(next);
+  check('also on the next page', open(next) && held(next, 'secret'));
+  check('and a first click there still opens it alone', next.eval("_fazClickOpensServiceOnly('clip', 'secret')") === true && next.eval("_fazClickOpensServiceOnly('maps', 'marketing')") === false);
+  for (const perService of [false, true]) {
+    const w2 = load({ hidden, services, perService, cookie: cookieValue(await turnOn({ hidden, services, perService })),
+      body: '<input type="checkbox" id="fazSwitchfunctional" checked><input type="checkbox" id="fazSwitchanalytics" checked><input type="checkbox" id="fazSwitchmarketing" checked>' });
+    await init(w2);
+    const label = `per-service consent ${perService ? 'on' : 'off'}`;
+    const shut = !open(w2);
+    w2.eval("_fazEmbedGrantFromPlaceholder = true; window._fazAcceptService('clip', 'secret', true); _fazEmbedGrantFromPlaceholder = false;");
+    check(`${label}: that click opens it and leaves the rest as it was`, shut && open(w2) && held(w2, 'secret') && pairs(w2)['gpcx.clip'] === '1' && get(w2, 'marketing') === 'yes' && pairs(w2).gpc_override === NAMED);
+    const w3 = load({ hidden, services, perService, cookie: cookieValue(w2) });
+    await init(w3);
+    check(`${label}: also on the next page`, open(w3) && held(w3, 'secret') && get(w3, 'marketing') === 'yes' && w3.__updates.length === 0);
+  }
 }
 
 {

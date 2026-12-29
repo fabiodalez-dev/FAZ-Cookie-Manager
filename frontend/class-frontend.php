@@ -1323,10 +1323,10 @@ class Frontend {
 									// blocked embed while GPC was asserted) is logged as the
 									// audit key meta.gpc_exception.<id>:yes — the log keeps only
 									// yes/no values, and meta.* stays out of the dashboard's
-									// per-category acceptance chart. gpc_override:1 (the
-									// visitor turned on what the signal closes) is logged
+									// per-category acceptance chart. gpc_override (the
+									// visitor turned on categories the signal closes) is logged
 									// the same way.
-									"try{var cm=readCookie('fazcookie-consent');if(cm){var cv=cm[1];try{cv=decodeURIComponent(cv)}catch(er){}cv.split(',').forEach(function(pr){var ci=pr.indexOf(':');if(ci<1)return;var ck=pr.substring(0,ci);if(ck.indexOf('svc.')===0||ck.indexOf('ck.')===0){c[ck]=pr.substring(ci+1)}else if(ck.indexOf('gpcx.')===0&&pr.substring(ci+1)==='1'){c['meta.gpc_exception.'+ck.substring(5)]='yes'}else if(ck==='gpc_override'&&pr.substring(ci+1)==='1'){c['meta.gpc_override']='yes'}else if(ck==='undecided'&&pr.substring(ci+1)==='1'){c['meta.signal_only']='yes'}})}}catch(er){}" .
+									"try{var cm=readCookie('fazcookie-consent');if(cm){var cv=cm[1];try{cv=decodeURIComponent(cv)}catch(er){}cv.split(',').forEach(function(pr){var ci=pr.indexOf(':');if(ci<1)return;var ck=pr.substring(0,ci);if(ck.indexOf('svc.')===0||ck.indexOf('ck.')===0){c[ck]=pr.substring(ci+1)}else if(ck.indexOf('gpcx.')===0&&pr.substring(ci+1)==='1'){c['meta.gpc_exception.'+ck.substring(5)]='yes'}else if(ck==='gpc_override'&&pr.substring(ci+1)){c['meta.gpc_override']='yes'}else if(ck==='undecided'&&pr.substring(ci+1)==='1'){c['meta.signal_only']='yes'}})}}catch(er){}" .
 										// Age-gate accountability (GDPR Art. 5(2)/7(1)): when the
 										// visitor affirmed they meet the digital age of consent, fold
 										// the reserved meta.age_affirmed:yes key into the logged
@@ -2929,7 +2929,7 @@ class Frontend {
 	 */
 	private function visitor_state_changes_render() {
 		$consent = $this->get_scoped_valid_consent_cookie();
-		$gpc     = $this->is_gpc_binding();
+		$gpc     = $this->request_has_gpc();
 		$dnsmpi  = $this->request_has_dnsmpi();
 		if ( '' === $consent && ! $gpc && ! $dnsmpi ) {
 			return false;
@@ -10324,7 +10324,7 @@ class Frontend {
 		$blocked = $this->compute_blocked_categories(
 			$categories,
 			$this->get_scoped_valid_consent_cookie(),
-			$this->is_gpc_binding(),
+			$this->request_has_gpc(),
 			$this->request_has_dnsmpi(),
 			$signals
 		);
@@ -10522,7 +10522,9 @@ class Frontend {
 		// including when a prior consent cookie grants them. GPC is a visitor
 		// signal, not a publisher-configurable preference, and therefore is never
 		// gated on the banner toggle or binary law.
-		// (Read by is_gpc_binding().)
+		// (Read by request_has_gpc().) A visitor told which categories the
+		// signal closes can turn those on, and those only: see
+		// gpc_overridden_categories().
 
 		// Standalone "Do Not Sell or Share My Personal Information" opt-out: the
 		// [faz_do_not_sell] form sets the `fazcookie-dnsmpi` cookie. That cookie
@@ -10538,6 +10540,8 @@ class Frontend {
 		// there.
 		// (Read by request_has_dnsmpi().)
 
+		$gpc_overridden = $gpc_optout ? self::gpc_overridden_categories( $consent ) : array();
+
 		foreach ( $categories as $cat_data ) {
 			$category = new \FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories( $cat_data );
 			$slug     = $category->get_slug();
@@ -10551,7 +10555,8 @@ class Frontend {
 				$signals[ $slug ] = 'dnsmpi';
 				continue;
 			}
-			if ( $gpc_optout && ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) ) {
+			if ( $gpc_optout && ! in_array( $slug, $gpc_overridden, true )
+				&& ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) ) {
 				$blocked[] = $slug;
 				$signals[ $slug ] = 'gpc';
 				continue;
@@ -10630,18 +10635,20 @@ class Frontend {
 	}
 
 	/**
-	 * Whether the signal binds: sent, and not overridden by the visitor here.
+	 * Categories a visitor turned on despite the signal.
 	 *
-	 * A visitor told which categories the signal keeps closed can turn them on
-	 * (_fazOverrideGpc() in script.js, stored as gpc_override:1). It lifts the
-	 * signal and grants nothing: the categories themselves still decide, and a
-	 * Do Not Sell request is checked apart from this.
+	 * The notice after Accept All names the categories the signal keeps closed,
+	 * and its button turns those on (_fazOverrideGpc() in script.js, stored as
+	 * gpc_override:<slug>.<slug>). It lifts the signal for them and grants
+	 * nothing: the stored choice still decides, and a Do Not Sell request is
+	 * checked before this. A sale/share category it does not name (hidden, with
+	 * an opt-in of its own, or marked since) stays closed by the signal.
 	 *
-	 * @return bool
+	 * @param string $consent Valid consent cookie.
+	 * @return string[]
 	 */
-	private function is_gpc_binding() {
-		return $this->request_has_gpc()
-			&& ! preg_match( '/(?:^|,)gpc_override:1(?=,|$)/', $this->get_scoped_valid_consent_cookie() );
+	private static function gpc_overridden_categories( $consent ) {
+		return preg_match( '/(?:^|,)gpc_override:([^,]+)/', (string) $consent, $match ) ? explode( '.', $match[1] ) : array();
 	}
 
 	/**
@@ -10767,7 +10774,7 @@ class Frontend {
 	 * @return array<string,string>
 	 */
 	private function get_signal_closed_categories() {
-		if ( ! $this->is_gpc_binding() && ! $this->request_has_dnsmpi() ) {
+		if ( ! $this->request_has_gpc() && ! $this->request_has_dnsmpi() ) {
 			return array();
 		}
 		$this->get_blocked_categories();

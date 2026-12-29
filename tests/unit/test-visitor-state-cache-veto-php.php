@@ -309,10 +309,10 @@ namespace {
 	$fe = vs_request( 'ccpa', array( 'fazcookie-consent' => $ccpa_optout ), array(), true );
 	vs_check( array( 'marketing' ) === vs_blocked( $fe ), 'veto impossible: a CCPA opt-out recorded in the cookie is still enforced' );
 
-	echo "A visitor who turned on what the signal closes (gpc_override:1)\n";
+	echo "A visitor who turned on what the signal closes (gpc_override:<slugs>)\n";
 	$gpc      = array( 'HTTP_SEC_GPC' => '1' );
-	$override = 'consentid:abc,consent:yes,action:yes,necessary:yes,analytics:yes,marketing:yes,gpc_override:1,rev:1';
-	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( ',gpc_override:1', '', $override ) ), $gpc );
+	$override = 'consentid:abc,consent:yes,action:yes,necessary:yes,analytics:yes,marketing:yes,gpc_override:marketing,rev:1';
+	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( ',gpc_override:marketing', '', $override ) ), $gpc );
 	vs_check( array( 'marketing' ) === vs_blocked( $fe ), 'without that consent the signal wins over the stored grant' );
 	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => $override, 'probe_ad' => '1' ), $gpc );
 	vs_check( array() === vs_blocked( $fe ), 'with it the server blocks nothing' );
@@ -325,8 +325,8 @@ namespace {
 	vs_check( array( 'marketing' ) === vs_blocked( $fe ), 'a Do Not Sell request still wins' );
 	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( 'rev:1', 'rev:0', $override ) . ',__scope.law:ccpa,__scope.banner:other' ), $gpc );
 	vs_check( $optional === vs_blocked( $fe ), 'a record made for another banner does not count' );
-	foreach ( array( 'gpc_override:yes', 'gpc_override:10', 'x_gpc_override:1', 'gpc_override:0' ) as $forged ) {
-		$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( 'gpc_override:1', $forged, $override ) ), $gpc );
+	foreach ( array( 'gpc_override:1', 'gpc_override:yes', 'gpc_override:analytics', 'gpc_override:marketing2', 'x_gpc_override:marketing', 'gpc_override:' ) as $forged ) {
+		$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( 'gpc_override:marketing', $forged, $override ) ), $gpc );
 		vs_check( array( 'marketing' ) === vs_blocked( $fe ), "{$forged} is not that consent" );
 	}
 
