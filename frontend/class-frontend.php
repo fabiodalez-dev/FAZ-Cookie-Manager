@@ -16792,6 +16792,7 @@ class Frontend {
 		}
 		$service_id = 'custom-facebook-feed';
 		$category   = $this->blocked_facebook_feed_category( $blocked_categories, $providers );
+		$exempt     = false;
 		// Last feed first: the offsets of the others stay true.
 		foreach ( array_reverse( $feeds ) as $feed ) {
 			if ( $this->has_attr_token( $feed['attrs'], 'data-faz-category' ) ) {
@@ -16800,6 +16801,7 @@ class Frontend {
 			if ( $this->is_whitelisted( $feed['attrs'], '' ) || $this->is_whitelisted( $feed['inner'], '' ) ) {
 				$length  = $feed['end'] - $feed['start'];
 				$content = substr_replace( $content, $this->exempt_facebook_images( substr( $content, $feed['start'], $length ) ), $feed['start'], $length );
+				$exempt  = true;
 				continue;
 			}
 			if ( '' === $category ) {
@@ -16816,22 +16818,63 @@ class Frontend {
 				$feed['length']
 			);
 		}
-		return $content;
+		return $exempt && '' !== $category ? $this->release_facebook_feed_assets( $content ) : $content;
 	}
 
 	/**
-	 * Mark every element of an exempted feed that names Meta's CDN with
-	 * faz-skip, the class every image and style pass, here and in script.js,
-	 * already honours.
+	 * Give an exempted feed its stylesheet and script back.
+	 *
+	 * The loader filters held both before the feed was printed, when nothing
+	 * said it was exempt, and without the stylesheet its icons fill the column.
+	 * Undoes what block_link_tag_without_regex() and set_script_type_plain()
+	 * did, and adds faz-skip so that no later pass, here or in script.js, holds
+	 * them again. Another feed on the page that is not exempt stays hidden.
+	 *
+	 * @param string $content HTML content, inert spans stashed.
+	 * @return string
+	 */
+	private function release_facebook_feed_assets( $content ) {
+		$result = preg_replace_callback(
+			'#' . self::non_opening_token_skip() . '<(link|script)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
+			function ( $m ) {
+				$attrs = $m[2];
+				if ( ! preg_match( '/^(?:cff-css|cffscripts-js(?:-before|-after)?)$/', $this->extract_tag_attr( $attrs, 'id' ) ) ) {
+					return $m[0];
+				}
+				if ( $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
+					if ( 'link' === strtolower( $m[1] ) ) {
+						$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-href' => 'href' ) )[0];
+					} else {
+						$attrs = $this->strip_attr_tokens( $attrs, 'type' );
+						$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-original-type' => 'type' ) )[0];
+					}
+					$attrs = $this->strip_attr_tokens( $attrs, 'data-faz-category' );
+				}
+				$class = trim( $this->extract_tag_attr( $attrs, 'class' ) . ' faz-skip' );
+				return '<' . $m[1] . ' class="' . esc_attr( $class ) . '"' . $this->strip_attr_tokens( $attrs, 'class' ) . $m[3] . '>';
+			},
+			$content
+		);
+		return null !== $result ? $result : $content;
+	}
+
+	/**
+	 * Mark an exempted feed, and every element in it that names Meta's CDN,
+	 * with faz-skip, the class every image and style pass, here and in
+	 * script.js, already honours. On the feed itself it tells script.js to
+	 * leave alone the posts that are added to it later.
 	 *
 	 * @param string $feed The feed's markup.
 	 * @return string
 	 */
 	private function exempt_facebook_images( $feed ) {
-		$result = preg_replace_callback(
+		$is_feed = true; // The first tag is the feed's own.
+		$result  = preg_replace_callback(
 			'#' . self::non_opening_token_skip() . '<([a-zA-Z][^\s/>]*+)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
-			function ( $m ) {
-				if ( false === stripos( $m[2], 'fbcdn.net' ) ) {
+			function ( $m ) use ( &$is_feed ) {
+				$mark    = $is_feed || false !== stripos( $m[2], 'fbcdn.net' );
+				$is_feed = false;
+				if ( ! $mark ) {
 					return $m[0];
 				}
 				$class = $this->extract_tag_attr( $m[2], 'class' );

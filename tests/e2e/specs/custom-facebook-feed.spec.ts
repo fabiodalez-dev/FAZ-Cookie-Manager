@@ -211,6 +211,34 @@ test.describe('Custom Facebook Feed waits for consent as a whole', () => {
     }
   });
 
+  test('a feed exempted with faz-skip works before consent, posts added later included', async ({ browser }) => {
+    const id = lastLine(wpEval(
+      `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E Facebook feed','post_content'=>'[faz_e2e_facebook_feed class="faz-skip"]'));`,
+    )).replace(/\D/g, '');
+    const v = await visit(browser);
+    try {
+      await open(v, lastLine(wpEval(`echo get_permalink(${id});`)));
+      await expectOpen(v, 'no choice yet');
+      // The two ways a script adds posts: parsed in a detached element and
+      // then moved, as jQuery's append() does, and written in place.
+      await v.page.evaluate(() => {
+        const post = (n: string) => `<div class="cff-item"><img src="https://scontent-e2e-1.xx.fbcdn.net/v/late-${n}.jpg" alt="Late"></div>`;
+        const box = document.createElement('div');
+        box.innerHTML = post('moved');
+        document.getElementById('cff')!.appendChild(box.firstChild!);
+        document.getElementById('cff')!.insertAdjacentHTML('beforeend', post('in-place'));
+        document.getElementById('after-feed')!.insertAdjacentHTML('beforeend', post('elsewhere'));
+      });
+      await expect.poll(() => v.cdn.filter((u) => /late-(moved|in-place)/.test(u)).length, { message: 'both new posts have their photo' }).toBe(2);
+      await v.page.waitForTimeout(500);
+      expect(v.cdn.filter((u) => u.includes('elsewhere')), 'an image outside the feed is still held').toEqual([]);
+      expect(v.pixel, 'and so is the Meta Pixel').toEqual([]);
+    } finally {
+      await v.ctx.close();
+      wpEval(`wp_delete_post(${id}, true);`);
+    }
+  });
+
   for (const perService of [false, true]) {
     test.describe(`Global Privacy Control, per-service consent ${perService ? 'on' : 'off'}`, () => {
       test.beforeAll(() => { if (WP_PATH) setPerService(perService); });

@@ -319,12 +319,19 @@ namespace {
 	$out          = cf_view( cf_request(), $skip_wrapper );
 	cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), 'class="faz-skip" on the wrapper' );
 	cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'with its images', $out );
+	cf_check( cf_css_live( $out ) && cf_js_live( $out ), 'and its stylesheet and script: without them the icons fill the column', $out );
 	$skip_inner = str_replace( 'class="cff cff-list-container"', 'class="cff cff-list-container faz-skip"', $feed );
 	$out        = cf_view( cf_request(), $skip_inner );
 	cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), 'class="faz-skip" given through the shortcode, which prints it on #cff' );
 	cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'with its images, header included' );
+	cf_check( cf_css_live( $out ) && cf_js_live( $out ), 'and its stylesheet and script' );
+	cf_check( 1 === preg_match( '#<div class="cff-wrapper faz-skip"#', $out ), 'and the wrapper says so to the browser, which judges the posts added later' );
 	$out = cf_render( cf_request(), '<html><body>' . str_replace( '<div class="cff-wrapper">', '<div class="cff-wrapper faz-skip">', $feed ) . $feed . '</body></html>' );
 	cf_check( 1 === cf_placeholders( $out ) && 4 === count( cf_live_fbcdn( $out ) ), 'an exempt feed does not exempt the next one' );
+	$out = cf_view( cf_request(), $skip_wrapper . '<link rel="stylesheet" id="cff-extra-css" href="http://example.test/wp-content/plugins/custom-facebook-feed-pro/x.css">' );
+	cf_check( 1 === preg_match( '#<link(?=[^>]*id="cff-extra-css")[^>]*data-faz-href=#', $out ), 'only the feed\'s own two files are released', $out );
+	$out = cf_view( cf_request( $accepted ), $skip_wrapper );
+	cf_check( cf_css_live( $out ) && cf_js_live( $out ) && false === strpos( $out, 'data-faz-' ), 'with marketing accepted there is nothing to release' );
 	foreach ( array( 'the plugin directory' => array( 'plugins/custom-facebook-feed' ), 'both handles' => array( 'cff', 'cffscripts' ) ) as $what => $entries ) {
 		cf_settings( false, $entries );
 		$fe  = cf_request();
@@ -344,6 +351,7 @@ namespace {
 	cf_settings( false, array( 'cff-wrapper' ) );
 	$out = cf_view( cf_request(), $feed );
 	cf_check( 0 === cf_placeholders( $out ) && 4 === count( cf_live_fbcdn( $out ) ), 'the container class on the whitelist' );
+	cf_check( cf_css_live( $out ) && cf_js_live( $out ) && 1 === preg_match( '#<div class="cff-wrapper faz-skip"#', $out ), 'with its stylesheet and script, and marked for the browser' );
 
 	echo "The feed never shows while one of its assets is held\n";
 	cf_settings( false, array(), array( array( 'pattern' => 'cff-style', 'category' => 'analytics' ), array( 'pattern' => 'custom-facebook-feed', 'category' => 'analytics' ) ) );

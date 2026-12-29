@@ -5885,7 +5885,18 @@ function _fazImgShouldBlock(el, url) {
     try { if (new URL(url, location.href).host === location.host) return false; } catch (e) { return false; }
     if (el && el.classList && el.classList.contains("faz-skip")) return false;
     if (_fazIsUserWhitelisted(url, el)) return false;
+    if (_fazInExemptFacebookFeed(el) && _fazHostMatches(_fazUrlParts(url).host, "fbcdn.net")) return false;
     return _fazShouldBlockProvider(url);
+}
+// Whether an element belongs to a Custom Facebook Feed the administrator
+// exempted: its images on Meta's CDN are, as on the server, and nothing else
+// that may sit in it. The server marks what it prints; the posts the feed's script adds
+// later (Load more) carry no mark of their own, and its lightbox stands at the
+// end of the page. A feed that is not exempt is hidden, so it opens none.
+function _fazInExemptFacebookFeed(el) {
+    if (!el || typeof el.closest !== "function") return false;
+    var feed = ".cff-wrapper.faz-skip, #cff.faz-skip";
+    return !!(el.closest(feed) || (el.closest("#cff-lightbox-wrapper") && document.querySelector(feed)));
 }
 function _fazImgCategory(url) {
     var providers = _fazMatchingProviders(url);

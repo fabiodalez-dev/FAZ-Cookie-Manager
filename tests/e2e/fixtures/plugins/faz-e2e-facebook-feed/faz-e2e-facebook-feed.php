@@ -22,13 +22,14 @@ add_action(
 
 add_shortcode(
 	'faz_e2e_facebook_feed',
-	function () {
+	function ( $atts ) {
+		$atts = shortcode_atts( array( 'class' => '' ), $atts );
 		$cdn  = 'https://scontent-e2e-1.xx.fbcdn.net/v/';
 		$icon = '<svg viewBox="0 0 448 512"><path d="M0 0h448v512H0z"></path></svg>';
 		$html = '<div class="cff-wrapper">'
 			. '<div id="cff-visual-header-1" class="cff-visual-header"><div class="cff-header-hero"><img src="' . $cdn . 'cover.jpg" data-cover-url="' . $cdn . 'cover.jpg" alt="Cover"></div>'
 			. '<div class="cff-header-inner-wrap"><img src="' . $cdn . 'avatar.jpg" data-avatar="' . $cdn . 'avatar.jpg" alt="Page"></div></div>'
-			. '<div class="cff-wrapper-ctn"><div id="cff" class="cff">';
+			. '<div class="cff-wrapper-ctn"><div id="cff" class="' . esc_attr( trim( 'cff ' . $atts['class'] ) ) . '">';
 		foreach ( array( 1, 2, 3 ) as $n ) {
 			$html .= '<div id="cff_1_' . $n . '" class="cff-item">'
 				. '<div class="cff-author-img" data-avatar="' . $cdn . 'author' . $n . '.jpg"><img src="' . $cdn . 'author' . $n . '.jpg" class="cff-feed-image" alt="Author"></div>'

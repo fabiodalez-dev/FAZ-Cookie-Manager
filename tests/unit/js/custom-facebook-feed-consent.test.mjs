@@ -56,7 +56,7 @@ const category = (slug, sale) => ({
   defaultConsent: { gdpr: slug === 'necessary', ccpa: true },
 });
 
-function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage(), extraProviders = [] } = {}) {
+function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage(), extraProviders = [], block = false } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`, {
     runScripts: 'outside-only', url: 'https://site.example.test/',
   });
@@ -79,6 +79,7 @@ function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ag
       ...extraProviders,
     ],
     ...(perService ? { _services: [], _serviceCatalogue: {} } : {}),
+    ...(block ? { _block: true } : {}),
     _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
     _perServiceConsent: perService, _perCookieConsent: false, _rootDomain: '', _consentRevision: 1,
     _ageGate: ageGate ? { enabled: true, minAge: 16 } : { enabled: false },
@@ -254,6 +255,28 @@ for (const perService of [false, true]) {
   const w2 = load({ body, extraProviders: [entry] });
   click(w2, SBI);
   check('per-service off, no GPC: its button accepts the category, as before', !closed(w2) && get(w2, 'marketing') === 'yes');
+}
+
+{
+  // Posts the feed's script adds later (Load more) and its lightbox.
+  const post = (id) => `<img id="${id}" src="${AVATAR}">`;
+  const w = load({ block: true, body: `<div class="cff-wrapper faz-skip"><div id="cff"></div></div><div class="cff-wrapper" id="other"></div><p id="page"></p><div id="cff-lightbox-wrapper"></div>` });
+  const park = (sel, id) => {
+    $(w, sel).insertAdjacentHTML('beforeend', post(id));
+    w.eval(`_fazParkResourceElementIfBlocked(document.getElementById('${id}'))`);
+    return !$(w, `#${id}`).getAttribute('src');
+  };
+  check('an exempt feed: images added later are left alone', !park('#cff', 'late'));
+  check('an exempt feed: and in its lightbox, which stands outside it', !park('#cff-lightbox-wrapper', 'zoom'));
+  $(w, '#cff').insertAdjacentHTML('beforeend', '<iframe id="clip" src="https://www.youtube.com/embed/abc"></iframe>');
+  w.eval("_fazParkResourceElementIfBlocked(document.getElementById('clip'))");
+  check('an exempt feed: another provider in it is still held, as on the server', !$(w, '#clip').getAttribute('src'));
+  check('a feed that is not exempt, next to it: still held', park('#other', 'late-other'));
+  check('the rest of the page: still held', park('#page', 'late-page'));
+  const w2 = load({ block: true, body: `<div class="cff-wrapper"><div id="cff"></div></div><div id="cff-lightbox-wrapper"></div>` });
+  w2.document.querySelector('#cff-lightbox-wrapper').insertAdjacentHTML('beforeend', post('zoom'));
+  w2.eval("_fazParkResourceElementIfBlocked(document.getElementById('zoom'))");
+  check('no exempt feed: the lightbox is held too', !$(w2, '#zoom').getAttribute('src'));
 }
 
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
