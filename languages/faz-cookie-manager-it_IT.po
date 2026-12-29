@@ -5440,6 +5440,10 @@ msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a v
 msgstr "Un’eccezione: un visitatore che clicca Accetta su un contenuto incorporato bloccato (una mappa, un video) ottiene quel solo servizio, anche con il GPC. La categoria resta negata, ogni altro servizio resta bloccato e una richiesta \"Non vendere né condividere\" prevale comunque sul clic. Il registro del consenso lo annota come eccezione GPC."
 
 #: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Instagram Feed di Smash Balloon resta escluso finché il consenso per servizio è disattivato: con il GPC il suo pulsante Accetta non lo apre."
+
+#: admin/views/banner.php:1186
 msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
 msgstr "A un visitatore che invia il GPC e preme Accetta tutto viene mostrato un avviso che indica le categorie tenute chiuse dal segnale, con un pulsante per attivarle su questo sito. Accetta tutto da solo non le attiva mai, e un Rifiuta o una richiesta \"Non vendere né condividere\" annulla la scelta. Anche questa scelta viene annotata nel registro del consenso."
 

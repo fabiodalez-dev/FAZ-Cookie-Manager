@@ -5523,6 +5523,10 @@ msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a v
 msgstr "Bir istisna: bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
 
 #: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Smash Balloon'un Instagram Feed eklentisi, hizmet bazında onay kapalıyken bunun dışındadır: GPC altında Kabul düğmesi onu açmaz."
+
+#: admin/views/banner.php:1186
 msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
 msgstr "GPC gönderen ve Tümünü Kabul Et'e basan bir ziyaretçiye, sinyalin kapalı tuttuğu kategorileri belirten ve bunları bu site için açan bir düğme içeren bir bildirim gösterilir. Tümünü Kabul Et tek başına bunu asla yapmaz; Reddet veya bir Satmayın isteği bunu geri alır. Onay kaydı bu seçimi de kaydeder."
 
