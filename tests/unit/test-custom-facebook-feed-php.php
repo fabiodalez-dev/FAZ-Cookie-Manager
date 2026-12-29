@@ -1,0 +1,416 @@
+<?php
+/**
+ * Custom Facebook Feed (Smash Balloon) before consent, on the server.
+ *
+ * The feed's stylesheet and script were blocked and its HTML was not. The feed
+ * prints its icons as SVG with no width or height, sized only by that
+ * stylesheet, so a visitor who had not accepted marketing saw every icon grow
+ * to the width of the column — while the avatars and the cover, plain <img>
+ * tags on *.fbcdn.net, were requested from Meta all the same.
+ *
+ * This suite renders whole pages through block_buffered_markup() with the real
+ * provider catalogue and the real placeholder builder, because the defect was
+ * in how the passes combined, not in one of them. The markup is synthetic and
+ * reproduces the structure the free 4.x and Pro 4.x plugins print:
+ * div.cff-wrapper > (header) + div.cff-wrapper-ctn > div#cff.
+ *
+ * Run: php tests/unit/test-custom-facebook-feed-php.php
+ */
+namespace FazCookie\Frontend {
+	function header( $line, $replace = true ) {
+		$GLOBALS['cf_headers'][] = $line;
+	}
+	function headers_sent() {
+		return ! empty( $GLOBALS['cf_headers_sent'] );
+	}
+}
+namespace FazCookie\Frontend\Includes {
+	// Records which embeds a page showed, for the consent log; it writes to the
+	// database and decides nothing here.
+	class Embed_Inventory {
+		public static $noted = array();
+		public static function note( $service_id, $category ) { self::$noted[] = $service_id . ':' . $category; }
+		public static function complete_render() {}
+		public static function begin() { self::$noted = array(); }
+	}
+}
+namespace FazCookie\Includes {
+	class Geolocation {
+		public static function get_visitor_country() { return ''; }
+		public static function has_country_source() { return false; }
+	}
+}
+namespace FazCookie\Admin\Modules\Banners\Includes {
+	class Controller {
+		public static function get_instance() { return new self(); }
+		public function has_country_dependent_banners() { return false; }
+	}
+}
+namespace FazCookie\Admin\Modules\Cookies\Includes {
+	class Category_Controller {
+		public static function get_instance() { return new self(); }
+		public function get_items() {
+			return array_map(
+				function ( $slug ) { return array( 'slug' => $slug ); },
+				array( 'necessary', 'functional', 'analytics', 'marketing' )
+			);
+		}
+	}
+	class Cookie_Categories {
+		private $data;
+		public function __construct( $data ) { $this->data = $data; }
+		public function get_slug() { return $this->data['slug']; }
+		public function get_name( $language = '' ) { return ucfirst( $this->get_slug() ); }
+		public function get_visibility() { return true; }
+		public function get_cookies() { return array(); }
+		public function get_prior_consent() { return true; }
+		public function get_sell_personal_data() { return 'marketing' === $this->get_slug(); }
+		public function get_share_personal_data() { return 'marketing' === $this->get_slug(); }
+	}
+	class Cookie_Controller {
+		public static function get_instance() { return new self(); }
+		public function get_items() { return array(); }
+		public function get_item_from_db() { return array(); }
+	}
+}
+namespace {
+	define( 'WPINC', 'wp-includes' );
+	define( 'ABSPATH', __DIR__ . '/' );
+	define( 'HOUR_IN_SECONDS', 3600 );
+
+	$GLOBALS['cf_headers']      = array();
+	$GLOBALS['cf_headers_sent'] = false;
+	$GLOBALS['cf_options']      = array();
+
+	function plugin_basename( $file ) { return basename( $file ); }
+	function plugin_dir_path( $file ) { return rtrim( dirname( $file ), '/\\' ) . '/'; }
+	function plugin_dir_url( $file ) { return 'http://example.test/wp-content/plugins/faz-cookie-manager/'; }
+	function get_option( $name, $default = false ) {
+		if ( 'WPLANG' === $name ) { return 'en_US'; }
+		if ( 'siteurl' === $name ) { return 'http://example.test'; }
+		return array_key_exists( $name, $GLOBALS['cf_options'] ) ? $GLOBALS['cf_options'][ $name ] : $default;
+	}
+	function is_ssl() { return false; }
+	function get_transient() { return false; }
+	function set_transient() { return true; }
+	function wp_cache_get() { return false; }
+	function wp_cache_set() { return true; }
+	function wp_unslash( $value ) { return $value; }
+	function set_url_scheme( $url, $scheme = null ) { return $url; }
+	function add_filter() { return true; }
+	function sanitize_text_field( $value ) { return trim( strip_tags( (string) $value ) ); }
+	function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $value ) ); }
+	function apply_filters( $tag, $value ) { return $value; }
+	function do_action() {}
+	function absint( $value ) { return abs( (int) $value ); }
+	function wp_salt( $scheme = 'auth' ) { return 'unit-test-salt-' . $scheme; }
+	function wp_hash( $data, $scheme = 'auth' ) { return hash_hmac( 'md5', (string) $data, wp_salt( $scheme ) ); }
+	function wp_generate_password( $length = 12 ) { return substr( str_repeat( 'k3yV4lu3', 8 ), 0, $length ); }
+	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+	function wp_json_encode( $value ) { return json_encode( $value ); }
+	function wp_strip_all_tags( $value ) { return trim( strip_tags( (string) $value ) ); }
+	function esc_attr( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
+	function esc_html( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
+	function esc_html__( $value ) { return esc_html( $value ); }
+	function __( $value ) { return $value; }
+	function home_url( $path = '' ) { return 'http://example.test' . $path; }
+	function is_admin() { return false; }
+	function wp_doing_ajax() { return false; }
+	// What the plugin registered: set by cf_page(), empty before the first page.
+	function wp_styles() { return (object) array( 'registered' => isset( $GLOBALS['cf_registered'] ) ? $GLOBALS['cf_registered'] : array() ); }
+	function wp_scripts() { return wp_styles(); }
+	function wp_doing_cron() { return false; }
+	function faz_disable_banner() { return false; }
+	function faz_is_front_end_request() { return true; }
+	function faz_is_bot() { return false; }
+	function faz_current_language() { return 'en'; }
+
+	class Faz_CF_Stop_Bootstrap extends RuntimeException {}
+	function add_action() { throw new Faz_CF_Stop_Bootstrap(); }
+	try {
+		require dirname( __DIR__, 2 ) . '/faz-cookie-manager.php';
+	} catch ( Faz_CF_Stop_Bootstrap $e ) {
+		// Expected: the cookie helpers are defined by then.
+	}
+	require_once dirname( __DIR__, 2 ) . '/includes/class-known-providers.php';
+	require_once dirname( __DIR__, 2 ) . '/frontend/includes/class-geo-runtime.php';
+	require_once dirname( __DIR__, 2 ) . '/includes/class-cache-compatibility.php';
+	require_once dirname( __DIR__, 2 ) . '/includes/class-withdrawal-path.php';
+	require_once dirname( __DIR__, 2 ) . '/frontend/includes/class-placeholder-builder.php';
+	require_once dirname( __DIR__, 2 ) . '/frontend/class-frontend.php';
+
+	use FazCookie\Frontend\Frontend;
+
+	class Faz_CF_Frontend extends Frontend {
+		protected function is_banner_disabled_by_settings() { return false; }
+		protected function is_blocking_disabled_for_page() { return false; }
+	}
+
+	$passed = 0;
+	$failed = 0;
+	function cf_check( $condition, $label, $detail = '' ) {
+		global $passed, $failed;
+		if ( $condition ) { $passed++; echo "  PASS {$label}\n"; return; }
+		$failed++;
+		echo "  FAIL {$label}\n";
+		if ( '' !== $detail ) { echo '       ' . str_replace( "\n", "\n       ", substr( $detail, 0, 1500 ) ) . "\n"; }
+	}
+	function cf_set( $object, $name, $value ) {
+		$p = new ReflectionProperty( Frontend::class, $name );
+		$p->setAccessible( true );
+		$p->setValue( $object, $value );
+	}
+	function cf_call( $object, $name, array $args = array() ) {
+		$m = new ReflectionMethod( Frontend::class, $name );
+		$m->setAccessible( true );
+		return $m->invokeArgs( $object, $args );
+	}
+
+	/** Settings for the next request. */
+	function cf_settings( $per_service = false, array $whitelist = array(), array $rules = array(), $cache_compat = false ) {
+		$GLOBALS['cf_options']['faz_settings'] = array(
+			'general'         => array( 'consent_revision' => 1 ),
+			'geolocation'     => array( 'geo_targeting' => ! $cache_compat ),
+			'banner_control'  => array( 'per_service_consent' => $per_service, 'cache_compatibility' => $cache_compat ),
+			'script_blocking' => array( 'whitelist_patterns' => $whitelist, 'custom_rules' => $rules ),
+		);
+	}
+
+	/** A fresh request under a GDPR banner. */
+	function cf_request( $consent = '', $gpc = false, $dnsmpi = false, $headers_sent = false ) {
+		$GLOBALS['cf_headers']      = array();
+		$GLOBALS['cf_headers_sent'] = $headers_sent;
+		$_COOKIE = array();
+		if ( '' !== $consent ) { $_COOKIE['fazcookie-consent'] = $consent; }
+		if ( $dnsmpi ) { $_COOKIE['fazcookie-dnsmpi'] = '1'; }
+		$_SERVER = $gpc ? array( 'HTTP_SEC_GPC' => '1' ) : array();
+		$frontend = ( new ReflectionClass( Faz_CF_Frontend::class ) )->newInstanceWithoutConstructor();
+		cf_set( $frontend, 'template', array( 'html' => '<div></div>' ) );
+		cf_set( $frontend, 'geo_bootstrap_active_cache', false );
+		cf_set( $frontend, 'banner', new class() {
+			public function get_slug() { return 'b-gdpr'; }
+			public function get_law() { return 'gdpr'; }
+		} );
+		$frontend->send_geo_cache_headers();
+		return $frontend;
+	}
+	function cf_render( $frontend, $html ) {
+		return cf_call( $frontend, 'block_buffered_markup', array( $html ) );
+	}
+	/**
+	 * A page carrying $body, with the plugin's two assets printed the way
+	 * WordPress prints them: through the loader tag filters, which match a
+	 * pattern anywhere in the URL, and only then through the output buffer,
+	 * which wants it between separators. A tag one layer parks and the other
+	 * cannot attribute to the service stays parked for ever.
+	 */
+	function cf_page( $frontend, $body, $dir = 'custom-facebook-feed-pro' ) {
+		$base = 'http://example.test/wp-content/plugins/' . $dir . '/assets/';
+		$css  = $base . 'css/cff-style.min.css?ver=4.5';
+		$js   = $base . 'js/cff-scripts.min.js?ver=4.5';
+		$GLOBALS['cf_registered'] = array( 'cff' => (object) array( 'src' => $css ), 'cffscripts' => (object) array( 'src' => $js ) );
+		return '<html><head>'
+			. $frontend->filter_style_loader_tag( "<link rel='stylesheet' id='cff-css' href='{$css}' media='all' />\n", 'cff', $css, 'all' )
+			. '</head><body><p>Before</p>' . str_replace( 'custom-facebook-feed-pro', $dir, $body ) . '<p>After</p>'
+			. $frontend->filter_script_loader_tag( "<script src=\"{$js}\" id=\"cffscripts-js\"></script>\n", 'cffscripts', $js )
+			. '</body></html>';
+	}
+	/** One request that prints $body in that page. */
+	function cf_view( $frontend, $body, $dir = 'custom-facebook-feed-pro' ) {
+		return cf_render( $frontend, cf_page( $frontend, $body, $dir ) );
+	}
+	/** Whether the feed's stylesheet / script would load. */
+	function cf_css_live( $html ) { return 1 === preg_match( '#<link(?=[^>]*id=.cff-css)[^>]*\shref=#', $html ); }
+	function cf_js_live( $html ) { return 1 === preg_match( '#<script(?=[^>]*id=.cffscripts-js)(?![^>]*text/plain)[^>]*\ssrc=#', $html ); }
+	function cf_vetoed() {
+		foreach ( $GLOBALS['cf_headers'] as $line ) {
+			if ( 0 === stripos( $line, 'Cache-Control:' ) && false !== strpos( $line, 'no-store' ) ) { return true; }
+		}
+		return false;
+	}
+
+	/** Placeholders for the feed on a page. */
+	function cf_placeholders( $html ) {
+		return preg_match_all( '#<div class="[^"]*faz-social-placeholder[^"]*"[^>]*data-faz-service="custom-facebook-feed"#', $html );
+	}
+	/** URLs on Meta's image CDN a browser would fetch from this markup. */
+	function cf_live_fbcdn( $html ) {
+		$live = array();
+		preg_match_all( '#<(?:img|source|video|link|image)\b[^>]*>#i', $html, $tags );
+		foreach ( $tags[0] as $tag ) {
+			if ( preg_match( '#(?<![-\w])(?:src|srcset|href|poster)\s*=\s*["\'][^"\']*fbcdn\.net#i', $tag ) ) { $live[] = $tag; }
+		}
+		preg_match_all( '#(?<![-\w])style\s*=\s*"([^"]*)"#i', $html, $styles );
+		foreach ( $styles[1] as $style ) {
+			if ( preg_match( '#url\([^)]*fbcdn\.net#i', $style ) ) { $live[] = $style; }
+		}
+		return $live;
+	}
+	/** Whether the feed's own opening tag is hidden. */
+	function cf_hidden( $html, $needle = 'cff-wrapper' ) {
+		preg_match_all( '#<div\b[^>]*>#', $html, $divs );
+		foreach ( $divs[0] as $div ) {
+			if ( ! preg_match( '#\sclass="([^"]*)"#', $div, $class ) ) { continue; }
+			$classes = preg_split( '/\s+/', $class[1] );
+			if ( in_array( $needle, $classes, true ) ) { return in_array( 'faz-hidden', $classes, true ); }
+		}
+		return null;
+	}
+
+	$header = '<div id="cff-visual-header-17" class="cff-visual-header cff-has-cover"><div class="cff-header-hero"><img src="https://scontent-mxp1-1.xx.fbcdn.net/v/cover.jpg?oh=1" alt="Cover"></div>'
+		. '<div class="cff-header-inner-wrap"><img src="https://scontent-mxp1-1.xx.fbcdn.net/v/avatar.jpg?oh=2" alt="Page"></div></div>';
+	$post   = '<div id="cff_111_222" class="cff-item cff-status-post"><div class="cff-author-img" data-avatar="https://scontent.xx.fbcdn.net/v/a1.jpg"><img src="https://scontent.xx.fbcdn.net/v/a1.jpg" class="cff-feed-image" onerror="this.style.display=\'none\'"></div>'
+		. '<div class="cff-photo" style="background-image:url(https://external.xx.fbcdn.net/v/bg.jpg)"><img src="http://example.test/wp-content/plugins/custom-facebook-feed-pro/assets/img/placeholder.png" data-orig-source="https://scontent.xx.fbcdn.net/v/p1.jpg"></div>'
+		. '<svg viewBox="0 0 448 512"><path d="M0 0h1"></path></svg></div>';
+	$inner  = '<div class="cff-wrapper-ctn cff-wrapper-fixed-height"><div id="cff" class="cff cff-list-container" data-char="400">' . $post . '</div><div id="cff-load-more" class="cff-load-more">More</div></div>';
+	$feed   = '<div class="cff-wrapper">' . $header . $inner . '</div>';
+	$pixel  = '<script src="https://connect.facebook.net/en_US/fbevents.js"></script>';
+
+	$undecided = 'consentid:abc,consent:no,action:yes,necessary:yes,functional:no,analytics:no,marketing:no,gpc:1,rev:1';
+	$accepted  = 'consentid:abc,consent:yes,action:yes,necessary:yes,functional:yes,analytics:yes,marketing:yes,rev:1';
+	$rejected  = 'consentid:abc,consent:no,action:yes,necessary:yes,functional:no,analytics:no,marketing:no,rev:1';
+	$excepted  = $undecided . ',svc.custom-facebook-feed:yes,gpcx.custom-facebook-feed:1';
+
+	echo "No consent: the whole feed gives way to one placeholder\n";
+	cf_settings();
+	$out = cf_view( cf_request(), $feed );
+	cf_check( 1 === cf_placeholders( $out ), 'one placeholder for the feed', $out );
+	cf_check( true === cf_hidden( $out ), 'the outermost .cff-wrapper is hidden, header included' );
+	cf_check( false === cf_hidden( $out, 'cff-wrapper-ctn' ), 'the nested .cff-wrapper-ctn is not a second match' );
+	cf_check( false === cf_hidden( $out, 'cff' ), 'nor is #cff inside the wrapper' );
+	cf_check( 1 === preg_match( '#faz-social-placeholder.*?</div></div><div class="cff-wrapper faz-hidden"[^>]*data-faz-category="marketing"#s', $out ), 'the hidden feed is the placeholder\'s next sibling, under the same category' );
+	cf_check( array() === cf_live_fbcdn( $out ), 'no request to fbcdn.net: cover, avatars and inline background are parked', implode( "\n", cf_live_fbcdn( $out ) ) );
+	cf_check( ! cf_css_live( $out ) && ! cf_js_live( $out ), 'the stylesheet and the script are still parked, as before' );
+	cf_check( 3 === substr_count( $out, 'data-faz-src="https://scontent' ), 'the three fbcdn images can be given back after consent' );
+	cf_check( false !== strpos( $out, '<p>Before</p>' ) && false !== strpos( $out, '<p>After</p>' ), 'the rest of the page is untouched' );
+	$out = cf_view( cf_request(), $feed, 'custom-facebook-feed' );
+	cf_check( 1 === cf_placeholders( $out ) && ! cf_css_live( $out ) && array() === cf_live_fbcdn( $out ), 'the free plugin renders the same' );
+	$both = cf_render( cf_request(), '<html><body>' . $feed . $feed . '</body></html>' );
+	cf_check( 2 === cf_placeholders( $both ), 'two feeds get two placeholders' );
+	$again = cf_render( cf_request(), $out );
+	cf_check( 1 === cf_placeholders( $again ), 'a feed the content filter already handled is not wrapped twice' );
+	$out = cf_view( cf_request( $rejected ), $feed );
+	cf_check( 1 === cf_placeholders( $out ) && array() === cf_live_fbcdn( $out ), 'a recorded Reject renders the same' );
+
+	echo "Consent given\n";
+	$out = cf_view( cf_request( $accepted ), $feed );
+	cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), 'marketing accepted: the feed is served as printed' );
+	cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'and its images are live' );
+
+	echo "Only the feed's own container is a match\n";
+	$look_alikes = '<div class="cff-wrapper-ctn">a</div><div class="my-cff-wrapper">b</div><div id="cff-load-more">c</div><div id="cff_1_2">d</div>'
+		. '<div id="cff-visual-header-3">e</div><span data-tip=\'<div class="cff-wrapper">\'>f</span><!-- <div class="cff-wrapper"> --><script>var t=\'<div class="cff-wrapper"><div id="cff">\';</script>';
+	$out = cf_render( cf_request(), '<html><body>' . $look_alikes . '</body></html>' );
+	cf_check( 0 === cf_placeholders( $out ), 'look-alike classes, ids, attribute values, comments and strings are left alone', $out );
+	$bare = '<div id="cff" class="cff">' . $post . '</div>';
+	$out  = cf_render( cf_request(), '<html><body>' . $bare . $feed . '</body></html>' );
+	cf_check( 2 === cf_placeholders( $out ), 'a #cff printed without .cff-wrapper is covered, once, next to a wrapped feed', $out );
+	cf_check( true === cf_hidden( $out, 'cff' ), 'and hidden' );
+	$out = cf_render( cf_request(), "<html><body><div class='cff-wrapper'><div id=cff>x</div></div></body></html>" );
+	cf_check( 1 === cf_placeholders( $out ), 'single-quoted and unquoted attributes are read too', $out );
+
+	echo "Images on fbcdn.net outside a feed\n";
+	$out = cf_render( cf_request(), '<html><body><img src="https://scontent.xx.fbcdn.net/v/x.jpg" alt="x"><img src="http://example.test/fbcdn.net.jpg" alt="local"></body></html>' );
+	cf_check( array() === cf_live_fbcdn( str_replace( 'http://example.test/fbcdn.net.jpg', '', $out ) ) && 1 === substr_count( $out, 'data-faz-category="marketing"' ), 'one from Meta waits for marketing' );
+	cf_check( false !== strpos( $out, '<img src="http://example.test/fbcdn.net.jpg"' ), 'a local file that only spells the name does not', $out );
+
+	echo "The administrator's exemptions keep exempting the feed, images included\n";
+	$skip_wrapper = str_replace( '<div class="cff-wrapper">', '<div class="cff-wrapper faz-skip">', $feed );
+	$out          = cf_view( cf_request(), $skip_wrapper );
+	cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), 'class="faz-skip" on the wrapper' );
+	cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'with its images', $out );
+	$skip_inner = str_replace( 'class="cff cff-list-container"', 'class="cff cff-list-container faz-skip"', $feed );
+	$out        = cf_view( cf_request(), $skip_inner );
+	cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), 'class="faz-skip" given through the shortcode, which prints it on #cff' );
+	cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'with its images, header included' );
+	$out = cf_render( cf_request(), '<html><body>' . str_replace( '<div class="cff-wrapper">', '<div class="cff-wrapper faz-skip">', $feed ) . $feed . '</body></html>' );
+	cf_check( 1 === cf_placeholders( $out ) && 4 === count( cf_live_fbcdn( $out ) ), 'an exempt feed does not exempt the next one' );
+	foreach ( array( 'the plugin directory' => array( 'plugins/custom-facebook-feed' ), 'both handles' => array( 'cff', 'cffscripts' ) ) as $what => $entries ) {
+		cf_settings( false, $entries );
+		$fe  = cf_request();
+		$out = cf_view( $fe, $feed );
+		cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), "{$what} on the whitelist", $out );
+		cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'with its images' );
+		cf_check( cf_css_live( $out ) && cf_js_live( $out ), 'and its stylesheet and script' );
+		$client = cf_call( $fe, 'apply_client_provider_exemptions', array( array( 'fbcdn.net/' => array( 'marketing' ), 'cffscripts' => array( 'marketing' ) ), array() ) );
+		cf_check( ! isset( $client['providers']['fbcdn.net/'] ), 'and the browser list drops the image host as the server does' );
+		$client = cf_call( $fe, 'apply_client_provider_exemptions', array( array( 'fbcdn.net/' => array( 'marketing' ) ), array( 'fbcdn.net/' => true ) ) );
+		cf_check( isset( $client['providers']['fbcdn.net/'] ), 'but never a rule the administrator wrote for that host' );
+	}
+	$entry = 'plugins/custom-facebook-feed/';
+	cf_settings( false, array( $entry ) );
+	$out = cf_view( cf_request(), $feed, 'custom-facebook-feed' );
+	cf_check( 0 === cf_placeholders( $out ) && 4 === count( cf_live_fbcdn( $out ) ), 'the free plugin\'s directory, spelled whole' );
+	cf_settings( false, array( 'cff-wrapper' ) );
+	$out = cf_view( cf_request(), $feed );
+	cf_check( 0 === cf_placeholders( $out ) && 4 === count( cf_live_fbcdn( $out ) ), 'the container class on the whitelist' );
+
+	echo "The feed never shows while one of its assets is held\n";
+	cf_settings( false, array(), array( array( 'pattern' => 'cff-style', 'category' => 'analytics' ), array( 'pattern' => 'custom-facebook-feed', 'category' => 'analytics' ) ) );
+	$out = cf_view( cf_request( str_replace( 'analytics:yes', 'analytics:no', $accepted ) ), $feed );
+	cf_check( 1 === cf_placeholders( $out ) && true === cf_hidden( $out ), 'a rule files the stylesheet under a category still denied: hidden', $out );
+	cf_check( false !== strpos( $out, 'data-faz-accept="analytics"' ), 'and the button asks for that category' );
+	// A rule on the free plugin's directory has always covered Pro as well.
+	cf_settings( false, array(), array( array( 'pattern' => 'custom-facebook-feed', 'category' => 'functional' ), array( 'pattern' => 'cffscripts', 'category' => 'functional' ) ) );
+	$functional = str_replace( 'functional:no', 'functional:yes', $rejected );
+	$out        = cf_view( cf_request( $functional ), $feed );
+	cf_check( 0 === cf_placeholders( $out ) && cf_css_live( $out ) && cf_js_live( $out ), 'a rule that moves custom-facebook-feed to an accepted category moves Pro too', $out );
+	cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'and the images on Meta\'s CDN' );
+	$out = cf_view( cf_request( $rejected ), $feed );
+	cf_check( 1 === cf_placeholders( $out ) && array() === cf_live_fbcdn( $out ) && false !== strpos( $out, 'data-faz-accept="functional"' ), 'and until that category is accepted all of it waits', $out );
+	cf_settings( false, array(), array( array( 'pattern' => 'custom-facebook-feed', 'category' => 'functional' ), array( 'pattern' => 'fbcdn.net/', 'category' => 'marketing' ) ) );
+	cf_check( array() === cf_live_fbcdn( cf_view( cf_request( $functional ), $feed ) ), 'a rule on the image host itself is kept' );
+	cf_settings( false, array( 'cffscripts' ) );
+	$out = cf_view( cf_request(), $feed );
+	cf_check( true === cf_hidden( $out ), 'whitelisting the script alone leaves the stylesheet held, so the feed stays hidden' );
+
+	echo "The feed's own GDPR setting is not a reason to stand down\n";
+	// With the setting on, the cover, the avatars and the post images are still
+	// printed with their fbcdn.net address: it does not remove the requests.
+	cf_settings();
+	$GLOBALS['cf_options']['cff_style_settings'] = array( 'gdpr' => 'yes' );
+	$out = cf_view( cf_request(), $feed );
+	cf_check( 1 === cf_placeholders( $out ) && array() === cf_live_fbcdn( $out ), 'cff_style_settings[gdpr]=yes: still behind the placeholder' );
+	unset( $GLOBALS['cf_options']['cff_style_settings'] );
+
+	foreach ( array( 'off' => false, 'on' => true ) as $name => $per_service ) {
+		echo "Global Privacy Control, per-service consent {$name}\n";
+		cf_settings( $per_service );
+		$out = cf_view( cf_request( $undecided, true ), $feed );
+		cf_check( 1 === cf_placeholders( $out ), 'GPC alone: blocked' );
+
+		$out = cf_view( cf_request( $excepted, true ), $feed . $pixel );
+		cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), 'the visitor opened this feed: the next page serves it', $out );
+		cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'images included' );
+		cf_check( cf_css_live( $out ) && cf_js_live( $out ), 'and the stylesheet and script with it' );
+		cf_check( 0 === preg_match( '#<script(?![^>]*text/plain)[^>]*fbevents#', $out ), 'the category stays denied: the Meta Pixel does not run' );
+		cf_check( cf_vetoed(), 'that page is kept out of shared caches' );
+
+		$out = cf_view( cf_request( $excepted, true, false, true ), $feed );
+		cf_check( 1 === cf_placeholders( $out ) && array() === cf_live_fbcdn( $out ), 'where the cache cannot be told, the shareable page is served and the browser opens the feed' );
+
+		$out = cf_view( cf_request( $excepted, true, true ), $feed );
+		cf_check( 1 === cf_placeholders( $out ), 'a Do Not Sell request wins over the exception' );
+		$out = cf_view( cf_request( str_replace( ',gpcx.custom-facebook-feed:1', '', $excepted ), true ), $feed );
+		cf_check( 1 === cf_placeholders( $out ), 'a grant without its marker is not an exception' );
+		$out = cf_view( cf_request( str_replace( 'svc.custom-facebook-feed:yes,', '', $excepted ), true ), $feed );
+		cf_check( 1 === cf_placeholders( $out ), 'a marker without its grant is not one either' );
+	}
+
+	echo "Per-service consent off: nothing but a live GPC exception is read\n";
+	cf_settings( false );
+	$out = cf_view( cf_request( $excepted ), $feed );
+	cf_check( 1 === cf_placeholders( $out ), 'without the signal the pair opens nothing: the category decides' );
+	$fe = cf_request( $accepted . ',svc.custom-facebook-feed:no' );
+	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'an old svc.*:no is ignored, as before' );
+	$fe = cf_request( $undecided . ',svc.not-a-provider:yes,gpcx.not-a-provider:1', true );
+	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'an unknown service cannot be excepted' );
+	$fe = cf_request( str_replace( 'marketing:no', 'marketing:no,svc.openstreetmap:yes,gpcx.openstreetmap:1', $undecided ), true );
+	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'nor a service in a category the signal does not close' );
+	cf_settings( false, array(), array(), true );
+	$fe = cf_request( $excepted, true );
+	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'under Cache Compatibility the render stays the same for everyone' );
+
+	echo "\n{$passed} passed, {$failed} failed\n";
+	exit( $failed > 0 ? 1 : 0 );
+}

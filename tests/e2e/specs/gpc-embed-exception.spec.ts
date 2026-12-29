@@ -119,6 +119,36 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
     }
   });
 
+  test('with per-service consent off the click opens the map too, and only the map', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    // The default configuration. The click accepted the category there, which
+    // GPC keeps closed, so the button did nothing.
+    const setPerService = (on: boolean) => wpEval(
+      `$o=get_option('faz_settings',array());$o['banner_control']['per_service_consent']=${on ? 'true' : 'false'};update_option('faz_settings',$o);` +
+      `delete_option('faz_banner_template');`,
+    );
+    setPerService(false);
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    try {
+      await openPage(page, url);
+      await expect(placeholder(page)).toHaveCount(1);
+      await placeholder(page).locator('[data-faz-accept]').first().click();
+      await expect(liveMap(page), 'the map loads on the click').toHaveCount(1, { timeout: 10_000 });
+
+      const parsed = parseConsentCookie((await getConsentCookie(ctx))!.value);
+      expect(parsed['svc.google-maps']).toBe('yes');
+      expect(parsed['gpcx.google-maps']).toBe('1');
+      expect(parsed.functional, 'the CATEGORY stays denied').toBe('no');
+
+      await openPage(page, url);
+      await expect(liveMap(page), 'the map is still open after a reload').toHaveCount(1, { timeout: 10_000 });
+      await expect(placeholder(page)).toHaveCount(0);
+    } finally {
+      await ctx.close();
+      setPerService(true);
+    }
+  });
+
   test('the server blocks the same grant once the marker is gone', async ({ browser }) => {
     // The rule has to hold on the PHP render path too, not only in script.js:
     // is_cookie_allowed() consults the per-service map BEFORE the category, so

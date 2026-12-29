@@ -1151,6 +1151,19 @@ if (!_fazConsentInvalidated && _fazStore._perServiceConsent && _fazStore._servic
         }
     });
 }
+// With per-service consent off a svc.* token is a leftover from when the option
+// was on, and the category decides. The exception is an embed the visitor opened
+// from its own placeholder while GPC closed the category: that pair is the only
+// record of the choice. Read as the server reads it (get_gpc_exceptions()):
+// both tokens, the signal still asserted, no Do Not Sell request.
+if (!_fazConsentInvalidated && !_fazStore._perServiceConsent && _fazGpcActive() && !_fazDnsmpiCookieActive()) {
+    Object.keys(fazcookieConsentMap).forEach(function (k) {
+        const id = k.indexOf('gpcx.') === 0 ? k.substring(5) : "";
+        if (!id || fazcookieConsentMap[k] !== "1" || fazcookieConsentMap["svc." + id] !== "yes") return;
+        _fazRef._fazConsentStore.set("svc." + id, "yes");
+        _fazRef._fazConsentStore.set(k, "1");
+    });
+}
 
 
 /**
@@ -5414,6 +5427,42 @@ function _fazGpcExceptionIds() {
 }
 
 /**
+ * Whether svc.* choices take part in blocking decisions on this page.
+ *
+ * Always with per-service consent on. With it off the category decides alone,
+ * except while the visitor holds an embed they opened under GPC: the store then
+ * carries that grant and no other svc.* key (see the restore pass at the top).
+ *
+ * @returns {boolean}
+ */
+function _fazServiceChoicesApply() {
+    return !!_fazStore._perServiceConsent || _fazGpcExceptionIds().length > 0;
+}
+
+/**
+ * Whether a click on this embed's placeholder has to open the embed alone.
+ *
+ * With per-service consent on it always does. With it off the click accepts the
+ * category, but a category GPC closes stays closed whatever is clicked, so the
+ * button did nothing for a visitor whose browser sends the signal. There the
+ * click opens that one embed, as an exception to the signal. Not with a Do Not
+ * Sell request: that is the visitor's own later act and keeps winning.
+ *
+ * @param {string} serviceId    Service named by the placeholder.
+ * @param {string} categorySlug Category named by the placeholder.
+ * @returns {boolean}
+ */
+function _fazClickOpensServiceOnly(serviceId, categorySlug) {
+    if (!serviceId) return false;
+    if (_fazStore._perServiceConsent) return true;
+    if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return false;
+    if (!_fazIsRecognizedService(serviceId)) return false;
+    return (_fazStore._categories || []).concat(_fazStore._hiddenCategories || []).some(function (cat) {
+        return !!cat && cat.slug === categorySlug && !cat.isNecessary && !!cat.ccpaDoNotSell;
+    });
+}
+
+/**
  * Drop GPC exception markers that no longer describe a live exception.
  *
  * A marker survives only while GPC is asserted and its service is still
@@ -5582,8 +5631,8 @@ function _fazIsRecognizedService(serviceId) {
 
 function _fazGetServiceConsentSnapshot() {
     var snapshot = {};
-    if (!_fazStore._perServiceConsent) return snapshot;
-    if (Array.isArray(_fazStore._services)) {
+    if (!_fazServiceChoicesApply()) return snapshot;
+    if (_fazStore._perServiceConsent && Array.isArray(_fazStore._services)) {
         _fazStore._services.forEach(function(service) {
             if (!service || !service.id || !service.category) return;
             // A service in a category the banner does not show has no switch,
@@ -9015,6 +9064,7 @@ function _fazUnblockServerSide() {
             el.href = fazHref;
             if (!el.getAttribute("href")) return; // gate re-parked it — stay parked, recoverable
             el.removeAttribute("data-faz-href");
+            _fazTrackRestoredStylesheet(el);
         });
 
     // 4a. <link imagesrcset> — a preload can carry its URL there instead of in
@@ -9133,15 +9183,26 @@ function _fazUnblockServerSide() {
             var cat = placeholder.getAttribute("data-faz-category");
             // Show the hidden social element that follows the placeholder.
             var next = placeholder.nextElementSibling;
-            var socialTarget = next ? (next.getAttribute("src") || next.outerHTML || "") : "";
+            // A feed the page itself carries has no URL of its own, and a link
+            // or a share button in a post must not decide for it: its service
+            // and category do, and the stylesheet below.
+            var styles = next ? (next.getAttribute("data-faz-styles") || "") : "";
+            var socialTarget = next && !styles ? (next.getAttribute("src") || next.outerHTML || "") : "";
             if (_fazShouldBlockResource(
                 cat,
                 socialTarget,
                 placeholder.getAttribute("data-faz-service") || ""
             )) return;
+            if (styles && !_fazFeedStylesReady(styles)) return;
             if (next && next.getAttribute("data-faz-category") === cat) {
                 next.classList.remove('faz-hidden');
                 next.removeAttribute("data-faz-category");
+                if (styles) {
+                    next.removeAttribute("data-faz-styles");
+                    // The feed's script measured it while it was hidden, and
+                    // measures again when the window changes size.
+                    window.dispatchEvent(new Event("resize"));
+                }
                 if (next.hasAttribute('data-faz-bricks-map-options')) {
                     next.setAttribute('data-bricks-map-options', next.getAttribute('data-faz-bricks-map-options'));
                     next.removeAttribute('data-faz-bricks-map-options');
@@ -9152,6 +9213,52 @@ function _fazUnblockServerSide() {
             }
             placeholder.remove();
         });
+}
+
+/**
+ * Remember that a stylesheet this runtime has just given back is on its way,
+ * for a feed that must not be shown without it (_fazFeedStylesReady).
+ *
+ * @param {HTMLLinkElement} link
+ * @returns {void}
+ */
+function _fazTrackRestoredStylesheet(link) {
+    link._fazLoading = true;
+    var settle = function () {
+        if (!link._fazLoading) return;
+        link._fazLoading = false;
+        if (link._fazFeedWaits) _fazUnblockServerSide();
+    };
+    link.addEventListener("load", settle, { once: true });
+    link.addEventListener("error", settle, { once: true });
+    link._fazSettle = settle;
+}
+
+/**
+ * Whether a feed that depends on its own stylesheet can be shown.
+ *
+ * Not while that stylesheet is held, whatever holds it, and not while it is
+ * still on its way: the feed's icons have no size of their own, so without it
+ * each one fills the column. The restore pass runs again when it arrives. One
+ * that fails, or is still missing after five seconds, does not keep the feed
+ * hidden: the visitor has accepted it.
+ *
+ * @param {string} name What the stylesheet's URL contains (data-faz-styles).
+ * @returns {boolean}
+ */
+function _fazFeedStylesReady(name) {
+    var ready = true;
+    document.querySelectorAll('link').forEach(function (link) {
+        if ((link.getAttribute("data-faz-href") || "").indexOf(name) !== -1) {
+            ready = false;
+        } else if (link._fazLoading && (link.getAttribute("href") || "").indexOf(name) !== -1) {
+            ready = false;
+            if (link._fazFeedWaits) return;
+            link._fazFeedWaits = true;
+            setTimeout(link._fazSettle, 5000);
+        }
+    });
+    return ready;
 }
 
 // Bricks' Google callback can arrive before its WP Rocket-delayed initializer.
@@ -9512,7 +9619,7 @@ function _fazMatchingProviders(formattedRE) {
 }
 
 function _fazGetServiceConsentForTarget(formattedRE) {
-    if (!_fazStore._perServiceConsent) return "";
+    if (!_fazServiceChoicesApply()) return "";
     var providers = _fazMatchingProviders(formattedRE);
     if (!providers.length) return "";
 
@@ -9857,7 +9964,7 @@ function _fazShouldBlockResource(category, target, serviceId) {
         if (category) return _fazIsCategoryToBeBlocked(category);
         if (_fazMatchingProviders(target).length) return true;
     }
-    if (_fazStore._perServiceConsent) {
+    if (_fazServiceChoicesApply()) {
         if (serviceId && _fazIsRecognizedService(serviceId)) {
             // Honour an explicit per-service choice even when the service is not
             // in the scanner-detected _services list — a blocked element carries
@@ -10266,7 +10373,7 @@ function _fazShouldChangeType(element, src, typeOverride) {
     // first on the createElement path too, while a forged/unknown
     // data-faz-service id is still rejected by the allowlist. serviceCategory is
     // only consulted by the category fallback return below.
-    if (_fazStore._perServiceConsent && serviceId && _fazIsRecognizedService(serviceId)) {
+    if (serviceId && _fazServiceChoicesApply() && _fazIsRecognizedService(serviceId)) {
         var explicit = _fazRef._fazGetFromStore("svc." + serviceId);
         if (explicit === "no") return true;
         // As in _fazShouldBlockResource: the grant is for the tagged service
@@ -11428,8 +11535,7 @@ function _fazWatchBannerElement() {
         var cat = btn.getAttribute("data-faz-accept");
         var serviceId = btn.getAttribute("data-faz-accept-service");
         if (
-            serviceId &&
-            _fazStore._perServiceConsent &&
+            _fazClickOpensServiceOnly(serviceId, cat) &&
             typeof window._fazAcceptService === "function"
         ) {
             // Trust the placeholder's provider id even when it is absent from the
@@ -12879,6 +12985,13 @@ window._fazAcceptService = function (serviceId, categorySlug, trustService) {
     // recognition allowlist is now authoritative.) #134/#146.
     if (!_fazIsRecognizedService(serviceId)) {
         console.warn('FAZ: ignoring accept for unrecognized service id "' + serviceId + '" — not granting category to avoid silent over-consent.');
+        return;
+    }
+    // With per-service consent off there is no single-service grant to record,
+    // but for the click on an embed's own placeholder under GPC.
+    if (!_fazStore._perServiceConsent &&
+        !(_fazEmbedGrantFromPlaceholder && _fazClickOpensServiceOnly(serviceId, categorySlug))) {
+        console.warn('FAZ: ignoring accept for service "' + serviceId + '": per-service consent is off.');
         return;
     }
 

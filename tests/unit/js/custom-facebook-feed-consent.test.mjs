@@ -1,0 +1,240 @@
+/**
+ * Custom Facebook Feed in the browser: the feed comes back whole or not at
+ * all, and its Accept button works for a visitor whose browser sends Global
+ * Privacy Control even where per-service consent is off.
+ *
+ * Two defects met here. The feed's stylesheet sizes every icon in it, so the
+ * feed must not be shown while that stylesheet is held or still loading. And
+ * with per-service consent off — the default — a click on ANY blocked embed
+ * went through the category, which GPC keeps denied, so the button did
+ * nothing. The click now opens that one embed, under the same exception the
+ * per-service option already used.
+ *
+ * Run: node tests/unit/js/custom-facebook-feed-consent.test.mjs
+ */
+import { JSDOM } from 'jsdom';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPT = readFileSync(resolve(HERE, '../../../frontend/js/script.js'), 'utf8');
+let passed = 0;
+let failed = 0;
+function check(label, condition) {
+  if (condition) { passed += 1; console.log(`  \x1b[32mPASS\x1b[0m ${label}`); }
+  else { failed += 1; console.log(`  \x1b[31mFAIL\x1b[0m ${label}`); }
+}
+
+const FEED = 'custom-facebook-feed';
+const CSS = 'https://site.example.test/wp-content/plugins/custom-facebook-feed-pro/assets/css/cff-style.min.css?ver=4.5';
+const JS = 'https://site.example.test/wp-content/plugins/custom-facebook-feed-pro/assets/js/cff-scripts.min.js?ver=4.5';
+const AVATAR = 'https://scontent.xx.fbcdn.net/v/a1.jpg';
+
+// What the server prints for a visitor who has not consented.
+const parkedPage = (cssCategory = 'marketing') => `
+  <link data-faz-category="${cssCategory}" rel="stylesheet" id="cff-css" data-faz-href="${CSS}" media="all">
+  <div class="faz-placeholder faz-social-placeholder" data-faz-category="marketing" data-faz-service="${FEED}">
+    <button type="button" data-faz-accept="marketing" data-faz-accept-service="${FEED}" data-faz-accept-key="test-response-key">Accept cookies</button>
+  </div>
+  <div class="cff-wrapper faz-hidden" data-faz-category="marketing" data-faz-service="${FEED}" data-faz-styles="${FEED}">
+    <img id="avatar" data-faz-category="marketing" data-faz-src="${AVATAR}">
+    <a href="https://www.linkedin.com/shareArticle?mini=true">Share</a>
+  </div>
+  <script data-faz-category="marketing" type="text/plain" id="pixel" src="https://connect.facebook.net/en_US/fbevents.js"></script>
+  <div class="faz-placeholder faz-social-placeholder" data-faz-category="marketing" data-faz-service="youtube">
+    <button type="button" data-faz-accept="marketing" data-faz-accept-service="youtube" data-faz-accept-key="test-response-key">Accept cookies</button>
+  </div>
+  <div id="video" class="faz-hidden" data-faz-category="marketing" data-faz-service="youtube"></div>
+  <div class="faz-placeholder faz-social-placeholder" data-faz-category="functional" data-faz-service="google-maps">
+    <button type="button" data-faz-accept="functional" data-faz-accept-service="google-maps" data-faz-accept-key="test-response-key">Accept cookies</button>
+  </div>
+  <div id="map" class="faz-hidden" data-faz-category="functional" data-faz-service="google-maps"></div>`;
+
+const category = (slug, sale) => ({
+  slug, isNecessary: slug === 'necessary', ccpaDoNotSell: sale,
+  defaultConsent: { gdpr: slug === 'necessary', ccpa: true },
+});
+
+function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage() } = {}) {
+  const dom = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`, {
+    runScripts: 'outside-only', url: 'https://site.example.test/',
+  });
+  const { window } = dom;
+  Object.defineProperty(window.navigator, 'globalPrivacyControl', { configurable: true, value: gpc });
+  if (cookie) window.document.cookie = `fazcookie-consent=${cookie}; path=/`;
+  if (dnsmpi) window.document.cookie = 'fazcookie-dnsmpi=1; path=/';
+  const entry = (re, cat, service) => ({ re, categories: [cat], ...(service ? { service } : {}) });
+  window._fazConfig = {
+    _categories: [category('necessary', false), category('functional', false), category('analytics', true), category('marketing', true)],
+    _providersToBlock: [
+      entry('cffscripts', 'marketing', FEED),
+      entry('custom-facebook-feed', 'marketing', FEED),
+      entry('custom-facebook-feed-pro', 'marketing', FEED),
+      entry('fbcdn.net/', 'marketing', FEED),
+      entry('youtube.com/embed', 'marketing', 'youtube'),
+      entry('google.com/maps', 'functional', 'google-maps'),
+      entry('connect.facebook.net', 'marketing'),
+      entry('linkedin.com', 'analytics'),
+    ],
+    ...(perService ? { _services: [], _serviceCatalogue: {} } : {}),
+    _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
+    _perServiceConsent: perService, _perCookieConsent: false, _rootDomain: '', _consentRevision: 1,
+    _ageGate: ageGate ? { enabled: true, minAge: 16 } : { enabled: false },
+    _bannerConfig: { settings: { applicableLaw: 'gdpr' }, behaviours: { respectGPC: false }, config: { revisitConsent: { status: false } } },
+    _shortCodes: [], _srcdocKey: 'test-response-key', i18n: {},
+  };
+  const realAdd = window.document.addEventListener.bind(window.document);
+  window.document.addEventListener = (type, ...rest) => type === 'DOMContentLoaded' ? undefined : realAdd(type, ...rest);
+  window.eval(SCRIPT);
+  window.document.addEventListener = realAdd;
+  window.__resizes = 0;
+  window.addEventListener('resize', () => { window.__resizes += 1; });
+  window.eval('_fazWatchBannerElement()');
+  // The order _fazInitOperations() applies them in.
+  if (dnsmpi) window.eval('_fazApplyDnsmpiOptOut()');
+  if (gpc) window.eval('_fazApplyGpcOptOut()');
+  window.eval('_fazUnblockServerSide()');
+  return window;
+}
+
+const get = (w, k) => w.fazcookie._fazConsentStore.get(k);
+const $ = (w, s) => w.document.querySelector(s);
+const click = (w, service) => $(w, `[data-faz-accept-service="${service}"]`).click();
+const feedHidden = (w) => $(w, '.cff-wrapper').classList.contains('faz-hidden');
+const feedPlaceholder = (w) => !!$(w, `.faz-social-placeholder[data-faz-service="${FEED}"]`);
+const cssLive = (w) => $(w, '#cff-css').getAttribute('href') === CSS;
+const pixelHeld = (w) => !!$(w, 'script[type="text/plain"][src*="fbevents"]');
+const settle = (w, type = 'load') => $(w, '#cff-css').dispatchEvent(new w.Event(type));
+const cookieValue = (w) => {
+  const part = w.document.cookie.split('; ').find((c) => c.startsWith('fazcookie-consent='));
+  return part ? part.substring('fazcookie-consent='.length) : '';
+};
+const cookieText = (w) => decodeURIComponent(cookieValue(w));
+
+console.log('Custom Facebook Feed consent (jsdom)');
+
+{
+  const w = load();
+  check('no consent: the feed stays behind its placeholder', feedHidden(w) && feedPlaceholder(w));
+  check('no consent: its images are not requested', !$(w, '#avatar').getAttribute('src'));
+}
+
+{
+  const w = load();
+  w.eval("_fazAcceptCookies('all', true)");
+  check('Accept All: the stylesheet is released', cssLive(w));
+  check('Accept All: the feed waits for it to load', feedHidden(w) && feedPlaceholder(w));
+  settle(w);
+  check('Accept All: then it is shown and the placeholder goes', !feedHidden(w) && !feedPlaceholder(w));
+  check('Accept All: its images are back', $(w, '#avatar').getAttribute('src') === AVATAR);
+  check('Accept All: the feed script is told to measure again', w.__resizes === 1);
+  w.eval('_fazUnblockServerSide()');
+  check('Accept All: a second pass does nothing more', w.__resizes === 1);
+}
+
+{
+  const w = load();
+  w.eval("_fazAcceptCookies('all', true)");
+  settle(w, 'error');
+  check('a stylesheet that fails to load does not hide the feed for ever', !feedHidden(w));
+}
+
+{
+  const w = load({ body: parkedPage('analytics') });
+  w.eval("window._fazAcceptCategory('marketing')");
+  check('stylesheet held under another category: still parked', !cssLive(w));
+  check('and the feed stays behind its placeholder', feedHidden(w) && feedPlaceholder(w));
+}
+
+{
+  const w = load();
+  w.eval("window._fazAcceptCategory('marketing')");
+  settle(w);
+  check('a link in a post to a service of a denied category does not hold the feed', !feedHidden(w));
+}
+
+for (const perService of [false, true]) {
+  const name = `GPC, per-service ${perService ? 'on' : 'off'}`;
+  const w = load({ gpc: true, perService });
+  check(`${name}: blocked`, feedHidden(w) && feedPlaceholder(w));
+  w.eval("_fazAcceptCookies('all', true)");
+  check(`${name}: Accept All does not open it`, feedHidden(w) && !cssLive(w) && get(w, 'marketing') === 'no');
+
+  click(w, FEED);
+  check(`${name}: the click grants the service`, get(w, `svc.${FEED}`) === 'yes');
+  check(`${name}: and marks it as an exception`, get(w, `gpcx.${FEED}`) === '1');
+  check(`${name}: the category stays denied`, get(w, 'marketing') === 'no');
+  check(`${name}: the stylesheet is released`, cssLive(w));
+  settle(w);
+  check(`${name}: the feed is shown with its images`, !feedHidden(w) && $(w, '#avatar').getAttribute('src') === AVATAR);
+  check(`${name}: the Meta Pixel stays blocked`, pixelHeld(w));
+  check(`${name}: another marketing embed stays blocked`, $(w, '#video').classList.contains('faz-hidden'));
+  check(`${name}: an fbcdn image added later loads`, w.eval(`_fazShouldBlockProvider('${AVATAR}')`) === false);
+  check(`${name}: a pixel added later does not`, w.eval("_fazShouldBlockProvider('https://connect.facebook.net/en_US/fbevents.js')") === true);
+
+  const saved = cookieValue(w);
+  const w2 = load({ gpc: true, perService, cookie: saved });
+  settle(w2);
+  check(`${name}: still open after a reload`, !feedHidden(w2) && cssLive(w2) && get(w2, 'marketing') === 'no');
+  w2.eval("_fazAcceptCookies('all', true)");
+  check(`${name}: a later Accept All does not revoke it`, get(w2, `svc.${FEED}`) === 'yes' && get(w2, 'marketing') === 'no');
+
+  const w3 = load({ gpc: true, perService, cookie: saved });
+  check(`${name}: the grant counts as something a Reject withdraws`, w3.eval('_fazGetServiceConsentSnapshot()')[FEED] === 'yes');
+  w3.eval("_fazAcceptCookies('reject')");
+  check(`${name}: Reject removes it`, get(w3, `svc.${FEED}`) !== 'yes' && get(w3, `gpcx.${FEED}`) !== '1' && !cookieText(w3).includes(FEED));
+  const w4 = load({ gpc: true, perService, cookie: cookieValue(w3) });
+  check(`${name}: and the next page is blocked again`, feedHidden(w4) && !cssLive(w4));
+
+  const w5 = load({ gpc: true, perService, dnsmpi: true });
+  click(w5, FEED);
+  check(`${name}: a Do Not Sell request wins over the click`, get(w5, `svc.${FEED}`) !== 'yes' && feedHidden(w5) && !cssLive(w5));
+  const w6 = load({ gpc: true, perService, dnsmpi: true, cookie: saved });
+  check(`${name}: and over an exception granted before it`, get(w6, `svc.${FEED}`) !== 'yes' && feedHidden(w6));
+
+  const w7 = load({ gpc: true, perService, cookie: encodeURIComponent(decodeURIComponent(saved).replace(`,gpcx.${FEED}:1`, '')) });
+  check(`${name}: a grant without its marker opens nothing`, feedHidden(w7) && !cssLive(w7));
+
+  const w8 = load({ gpc: true, perService });
+  click(w8, 'google-maps');
+  check(`${name}: an embed GPC does not bind opens as usual`, !$(w8, '#map').classList.contains('faz-hidden'));
+}
+
+{
+  const w = load({ gpc: true });
+  click(w, 'youtube');
+  check('per-service off: the same holds for any other embed', !$(w, '#video').classList.contains('faz-hidden') && feedHidden(w));
+  const w2 = load({ gpc: true });
+  click(w2, 'google-maps');
+  check('per-service off: outside sale/share the click still accepts the category', get(w2, 'functional') === 'yes' && !cookieText(w2).includes('svc.'));
+}
+
+{
+  const w = load();
+  click(w, FEED);
+  settle(w);
+  check('per-service off, no GPC: the click accepts the category, as before', get(w, 'marketing') === 'yes' && !cookieText(w).includes('svc.') && !feedHidden(w));
+}
+
+{
+  const w = load({ gpc: true });
+  w.eval(`window._fazAcceptService('${FEED}', 'marketing')`);
+  check('per-service off: the public API still grants nothing on its own', get(w, `svc.${FEED}`) === undefined && !cookieText(w).includes(FEED));
+  const w2 = load({ cookie: encodeURIComponent('consentid:abc,consent:no,action:yes,necessary:yes,functional:no,analytics:no,marketing:no,rev:1,svc.youtube:yes') });
+  check('per-service off: a leftover svc.* choice is still ignored', get(w2, 'svc.youtube') === undefined && $(w2, '#video').classList.contains('faz-hidden'));
+  const w3 = load({ cookie: encodeURIComponent(`consentid:abc,consent:no,action:yes,necessary:yes,functional:no,analytics:no,marketing:no,rev:1,svc.${FEED}:yes,gpcx.${FEED}:1`) });
+  check('per-service off: an exception does not outlive the signal', get(w3, `svc.${FEED}`) === undefined && feedHidden(w3) && !cookieText(w3).includes('gpcx.'));
+}
+
+{
+  const w = load({ gpc: true, ageGate: true, body: parkedPage() + '<div data-faz-tag="notice-buttons"></div>' });
+  w.eval('_fazRenderAgeConfirmations()');
+  click(w, FEED);
+  check('per-service off: the age gate holds the click', get(w, `svc.${FEED}`) !== 'yes');
+  w.eval("var b=document.querySelector('.faz-age-confirm-cb');b.checked=true;b.dispatchEvent(new Event('change'))");
+  check('per-service off: ticking the age box replays it as the visitor\'s click', get(w, `svc.${FEED}`) === 'yes' && get(w, `gpcx.${FEED}`) === '1');
+}
+
+console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
+process.exit(failed === 0 ? 0 : 1);
