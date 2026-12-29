@@ -56,7 +56,7 @@ const category = (slug, sale) => ({
   defaultConsent: { gdpr: slug === 'necessary', ccpa: true },
 });
 
-function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage(), extraProviders = [], block = false } = {}) {
+function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage(), extraProviders = [], timers = null, feedCategory = 'marketing' } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`, {
     runScripts: 'outside-only', url: 'https://site.example.test/',
   });
@@ -69,9 +69,9 @@ function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ag
     _categories: [category('necessary', false), category('functional', false), category('analytics', true), category('marketing', true)],
     _providersToBlock: [
       entry('cffscripts', 'marketing', FEED),
-      entry('custom-facebook-feed', 'marketing', FEED),
-      entry('custom-facebook-feed-pro', 'marketing', FEED),
-      entry('fbcdn.net/', 'marketing', FEED),
+      entry('custom-facebook-feed', feedCategory, FEED),
+      entry('custom-facebook-feed-pro', feedCategory, FEED),
+      entry('fbcdn.net/', feedCategory, FEED),
       entry('youtube.com/embed', 'marketing', 'youtube'),
       entry('google.com/maps', 'functional', 'google-maps'),
       entry('connect.facebook.net', 'marketing'),
@@ -79,13 +79,16 @@ function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ag
       ...extraProviders,
     ],
     ...(perService ? { _services: [], _serviceCatalogue: {} } : {}),
-    ...(block ? { _block: true } : {}),
-    _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
+    _block: true, _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
     _perServiceConsent: perService, _perCookieConsent: false, _rootDomain: '', _consentRevision: 1,
     _ageGate: ageGate ? { enabled: true, minAge: 16 } : { enabled: false },
     _bannerConfig: { settings: { applicableLaw: 'gdpr' }, behaviours: { respectGPC: false }, config: { revisitConsent: { status: false } } },
     _shortCodes: [], _srcdocKey: 'test-response-key', i18n: {},
   };
+  if (timers) {
+    const realTimeout = window.setTimeout.bind(window);
+    window.setTimeout = (fn, ms, ...rest) => (ms === 5000 ? timers.push(fn) : realTimeout(fn, ms, ...rest));
+  }
   const realAdd = window.document.addEventListener.bind(window.document);
   window.document.addEventListener = (type, ...rest) => type === 'DOMContentLoaded' ? undefined : realAdd(type, ...rest);
   window.eval(SCRIPT);
@@ -120,6 +123,8 @@ console.log('Custom Facebook Feed consent (jsdom)');
   const w = load();
   check('no consent: the feed stays behind its placeholder', feedHidden(w) && feedPlaceholder(w));
   check('no consent: its images are not requested', !$(w, '#avatar').getAttribute('src'));
+  w.eval(`$img=document.createElement('img');$img.src='${AVATAR}'`);
+  check('no consent: nor when a script sets img.src', !w.eval("$img.getAttribute('src')"));
 }
 
 {
@@ -140,6 +145,45 @@ console.log('Custom Facebook Feed consent (jsdom)');
   w.eval("_fazAcceptCookies('all', true)");
   settle(w, 'error');
   check('a stylesheet that fails to load does not hide the feed for ever', !feedHidden(w));
+}
+
+{
+  const timers = [];
+  const w = load({ timers });
+  w.eval("_fazAcceptCookies('all', true)");
+  check('a stylesheet that never answers: the feed waits', feedHidden(w) && timers.length === 1);
+  timers.forEach((fire) => fire());
+  check('and is shown when five seconds are over', !feedHidden(w) && !feedPlaceholder(w));
+}
+
+{
+  // Whitelisting `cff-css` alone: the page prints the stylesheet live.
+  const live = parkedPage().replace('data-faz-category="marketing" rel="stylesheet"', 'rel="stylesheet"').replace('data-faz-href=', 'href=');
+  const w = load({ body: live });
+  check('a stylesheet printed live is not loaded yet in this page', cssLive(w) && !$(w, '#cff-css').sheet);
+  w.eval("_fazAcceptCookies('all', true)");
+  check('accepting before it has loaded: the feed waits for it too', feedHidden(w) && feedPlaceholder(w));
+  settle(w);
+  check('and is shown when it has', !feedHidden(w) && !feedPlaceholder(w));
+  const w2 = load({ body: live });
+  Object.defineProperty($(w2, '#cff-css'), 'sheet', { value: {} });
+  w2.eval("_fazAcceptCookies('all', true)");
+  check('one that has loaded already is not waited for', !feedHidden(w2));
+}
+
+{
+  // Two rules file the feed's two files under two categories.
+  const w = load({ feedCategory: 'analytics', body: parkedPage('analytics')
+    .replace('<div class="faz-placeholder faz-social-placeholder" data-faz-category="marketing"', '<div class="faz-placeholder faz-social-placeholder" data-faz-category="analytics"')
+    .replace('data-faz-accept="marketing"', 'data-faz-accept="analytics"')
+    .replace('faz-hidden" data-faz-category="marketing" data-faz-service="custom-facebook-feed"', 'faz-hidden" data-faz-category="analytics" data-faz-service="custom-facebook-feed"')
+    + `<script data-faz-category="marketing" type="text/plain" id="cffscripts-js" src="${JS}"></script>` });
+  w.eval("window._fazAcceptCategory('analytics')");
+  settle(w);
+  check('the script is still held under another category: the feed stays hidden', cssLive(w) && feedHidden(w) && feedPlaceholder(w));
+  check('and its button now asks for that category', $(w, `[data-faz-accept-service="${FEED}"]`).getAttribute('data-faz-accept') === 'marketing');
+  click(w, FEED);
+  check('the click opens the feed', get(w, 'marketing') === 'yes' && !feedHidden(w) && !feedPlaceholder(w));
 }
 
 {
@@ -172,6 +216,9 @@ for (const perService of [false, true]) {
   check(`${name}: the feed is shown with its images`, !feedHidden(w) && $(w, '#avatar').getAttribute('src') === AVATAR);
   check(`${name}: the Meta Pixel stays blocked`, pixelHeld(w));
   check(`${name}: another marketing embed stays blocked`, $(w, '#video').classList.contains('faz-hidden'));
+  const assign = (src) => w.eval(`(function(){var i=document.createElement('img');i.src='${src}';return i.getAttribute('src');})()`);
+  check(`${name}: a script that sets img.src gets the feed's image`, assign(AVATAR) === AVATAR);
+  check(`${name}: but not one of a provider still denied`, assign('https://www.youtube.com/embed/x.jpg') !== 'https://www.youtube.com/embed/x.jpg');
   check(`${name}: an fbcdn image added later loads`, w.eval(`_fazShouldBlockProvider('${AVATAR}')`) === false);
   check(`${name}: a pixel added later does not`, w.eval("_fazShouldBlockProvider('https://connect.facebook.net/en_US/fbevents.js')") === true);
 
@@ -260,7 +307,7 @@ for (const perService of [false, true]) {
 {
   // Posts the feed's script adds later (Load more) and its lightbox.
   const post = (id) => `<img id="${id}" src="${AVATAR}">`;
-  const w = load({ block: true, body: `<div class="cff-wrapper faz-skip"><div id="cff"></div></div><div class="cff-wrapper" id="other"></div><p id="page"></p><div id="cff-lightbox-wrapper"></div>` });
+  const w = load({ body: `<div class="cff-wrapper faz-skip"><div id="cff"></div></div><div class="cff-wrapper" id="other"></div><p id="page"></p><div id="cff-lightbox-wrapper"></div>` });
   const park = (sel, id) => {
     $(w, sel).insertAdjacentHTML('beforeend', post(id));
     w.eval(`_fazParkResourceElementIfBlocked(document.getElementById('${id}'))`);
@@ -273,7 +320,7 @@ for (const perService of [false, true]) {
   check('an exempt feed: another provider in it is still held, as on the server', !$(w, '#clip').getAttribute('src'));
   check('a feed that is not exempt, next to it: still held', park('#other', 'late-other'));
   check('the rest of the page: still held', park('#page', 'late-page'));
-  const w2 = load({ block: true, body: `<div class="cff-wrapper"><div id="cff"></div></div><div id="cff-lightbox-wrapper"></div>` });
+  const w2 = load({ body: `<div class="cff-wrapper"><div id="cff"></div></div><div id="cff-lightbox-wrapper"></div>` });
   w2.document.querySelector('#cff-lightbox-wrapper').insertAdjacentHTML('beforeend', post('zoom'));
   w2.eval("_fazParkResourceElementIfBlocked(document.getElementById('zoom'))");
   check('no exempt feed: the lightbox is held too', !$(w2, '#zoom').getAttribute('src'));

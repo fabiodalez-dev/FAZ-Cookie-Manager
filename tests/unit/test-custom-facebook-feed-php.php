@@ -109,6 +109,8 @@ namespace {
 	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 	function wp_json_encode( $value ) { return json_encode( $value ); }
 	function wp_strip_all_tags( $value ) { return trim( strip_tags( (string) $value ) ); }
+	function wp_kses( $html ) { return $html; }
+	function wp_kses_allowed_html() { return array(); }
 	function esc_attr( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
 	function esc_html( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
 	function esc_html__( $value ) { return esc_html( $value ); }
@@ -339,10 +341,12 @@ namespace {
 		cf_check( 0 === cf_placeholders( $out ) && false === cf_hidden( $out ), "{$what} on the whitelist", $out );
 		cf_check( 4 === count( cf_live_fbcdn( $out ) ), 'with its images' );
 		cf_check( cf_css_live( $out ) && cf_js_live( $out ), 'and its stylesheet and script' );
-		$client = cf_call( $fe, 'apply_client_provider_exemptions', array( array( 'fbcdn.net/' => array( 'marketing' ), 'cffscripts' => array( 'marketing' ) ), array() ) );
-		cf_check( ! isset( $client['providers']['fbcdn.net/'] ), 'and the browser list drops the image host as the server does' );
-		$client = cf_call( $fe, 'apply_client_provider_exemptions', array( array( 'fbcdn.net/' => array( 'marketing' ) ), array( 'fbcdn.net/' => true ) ) );
-		cf_check( isset( $client['providers']['fbcdn.net/'] ), 'but never a rule the administrator wrote for that host' );
+		cf_check( 1 === preg_match( '#<div class="cff-wrapper faz-skip"#', $out ), 'and the feed is marked for the browser, which judges the posts added later' );
+		$stray = '<img src="https://scontent.xx.fbcdn.net/v/stray.jpg" alt="x">';
+		$out   = cf_view( cf_request(), $feed . $stray );
+		cf_check( 4 === count( cf_live_fbcdn( $out ) ) && false === strpos( implode( '', cf_live_fbcdn( $out ) ), 'stray.jpg' ), 'an image on the same host outside the feed still waits', $out );
+		$client = cf_call( $fe, 'apply_client_provider_exemptions', array( array( 'fbcdn.net/' => array( 'marketing' ) ), array() ) );
+		cf_check( isset( $client['providers']['fbcdn.net/'] ), 'in the browser too: the rule for the host stays' );
 	}
 	$entry = 'plugins/custom-facebook-feed/';
 	cf_settings( false, array( $entry ) );
@@ -413,8 +417,18 @@ namespace {
 	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'an old svc.*:no is ignored, as before' );
 	$fe = cf_request( $undecided . ',svc.not-a-provider:yes,gpcx.not-a-provider:1', true );
 	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'an unknown service cannot be excepted' );
-	$fe = cf_request( str_replace( 'marketing:no', 'marketing:no,svc.openstreetmap:yes,gpcx.openstreetmap:1', $undecided ), true );
-	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'nor a service in a category the signal does not close' );
+	// The marker is written only by a click on a placeholder in a category the
+	// signal closes. A rule can put an embed there that the catalogue files
+	// elsewhere, on a pattern the catalogue does not list.
+	$map    = '<html><body><iframe src="https://www.google.com/maps/embed?pb=1"></iframe></body></html>';
+	$opened = str_replace( 'marketing:no', 'marketing:no,svc.google-maps:yes,gpcx.google-maps:1', $undecided );
+	foreach ( array( 'google.com/maps', 'maps/embed' ) as $pattern ) {
+		cf_settings( false, array(), array( array( 'pattern' => $pattern, 'category' => 'marketing' ), array( 'pattern' => 'google.com/maps', 'category' => 'marketing' ) ) );
+		$live = '#<iframe[^>]*\ssrc="https://www\.google\.com/maps/embed#';
+		cf_check( 0 === preg_match( $live, cf_render( cf_request( $undecided, true ), $map ) ), "a rule on {$pattern} moves Google Maps to marketing: held" );
+		cf_check( 1 === preg_match( $live, cf_render( cf_request( $opened, true ), $map ) ), 'and served once the visitor has opened it' );
+		cf_check( 0 === preg_match( $live, cf_render( cf_request( $opened, true, true ), $map ) ), 'but not with a Do Not Sell request' );
+	}
 	cf_settings( false, array(), array(), true );
 	$fe = cf_request( $excepted, true );
 	cf_check( array() === cf_call( $fe, 'get_service_consent' ), 'under Cache Compatibility the render stays the same for everyone' );

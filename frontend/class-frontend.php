@@ -10065,7 +10065,6 @@ class Frontend {
 	 */
 	private function apply_client_provider_exemptions( array $providers, array $explicit ) {
 		$sb_exempt_patterns = self::smash_balloon_exempt_patterns();
-		$cff_exempt         = isset( $providers['fbcdn.net/'] ) ? $this->facebook_feed_exempt_patterns() : array();
 		$on_checkout        = $this->is_wc_checkout_or_cart();
 		$checkout_whitelist = $on_checkout ? $this->get_payment_gateway_whitelist() : array();
 		$gateway_overlap    = false;
@@ -10082,7 +10081,7 @@ class Frontend {
 					}
 				}
 			}
-			if ( ! $gateway_hit && ! isset( $sb_exempt_patterns[ $pattern ] ) && ! isset( $cff_exempt[ $pattern ] ) ) {
+			if ( ! $gateway_hit && ! isset( $sb_exempt_patterns[ $pattern ] ) ) {
 				continue;
 			}
 			if ( isset( $explicit[ $pattern ] ) ) {
@@ -10760,6 +10759,11 @@ class Frontend {
 	 * GPC permits such an exception; a Do Not Sell request never does, so
 	 * with one there are none.
 	 *
+	 * The service's catalogue category is not asked: a rule can file the embed
+	 * elsewhere, and it is the placeholder's category that GPC closed. The
+	 * marker proves that, being written by a click on that placeholder only.
+	 * script.js reads the pair the same way.
+	 *
 	 * @param string $consent Valid consent cookie.
 	 * @return array<string,bool>
 	 */
@@ -10770,9 +10774,6 @@ class Frontend {
 		}
 		$exceptions = array();
 		foreach ( $this->get_enforceable_services() as $service ) {
-			if ( ! isset( $closed[ $service['category'] ] ) ) {
-				continue;
-			}
 			$id = preg_quote( $service['id'], '/' );
 			// A marker without its live service grant is not an exception.
 			if ( preg_match( '/(?:^|,)gpcx\.' . $id . ':1(?=,|$)/', $consent )
@@ -11286,10 +11287,7 @@ class Frontend {
 		// Pattern list read from the provider database rather than repeated here,
 		// so the two cannot drift apart.
 		$sb_exempt_patterns = self::smash_balloon_exempt_patterns();
-		// 5c. And for the image host of a Custom Facebook Feed the administrator
-		// has exempted (see facebook_feed_exempt_patterns()).
-		$cff_exempt = isset( $map['fbcdn.net/'] ) ? $this->facebook_feed_exempt_patterns() : array();
-		$map        = self::follow_facebook_feed_rule( $map, $custom_patterns, $pre_filter_map );
+		$map                = self::follow_facebook_feed_rule( $map, $custom_patterns, $pre_filter_map );
 
 		foreach ( array_keys( $map ) as $p ) {
 			$is_explicit_rule = isset( $custom_patterns[ $p ] ) || ! array_key_exists( $p, $pre_filter_map );
@@ -11300,7 +11298,7 @@ class Frontend {
 				unset( $map[ $p ] );
 				continue;
 			}
-			if ( isset( $sb_exempt_patterns[ $p ] ) || isset( $cff_exempt[ $p ] ) ) {
+			if ( isset( $sb_exempt_patterns[ $p ] ) ) {
 				unset( $map[ $p ] );
 			}
 		}
@@ -16606,22 +16604,22 @@ class Frontend {
 	}
 
 	/**
-	 * Provider patterns to drop because the administrator exempted Custom
-	 * Facebook Feed.
+	 * Whether the administrator's whitelist names both files of Custom Facebook
+	 * Feed, which exempts every feed on the page.
 	 *
-	 * The feed's images come from Meta's CDN. An exception written before that
-	 * host was blocked names the plugin, not the host: honouring it for the
-	 * stylesheet and the script alone would show the feed without a picture.
+	 * Such an entry names the plugin, not the CDN its images come from:
+	 * honouring it for the two files alone would show the feed without a
+	 * picture. The rule for that host stays, for the rest of the page.
 	 *
-	 * @return array<string,bool> Pattern => true.
+	 * @return bool
 	 */
-	private function facebook_feed_exempt_patterns() {
+	private function is_facebook_feed_whitelisted() {
 		foreach ( $this->facebook_feed_assets() as $handle => $asset ) {
 			if ( ! $this->is_facebook_feed_asset_whitelisted( $handle, $asset ) ) {
-				return array();
+				return false;
 			}
 		}
-		return array( 'fbcdn.net/' => true );
+		return true;
 	}
 
 	/**
@@ -16767,8 +16765,9 @@ class Frontend {
 	 *
 	 * Runs before the passes that park images, so that a feed the
 	 * administrator exempted (faz-skip or a whitelist entry, on the wrapper or
-	 * on the `#cff` in it, where the shortcode's class goes) can keep its own:
-	 * they carry no trace of the exemption themselves.
+	 * on the `#cff` in it, where the shortcode's class goes, or a whitelist
+	 * entry for the plugin's files) can keep its own: they carry no trace of the
+	 * exemption themselves.
 	 *
 	 * The plugin's own GDPR setting is not an exemption: with it on, the page
 	 * still carries cover, avatars and photos on Meta's CDN.
@@ -16792,13 +16791,14 @@ class Frontend {
 		}
 		$service_id = 'custom-facebook-feed';
 		$category   = $this->blocked_facebook_feed_category( $blocked_categories, $providers );
+		$listed     = $this->is_facebook_feed_whitelisted();
 		$exempt     = false;
 		// Last feed first: the offsets of the others stay true.
 		foreach ( array_reverse( $feeds ) as $feed ) {
 			if ( $this->has_attr_token( $feed['attrs'], 'data-faz-category' ) ) {
 				continue;
 			}
-			if ( $this->is_whitelisted( $feed['attrs'], '' ) || $this->is_whitelisted( $feed['inner'], '' ) ) {
+			if ( $listed || $this->is_whitelisted( $feed['attrs'], '' ) || $this->is_whitelisted( $feed['inner'], '' ) ) {
 				$length  = $feed['end'] - $feed['start'];
 				$content = substr_replace( $content, $this->exempt_facebook_images( substr( $content, $feed['start'], $length ) ), $feed['start'], $length );
 				$exempt  = true;

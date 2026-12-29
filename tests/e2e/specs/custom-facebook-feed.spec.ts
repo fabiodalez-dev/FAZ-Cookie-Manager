@@ -211,9 +211,12 @@ test.describe('Custom Facebook Feed waits for consent as a whole', () => {
     }
   });
 
-  test('a feed exempted with faz-skip works before consent, posts added later included', async ({ browser }) => {
+  for (const how of ['faz-skip', 'a whitelist entry']) test(`a feed exempted with ${how} works before consent, posts added later included`, async ({ browser }) => {
+    const listed = how !== 'faz-skip';
+    const before = lastLine(wpEval(`$o=get_option('faz_settings',array());echo base64_encode(wp_json_encode($o['script_blocking']['whitelist_patterns']??null));`));
+    if (listed) wpEval(`$o=get_option('faz_settings',array());$o['script_blocking']['whitelist_patterns'][]='plugins/custom-facebook-feed';update_option('faz_settings',$o);`);
     const id = lastLine(wpEval(
-      `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E Facebook feed','post_content'=>'[faz_e2e_facebook_feed class="faz-skip"]'));`,
+      `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E Facebook feed','post_content'=>'[faz_e2e_facebook_feed${listed ? '' : ' class="faz-skip"'}]'));`,
     )).replace(/\D/g, '');
     const v = await visit(browser);
     try {
@@ -236,6 +239,7 @@ test.describe('Custom Facebook Feed waits for consent as a whole', () => {
     } finally {
       await v.ctx.close();
       wpEval(`wp_delete_post(${id}, true);`);
+      if (listed) wpEval(`$o=get_option('faz_settings',array());$w=json_decode(base64_decode('${before}'),true);if(null===$w){unset($o['script_blocking']['whitelist_patterns']);}else{$o['script_blocking']['whitelist_patterns']=$w;}update_option('faz_settings',$o);`);
     }
   });
 

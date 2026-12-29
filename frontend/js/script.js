@@ -9207,7 +9207,18 @@ function _fazUnblockServerSide() {
                 socialTarget,
                 placeholder.getAttribute("data-faz-service") || ""
             )) return;
-            if (styles && !_fazFeedStylesReady(styles)) return;
+            if (styles) {
+                var heldUnder = _fazFeedHeldCategory(styles);
+                if (heldUnder && heldUnder !== cat) {
+                    // Accepted, but one of the feed's two files is filed under
+                    // another category, still denied: ask for that one.
+                    placeholder.setAttribute("data-faz-category", heldUnder);
+                    next.setAttribute("data-faz-category", heldUnder);
+                    var button = placeholder.querySelector("[data-faz-accept]");
+                    if (button) button.setAttribute("data-faz-accept", heldUnder);
+                }
+                if (heldUnder || !_fazFeedStylesReady(styles)) return;
+            }
             if (next && next.getAttribute("data-faz-category") === cat) {
                 next.classList.remove('faz-hidden');
                 next.removeAttribute("data-faz-category");
@@ -9230,7 +9241,7 @@ function _fazUnblockServerSide() {
 }
 
 /**
- * Remember that a stylesheet this runtime has just given back is on its way,
+ * Remember that a stylesheet is on its way, given back just now or still loading,
  * for a feed that must not be shown without it (_fazFeedStylesReady).
  *
  * @param {HTMLLinkElement} link
@@ -9249,11 +9260,32 @@ function _fazTrackRestoredStylesheet(link) {
 }
 
 /**
+ * The denied category under which one of a feed's own files is still held, or
+ * "" when none is. Rules can file its stylesheet and its script under two
+ * categories, and the feed needs both. A script that is allowed and only waits
+ * its turn in the restore queue is not held.
+ *
+ * @param {string} name What the files' URLs contain (data-faz-styles).
+ * @returns {string}
+ */
+function _fazFeedHeldCategory(name) {
+    var held = "";
+    document.querySelectorAll('link[data-faz-href][data-faz-category], script[type="text/plain"][src][data-faz-category]').forEach(function (el) {
+        var url = el.getAttribute("data-faz-href") || el.getAttribute("src") || "";
+        var category = el.getAttribute("data-faz-category");
+        if (!held && url.indexOf(name) !== -1 && _fazShouldBlockResource(category, url, el.getAttribute("data-faz-service") || "")) held = category;
+    });
+    return held;
+}
+
+/**
  * Whether a feed that depends on its own stylesheet can be shown.
  *
  * Not while that stylesheet is held, whatever holds it, and not while it is
  * still on its way: the feed's icons have no size of their own, so without it
- * each one fills the column. The restore pass runs again when it arrives. One
+ * each one fills the column. That goes for one the page printed live as well,
+ * when only the feed's script was held. The restore pass runs again when it
+ * arrives. One
  * that fails, or is still missing after five seconds, does not keep the feed
  * hidden: the visitor has accepted it.
  *
@@ -9265,7 +9297,11 @@ function _fazFeedStylesReady(name) {
     document.querySelectorAll('link').forEach(function (link) {
         if ((link.getAttribute("data-faz-href") || "").indexOf(name) !== -1) {
             ready = false;
-        } else if (link._fazLoading && (link.getAttribute("href") || "").indexOf(name) !== -1) {
+        } else if ((link.getAttribute("href") || "").indexOf(name) !== -1) {
+            if (link._fazLoading === undefined && !link.sheet && /(^|\s)stylesheet(\s|$)/i.test(link.getAttribute("rel") || "")) {
+                _fazTrackRestoredStylesheet(link);
+            }
+            if (!link._fazLoading) return;
             ready = false;
             if (link._fazFeedWaits) return;
             link._fazFeedWaits = true;
