@@ -5456,6 +5456,9 @@ function _fazClickOpensServiceOnly(serviceId, categorySlug) {
     if (!serviceId) return false;
     if (_fazStore._perServiceConsent) return true;
     if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return false;
+    // Instagram Feed's script and images are patterns of `instagram`, a service
+    // of its own: a grant for the feed alone would show it empty.
+    if (serviceId === 'smash-balloon-instagram') return false;
     if (!_fazIsRecognizedService(serviceId)) return false;
     return (_fazStore._categories || []).concat(_fazStore._hiddenCategories || []).some(function (cat) {
         return !!cat && cat.slug === categorySlug && !cat.isNecessary && !!cat.ccpaDoNotSell;

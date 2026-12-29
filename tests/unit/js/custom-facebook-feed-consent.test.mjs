@@ -56,7 +56,7 @@ const category = (slug, sale) => ({
   defaultConsent: { gdpr: slug === 'necessary', ccpa: true },
 });
 
-function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage() } = {}) {
+function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ageGate = false, body = parkedPage(), extraProviders = [] } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`, {
     runScripts: 'outside-only', url: 'https://site.example.test/',
   });
@@ -76,6 +76,7 @@ function load({ gpc = false, perService = false, cookie = '', dnsmpi = false, ag
       entry('google.com/maps', 'functional', 'google-maps'),
       entry('connect.facebook.net', 'marketing'),
       entry('linkedin.com', 'analytics'),
+      ...extraProviders,
     ],
     ...(perService ? { _services: [], _serviceCatalogue: {} } : {}),
     _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
@@ -234,6 +235,25 @@ for (const perService of [false, true]) {
   check('per-service off: the age gate holds the click', get(w, `svc.${FEED}`) !== 'yes');
   w.eval("var b=document.querySelector('.faz-age-confirm-cb');b.checked=true;b.dispatchEvent(new Event('change'))");
   check('per-service off: ticking the age box replays it as the visitor\'s click', get(w, `svc.${FEED}`) === 'yes' && get(w, `gpcx.${FEED}`) === '1');
+}
+
+{
+  // Instagram Feed's script and images are patterns of the `instagram`
+  // service: a grant for the feed alone would show it empty.
+  const SBI = 'smash-balloon-instagram';
+  const body = `
+  <div class="faz-placeholder faz-social-placeholder" data-faz-category="marketing" data-faz-service="${SBI}">
+    <button type="button" data-faz-accept="marketing" data-faz-accept-service="${SBI}" data-faz-accept-key="test-response-key">Accept cookies</button>
+  </div>
+  <div id="sb_instagram" class="faz-hidden" data-faz-category="marketing" data-faz-service="${SBI}"></div>`;
+  const closed = (w) => $(w, '#sb_instagram').classList.contains('faz-hidden');
+  const entry = { re: 'sb_instagram_scripts', categories: ['marketing'], service: SBI };
+  const w = load({ gpc: true, body, extraProviders: [entry] });
+  click(w, SBI);
+  check('per-service off, GPC: Instagram Feed is not opened without its script', closed(w) && get(w, `svc.${SBI}`) === undefined);
+  const w2 = load({ body, extraProviders: [entry] });
+  click(w2, SBI);
+  check('per-service off, no GPC: its button accepts the category, as before', !closed(w2) && get(w2, 'marketing') === 'yes');
 }
 
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
