@@ -5434,6 +5434,10 @@ msgstr "Što blokira, određuje se na stranici Kolačići: posjetitelju koji ša
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Jedna iznimka: posjetitelj koji klikne Prihvati na blokiranom ugrađenom sadržaju (karti, videozapisu) dobiva samo tu jednu uslugu, čak i uz GPC. Kategorija ostaje odbijena, sve ostale usluge ostaju blokirane, a zahtjev „Ne prodaj niti dijeli“ i dalje ima prednost pred klikom. Zapisi privola bilježe to kao GPC iznimku."
 
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Instagram Feed tvrtke Smash Balloon izuzet je dok je privola po usluzi isključena: uz GPC ga njegov gumb Prihvati ne otvara."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Geo izvor je konfiguriran, ali ne radi"

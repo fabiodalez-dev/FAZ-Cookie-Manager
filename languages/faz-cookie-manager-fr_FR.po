@@ -5431,6 +5431,10 @@ msgstr "Ce qu'il bloque se décide sur la page Cookies : pour un visiteur qui e
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Une exception : un visiteur qui clique sur Accepter sur un contenu intégré bloqué (une carte, une vidéo) obtient ce seul service, même avec le GPC. La catégorie reste refusée, tous les autres services restent bloqués, et une demande « Ne pas vendre ni partager » l'emporte toujours sur le clic. Le journal de consentement l'enregistre comme une exception GPC."
 
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Instagram Feed de Smash Balloon n'est pas concerné tant que le consentement par service est désactivé : avec le GPC, son bouton Accepter ne l'ouvre pas."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Source géo configurée mais non fonctionnelle"

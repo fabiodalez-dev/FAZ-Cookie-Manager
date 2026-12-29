@@ -5514,6 +5514,10 @@ msgstr "Neyi engellediği Çerezler sayfasında belirlenir: GPC gönderen bir zi
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Bir istisna: bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
 
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Smash Balloon'un Instagram Feed eklentisi, hizmet bazında onay kapalıyken bunun dışındadır: GPC altında Kabul düğmesi onu açmaz."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Coğrafi kaynak yapılandırıldı ama çalışmıyor"
