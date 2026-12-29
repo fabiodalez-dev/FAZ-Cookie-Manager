@@ -1202,6 +1202,14 @@ msgstr ""
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr ""
 
+#: admin/class-admin.php:989
+msgid "GPC overridden by the visitor"
+msgstr "GPC opzijgezet door de bezoeker"
+
+#: admin/class-admin.php:990
+msgid "The visitor's browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on."
+msgstr "De browser van de bezoeker verstuurt Global Privacy Control. De melding na Alles accepteren noemde de categorieën die het signaal gesloten houdt, en de bezoeker koos ervoor ze in te schakelen."
+
 #: admin/class-admin.php:978
 msgid "Privacy signal, banner unanswered"
 msgstr "Privacysignaal, banner onbeantwoord"
@@ -5432,6 +5440,10 @@ msgstr "Wat het blokkeert, bepaal je op de pagina Cookies: voor een bezoeker die
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Eén uitzondering: een bezoeker die op Accepteren klikt bij een geblokkeerde embed (een kaart, een video) krijgt die ene dienst, ook met GPC. De categorie blijft geweigerd, elke andere dienst blijft geblokkeerd en een verzoek \"Niet verkopen of delen\" gaat nog steeds voor op de klik. Het toestemmingslog registreert dit als GPC-uitzondering."
 
+#: admin/views/banner.php:1185
+msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
+msgstr "Een bezoeker die GPC verstuurt en op Alles accepteren klikt, krijgt een melding die de categorieën noemt die het signaal gesloten houdt, met een knop om ze voor deze site in te schakelen. Alles accepteren alleen doet dat nooit, en Weigeren of een verzoek \"Niet verkopen of delen\" maakt het ongedaan. Het toestemmingslog registreert ook deze keuze."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Geo-bron geconfigureerd maar werkt niet"
@@ -8565,6 +8577,11 @@ msgstr "Banner sluit automatisch over %d s..."
 #, php-format
 msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
 msgstr "Je browser verstuurt het Global Privacy Control-signaal, dat websites vraagt je gegevens niet te verkopen of te delen. Daarom blijven de cookies in deze categorieën uitgeschakeld, ook al heb je ze geaccepteerd: %s. Je kunt de meeste geblokkeerde inhoud nog steeds stuk voor stuk openen met de bijbehorende knop."
+
+#: frontend/class-frontend.php:4529
+#: frontend/modules/banner-rest/class-banner-rest.php:644
+msgid "Turn them on anyway"
+msgstr "Toch inschakelen"
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

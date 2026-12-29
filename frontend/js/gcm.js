@@ -114,7 +114,7 @@ if (!data.advanced_mode) {
 // Non-category meta keys stored in the consent cookie (not consent states).
 // `gpc` flags a consent recorded automatically from a Global Privacy Control
 // signal; like rev/action/consentid it must not be coerced to granted/denied.
-var FAZ_META_KEYS = { rev: 1, action: 1, consentid: 1, gpc: 1 };
+var FAZ_META_KEYS = { rev: 1, action: 1, consentid: 1, gpc: 1, gpc_override: 1 };
 
 var initialCookieObj = parseConsentCookie();
 

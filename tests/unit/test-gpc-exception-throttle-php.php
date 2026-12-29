@@ -117,6 +117,12 @@ namespace {
 	// Near-miss keys must not be mistaken for exceptions.
 	gpcx_check( ! $is_new( 'abc', array( 'meta.gpc_exception' => 'yes', 'meta.age_affirmed' => 'yes' ), $row( array() ) ), 'other meta keys do not open the bypass' );
 
+	// Turning on what the signal closes is the same kind of event. The status
+	// can stay "partial" there too: a category that needs its own opt-in is
+	// still off afterwards.
+	gpcx_check( $is_new( 'abc', array( 'meta.gpc_override' => 'yes' ), $row( array( 'necessary' => 'yes' ) ) ), 'the visitor overriding the signal is a change' );
+	gpcx_check( ! $is_new( 'abc', array( 'meta.gpc_override' => 'yes' ), $row( array( 'meta.gpc_override' => 'yes' ) ) ), 'its replay is not' );
+
 	// One newest-row lookup per request, shared by both comparisons. The
 	// second, identical SELECT ran before the throttle verdict, so it was paid
 	// by exactly the replay traffic the early return exists to stop paying for.

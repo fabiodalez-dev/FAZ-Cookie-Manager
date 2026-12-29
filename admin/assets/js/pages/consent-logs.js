@@ -264,6 +264,9 @@
 									.replace('%s', function () { return carriedId; });
 								catBadge.title = fazI18n('consentLogs.metaGpcExceptionCarriedNeutralTitle', 'Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict.');
 							}
+						} else if (metaKey === 'gpc_override') {
+							metaLabel = fazI18n('consentLogs.metaGpcOverride', 'GPC overridden by the visitor');
+							catBadge.title = fazI18n('consentLogs.metaGpcOverrideTitle', 'The visitor\'s browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on.');
 						} else if (metaKey === 'signal_only') {
 							// The record was created by GPC or a Do Not Sell request
 							// and the visitor never answered the banner.

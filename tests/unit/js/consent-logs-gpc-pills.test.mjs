@@ -88,6 +88,10 @@ check('and says carried, not judged', /carried, not judged/.test(gpcPills(carrie
 check('a legacy row with only the claim keeps its one pill', gpcPills(legacy).length === 1 && !gpcPills(legacy)[0].classList.contains('faz-cat-no'));
 check('ids are deduplicated independently', gpcPills(twoIds).length === 2);
 
+const [override] = await render([row({ marketing: 'yes', 'meta.gpc_override': 'yes' })]);
+const overridePill = override.find((p) => p.textContent === 'GPC overridden by the visitor');
+check('a visitor who turned on what GPC closes has a pill of their own', !!overridePill && overridePill.classList.contains('faz-cat-audit') && overridePill.title.length > 20);
+
 const all = [served, servedNo, carriedYes, carriedNo, carriedEmpty, legacy, twoIds].flatMap(gpcPills);
 check('every GPC pill explains its state in a title', all.length > 0 && all.every((p) => typeof p.title === 'string' && p.title.length > 20));
 check('the six states carry six different explanations', new Set([
@@ -97,7 +101,7 @@ check('the six states carry six different explanations', new Set([
 // Labels and explanations are translatable: every key the page looks up with a
 // GPC prefix exists in the consentLogs i18n array.
 const keys = [...PAGE_JS.matchAll(/fazI18n\('consentLogs\.(metaGpc[A-Za-z]+)'/g)].map((m) => m[1]);
-const block = ADMIN.slice(ADMIN.indexOf("'consentLogs'"), ADMIN.indexOf("'consentLogs'") + 6000);
+const block = ADMIN.slice(ADMIN.indexOf("'consentLogs'"), ADMIN.indexOf("'consentLogs'") + 7000);
 check('every GPC label and title key is in the consentLogs i18n array', keys.length >= 10 && keys.every((k) => block.includes(`'${k}'`)));
 
 // The legend beside the filter.

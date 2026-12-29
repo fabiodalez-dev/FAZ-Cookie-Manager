@@ -354,7 +354,7 @@ class Paid_Memberships_Pro {
 		// Reduce the parsed cookie to category states only (drop meta + scope +
 		// per-service keys), so the logged `categories` blob mirrors what an
 		// explicit consent record would store.
-		$meta       = array( 'action' => 1, 'consent' => 1, 'consentid' => 1, 'rev' => 1, 'source' => 1, 'gpc' => 1 );
+		$meta       = array( 'action' => 1, 'consent' => 1, 'consentid' => 1, 'rev' => 1, 'source' => 1, 'gpc' => 1, 'gpc_override' => 1 );
 		$categories = array();
 		if ( is_array( $parsed ) ) {
 			foreach ( $parsed as $key => $value ) {

@@ -142,6 +142,7 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
       'age_confirm_error',
       'optout_autoclose_countdown',
       'gpc_notice',
+      'gpc_notice_accept',
       'gpc_notice_close',
       'iab_consent',
       'iab_cookie_retention',
@@ -162,6 +163,7 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
     expect(payload.i18n.cookie_consent_label).toBe('Consenso ai cookie');
     // The %s stays: script.js puts the category names there.
     expect(payload.i18n.gpc_notice).toMatch(/^Il tuo browser invia il segnale Global Privacy Control.*%s/);
+    expect(payload.i18n.gpc_notice_accept).toBe('Attivali comunque');
     expect(payload.i18n.gpc_notice_close).toBe('Chiudi');
     // #327: the consent ID shown in the preferences rides the payload as well.
     expect(payload.i18n.consent_id).toBe('ID consenso');

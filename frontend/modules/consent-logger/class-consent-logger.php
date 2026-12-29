@@ -1065,7 +1065,8 @@ class Consent_Logger {
 	/**
 	 * Whether this request carries a GPC exception the last row did not.
 	 *
-	 * Compares only the `meta.gpc_exception.<id>` keys: a repeat of an exception
+	 * Compares only the `meta.gpc_exception.<id>` keys and `meta.gpc_override`
+	 * (the visitor turned on what the signal closes): a repeat of an exception
 	 * already on record is a replay and stays throttled, while the first post
 	 * that carries a new one is the event itself. The value is ignored — the
 	 * server decides what an exception means at ingest; here the question is
@@ -1093,7 +1094,7 @@ class Consent_Logger {
 				break;
 			}
 			$key = (string) $key;
-			if ( 0 === strpos( $key, 'meta.gpc_exception.' ) ) {
+			if ( 0 === strpos( $key, 'meta.gpc_exception.' ) || 'meta.gpc_override' === $key ) {
 				$incoming[ $key ] = true;
 			}
 		}

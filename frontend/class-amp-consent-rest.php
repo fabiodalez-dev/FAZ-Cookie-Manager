@@ -566,7 +566,7 @@ class AMP_Consent_Rest {
 		// every check. The response is enough to keep AMP components blocked;
 		// the canonical cookie is reconciled by the standard runtime (or by the
 		// next AMP update) without turning this read endpoint into a write.
-		self::apply_gpc_to_purposes( $server_state['purposes'], $context['purposes'] );
+		self::apply_gpc_to_purposes( $server_state['purposes'], $context['purposes'], self::is_gpc_binding( $cookie, $server_state['purposes'], $context['purposes'] ) );
 
 		$amp_purposes = self::purpose_values_for_amp( $server_state['purposes'], $context['purposes'] );
 		$data         = array(
@@ -641,8 +641,9 @@ class AMP_Consent_Rest {
 			$purpose_input = $request->get_param( 'purposeConsent' );
 		}
 		$purposes      = self::normalize_purpose_consent( $purpose_input, $context['purposes'], $state );
-		self::apply_gpc_to_purposes( $purposes, $context['purposes'] );
-		$gpc_active    = self::is_gpc_active();
+		$stored        = function_exists( 'faz_get_valid_consent_cookie' ) ? faz_get_valid_consent_cookie( '', self::cookie_scope( $context ) ) : '';
+		$gpc_active    = self::is_gpc_binding( $stored, 'accepted' === $state ? $purposes : array(), $context['purposes'] );
+		self::apply_gpc_to_purposes( $purposes, $context['purposes'], $gpc_active );
 		$expires       = time() + ( $context['expiry_days'] * DAY_IN_SECONDS );
 		$consent_id    = self::consent_id( $request->get_param( 'ampUserId' ) );
 		$cookie_value  = self::build_cookie_value( $state, $purposes, $context, $consent_id, $expires, null, $gpc_active );
@@ -700,12 +701,13 @@ class AMP_Consent_Rest {
 	 * answered, because a record a signal created is now `undecided:1` and
 	 * state_from_cookie() reports it as no decision, so the AMP page asks again.
 	 *
-	 * @param array $values   Purpose slug => bool map, modified by reference.
-	 * @param array $purposes Purpose descriptors.
+	 * @param array $values      Purpose slug => bool map, modified by reference.
+	 * @param array $purposes    Purpose descriptors.
+	 * @param bool  $gpc_binding Whether GPC binds, see is_gpc_binding().
 	 * @return bool Whether any grant was revoked.
 	 */
-	private static function apply_gpc_to_purposes( &$values, $purposes ) {
-		$active = self::is_gpc_active() || self::is_dnsmpi_active();
+	private static function apply_gpc_to_purposes( &$values, $purposes, $gpc_binding ) {
+		$active = $gpc_binding || self::is_dnsmpi_active();
 		if ( ! $active ) {
 			return false;
 		}
@@ -730,6 +732,36 @@ class AMP_Consent_Rest {
 	private static function is_gpc_active() {
 		return isset( $_SERVER['HTTP_SEC_GPC'] )
 			&& '1' === sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_GPC'] ) );
+	}
+
+	/**
+	 * Whether the signal binds: sent, and not overridden by the visitor here.
+	 *
+	 * script.js stores gpc_override:1 when a visitor, told which categories the
+	 * signal closes, turns them on (_fazOverrideGpc()). As there, it lasts while
+	 * one of those categories is on: a decision that leaves them all off, or a
+	 * Do Not Sell request, ends it.
+	 *
+	 * @param string $cookie   Consent cookie valid for this banner, or ''.
+	 * @param array  $values   Purpose slug => bool map of the decision.
+	 * @param array  $purposes Purpose descriptors.
+	 * @return bool
+	 */
+	private static function is_gpc_binding( $cookie, $values, $purposes ) {
+		if ( ! self::is_gpc_active() ) {
+			return false;
+		}
+		$pairs = self::parse_cookie_pairs( $cookie );
+		if ( ! isset( $pairs['gpc_override'] ) || '1' !== $pairs['gpc_override'] || self::is_dnsmpi_active() ) {
+			return true;
+		}
+		foreach ( (array) $purposes as $purpose ) {
+			$id = isset( $purpose['id'] ) ? sanitize_key( $purpose['id'] ) : '';
+			if ( '' !== $id && ! empty( $purpose['do_not_sell'] ) && ! empty( $values[ $id ] ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -1141,6 +1173,7 @@ class AMP_Consent_Rest {
 		// the decision it names.
 		'undecided',
 		'gpc',
+		'gpc_override',
 		'dnsmpi',
 	);
 
@@ -1192,7 +1225,7 @@ class AMP_Consent_Rest {
 	 * @param string $consent_id      Consent identifier.
 	 * @param int    $expires         Absolute expiry timestamp.
 	 * @param string    $existing_cookie Current cookie value; read from $_COOKIE when null.
-	 * @param bool|null $gpc_active     Current GPC state; auto-detected when null.
+	 * @param bool|null $gpc_active     Whether GPC binds this decision; when null, whether it is sent.
 	 * @return string
 	 */
 	public static function build_cookie_value( $state, $purposes, $context, $consent_id, $expires, $existing_cookie = null, $gpc_active = null ) {
@@ -1272,6 +1305,14 @@ class AMP_Consent_Rest {
 			// An AMP accept or reject answers the banner: the record is no
 			// longer one a signal created on the visitor's behalf.
 			if ( 'undecided' === $key ) {
+				continue;
+			}
+			// Kept only when the caller found it still in force: the signal is
+			// sent and $gpc_active, which says whether it binds, is false.
+			if ( 'gpc_override' === $key ) {
+				if ( ! $gpc_active && self::is_gpc_active() ) {
+					$pairs[ $key ] = '1';
+				}
 				continue;
 			}
 			// A GPC exception marker lives only as long as its grant and the
@@ -1625,6 +1666,8 @@ class AMP_Consent_Rest {
 				if ( '' !== $id ) {
 					$categories[ 'meta.gpc_exception.' . $id ] = 'yes';
 				}
+			} elseif ( 'gpc_override' === $key && '1' === (string) $value ) {
+				$categories['meta.gpc_override'] = 'yes';
 			}
 		}
 		$allowed_count = count( array_filter( $purposes ) );

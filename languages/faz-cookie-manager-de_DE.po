@@ -1201,6 +1201,14 @@ msgstr ""
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr ""
 
+#: admin/class-admin.php:989
+msgid "GPC overridden by the visitor"
+msgstr "GPC vom Besucher übergangen"
+
+#: admin/class-admin.php:990
+msgid "The visitor's browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on."
+msgstr "Der Browser des Besuchers sendet Global Privacy Control. Der Hinweis nach „Alle akzeptieren“ hat die Kategorien genannt, die das Signal geschlossen hält, und der Besucher hat sich entschieden, sie zu aktivieren."
+
 #: admin/class-admin.php:978
 msgid "Privacy signal, banner unanswered"
 msgstr "Datenschutzsignal, Banner unbeantwortet"
@@ -5431,6 +5439,10 @@ msgstr "Was es blockiert, wird auf der Seite Cookies festgelegt: Für einen Besu
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Eine Ausnahme: Ein Besucher, der bei einer blockierten Einbettung (einer Karte, einem Video) auf Akzeptieren klickt, erhält genau diesen einen Dienst, auch mit GPC. Die Kategorie bleibt abgelehnt, jeder andere Dienst bleibt blockiert, und eine „Nicht verkaufen oder weitergeben“-Anfrage hat weiterhin Vorrang vor dem Klick. Das Einwilligungsprotokoll verzeichnet dies als GPC-Ausnahme."
 
+#: admin/views/banner.php:1185
+msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
+msgstr "Ein Besucher, der GPC sendet und auf „Alle akzeptieren“ klickt, sieht einen Hinweis, der die vom Signal geschlossen gehaltenen Kategorien nennt, mit einer Schaltfläche, um sie für diese Website zu aktivieren. „Alle akzeptieren“ allein bewirkt das nie, und „Ablehnen“ oder eine „Nicht verkaufen oder weitergeben“-Anfrage nimmt es zurück. Auch diese Entscheidung wird im Einwilligungsprotokoll festgehalten."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Geo-Quelle konfiguriert, aber nicht funktionsfähig"
@@ -8564,6 +8576,11 @@ msgstr "Banner schließt sich automatisch in %d s ..."
 #, php-format
 msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
 msgstr "Ihr Browser sendet das Signal Global Privacy Control, das Websites auffordert, Ihre Daten weder zu verkaufen noch weiterzugeben. Deshalb bleiben die Cookies in diesen Kategorien trotz Ihrer Zustimmung deaktiviert: %s. Die meisten blockierten Inhalte können Sie weiterhin einzeln über die jeweilige Schaltfläche öffnen."
+
+#: frontend/class-frontend.php:4529
+#: frontend/modules/banner-rest/class-banner-rest.php:644
+msgid "Turn them on anyway"
+msgstr "Trotzdem aktivieren"
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

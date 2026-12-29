@@ -1203,6 +1203,14 @@ msgstr "Bu ziyaretçi için daha önceki bir satırda kaydedildi ancak sunucu do
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr "Bu ziyaretçi için sunucunun istisnaları değerlendirmeye başlamasından önce yazılan daha önceki bir satırda kaydedildi; hükümsüz olarak ileriye taşındı."
 
+#: admin/class-admin.php:989
+msgid "GPC overridden by the visitor"
+msgstr "GPC ziyaretçi tarafından geçersiz kılındı"
+
+#: admin/class-admin.php:990
+msgid "The visitor's browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on."
+msgstr "Ziyaretçinin tarayıcısı Global Privacy Control gönderiyor. Tümünü Kabul Et sonrasında gösterilen bildirim, sinyalin kapalı tuttuğu kategorileri belirtti ve ziyaretçi bunları açmayı seçti."
+
 #: admin/class-admin.php:978
 msgid "Privacy signal, banner unanswered"
 msgstr "Gizlilik sinyali, banner yanıtsız"
@@ -5514,6 +5522,10 @@ msgstr "Neyi engellediği Çerezler sayfasında belirlenir: GPC gönderen bir zi
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Bir istisna: bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
 
+#: admin/views/banner.php:1185
+msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
+msgstr "GPC gönderen ve Tümünü Kabul Et'e basan bir ziyaretçiye, sinyalin kapalı tuttuğu kategorileri belirten ve bunları bu site için açan bir düğme içeren bir bildirim gösterilir. Tümünü Kabul Et tek başına bunu asla yapmaz; Reddet veya bir Satmayın isteği bunu geri alır. Onay kaydı bu seçimi de kaydeder."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Coğrafi kaynak yapılandırıldı ama çalışmıyor"
@@ -8637,6 +8649,11 @@ msgstr "Banner %d saniye içinde otomatik olarak kapanır..."
 #, php-format
 msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
 msgstr "Tarayıcınız, web sitelerinden verilerinizi satmamasını ve paylaşmamasını isteyen Global Privacy Control sinyalini gönderiyor. Bu nedenle, kabul etmiş olsanız da şu kategorilerdeki çerezler kapalı kalır: %s. Engellenen içeriklerin çoğunu yine de kendi düğmesiyle tek tek açabilirsiniz."
+
+#: frontend/class-frontend.php:4529
+#: frontend/modules/banner-rest/class-banner-rest.php:644
+msgid "Turn them on anyway"
+msgstr "Yine de aç"
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

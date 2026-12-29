@@ -1244,6 +1244,14 @@ msgstr ""
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr ""
 
+#: admin/class-admin.php:989
+msgid "GPC overridden by the visitor"
+msgstr ""
+
+#: admin/class-admin.php:990
+msgid "The visitor's browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on."
+msgstr ""
+
 #: admin/class-admin.php:978
 msgid "Privacy signal, banner unanswered"
 msgstr ""
@@ -5296,6 +5304,10 @@ msgstr ""
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr ""
 
+#: admin/views/banner.php:1185
+msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
+msgstr ""
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr ""
@@ -8489,6 +8501,11 @@ msgstr ""
 #: frontend/modules/banner-rest/class-banner-rest.php:643
 #, php-format
 msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr ""
+
+#: frontend/class-frontend.php:4529
+#: frontend/modules/banner-rest/class-banner-rest.php:644
+msgid "Turn them on anyway"
 msgstr ""
 
 #: frontend/class-frontend.php:4341

@@ -1323,8 +1323,10 @@ class Frontend {
 									// blocked embed while GPC was asserted) is logged as the
 									// audit key meta.gpc_exception.<id>:yes — the log keeps only
 									// yes/no values, and meta.* stays out of the dashboard's
-									// per-category acceptance chart.
-									"try{var cm=readCookie('fazcookie-consent');if(cm){var cv=cm[1];try{cv=decodeURIComponent(cv)}catch(er){}cv.split(',').forEach(function(pr){var ci=pr.indexOf(':');if(ci<1)return;var ck=pr.substring(0,ci);if(ck.indexOf('svc.')===0||ck.indexOf('ck.')===0){c[ck]=pr.substring(ci+1)}else if(ck.indexOf('gpcx.')===0&&pr.substring(ci+1)==='1'){c['meta.gpc_exception.'+ck.substring(5)]='yes'}else if(ck==='undecided'&&pr.substring(ci+1)==='1'){c['meta.signal_only']='yes'}})}}catch(er){}" .
+									// per-category acceptance chart. gpc_override:1 (the
+									// visitor turned on what the signal closes) is logged
+									// the same way.
+									"try{var cm=readCookie('fazcookie-consent');if(cm){var cv=cm[1];try{cv=decodeURIComponent(cv)}catch(er){}cv.split(',').forEach(function(pr){var ci=pr.indexOf(':');if(ci<1)return;var ck=pr.substring(0,ci);if(ck.indexOf('svc.')===0||ck.indexOf('ck.')===0){c[ck]=pr.substring(ci+1)}else if(ck.indexOf('gpcx.')===0&&pr.substring(ci+1)==='1'){c['meta.gpc_exception.'+ck.substring(5)]='yes'}else if(ck==='gpc_override'&&pr.substring(ci+1)==='1'){c['meta.gpc_override']='yes'}else if(ck==='undecided'&&pr.substring(ci+1)==='1'){c['meta.signal_only']='yes'}})}}catch(er){}" .
 										// Age-gate accountability (GDPR Art. 5(2)/7(1)): when the
 										// visitor affirmed they meet the digital age of consent, fold
 										// the reserved meta.age_affirmed:yes key into the logged
@@ -2927,7 +2929,7 @@ class Frontend {
 	 */
 	private function visitor_state_changes_render() {
 		$consent = $this->get_scoped_valid_consent_cookie();
-		$gpc     = $this->request_has_gpc();
+		$gpc     = $this->is_gpc_binding();
 		$dnsmpi  = $this->request_has_dnsmpi();
 		if ( '' === $consent && ! $gpc && ! $dnsmpi ) {
 			return false;
@@ -4524,6 +4526,7 @@ class Frontend {
 				// Shown after Accept All to a visitor whose browser sends GPC.
 				// translators: %s is a comma-separated list of cookie category names, filled in by script.js.
 				'gpc_notice'                            => __( 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.', 'faz-cookie-manager' ),
+				'gpc_notice_accept'                     => __( 'Turn them on anyway', 'faz-cookie-manager' ),
 				'gpc_notice_close'                      => __( 'Close', 'faz-cookie-manager' ),
 				// IAB TCF section of the preference centre, including the Right-to-Object
 				// controls: a legal notice to the visitor, so translated like the rest.
@@ -10321,7 +10324,7 @@ class Frontend {
 		$blocked = $this->compute_blocked_categories(
 			$categories,
 			$this->get_scoped_valid_consent_cookie(),
-			$this->request_has_gpc(),
+			$this->is_gpc_binding(),
 			$this->request_has_dnsmpi(),
 			$signals
 		);
@@ -10519,7 +10522,7 @@ class Frontend {
 		// including when a prior consent cookie grants them. GPC is a visitor
 		// signal, not a publisher-configurable preference, and therefore is never
 		// gated on the banner toggle or binary law.
-		// (Read by request_has_gpc().)
+		// (Read by is_gpc_binding().)
 
 		// Standalone "Do Not Sell or Share My Personal Information" opt-out: the
 		// [faz_do_not_sell] form sets the `fazcookie-dnsmpi` cookie. That cookie
@@ -10624,6 +10627,21 @@ class Frontend {
 	private function request_has_gpc() {
 		return isset( $_SERVER['HTTP_SEC_GPC'] )
 			&& '1' === sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_GPC'] ) );
+	}
+
+	/**
+	 * Whether the signal binds: sent, and not overridden by the visitor here.
+	 *
+	 * A visitor told which categories the signal keeps closed can turn them on
+	 * (_fazOverrideGpc() in script.js, stored as gpc_override:1). It lifts the
+	 * signal and grants nothing: the categories themselves still decide, and a
+	 * Do Not Sell request is checked apart from this.
+	 *
+	 * @return bool
+	 */
+	private function is_gpc_binding() {
+		return $this->request_has_gpc()
+			&& ! preg_match( '/(?:^|,)gpc_override:1(?=,|$)/', $this->get_scoped_valid_consent_cookie() );
 	}
 
 	/**
@@ -10749,7 +10767,7 @@ class Frontend {
 	 * @return array<string,string>
 	 */
 	private function get_signal_closed_categories() {
-		if ( ! $this->request_has_gpc() && ! $this->request_has_dnsmpi() ) {
+		if ( ! $this->is_gpc_binding() && ! $this->request_has_dnsmpi() ) {
 			return array();
 		}
 		$this->get_blocked_categories();
@@ -12620,7 +12638,8 @@ class Frontend {
 		// v7: style the consent identifier in both inline and detached modals.
 		// v8: the comfortable phone layout follows the markup order (#368).
 		// v9: the notice shown after Accept All under Global Privacy Control.
-		$cache_key = 'faz_boosted_css_v9_' . FAZ_VERSION . '_' . $layout . '_' . md5( $raw_css );
+		// v10: that notice has a button.
+		$cache_key = 'faz_boosted_css_v10_' . FAZ_VERSION . '_' . $layout . '_' . md5( $raw_css );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			return $cached;
@@ -12673,13 +12692,16 @@ class Frontend {
 	 */
 	private static function gpc_notice_css() {
 		return '#faz-gpc-notice{position:fixed;z-index:999999;left:0;right:0;bottom:15px;margin:0 auto;box-sizing:border-box;width:calc(100% - 30px);max-width:480px;'
-			. 'display:flex;align-items:flex-start;gap:8px;padding:14px 16px;border:1px solid var(--faz-notice-border-color,#f4f4f4);border-radius:6px;'
+			. 'display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px 8px;padding:14px 16px;border:1px solid var(--faz-notice-border-color,#f4f4f4);border-radius:6px;'
 			. 'background:var(--faz-notice-background-color,#fff);color:var(--faz-description-color,#212121);box-shadow:0 2px 12px rgba(0,0,0,.25);'
 			. 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;}'
-			. '#faz-gpc-notice p{flex:1 1 auto;min-width:0;margin:0;padding:0;color:inherit;font-size:14px;line-height:1.5;overflow-wrap:anywhere;}'
-			. '#faz-gpc-notice button{flex:0 0 auto;width:32px;height:32px;min-width:0;min-height:0;margin-block:-6px 0;margin-inline:0 -8px;padding:0;border:0;'
-			. 'background:transparent;box-shadow:none;color:inherit;font-size:22px;line-height:1;cursor:pointer;}'
+			. '#faz-gpc-notice p{margin:0;padding:0;color:inherit;font-size:14px;line-height:1.5;overflow-wrap:anywhere;}'
+			. '#faz-gpc-notice button{min-width:0;background:transparent;box-shadow:none;color:inherit;font-family:inherit;cursor:pointer;}'
+			. '#faz-gpc-notice .faz-gpc-notice-accept{grid-row:2;justify-self:start;width:auto;height:auto;min-height:36px;margin:0;padding:7px 14px;border:1px solid currentColor;border-radius:4px;'
+			. 'font-size:14px;font-weight:600;line-height:1.4;text-align:center;text-transform:none;letter-spacing:normal;white-space:normal;overflow-wrap:anywhere;}'
+			. '#faz-gpc-notice .faz-gpc-notice-close{grid-row:1;grid-column:2;width:32px;height:32px;min-height:0;margin-block:-6px 0;margin-inline:0 -8px;padding:0;border:0;font-size:22px;line-height:1;}'
 			. '#faz-gpc-notice button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}'
+			. '#faz-gpc-notice .faz-gpc-notice-accept:focus-visible{outline-offset:2px;}'
 			. '@media (max-width:640px){#faz-gpc-notice{bottom:75px;}}';
 	}
 

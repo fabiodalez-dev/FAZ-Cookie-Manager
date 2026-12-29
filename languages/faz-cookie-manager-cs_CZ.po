@@ -1202,6 +1202,14 @@ msgstr ""
 msgid "Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict."
 msgstr ""
 
+#: admin/class-admin.php:989
+msgid "GPC overridden by the visitor"
+msgstr "GPC potlačeno návštěvníkem"
+
+#: admin/class-admin.php:990
+msgid "The visitor's browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on."
+msgstr "Prohlížeč návštěvníka odesílá Global Privacy Control. Upozornění zobrazené po volbě Přijmout vše uvedlo kategorie, které signál ponechává zavřené, a návštěvník se rozhodl je zapnout."
+
 #: admin/class-admin.php:978
 msgid "Privacy signal, banner unanswered"
 msgstr "Signál o soukromí, banner bez odpovědi"
@@ -5440,6 +5448,10 @@ msgstr "Co blokuje, se určuje na stránce Cookies: návštěvníkovi, který od
 msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
 msgstr "Jedna výjimka: návštěvník, který na zablokovaném vloženém obsahu (mapě, videu) klikne na Přijmout, získá právě tuto jednu službu, i při GPC. Kategorie zůstává odepřena, všechny ostatní služby zůstávají blokovány a žádost \"Neprodávat ani nesdílet\" má před kliknutím stále přednost. Záznamy souhlasu to evidují jako výjimku GPC."
 
+#: admin/views/banner.php:1185
+msgid "A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too."
+msgstr "Návštěvníkovi, který odesílá GPC a klikne na Přijmout vše, se zobrazí upozornění s kategoriemi, které signál ponechává zavřené, a s tlačítkem, kterým je pro tento web zapne. Samotné Přijmout vše to nikdy neudělá a odmítnutí nebo žádost \"Neprodávat ani nesdílet\" to zruší. Záznamy souhlasu evidují i tuto volbu."
+
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
 msgstr "Zdroj geo je nakonfigurován, ale nefunguje"
@@ -8576,6 +8588,11 @@ msgstr "Banner se automaticky zavře za %d s..."
 #, php-format
 msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
 msgstr "Váš prohlížeč odesílá signál Global Privacy Control, který žádá webové stránky, aby vaše údaje neprodávaly ani nesdílely. Soubory cookie v těchto kategoriích proto zůstávají vypnuté, i když jste je přijali: %s. Většinu blokovaného obsahu můžete přesto otevřít jednotlivě pomocí příslušného tlačítka."
+
+#: frontend/class-frontend.php:4529
+#: frontend/modules/banner-rest/class-banner-rest.php:644
+msgid "Turn them on anyway"
+msgstr "Přesto je zapnout"
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

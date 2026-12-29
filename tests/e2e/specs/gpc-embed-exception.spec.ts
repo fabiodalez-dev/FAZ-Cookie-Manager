@@ -245,12 +245,72 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
       const why = page.locator('#faz-gpc-notice');
       await expect(why.locator('[role="status"]')).toContainText('Global Privacy Control');
       await expect(why.locator('[role="status"]'), 'naming what the signal closed').toContainText(/Functional/);
-      await why.locator('button').click();
+      await why.locator('.faz-gpc-notice-close').click();
       await expect(why).toHaveCount(0);
 
       await openPage(page, url);
       await expect(placeholder(page), 'and after a reload').toHaveCount(1);
       await expect(why, 'the explanation belongs to the click, not to every page').toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('"Turn them on anyway" opens the map on every page until the visitor rejects', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    const logged: string[] = [];
+    page.on('request', (r) => { if (/faz(\/|%2F)v1(\/|%2F)consent/.test(r.url()) && r.method() === 'POST') logged.push(r.postData() || ''); });
+    const cookie = async () => parseConsentCookie((await getConsentCookie(ctx))!.value);
+    try {
+      await openPage(page, url);
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      const on = page.locator('#faz-gpc-notice .faz-gpc-notice-accept');
+      await expect(on).toBeVisible({ timeout: 10_000 });
+      await expect(liveMap(page), 'Accept All alone opens nothing').toHaveCount(0);
+
+      await on.click();
+      await expect(liveMap(page), 'the button opens the map').toHaveCount(1, { timeout: 10_000 });
+      await expect(page.locator('#faz-gpc-notice')).toHaveCount(0);
+      const parsed = await cookie();
+      expect([parsed.functional, parsed.gpc_override, parsed.gpc]).toEqual(['yes', '1', undefined]);
+      await expect.poll(() => logged.some((body) => body.includes('meta.gpc_override')), { message: 'the log row says why' }).toBe(true);
+
+      // The server decides on the next page: it must not park the map again.
+      const response = await ctx.request.get(`${url}${url.includes('?') ? '&' : '?'}n=${Date.now()}`);
+      expect(await response.text()).not.toContain('class="faz-placeholder"');
+      await openPage(page, url);
+      await expect(liveMap(page)).toHaveCount(1);
+      await expect(placeholder(page)).toHaveCount(0);
+      await expect(page.locator('[data-faz-tag="notice"]')).toBeHidden();
+
+      await page.locator('[data-faz-tag="revisit-consent"]').first().click();
+      const reloaded = page.waitForEvent('load');
+      await page.locator('[data-faz-tag="reject-button"]:visible, [data-faz-tag="detail-reject-button"]:visible').first().click();
+      await reloaded;
+      await expect(placeholder(page), 'a Reject closes it').toHaveCount(1, { timeout: 10_000 });
+      const after = await cookie();
+      expect([after.functional, after.gpc_override, after.gpc]).toEqual(['no', undefined, '1']);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('a Do Not Sell request still wins over "Turn them on anyway"', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    try {
+      await openPage(page, url);
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      await page.locator('#faz-gpc-notice .faz-gpc-notice-accept').click();
+      await expect(liveMap(page)).toHaveCount(1, { timeout: 10_000 });
+      const { hostname } = new URL(url);
+      await ctx.addCookies([{ name: 'fazcookie-dnsmpi', value: '1', domain: hostname, path: '/' }]);
+      await openPage(page, url);
+      await expect(placeholder(page)).toHaveCount(1);
+      await expect(liveMap(page)).toHaveCount(0);
+      const parsed = parseConsentCookie((await getConsentCookie(ctx))!.value);
+      expect([parsed.functional, parsed.gpc_override]).toEqual(['no', undefined]);
     } finally {
       await ctx.close();
     }
