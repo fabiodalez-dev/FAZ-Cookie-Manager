@@ -214,16 +214,20 @@ test.describe('Custom Facebook Feed waits for consent as a whole', () => {
   for (const how of ['faz-skip', 'a whitelist entry']) test(`a feed exempted with ${how} works before consent, posts added later included`, async ({ browser }) => {
     const listed = how !== 'faz-skip';
     const before = lastLine(wpEval(`$o=get_option('faz_settings',array());echo base64_encode(wp_json_encode($o['script_blocking']['whitelist_patterns']??null));`));
-    if (listed) wpEval(`$o=get_option('faz_settings',array());$o['script_blocking']['whitelist_patterns'][]='plugins/custom-facebook-feed';update_option('faz_settings',$o);`);
-    const id = lastLine(wpEval(
-      `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E Facebook feed','post_content'=>'[faz_e2e_facebook_feed${listed ? '' : ' class="faz-skip"'}]'));`,
-    )).replace(/\D/g, '');
-    const v = await visit(browser);
+    let id = '';
+    let v: Awaited<ReturnType<typeof visit>> | undefined;
     try {
+      if (listed) wpEval(`$o=get_option('faz_settings',array());$o['script_blocking']['whitelist_patterns'][]='plugins/custom-facebook-feed';update_option('faz_settings',$o);`);
+      id = lastLine(wpEval(
+        `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E Facebook feed','post_content'=>'[faz_e2e_facebook_feed${listed ? '' : ' class="faz-skip"'}]'));`,
+      )).replace(/\D/g, '');
+      v = await visit(browser);
+      const { cdn, pixel } = v;
       await open(v, lastLine(wpEval(`echo get_permalink(${id});`)));
       await expectOpen(v, 'no choice yet');
-      // The two ways a script adds posts: parsed in a detached element and
-      // then moved, as jQuery's append() does, and written in place.
+      // The ways a script adds posts: parsed in a detached element and then
+      // moved, as jQuery's append() does, written in place, and built around an
+      // image that already has its address.
       await v.page.evaluate(() => {
         const post = (n: string) => `<div class="cff-item"><img src="https://scontent-e2e-1.xx.fbcdn.net/v/late-${n}.jpg" alt="Late"></div>`;
         const box = document.createElement('div');
@@ -231,15 +235,21 @@ test.describe('Custom Facebook Feed waits for consent as a whole', () => {
         document.getElementById('cff')!.appendChild(box.firstChild!);
         document.getElementById('cff')!.insertAdjacentHTML('beforeend', post('in-place'));
         document.getElementById('after-feed')!.insertAdjacentHTML('beforeend', post('elsewhere'));
+        for (const [n, into] of [['built', 'cff'], ['built-elsewhere', 'after-feed']]) {
+          const img = document.createElement('img');
+          img.src = `https://scontent-e2e-1.xx.fbcdn.net/v/late-${n}.jpg`;
+          document.getElementById(into)!.appendChild(img);
+        }
       });
-      await expect.poll(() => v.cdn.filter((u) => /late-(moved|in-place)/.test(u)).length, { message: 'both new posts have their photo' }).toBe(2);
+      await expect.poll(() => cdn.filter((u) => /late-(moved|in-place|built)\.jpg/.test(u)).length, { message: 'every new post has its photo' }).toBe(3);
       await v.page.waitForTimeout(500);
-      expect(v.cdn.filter((u) => u.includes('elsewhere')), 'an image outside the feed is still held').toEqual([]);
-      expect(v.pixel, 'and so is the Meta Pixel').toEqual([]);
+      expect(cdn.filter((u) => u.includes('elsewhere')), 'an image outside the feed is still held').toEqual([]);
+      expect(pixel, 'and so is the Meta Pixel').toEqual([]);
     } finally {
-      await v.ctx.close();
-      wpEval(`wp_delete_post(${id}, true);`);
+      // The whitelist first: every later test depends on it.
       if (listed) wpEval(`$o=get_option('faz_settings',array());$w=json_decode(base64_decode('${before}'),true);if(null===$w){unset($o['script_blocking']['whitelist_patterns']);}else{$o['script_blocking']['whitelist_patterns']=$w;}update_option('faz_settings',$o);`);
+      await v?.ctx.close();
+      if (id) wpEval(`wp_delete_post(${id}, true);`);
     }
   });
 

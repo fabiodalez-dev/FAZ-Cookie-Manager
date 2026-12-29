@@ -430,7 +430,7 @@ namespace {
 	$map    = '<html><body><iframe src="https://www.google.com/maps/embed?pb=1"></iframe></body></html>';
 	$opened = str_replace( 'marketing:no', 'marketing:no,svc.google-maps:yes,gpcx.google-maps:1', $undecided );
 	foreach ( array( 'google.com/maps', 'maps/embed' ) as $pattern ) {
-		cf_settings( false, array(), array( array( 'pattern' => $pattern, 'category' => 'marketing' ), array( 'pattern' => 'google.com/maps', 'category' => 'marketing' ) ) );
+		cf_settings( false, array(), array( array( 'pattern' => $pattern, 'category' => 'marketing' ) ) );
 		$live = '#<iframe[^>]*\ssrc="https://www\.google\.com/maps/embed#';
 		cf_check( 0 === preg_match( $live, cf_render( cf_request( $undecided, true ), $map ) ), "a rule on {$pattern} moves Google Maps to marketing: held" );
 		cf_check( 1 === preg_match( $live, cf_render( cf_request( $opened, true ), $map ) ), 'and served once the visitor has opened it' );

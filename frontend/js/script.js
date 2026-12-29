@@ -5014,6 +5014,9 @@ function _fazGpcHeldCategoryNames() {
  */
 var _FAZ_GPC_NOTICE_KEY = 'faz_gpc_notice';
 
+/** Whether the last answer calls for the notice, in the page yet or not. */
+var _fazGpcNoticeWanted = false;
+
 /**
  * Tell a visitor who has accepted everything why some categories stay off.
  *
@@ -5028,9 +5031,11 @@ function _fazShowGpcNotice() {
     _fazCloseGpcNotice();
     const names = _fazGpcHeldCategoryNames();
     if (!names.length) return;
+    _fazGpcNoticeWanted = true;
     _fazWhenBannerCssReady(function () {
-        // Two answers can both be waiting for a slow stylesheet.
-        _fazCloseGpcNotice();
+        // While a slow stylesheet loads, the visitor can answer again: a Reject
+        // calls the notice off, a second Accept All must not add another.
+        if (!_fazGpcNoticeWanted || document.getElementById('faz-gpc-notice')) return;
         const notice = document.createElement('div');
         notice.id = 'faz-gpc-notice';
         // The banner's colours are custom properties of its own container.
@@ -5066,13 +5071,14 @@ function _fazShowGpcNotice() {
 }
 
 function _fazCloseGpcNotice() {
+    _fazGpcNoticeWanted = false;
     const notice = document.getElementById('faz-gpc-notice');
     if (notice) notice.remove();
 }
 
-/** The page is about to reload: show the notice again after it, if it is open. */
+/** The page is about to reload: show the notice after it, if it is still due. */
 function _fazKeepGpcNoticeForReload() {
-    if (!document.getElementById('faz-gpc-notice')) return;
+    if (!_fazGpcNoticeWanted) return;
     try { sessionStorage.setItem(_FAZ_GPC_NOTICE_KEY, '1'); } catch (e) { /* storage blocked */ }
 }
 
@@ -5993,6 +5999,20 @@ function _fazInExemptFacebookFeed(el) {
     var feed = ".cff-wrapper.faz-skip, #cff.faz-skip";
     return !!(el.closest(feed) || (el.closest("#cff-lightbox-wrapper") && document.querySelector(feed)));
 }
+// Hands back an image of an exempt feed that was parked before it got there: a
+// script that builds an image and gives it its address first has it judged while
+// it is nowhere. The gated setters judge it again, so another provider's image
+// is parked again.
+function _fazReleaseExemptFeedImage(el) {
+    ["src", "srcset"].forEach(function (name) {
+        var url = el.getAttribute("data-faz-" + name);
+        if (!url || (name === "src" && !_fazIsRestorableSrc(url)) || !_fazInExemptFacebookFeed(el)) return;
+        el[name] = url;
+        if (el.getAttribute(name) !== url) return; // parked again
+        el.removeAttribute("data-faz-" + name);
+        if (name === "srcset") el.removeAttribute("data-faz-srcset-category");
+    });
+}
 function _fazImgCategory(url) {
     var providers = _fazMatchingProviders(url);
     if (providers && providers.length) {
@@ -6622,6 +6642,7 @@ function _fazParkResourceElementIfBlocked(el) {
         var inputImage = tag === "input" && String(el.getAttribute("type") || "").toLowerCase() === "image";
         if (tag === "img" || tag === "iframe" || tag === "source"
             || tag === "video" || tag === "audio" || tag === "embed" || tag === "track" || inputImage) {
+            if (tag === "img" || tag === "source") _fazReleaseExemptFeedImage(el);
             var src = el.getAttribute("src");
             var parkedFrameSrc = false;
             if (src && _fazImgShouldBlock(el, src)) {
@@ -8341,7 +8362,7 @@ function _fazMutationObserver(mutations) {
                         if (_fazInsideNoscript(nested[ni])) continue;
                         nodesToProcess.push(nested[ni]);
                     }
-                    var nestedRes = n.querySelectorAll('img[src], img[srcset], link[href], source[src], source[srcset], image, use, feImage, [background], iframe[srcdoc],'
+                    var nestedRes = n.querySelectorAll('img[src], img[srcset], img[data-faz-src], img[data-faz-srcset], link[href], source[src], source[srcset], source[data-faz-srcset], image, use, feImage, [background], iframe[srcdoc],'
                         + ' video[src], video[poster], audio[src], embed[src], object[data], track[src], input[type="image"][src]');
                     for (var ri = 0; ri < nestedRes.length; ri++) {
                         if (_fazInsideNoscript(nestedRes[ri])) continue;

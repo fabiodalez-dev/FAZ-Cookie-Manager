@@ -125,18 +125,27 @@ for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']])
 }
 
 {
-  // A banner stylesheet still loading holds the notice back; two answers given
-  // meanwhile must not leave two of them.
-  const w = load();
-  const link = w.document.createElement('link');
-  link.setAttribute('data-faz-banner-css', '');
-  w.document.head.appendChild(link);
-  await press(w, 'all');
-  const early = !!notice(w);
-  await press(w, 'all');
-  link.dispatchEvent(new w.Event('load'));
-  await frame();
-  check('a slow stylesheet: the notice waits for it, and there is one', !early && w.document.querySelectorAll('#faz-gpc-notice').length === 1);
+  // A banner stylesheet still loading holds the notice back. What the visitor
+  // answers meanwhile decides whether there is one at the end, and only one.
+  const slow = async (opts, answers) => {
+    const w = load(opts);
+    const link = w.document.createElement('link');
+    link.setAttribute('data-faz-banner-css', '');
+    w.document.head.appendChild(link);
+    for (const answer of answers) await press(w, answer);
+    const early = !!notice(w);
+    const kept = w.sessionStorage.getItem('faz_gpc_notice');
+    link.dispatchEvent(new w.Event('load'));
+    await frame();
+    return { early, kept, count: w.document.querySelectorAll('#faz-gpc-notice').length };
+  };
+  const twice = await slow({}, ['all', 'all']);
+  check('a slow stylesheet: the notice waits for it, and there is one', !twice.early && twice.count === 1);
+  check('Reject while it loads: no notice afterwards', (await slow({}, ['all', 'reject'])).count === 0);
+  check('nor after a saved selection', (await slow({}, ['all', ''])).count === 0);
+  check('Accept All again after that Reject: the notice is back', (await slow({}, ['all', 'reject', 'all'])).count === 1);
+  check('a reload while it loads: the notice is remembered', (await slow({ reload: true }, ['all'])).kept === '1');
+  check('but not when the last answer is Reject', (await slow({}, ['all', 'reject'])).kept === null);
 }
 
 {

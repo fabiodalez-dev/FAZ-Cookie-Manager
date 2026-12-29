@@ -320,6 +320,39 @@ for (const perService of [false, true]) {
   check('an exempt feed: another provider in it is still held, as on the server', !$(w, '#clip').getAttribute('src'));
   check('a feed that is not exempt, next to it: still held', park('#other', 'late-other'));
   check('the rest of the page: still held', park('#page', 'late-page'));
+  // An image a script builds first and puts in the feed afterwards is judged
+  // while it is nowhere, so it is judged again where it lands.
+  const build = async (sel, id, { url = AVATAR, prop = 'src', wrap = false, first = '' } = {}) => {
+    const img = w.document.createElement('img');
+    img.id = id;
+    if (first) img[prop] = first;
+    img[prop] = url;
+    const heldAtFirst = img.getAttribute(prop) !== url;
+    const node = wrap ? w.document.createElement('div') : img;
+    if (wrap) node.appendChild(img);
+    $(w, sel).appendChild(node);
+    await new Promise((done) => setTimeout(done, 20));
+    return { heldAtFirst, live: img.getAttribute(prop) === url, parked: img.hasAttribute(`data-faz-${prop}`) };
+  };
+  const built = await build('#cff', 'built');
+  check('an exempt feed: an image built outside it is released on arrival', built.heldAtFirst && built.live && !built.parked);
+  const wrapped = await build('#cff', 'built-in-a-post', { wrap: true });
+  check('an exempt feed: also inside a new post', wrapped.heldAtFirst && wrapped.live && !wrapped.parked);
+  const set = await build('#cff', 'built-srcset', { prop: 'srcset', url: `${AVATAR} 2x` });
+  check('an exempt feed: and its srcset', set.heldAtFirst && set.live && !set.parked);
+  const zoomed = await build('#cff-lightbox-wrapper', 'built-zoom');
+  check('an exempt feed: and in the lightbox', zoomed.heldAtFirst && zoomed.live);
+  const badge = await build('#cff', 'built-other', { url: 'https://px.ads.linkedin.com/collect' });
+  check('an exempt feed: an image of another provider stays held', !badge.live && badge.parked);
+  const lazy = { first: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' };
+  const swapped = await build('#cff', 'built-lazy', lazy);
+  check('an exempt feed: an image that starts from an inline picture is released too', swapped.heldAtFirst && swapped.live && !swapped.parked);
+  const lazyBadge = await build('#cff', 'built-lazy-other', { ...lazy, url: 'https://px.ads.linkedin.com/collect' });
+  check('an exempt feed: and of another provider it keeps its parked address', !lazyBadge.live && lazyBadge.parked);
+  const elsewhere = await build('#page', 'built-page');
+  check('the rest of the page: an image built the same way stays held', !elsewhere.live && elsewhere.parked);
+  const other = await build('#other', 'built-other-feed');
+  check('a feed that is not exempt: it stays held', !other.live && other.parked);
   const w2 = load({ body: `<div class="cff-wrapper"><div id="cff"></div></div><div id="cff-lightbox-wrapper"></div>` });
   w2.document.querySelector('#cff-lightbox-wrapper').insertAdjacentHTML('beforeend', post('zoom'));
   w2.eval("_fazParkResourceElementIfBlocked(document.getElementById('zoom'))");
