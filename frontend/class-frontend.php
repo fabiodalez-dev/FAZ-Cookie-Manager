@@ -16717,9 +16717,10 @@ class Frontend {
 	 * been judged by filter_inline_script_attributes(): both are left as they
 	 * are. A Google tag Advanced Consent Mode may load before consent is left to
 	 * the output buffer when it has "before" code, as it always was: the buffer
-	 * knows that exemption and an explicit refusal of the service. Parking only the first tag, as this filter used to, left the
-	 * external script live behind any "before" code. The output buffer matches
-	 * URLs only, so a rule written on the handle then held nothing.
+	 * knows that exemption and an explicit refusal of the service. Parking only
+	 * the first tag, as this filter used to, left the external script live
+	 * behind any "before" code. The output buffer matches URLs only, so a rule
+	 * written on the handle then held nothing.
 	 *
 	 * @param string $tag      Markup WordPress prints for the handle.
 	 * @param string $category Consent category.

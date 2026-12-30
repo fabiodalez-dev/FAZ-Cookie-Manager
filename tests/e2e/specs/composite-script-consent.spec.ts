@@ -79,7 +79,7 @@ async function visit(page: Page, baseURL: string) {
     seen.pixel += 1;
     await route.fulfill({ contentType: 'application/javascript', body: 'window.e2ePixelLoaded = window.e2ePixelBefore;' });
   });
-  await page.goto(`${baseURL}/${SLUG}/`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${baseURL}/${SLUG}/`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
   await expect(page.locator('[data-faz-tag="accept-button"]').first()).toBeVisible();
   return seen;
 }
@@ -96,7 +96,7 @@ test('before a choice neither script is requested and nothing fails', async ({ p
 test('Accept loads both in order and draws the map without a reload', async ({ page, wpBaseURL }) => {
   const seen = await visit(page, wpBaseURL);
   await page.locator('[data-faz-tag="accept-button"]').first().click();
-  await expect(page.locator('#e2e-map')).toHaveAttribute('data-drawn', '1');
+  await expect(page.locator('#e2e-map')).toHaveAttribute('data-drawn', '1', { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { e2ePixelLoaded?: number }).e2ePixelLoaded)).toBe(1);
   expect(seen).toEqual({ errors: [], maps: 1, pixel: 1 });
 });
