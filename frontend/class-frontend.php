@@ -7000,7 +7000,7 @@ class Frontend {
 			if ( ! $matched_category ) {
 				$matched_category = 'functional';
 			}
-		} elseif ( false === $svc_blocked ) {
+		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $attrs, $providers, $blocked_categories ) ) {
 			// The category is blocked but this service was explicitly allowed.
 			return $full;
 		}
@@ -7082,7 +7082,7 @@ class Frontend {
 			if ( ! $matched_category ) {
 				$matched_category = 'functional';
 			}
-		} elseif ( false === $svc_blocked ) {
+		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $attrs, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 
@@ -7440,10 +7440,50 @@ class Frontend {
 			}
 			return $matched_category ? $matched_category : 'functional';
 		}
-		if ( false === $svc_blocked ) {
+		if ( false === $svc_blocked && $this->every_candidate_allowed( $probe, $providers, $blocked_categories ) ) {
 			return false;
 		}
 		return $matched_category;
+	}
+
+	/**
+	 * Whether the visitor's yes to a service covers every address of a tag.
+	 *
+	 * check_per_service_blocking() reads src and srcset as one text, where a yes
+	 * to one service answered for the others too: an image naming Instagram and
+	 * Facebook was requested from both after a yes to Instagram alone. A tag with
+	 * a candidate list is therefore read again address by address, as the browser
+	 * does (_fazSrcsetBlockedCategory()), and one address still waiting holds it.
+	 *
+	 * @param string $attrs              Attribute string.
+	 * @param array  $providers          Provider-to-category map.
+	 * @param array  $blocked_categories Currently blocked category slugs.
+	 * @return bool
+	 */
+	private function every_candidate_allowed( $attrs, $providers, $blocked_categories ) {
+		$list = $this->normalize_resource_list( $this->extract_tag_attr( $attrs, 'srcset' ) )
+			. ', ' . $this->normalize_resource_list( $this->extract_tag_attr( $attrs, 'imagesrcset' ) );
+		if ( '' === trim( $list, ', ' ) ) {
+			return true; // One address: the answer already given is its own.
+		}
+		$urls = explode( ', ', $list );
+		foreach ( array( 'src', 'href', 'xlink:href' ) as $name ) {
+			$urls[] = $this->normalize_resource_url( $this->extract_tag_attr( $attrs, $name ) );
+		}
+		foreach ( $urls as $url ) {
+			$url = trim( $url );
+			if ( '' === $url || 0 === stripos( $url, 'data:' ) ) {
+				continue; // Nothing is requested for it.
+			}
+			// Not esc_attr(): it empties a value that is not valid UTF-8, and the
+			// address would then match no provider.
+			$probe    = ' src="' . str_replace( '"', '%22', $url ) . '"';
+			$category = $this->match_script_to_provider( $probe, '', $providers, $blocked_categories );
+			if ( $category && in_array( $category, $blocked_categories, true ) && false !== $this->check_per_service_blocking( $probe, '' ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -8966,7 +9006,7 @@ class Frontend {
 			}
 		} else {
 			$svc_blocked = $this->check_per_service_blocking( $attrs, '' );
-			if ( false === $svc_blocked ) {
+			if ( false === $svc_blocked && $this->every_candidate_allowed( $attrs, $providers, $blocked_categories ) ) {
 				return $full;
 			}
 		}

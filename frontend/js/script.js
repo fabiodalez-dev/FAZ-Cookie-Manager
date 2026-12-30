@@ -5257,6 +5257,9 @@ function _fazGpcNoticeButton() {
 
 function _fazCloseGpcNotice() {
     _fazGpcNoticeWanted = false;
+    // Also the one kept for a reload: it waits for the storage clean-up, and the
+    // visitor can answer again meanwhile.
+    try { sessionStorage.removeItem(_FAZ_GPC_NOTICE_KEY); } catch (e) { /* storage blocked */ }
     const notice = document.getElementById('faz-gpc-notice');
     if (notice) notice.remove();
 }
@@ -6218,6 +6221,16 @@ function _fazReleaseExemptFeedImage(el) {
         if (name === "srcset") el.removeAttribute("data-faz-srcset-category");
     });
 }
+// An address a script gives an image after a parked one replaces it: on consent,
+// or in an exempt feed, the old one must not come back over it. An empty or
+// inline value is no replacement: lazy loaders write one as a stand-in, also on
+// an image whose own address was parked before they ran.
+function _fazForgetReplacedPark(el, name, value) {
+    if ((name !== "src" && name !== "srcset") || !/^(?:img|source)$/i.test(el.nodeName || "")) return;
+    if (/^\s*(?:data:|$)/i.test(String(value == null ? "" : value))) return;
+    el.removeAttribute("data-faz-" + name);
+    if (name === "srcset") el.removeAttribute("data-faz-srcset-category");
+}
 function _fazImgCategory(url) {
     var providers = _fazMatchingProviders(url);
     if (providers && providers.length) {
@@ -6286,6 +6299,7 @@ function _fazGateSrcSetter(proto, hideOnPark) {
                 }
             } catch (e) { /* fall through to the native setter on any error */ }
             nativeSet.call(this, val);
+            _fazForgetReplacedPark(this, "src", val);
         }
     });
 }
@@ -6619,7 +6633,8 @@ function _fazGateResourceSetAttribute(proto, opts) {
             try {
                 if (judge(this, String(name == null ? "" : name).toLowerCase(), value)) return;
             } catch (e) { /* fall through to native on any error */ }
-            return native.call(this, name, value);
+            native.call(this, name, value);
+            _fazForgetReplacedPark(this, String(name).toLowerCase(), value);
         }
     });
     // setAttributeNS is the only way to write a namespaced attribute, so an
@@ -6655,7 +6670,8 @@ function _fazGateResourceSetAttribute(proto, opts) {
                     return;
                 }
             } catch (e) { /* fall through to native on any error */ }
-            return nativeNS.call(this, ns, name, value);
+            nativeNS.call(this, ns, name, value);
+            if (ns == null || ns === "") _fazForgetReplacedPark(this, String(name).toLowerCase(), value);
         }
     });
 }
@@ -6817,6 +6833,7 @@ function _fazGateSrcsetSetter(proto) {
                 }
             } catch (e) { /* fall through to native */ }
             nativeSet.call(this, val);
+            _fazForgetReplacedPark(this, "srcset", val);
         }
     });
 }
@@ -9856,6 +9873,12 @@ function _fazInstagramMediaAsCdninstagram(target) {
     );
 }
 
+// Whether a pattern or a whitelist entry names Instagram's own CDN.
+function _fazIsInstagramCdnPattern(pattern) {
+    var host = pattern.toLowerCase().replace(/^(?:https?:)?\/\//, "").split("/")[0];
+    return _fazHostMatches(host, "cdninstagram.com");
+}
+
 function _fazHasProviderBoundary(target, index, length) {
     // `\` is a slash to every special-scheme URL parser; `@` is deliberately
     // NOT here, see _fazNormalizeResourceUrl.
@@ -9989,7 +10012,7 @@ function _fazMatchingProviders(formattedRE) {
         for (var i = 0; i < list.length; i++) {
             var needle = state.needles[i];
             if (!needle) continue;
-            var haystack = isInstagramMedia && (needle === "fbcdn.net/" || needle.indexOf("cdninstagram.com") !== -1)
+            var haystack = isInstagramMedia && (needle === "fbcdn.net/" || _fazIsInstagramCdnPattern(needle))
                 ? instagramTarget : normalizedTarget;
             var idx = haystack.indexOf(needle);
             if (idx === -1) continue;
@@ -10518,7 +10541,7 @@ function _fazWhitelistDomainMatches(value, patternHost, patternPath) {
 function _fazWhitelistUrlMatches(value, pattern) {
     value = String(value == null ? "" : value).trim();
     if (!value || !pattern) return false;
-    if (pattern.indexOf("cdninstagram.com") !== -1) value = _fazInstagramMediaAsCdninstagram(value);
+    if (_fazIsInstagramCdnPattern(pattern)) value = _fazInstagramMediaAsCdninstagram(value);
     if (!/[?#]/.test(pattern)) {
         var cut = value.search(/[?#]/);
         if (cut !== -1) value = value.slice(0, cut);

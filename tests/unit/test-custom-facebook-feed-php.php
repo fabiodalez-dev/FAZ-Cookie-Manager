@@ -365,6 +365,25 @@ namespace {
 	}
 	$pair = '<html><body><img src="' . $ig_urls['the instagram host'] . '" srcset="' . $fb_url . ' 2x" alt="x"></body></html>';
 	cf_check( false === strpos( preg_replace( '#\sdata-faz-[a-z-]+="[^"]*"#', '', cf_render( cf_request( $accepted . ',svc.custom-facebook-feed:no' ), $pair ) ), 'fbcdn.net' ), 'one tag naming both is held when either is refused' );
+	// One yes used to answer for every address in the tag.
+	$ig_url = $ig_urls['the instagram host'];
+	$mixed  = array(
+		'an image, src and srcset'   => '<img src="%1$s" srcset="%2$s 2x" alt="x">',
+		'an image, srcset alone'     => '<img src="http://example.test/local.png" srcset="%1$s 1x, %2$s 2x" alt="x">',
+		'a picture source'           => '<picture><source srcset="%1$s 1x, %2$s 2x"><img src="http://example.test/local.png" alt="x"></picture>',
+		'an image preload'           => '<link rel="preload" as="image" href="%1$s" imagesrcset="%1$s 1x, %2$s 2x">',
+		'an <image> outside an SVG'  => '<image src="%1$s" srcset="%2$s 2x">',
+	);
+	$fbcdn_live = function ( $consent, $markup ) {
+		$out = cf_render( cf_request( $consent ), '<html><body>' . $markup . '</body></html>' );
+		return false !== strpos( preg_replace( '#\sdata-faz-[a-z-]+=("[^"]*"|\'[^\']*\')#', '', $out ), 'fbcdn.net' );
+	};
+	foreach ( $mixed as $what => $markup ) {
+		cf_check( ! $fbcdn_live( $ig_yes, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: naming both, a yes to Instagram alone does not open it" );
+		cf_check( ! $fbcdn_live( $fb_yes, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: nor a yes to the Facebook feed alone" );
+		cf_check( $fbcdn_live( $ig_yes . ',svc.custom-facebook-feed:yes', sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: a yes to both does" );
+		cf_check( $fbcdn_live( $ig_yes, sprintf( $markup, $ig_url, $ig_urls['the shared host, a photo'] ) ), "{$what}: Instagram's only, its yes is enough" );
+	}
 	cf_settings( false );
 	foreach ( $ig_urls as $what => $url ) {
 		cf_check( $all( $ig_live( $accepted, $url ) ) && $none( $ig_live( $rejected, $url ) ), "{$what}: per-service consent off, the category decides" );
