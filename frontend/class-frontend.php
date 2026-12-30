@@ -9489,6 +9489,9 @@ class Frontend {
 		if ( '' === $value || '' === $pattern ) {
 			return false;
 		}
+		if ( false !== stripos( $pattern, 'cdninstagram.com' ) ) {
+			$value = self::instagram_media_as_cdninstagram( $value );
+		}
 		// A whitelist token in the query or the fragment is not the resource:
 		// `pixel.png?x=jquery.min.js` is the pixel. Unless the pattern itself
 		// names a query or a fragment, the value is matched without them.
@@ -11117,6 +11120,9 @@ class Frontend {
 		if ( '' === $target || '' === $pattern ) {
 			return false;
 		}
+		if ( 'fbcdn.net/' === $pattern || false !== stripos( $pattern, 'cdninstagram.com' ) ) {
+			$target = self::instagram_media_as_cdninstagram( $target );
+		}
 
 		$offset = 0;
 		$length = strlen( $pattern );
@@ -11128,6 +11134,41 @@ class Frontend {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Read Instagram's media on Meta's shared CDN as if it were on Instagram's
+	 * own, cdninstagram.com.
+	 *
+	 * Instagram serves photos and avatars from `fbcdn.net` too, so the host does
+	 * not say whose an image is. Two things do: a first label `instagram`
+	 * (`instagram.fmxp5-1.fna.fbcdn.net`, `z-p3-instagram.…`), or, under the
+	 * `scontent` hosts both services use, a path type only Instagram has:
+	 * `t51.2885-…` for its photos, `t51.<n>-19` for its profile pictures. The
+	 * remaining `t51` types are also those of Facebook posts shared from
+	 * Instagram, so they stay with Facebook.
+	 *
+	 * Used only for the catalogue pattern `fbcdn.net/`, which must not match
+	 * these, and for patterns naming cdninstagram.com, which must; anything else
+	 * is matched against the address as written. The target may hold several
+	 * addresses (src and srcset) and each is read on its own.
+	 *
+	 * Mirrors frontend/js/script.js::_fazInstagramMediaAsCdninstagram().
+	 *
+	 * @param string $target URL, or text holding URLs.
+	 * @return string
+	 */
+	private static function instagram_media_as_cdninstagram( $target ) {
+		if ( false === stripos( $target, 'fbcdn.net' ) ) {
+			return $target;
+		}
+		$read = preg_replace(
+			'~(^|[^a-z0-9.-])(?:(?:[a-z0-9-]+-)?instagram(?:\.[a-z0-9-]+)*\.fbcdn\.net(?=[:/])'
+				. '|(?:[a-z0-9-]+\.)+fbcdn\.net(?=(?::\d+)?/(?:[^\s"\'?#,]*/)?t51\.(?:2885-\d+|\d+-19)/))~i',
+			'$1fbcdn.cdninstagram.com',
+			$target
+		);
+		return null === $read ? $target : $read;
 	}
 
 	/**
@@ -11655,6 +11696,9 @@ class Frontend {
 	private function provider_pattern_matches_lc( $target_lc, $pattern_lc ) {
 		if ( '' === $target_lc || '' === $pattern_lc ) {
 			return false;
+		}
+		if ( 'fbcdn.net/' === $pattern_lc || false !== strpos( $pattern_lc, 'cdninstagram.com' ) ) {
+			$target_lc = self::instagram_media_as_cdninstagram( $target_lc );
 		}
 
 		$offset = 0;
@@ -16661,6 +16705,10 @@ class Frontend {
 	 * `custom-facebook-feed` keeps deciding for the whole feed, unless it
 	 * names one of these itself.
 	 *
+	 * A rule somebody wrote on `fbcdn.net/` means the whole host, Instagram's
+	 * media included, which the listed pattern leaves to Instagram: it is
+	 * repeated under the name instagram_media_as_cdninstagram() gives them.
+	 *
 	 * @param array $map      Pattern => category, or list of categories.
 	 * @param array $explicit Pattern => true for the administrator's rules.
 	 * @param array $before   The map before the developer filter.
@@ -16669,6 +16717,9 @@ class Frontend {
 	private static function follow_facebook_feed_rule( array $map, array $explicit, array $before ) {
 		foreach ( array( 'custom-facebook-feed-pro', 'fbcdn.net/' ) as $pattern ) {
 			if ( ! isset( $map[ $pattern ], $before[ $pattern ] ) || isset( $explicit[ $pattern ] ) || $before[ $pattern ] !== $map[ $pattern ] ) {
+				if ( 'fbcdn.net/' === $pattern && isset( $map[ $pattern ] ) ) {
+					$map['fbcdn.cdninstagram.com/'] = $map[ $pattern ];
+				}
 				continue;
 			}
 			if ( isset( $map['custom-facebook-feed'] ) ) {

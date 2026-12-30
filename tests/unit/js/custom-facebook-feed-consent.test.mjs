@@ -359,5 +359,73 @@ for (const perService of [false, true]) {
   check('no exempt feed: the lightbox is held too', !$(w2, '#zoom').getAttribute('src'));
 }
 
+{
+  // Instagram serves part of its photos from the same CDN. The server cases are
+  // in tests/unit/test-custom-facebook-feed-php.php and have to agree.
+  const FB = 'https://scontent-mxp1-1.xx.fbcdn.net/v/t39.30808-6/fb.jpg?oh=1';
+  const IG = {
+    'the instagram host': 'https://instagram.fmxp5-1.fna.fbcdn.net/v/t51.82787-15/ig.jpg?stp=dst&oh=1',
+    'its z-p3 form': 'https://z-p3-instagram.fmxp5-1.fna.fbcdn.net/v/t39.30808-6/ig.jpg?oh=1',
+    'the shared host, a photo': 'https://scontent-mxp1-1.xx.fbcdn.net/v/t51.2885-15/ig.jpg?oh=1',
+    'the shared host, an avatar': 'https://scontent.fmxp5-1.fna.fbcdn.net/v/t51.82787-19/ig.jpg?oh=1',
+  };
+  const rule = (re, cat, service) => ({ re, categories: [cat], ...(service ? { service } : {}) });
+  const consent = (marketing, extra = '') => encodeURIComponent(`consentid:abc,consent:${marketing},action:yes,necessary:yes,functional:no,analytics:no,marketing:${marketing},rev:1${extra}`);
+  const visit = ({ cookie = '', perService = true, whitelist = [], rules = [rule('cdninstagram.com', 'marketing', 'instagram')] } = {}) => {
+    const w = load({ body: '<p id="page"></p>', cookie, perService, extraProviders: rules });
+    w._fazConfig._userWhitelist = whitelist;
+    return w;
+  };
+  // Every way an image reaches the page after it was served.
+  const live = (w, url) => {
+    const el = (tag) => w.document.createElement(tag);
+    const built = el('img');
+    built.src = url;
+    const set = el('img');
+    set.srcset = `${url} 2x`;
+    const attr = el('img');
+    attr.setAttribute('src', url);
+    $(w, '#page').innerHTML = `<img src="${url.replace(/&/g, '&amp;')}">`;
+    w.eval("_fazParkResourceElementIfBlocked(document.querySelector('#page img'))");
+    const css = w.eval('_fazNeutralizeCssUrls')(`.x{background:url("${url}")}`);
+    return {
+      src: built.getAttribute('src') === url,
+      srcset: set.getAttribute('srcset') === `${url} 2x`,
+      setAttribute: attr.getAttribute('src') === url,
+      parsed: $(w, '#page img').getAttribute('src') === url,
+      css: css.includes(url),
+    };
+  };
+  const all = (w, url) => Object.values(live(w, url)).every(Boolean);
+  const none = (w, url) => !Object.values(live(w, url)).some(Boolean);
+  const igYes = consent('no', ',svc.instagram:yes,svc.smash-balloon-instagram:yes');
+  const fbYes = consent('no', `,svc.${FEED}:yes`);
+  for (const [what, url] of Object.entries(IG)) {
+    check(`${what}: held before any choice`, none(visit(), url));
+    check(`${what}: a yes to Instagram opens it`, all(visit({ cookie: igYes }), url));
+    check(`${what}: a yes to the Facebook feed does not`, none(visit({ cookie: fbYes }), url));
+    check(`${what}: marketing accepted and the Facebook feed refused: shown`, all(visit({ cookie: consent('yes', `,svc.${FEED}:no`) }), url));
+    check(`${what}: marketing accepted and Instagram refused: held`, none(visit({ cookie: consent('yes', ',svc.instagram:no') }), url));
+    check(`${what}: per-service consent off, the category decides`, all(visit({ perService: false, cookie: consent('yes') }), url) && none(visit({ perService: false, cookie: consent('no') }), url));
+    for (const entry of ['cdninstagram.com', 'cdninstagram.com/']) {
+      check(`${what}: exempt with ${entry} on the whitelist`, all(visit({ perService: false, whitelist: [entry, 'instagram-feed'] }), url));
+    }
+  }
+  check('a Facebook photo: held before any choice', none(visit(), FB));
+  check('a Facebook photo: a yes to Instagram does not open it', none(visit({ cookie: igYes }), FB));
+  check('a Facebook photo: a yes to its own feed does', all(visit({ cookie: fbYes }), FB));
+  check('a Facebook photo: held once its feed is refused', none(visit({ cookie: consent('yes', `,svc.${FEED}:no`) }), FB));
+  check('a Facebook photo: not exempt with cdninstagram.com on the whitelist', none(visit({ perService: false, whitelist: ['cdninstagram.com', 'cdninstagram.com/'] }), FB));
+  check('the host itself on the whitelist exempts both', all(visit({ whitelist: ['fbcdn.net/'] }), IG['the instagram host']) && all(visit({ whitelist: ['fbcdn.net/'] }), FB));
+  for (const url of ['https://notinstagram.fmxp5-1.fna.fbcdn.net/v/x.jpg', 'https://scontent.xx.fbcdn.net/v/x.jpg?u=instagram.a.fbcdn.net&t=/t51.2885-15/', 'https://scontent.instagram.fbcdn.net/v/x.jpg']) {
+    check(`not taken for Instagram: ${url}`, none(visit({ cookie: igYes }), url));
+  }
+  // The server sends the second entry along with an administrator's rule on
+  // `fbcdn.net/`: see follow_facebook_feed_rule().
+  const ruled = [rule('cdninstagram.com', 'marketing', 'instagram'), rule('fbcdn.cdninstagram.com/', 'functional')];
+  check('a rule of the administrator on the host still covers it', none(visit({ perService: false, cookie: consent('yes'), rules: ruled }), IG['the instagram host']));
+  check('and nothing on cdninstagram.com', all(visit({ perService: false, cookie: consent('yes'), rules: ruled }), 'https://scontent.cdninstagram.com/v/t51.2885-15/ig.jpg'));
+}
+
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
 process.exit(failed === 0 ? 0 : 1);
