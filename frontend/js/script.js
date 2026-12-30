@@ -9845,6 +9845,17 @@ function _fazGetProviderMatchTarget(target) {
     return _fazNormalizeResourceUrl(target);
 }
 
+// Instagram's media on Meta's shared CDN, read as if it were on Instagram's own
+// (cdninstagram.com): the reasons, and which patterns read it so, are at the
+// server's Frontend::instagram_media_as_cdninstagram(), which this mirrors.
+function _fazInstagramMediaAsCdninstagram(target) {
+    if (!/fbcdn\.net/i.test(target)) return target;
+    return target.replace(
+        /(^|[^a-z0-9.\-])(?:(?:[a-z0-9\-]+-)?instagram(?:\.[a-z0-9\-]+)*\.fbcdn\.net(?=[:\/])|(?:[a-z0-9\-]+\.)+fbcdn\.net(?=(?::\d+)?\/(?:[^\s"'?#,]*\/)?t51\.(?:2885-\d+|\d+-19)\/))/gi,
+        "$1fbcdn.cdninstagram.com"
+    );
+}
+
 function _fazHasProviderBoundary(target, index, length) {
     // `\` is a slash to every special-scheme URL parser; `@` is deliberately
     // NOT here, see _fazNormalizeResourceUrl.
@@ -9973,12 +9984,16 @@ function _fazMatchingProviders(formattedRE) {
     var matchTarget = _fazGetProviderMatchTarget(formattedRE);
     if (matchTarget) {
         var normalizedTarget = matchTarget.toLowerCase();
+        var instagramTarget = _fazInstagramMediaAsCdninstagram(normalizedTarget);
+        var isInstagramMedia = instagramTarget !== normalizedTarget;
         for (var i = 0; i < list.length; i++) {
             var needle = state.needles[i];
             if (!needle) continue;
-            var idx = normalizedTarget.indexOf(needle);
+            var haystack = isInstagramMedia && (needle === "fbcdn.net/" || needle.indexOf("cdninstagram.com") !== -1)
+                ? instagramTarget : normalizedTarget;
+            var idx = haystack.indexOf(needle);
             if (idx === -1) continue;
-            if (!_fazHasProviderBoundary(matchTarget, idx, needle.length)) continue;
+            if (!_fazHasProviderBoundary(haystack, idx, needle.length)) continue;
             matches.push(list[i]);
         }
     }
@@ -10503,6 +10518,7 @@ function _fazWhitelistDomainMatches(value, patternHost, patternPath) {
 function _fazWhitelistUrlMatches(value, pattern) {
     value = String(value == null ? "" : value).trim();
     if (!value || !pattern) return false;
+    if (pattern.indexOf("cdninstagram.com") !== -1) value = _fazInstagramMediaAsCdninstagram(value);
     if (!/[?#]/.test(pattern)) {
         var cut = value.search(/[?#]/);
         if (cut !== -1) value = value.slice(0, cut);

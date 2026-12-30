@@ -316,6 +316,81 @@ namespace {
 	cf_check( array() === cf_live_fbcdn( str_replace( 'http://example.test/fbcdn.net.jpg', '', $out ) ) && 1 === substr_count( $out, 'data-faz-category="marketing"' ), 'one from Meta waits for marketing' );
 	cf_check( false !== strpos( $out, '<img src="http://example.test/fbcdn.net.jpg"' ), 'a local file that only spells the name does not', $out );
 
+	echo "Instagram's photos on the same host are Instagram's\n";
+	// Instagram serves its media from cdninstagram.com and, by region or through
+	// the Graph API, from Meta's CDN: under an `instagram.` host, or under the
+	// host Facebook uses with a media type of its own in the path.
+	$ig_urls = array(
+		'the instagram host'          => 'https://instagram.fmxp5-1.fna.fbcdn.net/v/t51.82787-15/ig.jpg?stp=dst&oh=1',
+		'its z-p3 form'               => 'https://z-p3-instagram.fmxp5-1.fna.fbcdn.net/v/t39.30808-6/ig.jpg?oh=1',
+		'the shared host, a photo'    => 'https://scontent-mxp1-1.xx.fbcdn.net/v/t51.2885-15/ig.jpg?oh=1',
+		'the shared host, an avatar'  => 'https://scontent.fmxp5-1.fna.fbcdn.net/v/t51.82787-19/ig.jpg?oh=1',
+	);
+	$fb_url  = 'https://scontent-mxp1-1.xx.fbcdn.net/v/t39.30808-6/fb.jpg?oh=1';
+	$ig_yes  = str_replace( 'gpc:1,', '', $undecided ) . ',svc.instagram:yes,svc.smash-balloon-instagram:yes';
+	$fb_yes  = str_replace( 'gpc:1,', '', $undecided ) . ',svc.custom-facebook-feed:yes';
+	$ways    = array(
+		'src'             => '<img src="%s" alt="x">',
+		'srcset'          => '<img src="http://example.test/local.png" srcset="%1$s 1x, %1$s 2x" alt="x">',
+		'a style'         => '<div style="background-image:url(%s)"></div>',
+		'a style element' => '<style>.x{background:url("%s")}</style>',
+	);
+	// Whether the page as served for this visitor requests $url in every way.
+	$ig_live = function ( $consent, $url, $only = null ) use ( $ways ) {
+		$live = array();
+		foreach ( $ways as $way => $markup ) {
+			if ( null !== $only && $only !== $way ) { continue; }
+			$out  = cf_render( cf_request( $consent ), '<html><body>' . sprintf( $markup, $url ) . '</body></html>' );
+			$out  = preg_replace( '#\sdata-faz-[a-z-]+=("[^"]*"|\'[^\']*\')#', '', $out );
+			$live[ $way ] = false !== strpos( $out, 'fbcdn.net' );
+		}
+		return $live;
+	};
+	$all  = function ( $live ) { return ! in_array( false, $live, true ); };
+	$none = function ( $live ) { return ! in_array( true, $live, true ); };
+	cf_settings( true );
+	foreach ( $ig_urls as $what => $url ) {
+		cf_check( $none( $ig_live( '', $url ) ), "{$what}: held before any choice", json_encode( $ig_live( '', $url ) ) );
+		cf_check( $all( $ig_live( $ig_yes, $url ) ), "{$what}: a yes to Instagram opens it", json_encode( $ig_live( $ig_yes, $url ) ) );
+		cf_check( $none( $ig_live( $fb_yes, $url ) ), "{$what}: a yes to the Facebook feed does not", json_encode( $ig_live( $fb_yes, $url ) ) );
+		cf_check( $all( $ig_live( $accepted . ',svc.custom-facebook-feed:no', $url ) ), "{$what}: marketing accepted and the Facebook feed refused: shown", json_encode( $ig_live( $accepted . ',svc.custom-facebook-feed:no', $url ) ) );
+		cf_check( $none( $ig_live( $accepted . ',svc.instagram:no', $url ) ), "{$what}: marketing accepted and Instagram refused: held", json_encode( $ig_live( $accepted . ',svc.instagram:no', $url ) ) );
+	}
+	cf_check( $none( $ig_live( '', $fb_url ) ), 'a Facebook photo: held before any choice' );
+	cf_check( $none( $ig_live( $ig_yes, $fb_url ) ), 'a Facebook photo: a yes to Instagram does not open it' );
+	cf_check( $all( $ig_live( $fb_yes, $fb_url ) ), 'a Facebook photo: a yes to its own feed does' );
+	cf_check( $none( $ig_live( $accepted . ',svc.custom-facebook-feed:no', $fb_url ) ), 'a Facebook photo: held once its feed is refused' );
+	foreach ( array( 'https://notinstagram.fmxp5-1.fna.fbcdn.net/v/x.jpg', 'https://scontent.xx.fbcdn.net/v/x.jpg?u=instagram.a.fbcdn.net&t=/t51.2885-15/', 'https://scontent.instagram.fbcdn.net/v/x.jpg' ) as $url ) {
+		cf_check( $none( $ig_live( $ig_yes, $url ) ), "not taken for Instagram: {$url}" );
+	}
+	$pair = '<html><body><img src="' . $ig_urls['the instagram host'] . '" srcset="' . $fb_url . ' 2x" alt="x"></body></html>';
+	cf_check( false === strpos( preg_replace( '#\sdata-faz-[a-z-]+="[^"]*"#', '', cf_render( cf_request( $accepted . ',svc.custom-facebook-feed:no' ), $pair ) ), 'fbcdn.net' ), 'one tag naming both is held when either is refused' );
+	cf_settings( false );
+	foreach ( $ig_urls as $what => $url ) {
+		cf_check( $all( $ig_live( $accepted, $url ) ) && $none( $ig_live( $rejected, $url ) ), "{$what}: per-service consent off, the category decides" );
+	}
+	foreach ( array( 'cdninstagram.com', 'cdninstagram.com/' ) as $entry ) {
+		cf_settings( false, array( $entry, 'instagram-feed' ) );
+		foreach ( $ig_urls as $what => $url ) {
+			$live = $ig_live( '', $url );
+			unset( $live['srcset'] ); // The whitelist has never read a srcset, on either host.
+			cf_check( $all( $live ), "{$what}: exempt with {$entry} on the whitelist", json_encode( $live ) );
+		}
+		cf_check( $none( $ig_live( '', $fb_url ) ), "a Facebook photo is not, with {$entry}" );
+	}
+	cf_settings( false, array( 'fbcdn.net/' ) );
+	cf_check( $all( array( $ig_live( '', $ig_urls['the instagram host'], 'src' )['src'], $ig_live( '', $fb_url, 'src' )['src'] ) ), 'the host itself on the whitelist exempts both' );
+	$analytics_only = str_replace( 'analytics:no', 'analytics:yes', $rejected );
+	foreach ( array( 'fbcdn.net/', 'fbcdn.net', 'instagram.fmxp5-1.fna.fbcdn.net' ) as $pattern ) {
+		cf_settings( false, array(), array( array( 'pattern' => $pattern, 'category' => 'functional' ) ) );
+		cf_check( $none( $ig_live( str_replace( 'functional:yes', 'functional:no', $accepted ), $ig_urls['the instagram host'] ) ), "a rule of the administrator on {$pattern} still covers it" );
+	}
+	cf_settings( false, array(), array( array( 'pattern' => 'custom-facebook-feed', 'category' => 'analytics' ) ) );
+	cf_check( $none( $ig_live( $analytics_only, $ig_urls['the instagram host'] ) ) && $all( $ig_live( $analytics_only, $fb_url ) ), 'a rule that moves the Facebook feed moves its photos, not Instagram\'s' );
+	cf_settings( false, array(), array( array( 'pattern' => 'cdninstagram.com', 'category' => 'analytics' ) ) );
+	cf_check( $all( $ig_live( $analytics_only, $ig_urls['the instagram host'] ) ) && $none( $ig_live( $analytics_only, $fb_url ) ), 'and one that moves cdninstagram.com moves Instagram\'s wherever they are' );
+	cf_settings();
+
 	echo "The administrator's exemptions keep exempting the feed, images included\n";
 	$skip_wrapper = str_replace( '<div class="cff-wrapper">', '<div class="cff-wrapper faz-skip">', $feed );
 	$out          = cf_view( cf_request(), $skip_wrapper );

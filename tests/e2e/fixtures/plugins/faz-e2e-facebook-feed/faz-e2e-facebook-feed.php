@@ -40,3 +40,21 @@ add_shortcode(
 			. '<script src="https://connect.facebook.net/en_US/fbevents.js"></script><p id="after-feed">After the feed</p>';
 	}
 );
+
+// Photos of both services on the CDN they share: an image and a background each.
+add_shortcode(
+	'faz_e2e_meta_photos',
+	function () {
+		$html = '';
+		foreach (
+			array(
+				'ig' => 'https://instagram.fe2e1-1.fna.fbcdn.net/v/t51.82787-15/',
+				'gr' => 'https://scontent-e2e-1.xx.fbcdn.net/v/t51.2885-15/',
+				'fb' => 'https://scontent-e2e-1.xx.fbcdn.net/v/t39.30808-6/',
+			) as $name => $base
+		) {
+			$html .= '<img src="' . $base . $name . '-img.jpg?oh=1" width="40" height="40" alt="Photo"><div style="width:40px;height:40px;background-image:url(' . $base . $name . '-bg.jpg)"></div>';
+		}
+		return $html . '<p id="after-photos">After the photos</p>';
+	}
+);

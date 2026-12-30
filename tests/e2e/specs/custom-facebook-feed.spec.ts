@@ -253,6 +253,64 @@ test.describe('Custom Facebook Feed waits for consent as a whole', () => {
     }
   });
 
+  // Instagram serves part of its photos from the same CDN. `photos` lists
+  // whose may be requested in each case, and all of those have to be.
+  for (const { name, marketing, choices, whitelist, photos } of [
+    { name: 'no choice yet: none', marketing: '', choices: '', whitelist: '', photos: [] },
+    { name: 'a yes to Instagram: its own only', marketing: 'no', choices: 'svc.instagram:yes,svc.smash-balloon-instagram:yes', whitelist: '', photos: ['gr', 'ig'] },
+    { name: 'a yes to the Facebook feed: its own only', marketing: 'no', choices: `svc.${SERVICE}:yes`, whitelist: '', photos: ['fb'] },
+    { name: 'marketing accepted, the Facebook feed refused: Instagram\'s only', marketing: 'yes', choices: `svc.${SERVICE}:no`, whitelist: '', photos: ['gr', 'ig'] },
+    { name: 'cdninstagram.com on the whitelist: Instagram\'s, before any choice', marketing: '', choices: '', whitelist: 'cdninstagram.com', photos: ['gr', 'ig'] },
+  ]) test(`photos of Instagram and of Facebook on the same host, ${name}`, async ({ browser }) => {
+    const before = lastLine(wpEval(`$o=get_option('faz_settings',array());echo base64_encode(wp_json_encode(array('w'=>$o['script_blocking']['whitelist_patterns']??null,'r'=>$o['general']['consent_revision']??1)));`));
+    const { r: revision } = JSON.parse(Buffer.from(before, 'base64').toString()) as { r: number };
+    let id = '';
+    let v: Visit | undefined;
+    try {
+      setPerService(true);
+      if (whitelist) wpEval(`$o=get_option('faz_settings',array());$o['script_blocking']['whitelist_patterns'][]='${whitelist}';update_option('faz_settings',$o);`);
+      id = lastLine(wpEval(
+        `echo wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'FAZ E2E Meta photos','post_content'=>'[faz_e2e_meta_photos]'));`,
+      )).replace(/\D/g, '');
+      const target = lastLine(wpEval(`echo get_permalink(${id});`));
+      v = await visit(browser);
+      if (marketing) {
+        await v.ctx.addCookies([{
+          name: 'fazcookie-consent',
+          value: encodeURIComponent(`consentid:e2emetaphotos,consent:${marketing},action:yes,necessary:yes,functional:no,analytics:no,marketing:${marketing},rev:${revision},${choices}`),
+          url: new URL(target).origin,
+        }]);
+      }
+      await open(v, target);
+      // The same three once the page is there, from a script.
+      await v.page.evaluate(() => {
+        for (const [name, base] of [
+          ['ig', 'https://instagram.fe2e1-1.fna.fbcdn.net/v/t51.82787-15/'],
+          ['gr', 'https://scontent-e2e-1.xx.fbcdn.net/v/t51.2885-15/'],
+          ['fb', 'https://scontent-e2e-1.xx.fbcdn.net/v/t39.30808-6/'],
+        ]) {
+          const built = document.createElement('img');
+          built.src = `${base}${name}-built.jpg?oh=1`;
+          const attr = document.createElement('img');
+          attr.setAttribute('src', `${base}${name}-attr.jpg?oh=1`);
+          document.getElementById('after-photos')!.append(built, attr);
+        }
+      });
+      const wanted = photos.flatMap((p) => ['attr', 'bg', 'built', 'img'].map((k) => `${p}-${k}`)).sort();
+      const { cdn } = v;
+      const seen = () => [...new Set(cdn.map((u) => u.replace(/^.*\/([a-z-]+)\.jpg.*$/, '$1')))].sort();
+      await expect.poll(seen, { timeout: 10_000 }).toEqual(wanted);
+      await v.page.waitForTimeout(800);
+      expect(seen(), 'and nothing else afterwards').toEqual(wanted);
+    } finally {
+      // The whitelist first: every later test depends on it.
+      if (whitelist) wpEval(`$o=get_option('faz_settings',array());$w=json_decode(base64_decode('${before}'),true)['w'];if(null===$w){unset($o['script_blocking']['whitelist_patterns']);}else{$o['script_blocking']['whitelist_patterns']=$w;}update_option('faz_settings',$o);`);
+      setPerService(false);
+      await v?.ctx.close();
+      if (id) wpEval(`wp_delete_post(${id}, true);`);
+    }
+  });
+
   for (const perService of [false, true]) {
     test.describe(`Global Privacy Control, per-service consent ${perService ? 'on' : 'off'}`, () => {
       test.beforeAll(() => { if (WP_PATH) setPerService(perService); });
