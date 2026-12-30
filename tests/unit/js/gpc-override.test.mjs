@@ -30,7 +30,7 @@ const BODY = `
 
 function load({
   gpc = true, law = 'gdpr', cookie = '', dnsmpi = false, revision = 1, body = '', hidden = [], ageGate = false,
-  perService = false, services = [], separate = [], share = ['analytics', 'marketing'], session = {}, i18n, vendors, vendorCookie = '', noticeOnly = false,
+  perService = false, services = [], separate = [], share = ['analytics', 'marketing'], session = {}, i18n, vendors, vendorCookie = '', noticeOnly = false, reload = false,
 } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${BODY}${body}</body></html>`, {
     runScripts: 'outside-only', url: 'https://site.example.test/',
@@ -57,7 +57,7 @@ function load({
     _block: true, _perServiceConsent: perService, _perCookieConsent: false, _rootDomain: '', _consentRevision: revision,
     _ageGate: ageGate ? { enabled: true, minAge: 16 } : { enabled: false },
     _bannerConfig: {
-      settings: { applicableLaw: law }, behaviours: { respectGPC: false, reloadBannerOnAccept: false },
+      settings: { applicableLaw: law }, behaviours: { respectGPC: false, reloadBannerOnAccept: reload },
       config: { revisitConsent: { status: true } },
     },
     _shortCodes: [], _srcdocKey: 'test-response-key',
@@ -290,6 +290,35 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   button(again)?.click();
   await frame();
   check('and its button adds it', get(again, 'analytics') === 'yes' && get(again, 'marketing') === 'yes' && pairs(again).gpc_override.split('.').sort().join('.') === NAMED);
+
+  // "Reload the page after Accept": the notice is due on the next load.
+  const before = load({ cookie: cookieValue(w), reload: true });
+  await init(before);
+  await press(before, 'all');
+  const kept = before.sessionStorage.getItem('faz_gpc_notice');
+  const after = load({ cookie: cookieValue(before), reload: true, session: kept ? { faz_gpc_notice: kept } : {} });
+  await init(after);
+  const resumed = notice(after)?.textContent || '';
+  check('after a reload the notice is still shown', kept === '1' && resumed.includes('Analytics') && !resumed.includes('Marketing'));
+  check('once', after.sessionStorage.getItem('faz_gpc_notice') === null);
+}
+
+{
+  // The mark left for the reload is spent by the next load, whatever that load
+  // finds: a later page must not show a notice nobody asked for.
+  const session = { faz_gpc_notice: '1' };
+  const cookie = cookieValue(await turnOn());
+  for (const [label, opts] of [
+    ['nothing left to explain', { cookie }],
+    ['the signal is gone', { cookie, gpc: false }],
+    ['a Do Not Sell request', { cookie, dnsmpi: true }],
+    ['no answer stored', {}],
+    ['a new consent revision', { cookie, revision: 2 }],
+  ]) {
+    const w = load({ ...opts, session });
+    await init(w);
+    check(`${label}: no notice, and none later`, !notice(w) && w.sessionStorage.getItem('faz_gpc_notice') === null);
+  }
 }
 
 {

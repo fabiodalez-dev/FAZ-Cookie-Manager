@@ -1656,6 +1656,8 @@ function _fazInitOperations() {
     // page would be nagging someone who has already answered. GPC alone is
     // different: the browser sent it, the visitor answered nothing.
     var _fazUndecided = _fazIsUndecidedRecord(_fazStoredAction);
+    // Read before any branch: the mark is for this load only.
+    var _fazGpcNoticeDue = _fazTakeKeptGpcNotice();
     // Honour a standing [faz_do_not_sell] opt-out before anything unblocks.
     // Runs regardless of a stored action — the form opt-out postdates the
     // stored consent — and no-ops once the store already reflects it.
@@ -1696,7 +1698,7 @@ function _fazInitOperations() {
         if (_fazStoredAction) _fazScheduleRestoreUnblock();
         if (_fazStoredAction && !_fazUndecided) {
             _fazRemoveBanner();
-            _fazResumeGpcNotice();
+            if (_fazGpcNoticeDue) _fazShowGpcNotice();
         } else {
             // GPC is not blanket consent. Keep the notice/preferences visible
             // so separate sensitive or ordinary opt-in choices remain possible.
@@ -1724,8 +1726,13 @@ function _fazInitOperations() {
         // An undecided record whose signal is gone (GPC switched off, the Do
         // Not Sell cookie expired) still has not been answered: offer the
         // banner, but keep the stored state rather than re-seeding defaults.
-        if (_fazUndecided) _fazOfferBanner();
-        else _fazRemoveBanner();
+        if (_fazUndecided) {
+            _fazOfferBanner();
+        } else {
+            _fazRemoveBanner();
+            // Next to an override the signal can still close other categories.
+            if (_fazGpcNoticeDue) _fazShowGpcNotice();
+        }
         _fazFireConsentReadyEvent('restore');
         _fazScheduleRestoreUnblock();
         _fazRunPersistentOptInScripts();
@@ -5260,12 +5267,18 @@ function _fazKeepGpcNoticeForReload() {
     try { sessionStorage.setItem(_FAZ_GPC_NOTICE_KEY, '1'); } catch (e) { /* storage blocked */ }
 }
 
-function _fazResumeGpcNotice() {
+/**
+ * Whether the page before this one left the notice to be shown here. Clears
+ * the mark, so that no later page shows it.
+ *
+ * @returns {boolean}
+ */
+function _fazTakeKeptGpcNotice() {
     try {
-        if (sessionStorage.getItem(_FAZ_GPC_NOTICE_KEY) !== '1') return;
+        const kept = sessionStorage.getItem(_FAZ_GPC_NOTICE_KEY) === '1';
         sessionStorage.removeItem(_FAZ_GPC_NOTICE_KEY);
-    } catch (e) { return; /* storage blocked */ }
-    _fazShowGpcNotice();
+        return kept;
+    } catch (e) { return false; /* storage blocked */ }
 }
 
 function _fazAcceptReject(option = "custom") {
