@@ -2,6 +2,11 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **The plugin no longer interferes with Avada Live** (reported on wordpress.org). Avada's front-end editor was treated as a visitor's page: the cookie banner covered the canvas, videos and web fonts were held until consent, and so was the Google Maps API, which Avada loads in the canvas even on a page without a map. The library loaded right after it stopped with `ReferenceError: google is not defined`. The plugin now steps aside inside Avada Live (editor, canvas and preview tab), as it already did in Divi, Elementor and Bricks. This applies only when Avada is installed and the person can edit posts; visitors who open the same addresses still get the banner and the blocking. Checked with Avada 7.17.3.
+
 ## [1.43.0] - 2026-12-21
 
 ### Added
