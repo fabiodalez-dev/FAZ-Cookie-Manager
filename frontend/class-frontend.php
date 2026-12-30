@@ -6077,7 +6077,7 @@ class Frontend {
 		// and the checkout cannot safely choose a guest/authenticated flow when
 		// they are inert. Keep this invariant ahead of every provider/custom-rule
 		// decision so integrations cannot accidentally reclassify the handles.
-		if ( $this->is_strictly_necessary_script( '', $id ) ) {
+		if ( $this->is_strictly_necessary_script( '', $id ) || $this->is_avada_map_queue( $id, $content ) ) {
 			return $full;
 		}
 		if ( $this->is_own_inline_script_id( $id ) ) {
@@ -14385,7 +14385,7 @@ class Frontend {
 		}
 
 		if ( $should_block ) {
-			$tag = $this->block_script_tag_safely( $tag, $matched_category, 'script handle ' . $handle );
+			$tag = $this->block_composite_script_tag( $tag, $matched_category, 'script handle ' . $handle );
 		}
 
 		return $tag;
@@ -14463,7 +14463,7 @@ class Frontend {
 		if ( true === faz_disable_banner() || $this->is_banner_disabled_by_settings() || $this->is_blocking_disabled_for_page() ) {
 			return false;
 		}
-		if ( $this->is_strictly_necessary_script( $handle, $id ) ) {
+		if ( $this->is_strictly_necessary_script( $handle, $id ) || $this->is_avada_map_queue( $id, $content ) ) {
 			return false;
 		}
 		// Guard: never block FAZ's own localize/translation/config inline scripts.
@@ -16705,6 +16705,98 @@ class Frontend {
 			return preg_replace( '/\bclass\s*=\s*\'([^\']*)\'/i', 'class=\'$1 faz-hidden\'', $html, 1 ) ?? $html;
 		}
 		return preg_replace( '/(<\w+)(\s|>)/', '$1 class="faz-hidden"$2', $html, 1 ) ?? $html;
+	}
+
+	/**
+	 * Park an enqueued script printed together with its inline code.
+	 *
+	 * `script_loader_tag` receives one string: translations, "before" code, the
+	 * external script, "after" code. The external script is the one the rule
+	 * names, so it is always parked. The "before" code is parked with it, since
+	 * it may start the tracker. Translations are data, and "after" code has
+	 * been judged by filter_inline_script_attributes(): both are left as they
+	 * are. Parking only the first tag, as this filter used to, left the
+	 * external script live behind any "before" code. The output buffer matches
+	 * URLs only, so a rule written on the handle then held nothing.
+	 *
+	 * @param string $tag      Markup WordPress prints for the handle.
+	 * @param string $category Consent category.
+	 * @param string $context  Diagnostic context for the error log.
+	 * @return string
+	 */
+	private function block_composite_script_tag( string $tag, string $category, string $context ): string {
+		$external_seen = false;
+		// Whole elements, so a tag written inside a string of the inline code
+		// is not taken for a script of its own.
+		$blocked = preg_replace_callback(
+			'#<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)</script(?=[\s/>])[^>]*>#is',
+			function ( $m ) use ( $category, $context, &$external_seen ) {
+				if ( $external_seen ) {
+					return $m[0];
+				}
+				if ( $this->has_attr_token( $m[1], 'src' ) ) {
+					$external_seen = true;
+				} else {
+					$id = $this->extract_tag_attr( $m[1], 'id' );
+					if ( $this->is_wp_localize_or_translations_inline_id( $id ) || $this->is_avada_map_queue( $id, $m[2] ) ) {
+						return $m[0];
+					}
+				}
+				return $this->block_script_tag_safely( $m[0], $category, $context );
+			},
+			$tag
+		);
+		if ( null === $blocked ) {
+			// Fail closed, every tag, without relying on PCRE again. A tag
+			// written inside a string is rewritten too: that code is inert now.
+			$blocked = '';
+			$offset  = 0;
+			$next    = stripos( $tag, '<script' );
+			while ( false !== $next ) {
+				$blocked .= substr( $tag, $offset, $next - $offset );
+				$offset   = $next;
+				$next     = stripos( $tag, '<script', $offset + 1 );
+				$piece    = false === $next ? substr( $tag, $offset ) : substr( $tag, $offset, $next - $offset );
+				$blocked .= self::block_script_tag_without_regex( $piece, $category );
+				$offset  += strlen( $piece );
+			}
+			error_log( '[FAZ Cookie Manager] PCRE error ' . preg_last_error() . ' while blocking ' . $context ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return $blocked . substr( $tag, $offset );
+		}
+		// No external script in the string: hold its first tag.
+		return $external_seen ? $blocked : $this->block_script_tag_safely( $tag, $category, $context );
+	}
+
+	/**
+	 * Whether an inline script is the queue Avada's maps wait in.
+	 *
+	 * Avada (7.17.3) attaches it before its Google Maps script. It requests
+	 * nothing: it defines `awbGoogleMaps.ready()`, and the callback Google's
+	 * script calls once loaded runs what was queued. Avada's maps and their
+	 * info-box library go through it, so with the queue live and Google held
+	 * they wait for consent by themselves. With the queue held they ran at
+	 * once, failed on `google is not defined`, and the map stayed empty after
+	 * Accept until the page was reloaded.
+	 *
+	 * wp_add_inline_script() lets any plugin append code to the same tag, so
+	 * the whole body has to be Avada's. Anything else is judged as usual.
+	 *
+	 * @param string $id      Script element ID.
+	 * @param string $content Inline script body.
+	 * @return bool
+	 */
+	private function is_avada_map_queue( $id, $content ) {
+		if ( 'google-maps-api-js-before' !== $id ) {
+			return false;
+		}
+		$head = 'window.awbGoogleMaps=window.awbGoogleMaps||{loaded:false,queue:[],ready:function(c){if(this.loaded){c();}else{this.queue.push(c);}}};function awbMapInit(){var c=';
+		$tail = ',f=window;awbGoogleMaps.loaded=true;while(awbGoogleMaps.queue.length){awbGoogleMaps.queue.shift()();}if(c){c.split(".").forEach(function(p){f=f&&f[p];});if("function"===typeof f){f();}}}';
+		// Between the two, the callback name a site can set through Avada's
+		// filter; after them, only the sourceURL comment WordPress adds.
+		return 1 === preg_match(
+			'~^' . preg_quote( $head, '~' ) . '(?:false|"[A-Za-z_$][\w$.]*")' . preg_quote( $tail, '~' ) . '(?:\s*\n//\# sourceURL=[\w%.-]*)?$~D',
+			trim( (string) $content )
+		);
 	}
 
 	/**

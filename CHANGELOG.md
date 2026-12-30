@@ -2,6 +2,12 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **A blocking rule on a script's handle now holds the script even when another plugin attached inline code before it.** WordPress prints that inline code and the external script together, and only the first of the two was held. When the script's address also matched a rule or a known provider, a second check stopped it anyway. A rule written on the handle alone had no second check, so the script loaded before consent. Both are now held, and both run in order after consent.
+- **Avada's Google maps appear on Accept, without a reload.** The same mistake held the small script Avada's maps wait in for Google. The map code ran at once, failed with `google is not defined`, and the map stayed empty until the page was reloaded. That script contacts nobody, so it now runs, while Google Maps stays held until consent. It is recognised by its exact content, and any other code added to it is held as before. Checked with Avada 7.17.3.
+
 ## [1.43.0] - 2026-12-21
 
 ### Added
