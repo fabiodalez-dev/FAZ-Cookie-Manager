@@ -16715,7 +16715,9 @@ class Frontend {
 	 * names, so it is always parked. The "before" code is parked with it, since
 	 * it may start the tracker. Translations are data, and "after" code has
 	 * been judged by filter_inline_script_attributes(): both are left as they
-	 * are. Parking only the first tag, as this filter used to, left the
+	 * are. A Google tag Advanced Consent Mode may load before consent is left to
+	 * the output buffer when it has "before" code, as it always was: the buffer
+	 * knows that exemption and an explicit refusal of the service. Parking only the first tag, as this filter used to, left the
 	 * external script live behind any "before" code. The output buffer matches
 	 * URLs only, so a rule written on the handle then held nothing.
 	 *
@@ -16726,41 +16728,49 @@ class Frontend {
 	 */
 	private function block_composite_script_tag( string $tag, string $category, string $context ): string {
 		$external_seen = false;
+		$inline_held   = false;
 		// Whole elements, so a tag written inside a string of the inline code
 		// is not taken for a script of its own.
 		$blocked = preg_replace_callback(
 			'#<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)</script(?=[\s/>])[^>]*>#is',
-			function ( $m ) use ( $category, $context, &$external_seen ) {
+			function ( $m ) use ( $category, $context, &$external_seen, &$inline_held ) {
 				if ( $external_seen ) {
 					return $m[0];
 				}
 				if ( $this->has_attr_token( $m[1], 'src' ) ) {
 					$external_seen = true;
+					if ( $inline_held && $this->is_advanced_consent_exempt( $m[1], '' ) ) {
+						return $m[0];
+					}
 				} else {
 					$id = $this->extract_tag_attr( $m[1], 'id' );
 					if ( $this->is_wp_localize_or_translations_inline_id( $id ) || $this->is_avada_map_queue( $id, $m[2] ) ) {
 						return $m[0];
 					}
+					$inline_held = true;
 				}
 				return $this->block_script_tag_safely( $m[0], $category, $context );
 			},
 			$tag
 		);
 		if ( null === $blocked ) {
-			// Fail closed, every tag, without relying on PCRE again. A tag
-			// written inside a string is rewritten too: that code is inert now.
+			// Read first: esc_attr() runs a regex of its own and resets it.
+			$error = preg_last_error();
+			// Fail closed, every element, without relying on PCRE again. The
+			// search resumes after each </script, so a tag written inside a
+			// string of the inline code is not rewritten.
 			$blocked = '';
 			$offset  = 0;
-			$next    = stripos( $tag, '<script' );
-			while ( false !== $next ) {
-				$blocked .= substr( $tag, $offset, $next - $offset );
-				$offset   = $next;
-				$next     = stripos( $tag, '<script', $offset + 1 );
-				$piece    = false === $next ? substr( $tag, $offset ) : substr( $tag, $offset, $next - $offset );
-				$blocked .= self::block_script_tag_without_regex( $piece, $category );
-				$offset  += strlen( $piece );
+			$start   = stripos( $tag, '<script' );
+			while ( false !== $start ) {
+				$end      = stripos( $tag, '</script', $start );
+				$end      = false === $end ? strlen( $tag ) : $end;
+				$blocked .= substr( $tag, $offset, $start - $offset );
+				$blocked .= self::block_script_tag_without_regex( substr( $tag, $start, $end - $start ), $category );
+				$offset   = $end;
+				$start    = stripos( $tag, '<script', $offset );
 			}
-			error_log( '[FAZ Cookie Manager] PCRE error ' . preg_last_error() . ' while blocking ' . $context ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			error_log( '[FAZ Cookie Manager] PCRE error ' . $error . ' while blocking ' . $context ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			return $blocked . substr( $tag, $offset );
 		}
 		// No external script in the string: hold its first tag.

@@ -203,10 +203,11 @@ namespace {
 	ini_set( 'pcre.jit', '0' );
 	ini_set( 'pcre.backtrack_limit', '1' );
 	ini_set( 'error_log', '/dev/null' );
-	$failsafe = callm( $fe, 'block_composite_script_tag', array( $before . $ext, 'marketing', 'script handle acme-pixel' ) );
+	$failsafe = callm( $fe, 'block_composite_script_tag', array( $tricky . $ext, 'marketing', 'script handle acme-pixel' ) );
 	ini_set( 'pcre.backtrack_limit', $limit );
 	ini_set( 'pcre.jit', $jit );
 	eq( states( $failsafe ), 'PP', 'B1 both tags are inert and labelled' );
+	eq( strpos( $failsafe, 'var t = "<script src=\'x.js\'>"; var u = 1;' ) !== false, true, 'B2 inline code is not altered' );
 
 	echo "\n  C. Avada's map queue\n";
 	// The string Avada 7.17.3 prints; %s is its filtered callback.
@@ -238,6 +239,24 @@ namespace {
 	$fe  = arrange( array( 'google' => 'marketing' ), $blocked );
 	$tag = array( $queue(), ' id="' . $id . '"', "\n" . sprintf( $queue_code, 'false' ) . "\n" );
 	eq( callm( $fe, 'process_script_tag', array( $tag, array( 'google' => 'marketing' ), $blocked ) ), $tag[0], 'C10 the output buffer leaves the queue alone' );
+
+	echo "\n  D. Advanced Consent Mode\n";
+	class FazTest_Advanced_Gcm {
+		public function is_advanced_mode() { return true; }
+		public function is_advanced_gtm_mode() { return false; }
+	}
+	$gtag_url = 'https://www.googletagmanager.com/gtag/js?id=G-TEST';
+	$gtag     = inline_tag( 'site-gtag-js-before', 'window.siteGtag = 1;' ) . external_tag( 'site-gtag', $gtag_url );
+	$gmap     = array( 'googletagmanager.com' => 'analytics' );
+	$advanced = function ( $tag, $handle, $src, $map ) use ( $blocked ) {
+		$fe = arrange( $map, $blocked );
+		setp( $fe, 'gcm_default_emitted', true );
+		setp( $fe, 'gcm_settings', new FazTest_Advanced_Gcm() );
+		return $fe->filter_script_loader_tag( $tag, $handle, $src );
+	};
+	eq( states( $advanced( $gtag, 'site-gtag', $gtag_url, $gmap ), 'analytics' ), 'PL', 'D1 gtag.js with "before" code is left to the output buffer' );
+	eq( states( $run( $gtag, $gmap, $blocked, 'site-gtag', $gtag_url ), 'analytics' ), 'PP', 'D2 with Advanced mode off it is held' );
+	eq( states( $advanced( $before . $ext, 'acme-pixel', $url, $rule ) ), 'PP', 'D3 Advanced mode does not release other scripts' );
 
 	echo "\n  {$passed} passed, {$failed} failed\n\n";
 	exit( $failed > 0 ? 1 : 0 );

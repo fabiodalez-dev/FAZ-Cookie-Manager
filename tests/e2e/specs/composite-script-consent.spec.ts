@@ -21,12 +21,15 @@ import type { Page } from '@playwright/test';
 
 const MU_DIR = path.join(process.env.WP_PATH || '', 'wp-content/mu-plugins');
 const FIXTURE = path.join(MU_DIR, 'faz-e2e-composite-script.php');
+const INFOBOX = path.join(MU_DIR, 'faz-e2e-composite-infobox.js');
 const SLUG = 'faz-e2e-composite-script';
 
 test.beforeAll(() => {
   resetDefaultBannerState();
   upsertPage(SLUG, 'FAZ E2E composite script', '<div id="e2e-map" class="fusion-google-map" style="height:200px"></div>');
   fs.mkdirSync(MU_DIR, { recursive: true });
+  // A file, as in Avada: inline, its text would be judged as Google Maps code.
+  fs.writeFileSync(INFOBOX, '!function(e){"undefined"!=typeof awbGoogleMaps?awbGoogleMaps.ready(e):e()}(function(){window.InfoBox=function(){};InfoBox.prototype=new google.maps.OverlayView();});\n');
   fs.writeFileSync(FIXTURE, `<?php
 // The rule names the handle only: the URL says nothing about the script.
 add_filter( 'faz_blocking_rules', function ( $map ) {
@@ -44,13 +47,13 @@ add_action( 'wp_enqueue_scripts', function () {
 window.awbGoogleMaps=window.awbGoogleMaps||{loaded:false,queue:[],ready:function(c){if(this.loaded){c();}else{this.queue.push(c);}}};function awbMapInit(){var c=false,f=window;awbGoogleMaps.loaded=true;while(awbGoogleMaps.queue.length){awbGoogleMaps.queue.shift()();}if(c){c.split(".").forEach(function(p){f=f&&f[p];});if("function"===typeof f){f();}}}
 JS
 	, 'before' );
+	wp_enqueue_script( 'google-maps-infobox', WPMU_PLUGIN_URL . '/faz-e2e-composite-infobox.js', array( 'google-maps-api' ), '1', true );
 }, 999 );
 add_action( 'wp_print_footer_scripts', function () {
 	if ( ! is_page( '${SLUG}' ) ) {
 		return;
 	}
 	?>
-	<script>!function(e){"undefined"!=typeof awbGoogleMaps?awbGoogleMaps.ready(e):e()}(function(){window.InfoBox=function(){};InfoBox.prototype=new google.maps.OverlayView();});</script>
 	<script>awbGoogleMaps.ready( function() { new InfoBox(); document.getElementById( 'e2e-map' ).setAttribute( 'data-drawn', '1' ); } );</script>
 	<?php
 }, 99 );
@@ -60,6 +63,7 @@ add_action( 'wp_print_footer_scripts', function () {
 
 test.afterAll(() => {
   fs.rmSync(FIXTURE, { force: true });
+  fs.rmSync(INFOBOX, { force: true });
   wpEval(`$p = get_page_by_path( '${SLUG}' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`);
 });
 
@@ -75,13 +79,14 @@ async function visit(page: Page, baseURL: string) {
     seen.pixel += 1;
     await route.fulfill({ contentType: 'application/javascript', body: 'window.e2ePixelLoaded = window.e2ePixelBefore;' });
   });
-  await page.goto(`${baseURL}/${SLUG}/`, { waitUntil: 'load' });
+  await page.goto(`${baseURL}/${SLUG}/`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-faz-tag="accept-button"]').first()).toBeVisible();
   return seen;
 }
 
 test('before a choice neither script is requested and nothing fails', async ({ page, wpBaseURL }) => {
   const seen = await visit(page, wpBaseURL);
+  await page.waitForLoadState('load');
   await expect(page.locator('script#faz-e2e-pixel-js')).toHaveAttribute('type', 'text/plain');
   await expect(page.locator('script#google-maps-api-js')).toHaveAttribute('type', 'text/plain');
   expect(seen).toEqual({ errors: [], maps: 0, pixel: 0 });
