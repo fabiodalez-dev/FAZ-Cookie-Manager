@@ -30,7 +30,7 @@ const BODY = `
 
 function load({
   gpc = true, law = 'gdpr', cookie = '', dnsmpi = false, revision = 1, body = '', hidden = [], ageGate = false,
-  perService = false, services = [], separate = [], share = ['analytics', 'marketing'], session = {}, i18n, vendors, vendorCookie = '',
+  perService = false, services = [], separate = [], share = ['analytics', 'marketing'], session = {}, i18n, vendors, vendorCookie = '', noticeOnly = false,
 } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${BODY}${body}</body></html>`, {
     runScripts: 'outside-only', url: 'https://site.example.test/',
@@ -62,6 +62,8 @@ function load({
     },
     _shortCodes: [], _srcdocKey: 'test-response-key',
     ...(i18n ? { _i18n: i18n } : {}),
+    // wp_localize_script() turns booleans into '1' and ''.
+    _gpcNoticeOnly: noticeOnly ? '1' : '',
     ...(vendors ? { _iabEnabled: true, _iabVendors: vendors } : {}),
   };
   const realAdd = window.document.addEventListener.bind(window.document);
@@ -124,6 +126,41 @@ console.log('Turning on what Global Privacy Control closes (jsdom)');
   const w3 = load({ separate: ['analytics', 'marketing'] });
   await press(w3, 'all');
   check('with no other one there is no notice', !notice(w3));
+}
+
+{
+  // Colorado: 4 CCR 904-3, Rule 7.05 limits asking again after an opt-out.
+  const w = load({ noticeOnly: true });
+  await press(w, 'all');
+  const text = notice(w)?.textContent || '';
+  check('where the law limits asking again the notice still says why', text.includes('Global Privacy Control') && text.includes('Marketing'));
+  check('without the button', !!notice(w) && !button(w));
+  check('and nothing is on', get(w, 'marketing') === 'no' && held(w, 'marketing') && !pairs(w).gpc_override);
+  notice(w)?.querySelector('.faz-gpc-notice-close')?.click();
+  check('it can be closed', !notice(w));
+
+  const w2 = load();
+  await press(w2, 'all');
+  check('elsewhere the button is there', !!button(w2));
+
+  // A cached page learns the visitor's state from the live answer.
+  const w3 = load();
+  w3.eval('_fazApplyBannerConsentConfiguration({ gpcNoticeOnly: true })');
+  await press(w3, 'all');
+  check('the live answer takes the button away from a cached page', !!notice(w3) && !button(w3));
+  const w4 = load({ noticeOnly: true });
+  w4.eval('_fazApplyBannerConsentConfiguration({ gpcNoticeOnly: false })');
+  await press(w4, 'all');
+  check('or gives it back', !!button(w4));
+  const w5 = load({ noticeOnly: true });
+  w5.eval('_fazApplyBannerConsentConfiguration({})');
+  await press(w5, 'all');
+  check('an answer that does not say leaves it as it was', !!notice(w5) && !button(w5));
+
+  // Consent given in another state travels with the visitor.
+  const w6 = load({ noticeOnly: true, cookie: cookieValue(await turnOn()) });
+  await init(w6);
+  check('a consent already given still counts', get(w6, 'marketing') === 'yes' && !held(w6, 'marketing'));
 }
 
 {

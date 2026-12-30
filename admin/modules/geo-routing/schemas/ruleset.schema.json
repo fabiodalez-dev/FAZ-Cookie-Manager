@@ -128,6 +128,10 @@
         "equal_weight_buttons": { "type": "boolean" },
         "donotsell_link_required": { "type": "boolean" },
         "sensitive_separate_optin": { "type": "boolean" },
+        "gpc_reconsent_prompt": {
+          "type": "boolean",
+          "description": "Optional, true when absent. False where the law limits asking for consent again after an opt-out: the notice a GPC visitor sees after Accept All then has no button to turn the categories on."
+        },
         "revisit_widget_required": { "type": "boolean" },
         "default_categories": {
           "type": "object",

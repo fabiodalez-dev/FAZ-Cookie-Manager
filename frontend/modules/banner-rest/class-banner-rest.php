@@ -303,6 +303,7 @@ class Banner_Rest {
 			'scopeFingerprint' => faz_scope_fingerprint( $banner->get_slug(), $active_law ),
 			'consentExpiry'    => Frontend::normalize_consent_expiry( $active_law, $configured_expiry ),
 			'runtimeGeo'       => ( null !== $runtime_ruleset ),
+			'gpcNoticeOnly'    => ! Geo_Runtime::allows_gpc_reconsent( $runtime_ruleset ),
 			// The WP Consent API regime for the banner actually returned; the
 			// client replaces the shell's `_wpConsentType` with it.
 			'wpConsentType'    => Frontend::resolve_wp_consent_type( $runtime_ruleset, $cache_compatibility, $active_law ),

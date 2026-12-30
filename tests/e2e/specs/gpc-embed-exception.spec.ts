@@ -19,16 +19,18 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { wpEval } from '../utils/wp-env';
 
+const STATE_MU = 'faz-e2e-gpc-state.php';
+
 const MAPS_SRC = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2800!2d11.9!3d45.4';
 
 function lastLine(out: string): string {
   return out.trim().split('\n').pop() || '';
 }
 
-async function gpcContext(browser: import('@playwright/test').Browser): Promise<BrowserContext> {
+async function gpcContext(browser: import('@playwright/test').Browser, headers: Record<string, string> = {}): Promise<BrowserContext> {
   // Sec-GPC reaches the server-side blocker; navigator.globalPrivacyControl
   // reaches script.js. Real GPC browsers send both.
-  const ctx = await browser.newContext({ extraHTTPHeaders: { 'Sec-GPC': '1' } });
+  const ctx = await browser.newContext({ extraHTTPHeaders: { 'Sec-GPC': '1', ...headers } });
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true, configurable: true });
   });
@@ -294,6 +296,49 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
       expect([after.functional, after.gpc_override, after.gpc]).toEqual(['no', undefined, '1']);
     } finally {
       await ctx.close();
+    }
+  });
+
+  test('in Colorado the explanation has no button, in California it does', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    // The visitor's state, for the requests of this test only.
+    wpEval(`
+      $code = <<<'FAZPHP'
+<?php
+$faz_e2e_state = isset( $_SERVER['HTTP_X_FAZ_E2E_STATE'] ) ? preg_replace( '/[^A-Z]/', '', $_SERVER['HTTP_X_FAZ_E2E_STATE'] ) : '';
+if ( $faz_e2e_state ) {
+	add_filter( 'faz_geo_ruleset_runtime', '__return_true', PHP_INT_MAX );
+	add_filter( 'faz_visitor_country', function () { return 'US'; }, PHP_INT_MAX );
+	add_filter( 'faz_visitor_region', function () use ( $faz_e2e_state ) { return 'US-' . $faz_e2e_state; }, PHP_INT_MAX );
+}
+FAZPHP;
+      wp_mkdir_p( WP_CONTENT_DIR . '/mu-plugins' );
+      file_put_contents( WP_CONTENT_DIR . '/mu-plugins/${STATE_MU}', $code );
+    `);
+    try {
+      for (const [state, buttons] of [['CO', 0], ['CA', 1]] as const) {
+        const ctx = await gpcContext(browser, { 'X-FAZ-E2E-State': state });
+        const page = await ctx.newPage();
+        try {
+          await openPage(page, url);
+          await page.locator('[data-faz-tag="accept-button"]').first().click();
+          const why = page.locator('#faz-gpc-notice');
+          await expect(why.locator('[role="status"]'), state).toContainText(/Functional/, { timeout: 10_000 });
+          await expect(why.locator('.faz-gpc-notice-accept'), state).toHaveCount(buttons);
+          await expect(why.locator('.faz-gpc-notice-close'), state).toBeVisible();
+          await expect(liveMap(page), state).toHaveCount(0);
+          expect(parseConsentCookie((await getConsentCookie(ctx))!.value).functional, state).toBe('no');
+
+          // What a cached page asks for says the same.
+          // @ts-expect-error runtime global of script.js
+          const endpoint = await page.evaluate(() => `${_fazStore._bannerEndpoint}${_fazStore._language || 'en'}`);
+          const live = await (await ctx.request.get(endpoint)).json();
+          expect(live.gpcNoticeOnly, state).toBe(!buttons);
+        } finally {
+          await ctx.close();
+        }
+      }
+    } finally {
+      wpEval(`@unlink( WP_CONTENT_DIR . '/mu-plugins/${STATE_MU}' );`);
     }
   });
 

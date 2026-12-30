@@ -1184,6 +1184,7 @@ $faz_revisit_locked       = ( $faz_revisit_req['all'] && ! $faz_withdrawal_elsew
 						<p><?php esc_html_e( 'One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception.', 'faz-cookie-manager' ); ?></p>
 						<p><?php esc_html_e( 'Smash Balloon\'s Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it.', 'faz-cookie-manager' ); ?></p>
 						<p><?php esc_html_e( 'A visitor who sends GPC and presses Accept All is shown a notice that names the categories the signal keeps closed, with a button to turn them on for this site. Accept All alone never does it, and Reject or a Do Not Sell request takes it back. The consent log records that choice too.', 'faz-cookie-manager' ); ?></p>
+						<p><?php esc_html_e( 'In Colorado that notice has no button, because the state\'s rules limit asking for consent again after an opt-out. The plugin can tell only with Geo-Targeting on and a location source that recognises US states, such as GeoLite2 City; otherwise the button is shown. The rules differ from state to state: check the ones that apply to you.', 'faz-cookie-manager' ); ?></p>
 					</div>
 				</div>
 			</div>

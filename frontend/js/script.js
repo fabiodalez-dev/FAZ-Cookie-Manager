@@ -1962,7 +1962,8 @@ function _fazCloseUnnamedUnderGpc() {
  * 11 CCR 7025(c)(3) lets a site ignore the signal for a visitor it has told
  * about the conflict and who then consents. The notice after Accept All says
  * it and names the categories; only its button gets here. An Accept All on its
- * own never does.
+ * own never does. Laws differ by state: where asking again is limited the
+ * notice has no button (_fazStore._gpcNoticeOnly).
  *
  * The consent covers what the notice named and nothing else, so the slugs are
  * stored: gpc_override:<slug>.<slug>, read by the server and by AMP too. It
@@ -2634,6 +2635,7 @@ function _fazApplyBannerConsentConfiguration(payload) {
     if (typeof payload.runtimeGeo !== 'undefined') {
         _fazStore._runtimeGeo = !!payload.runtimeGeo;
     }
+    if (typeof payload.gpcNoticeOnly === 'boolean') _fazStore._gpcNoticeOnly = payload.gpcNoticeOnly;
     // The WP Consent API verdict travels with the banner it belongs to:
     // wca.js reads _wpConsentType from this store, and a strict cached shell
     // shipped 'optin' even when the live payload resolves a CCPA banner.
@@ -5176,7 +5178,9 @@ var _fazGpcNoticeSlugs = [];
  * away all the same, so without this the site looks as if it had ignored the
  * answer. The notice changes nothing by itself: its button turns those
  * categories on (_fazOverrideGpc), closing it leaves them off. It stays until it
- * is closed or the page is left, and does not take the focus.
+ * is closed or the page is left, and does not take the focus. Where the law
+ * limits asking again after an opt-out (Colorado) it has no such button:
+ * Geo_Runtime::allows_gpc_reconsent().
  *
  * @returns {void}
  */
@@ -5204,18 +5208,6 @@ function _fazShowGpcNotice() {
         }
         const text = document.createElement('p');
         text.setAttribute('role', 'status');
-        const accept = document.createElement('button');
-        accept.type = 'button';
-        accept.className = 'faz-gpc-notice-accept';
-        accept.textContent = _fazTranslate('gpc_notice_accept', 'Turn them on anyway');
-        accept.addEventListener('click', function () {
-            if (_fazAcceptCookies("all", false, "gpc-notice") === false) return;
-            _fazCloseGpcNotice();
-            _fazRemoveBanner();
-            _fazHidePreferenceCenter();
-            _fazAfterConsent();
-            _fazFocusRevisitIfFocusLost(true);
-        });
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'faz-gpc-notice-close';
@@ -5226,7 +5218,7 @@ function _fazShowGpcNotice() {
             _fazFocusRevisitIfFocusLost(true);
         });
         notice.appendChild(text);
-        notice.appendChild(accept);
+        if (!_fazStore._gpcNoticeOnly) notice.appendChild(_fazGpcNoticeButton());
         notice.appendChild(close);
         document.body.appendChild(notice);
         const message = _fazTranslate('gpc_notice', 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.')
@@ -5237,6 +5229,23 @@ function _fazShowGpcNotice() {
             text.textContent = message;
         });
     });
+}
+
+/** The notice's own button: turn on the categories it names. */
+function _fazGpcNoticeButton() {
+    const accept = document.createElement('button');
+    accept.type = 'button';
+    accept.className = 'faz-gpc-notice-accept';
+    accept.textContent = _fazTranslate('gpc_notice_accept', 'Turn them on anyway');
+    accept.addEventListener('click', function () {
+        if (_fazAcceptCookies("all", false, "gpc-notice") === false) return;
+        _fazCloseGpcNotice();
+        _fazRemoveBanner();
+        _fazHidePreferenceCenter();
+        _fazAfterConsent();
+        _fazFocusRevisitIfFocusLost(true);
+    });
+    return accept;
 }
 
 function _fazCloseGpcNotice() {

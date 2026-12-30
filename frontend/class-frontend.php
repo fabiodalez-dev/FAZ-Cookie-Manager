@@ -4458,6 +4458,8 @@ class Frontend {
 			// visitor ticks the opt-out box — running blocked scripts). See
 			// _fazSetInitialState().
 			'_runtimeGeo'        => ( null !== $this->get_runtime_ruleset() ),
+			// Where the GPC notice must not offer to turn categories on.
+			'_gpcNoticeOnly'     => ! Geo_Runtime::allows_gpc_reconsent( $this->get_runtime_ruleset() ),
 			// Cache-safe jurisdiction bootstrap. When true, the surrounding page
 			// is the strict fallback shell and script.js MUST fetch the live,
 			// no-store banner payload before mounting UI or unblocking anything.

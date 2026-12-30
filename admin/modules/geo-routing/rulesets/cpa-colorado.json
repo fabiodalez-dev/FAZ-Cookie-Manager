@@ -1,7 +1,7 @@
 {
   "$schema": "../schemas/ruleset.schema.json",
   "id": "cpa-colorado",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "display_name": "CPA — Colorado",
   "law_references": [
     "State law CO comprehensive privacy",
@@ -39,6 +39,7 @@
     "equal_weight_buttons": true,
     "donotsell_link_required": true,
     "sensitive_separate_optin": true,
+    "gpc_reconsent_prompt": false,
     "revisit_widget_required": true,
     "default_categories": {
       "necessary": "granted-locked",
@@ -52,6 +53,6 @@
   "_meta": {
     "behavior_review_date": "2026-05-20",
     "next_review_due": "2027-05-20",
-    "notes": "GPC required (Rule 5.06). UDA (Universal Opt-Out)."
+    "notes": "GPC required (Rule 5.06). UDA (Universal Opt-Out). Rule 7.05 limits asking for consent again after an opt-out, so the GPC notice has no button."
   }
 }
