@@ -7,7 +7,7 @@
  * enqueues the Google Maps API and then a library that reads `google` while it
  * loads; with the API held for consent, that library throws.
  *
- * Avada is commercial and cannot be installed here, so a must-use plugin stands
+ * Avada is commercial and cannot be in the repository, so a must-use plugin stands
  * in for it: same marker function, same URL markers, same two scripts in the
  * same order. The spec proves the plugin's side only.
  */
@@ -58,6 +58,17 @@ test.afterAll(() => {
   wpEval(`$p = get_page_by_path( '${SLUG}' ); if ( $p ) { wp_delete_post( $p->ID, true ); }`);
 });
 
+/** Signs an editor in without the login form, which is not what is tested here. */
+async function signIn(page: Page, baseURL: string): Promise<void> {
+  const out = wpEval(
+    "$u = get_user_by( 'login', '" + (process.env.WP_ADMIN_USER ?? 'admin') + "' ); $e = time() + 3600;" +
+    ' $t = WP_Session_Tokens::get_instance( $u->ID )->create( $e );' +
+    " echo LOGGED_IN_COOKIE . '=' . wp_generate_auth_cookie( $u->ID, $e, 'logged_in', $t );",
+  ).trim().split('\n').pop() || '';
+  const at = out.indexOf('=');
+  await page.context().addCookies([{ name: out.slice(0, at), value: encodeURIComponent(out.slice(at + 1)), url: baseURL }]);
+}
+
 /** Serves the Maps API locally and records what the page asked for and threw. */
 async function watch(page: Page): Promise<{ errors: string[]; maps: string[] }> {
   const seen = { errors: [] as string[], maps: [] as string[] };
@@ -72,27 +83,30 @@ async function watch(page: Page): Promise<{ errors: string[]; maps: string[] }> 
   return seen;
 }
 
-test('the canvas iframe loads its libraries without errors', async ({ page, wpBaseURL, loginAsAdmin }) => {
-  await loginAsAdmin(page);
+test('the canvas iframe loads its libraries without errors', async ({ page, wpBaseURL }) => {
+  await signIn(page, wpBaseURL);
   const seen = await watch(page);
-  await page.goto(`${wpBaseURL}/${SLUG}/?${CANVAS}`, { waitUntil: 'load' });
+  await page.goto(`${wpBaseURL}/${SLUG}/?${CANVAS}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('load');
   expect(seen.errors).toEqual([]);
   expect(seen.maps).toHaveLength(1);
   expect(await page.evaluate(() => typeof (window as unknown as { InfoBox?: unknown }).InfoBox)).toBe('function');
   await expect(page.locator('[data-faz-tag="notice"], .faz-consent-container')).toHaveCount(0);
 });
 
-test('the editor window carries nothing of the plugin', async ({ page, wpBaseURL, loginAsAdmin }) => {
-  await loginAsAdmin(page);
-  const response = await page.goto(`${wpBaseURL}/${SLUG}/?${EDITOR_WINDOW}`, { waitUntil: 'load' });
+test('the editor window carries nothing of the plugin', async ({ page, wpBaseURL }) => {
+  await signIn(page, wpBaseURL);
+  const response = await page.goto(`${wpBaseURL}/${SLUG}/?${EDITOR_WINDOW}`, { waitUntil: 'domcontentloaded' });
   const html = await response!.text();
   expect(html).not.toContain('faz-cookie-manager/frontend/js/script');
   expect(html).not.toContain('faz-consent-container');
 });
 
 test('a visitor who opens the canvas URL is still asked first', async ({ page, wpBaseURL }) => {
+  await page.context().clearCookies();
   const seen = await watch(page);
-  await page.goto(`${wpBaseURL}/${SLUG}/?${CANVAS}`, { waitUntil: 'load' });
+  await page.goto(`${wpBaseURL}/${SLUG}/?${CANVAS}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('load');
   await expect(page.locator('script#google-maps-api-js')).toHaveAttribute('type', 'text/plain');
   expect(seen.maps).toEqual([]);
   await expect(page.locator('.faz-consent-container').first()).toBeVisible();
