@@ -349,6 +349,26 @@ for (const perService of [false, true]) {
   check('an exempt feed: an image that starts from an inline picture is released too', swapped.heldAtFirst && swapped.live && !swapped.parked);
   const lazyBadge = await build('#cff', 'built-lazy-other', { ...lazy, url: 'https://px.ads.linkedin.com/collect' });
   check('an exempt feed: and of another provider it keeps its parked address', !lazyBadge.live && lazyBadge.parked);
+  // An address given after the parked one replaces it, whichever way it is set.
+  const swap = async (prop, next, how = 'property') => {
+    const img = w.document.createElement('img');
+    const old = prop === 'srcset' ? `${AVATAR} 2x` : AVATAR;
+    const set = (v) => { if (how === 'property') img[prop] = v; else if (how === 'setAttribute') img.setAttribute(prop, v); else img.setAttributeNS(null, prop, v); };
+    set(old);
+    const heldAtFirst = img.getAttribute(`data-faz-${prop}`) === old;
+    set(next);
+    $(w, '#cff').appendChild(img);
+    await new Promise((done) => setTimeout(done, 20));
+    return { heldAtFirst, now: img.getAttribute(prop), old, parked: img.hasAttribute(`data-faz-${prop}`) || img.hasAttribute(`data-faz-${prop}-category`) };
+  };
+  for (const how of ['property', 'setAttribute', 'setAttributeNS']) {
+    for (const [prop, next] of [['src', '/new.jpg'], ['srcset', '/new.jpg 2x']]) {
+      const r = await swap(prop, next, how);
+      check(`an exempt feed: ${prop} replaced through ${how} keeps the new address`, r.heldAtFirst && r.now === next && !r.parked);
+    }
+  }
+  const standIn = await swap('src', lazy.first);
+  check('an exempt feed: an inline stand-in is no replacement, the parked image comes back', standIn.heldAtFirst && standIn.now === AVATAR);
   const elsewhere = await build('#page', 'built-page');
   check('the rest of the page: an image built the same way stays held', !elsewhere.live && elsewhere.parked);
   const other = await build('#other', 'built-other-feed');
@@ -425,6 +445,25 @@ for (const perService of [false, true]) {
   const ruled = [rule('cdninstagram.com', 'marketing', 'instagram'), rule('fbcdn.cdninstagram.com/', 'functional')];
   check('a rule of the administrator on the host still covers it', none(visit({ perService: false, cookie: consent('yes'), rules: ruled }), IG['the instagram host']));
   check('and nothing on cdninstagram.com', all(visit({ perService: false, cookie: consent('yes'), rules: ruled }), 'https://scontent.cdninstagram.com/v/t51.2885-15/ig.jpg'));
+}
+
+{
+  // The same on any page, once consent hands the parked images back.
+  const w = load({ body: '<p id="page"></p>' });
+  const make = (values) => {
+    const img = w.document.createElement('img');
+    values.forEach((v) => { img.src = v; });
+    $(w, '#page').appendChild(img);
+    return img;
+  };
+  const kept = make([AVATAR]);
+  const replaced = make([AVATAR, '/new.jpg']);
+  const standIn = make([AVATAR, 'data:image/gif;base64,R0lGODlhAQABAAAAACw=']);
+  w.eval("_fazAcceptCookies('all')");
+  w.eval('_fazUnblockServerSide()');
+  check('on consent: a parked image comes back', kept.getAttribute('src') === AVATAR);
+  check('on consent: one whose address was replaced keeps the new one', replaced.getAttribute('src') === '/new.jpg');
+  check('on consent: one waiting behind an inline stand-in comes back', standIn.getAttribute('src') === AVATAR);
 }
 
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);

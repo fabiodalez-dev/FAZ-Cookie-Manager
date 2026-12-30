@@ -132,20 +132,32 @@ for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']])
     const link = w.document.createElement('link');
     link.setAttribute('data-faz-banner-css', '');
     w.document.head.appendChild(link);
-    for (const answer of answers) await press(w, answer);
+    const kept = [];
+    for (const answer of answers) {
+      await press(w, answer);
+      kept.push(w.sessionStorage.getItem('faz_gpc_notice'));
+    }
     const early = !!notice(w);
-    const kept = w.sessionStorage.getItem('faz_gpc_notice');
+    const cookie = cookieValue(w);
     link.dispatchEvent(new w.Event('load'));
     await frame();
-    return { early, kept, count: w.document.querySelectorAll('#faz-gpc-notice').length };
+    return { early, kept, cookie, count: w.document.querySelectorAll('#faz-gpc-notice').length };
   };
   const twice = await slow({}, ['all', 'all']);
   check('a slow stylesheet: the notice waits for it, and there is one', !twice.early && twice.count === 1);
   check('Reject while it loads: no notice afterwards', (await slow({}, ['all', 'reject'])).count === 0);
   check('nor after a saved selection', (await slow({}, ['all', ''])).count === 0);
   check('Accept All again after that Reject: the notice is back', (await slow({}, ['all', 'reject', 'all'])).count === 1);
-  check('a reload while it loads: the notice is remembered', (await slow({ reload: true }, ['all'])).kept === '1');
-  check('but not when the last answer is Reject', (await slow({}, ['all', 'reject'])).kept === null);
+  check('a reload while it loads: the notice is remembered', (await slow({ reload: true }, ['all'])).kept[0] === '1');
+  // The reload waits for the storage clean-up, so there is time to answer again.
+  for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']]) {
+    const r = await slow({ reload: true }, ['all', option]);
+    check(`but not when the last answer is ${label}`, r.kept[0] === '1' && r.kept[1] === null);
+    const next = load({ reload: true, cookie: r.cookie, session: r.kept[1] ? { faz_gpc_notice: r.kept[1] } : {} });
+    next.eval('_fazInitOperations()');
+    await frame();
+    check(`${label}: and the next load shows none`, r.cookie !== '' && !notice(next));
+  }
 }
 
 {
