@@ -8953,6 +8953,7 @@ function _fazDrainScriptRestoreQueue() {
             _fazScriptRestoreBusy = false;
         }
     }
+    _fazInitConsentedAvadaMaps();
 }
 
 /**
@@ -9390,6 +9391,27 @@ function _fazUnblockServerSide() {
             }
             placeholder.remove();
         });
+    _fazInitConsentedAvadaMaps();
+}
+
+/**
+ * Draw the maps of an Avada without the awbGoogleMaps queue after consent.
+ *
+ * Their released script waits for the page's load event, which has already
+ * fired. Avada's own privacy feature calls the same function in that case, and
+ * its map plugin ignores a map it has already drawn. Before the load event
+ * there is nothing to do: the script gets there by itself.
+ *
+ * @returns {void}
+ */
+function _fazInitConsentedAvadaMaps() {
+    if (document.readyState !== 'complete' || window.awbGoogleMaps) return;
+    if (!window.google || !window.google.maps || !window.google.maps.Map || !window.jQuery || !window.jQuery.fn || !window.jQuery.fn.fusion_maps) return;
+    document.querySelectorAll('.fusion-google-map[id^="fusion_map_"]:not([data-faz-category])').forEach(function (map) {
+        var draw = window['fusion_run_map_' + map.id];
+        if (typeof draw !== 'function' || window.jQuery.data(map, 'plugin_fusion_maps')) return;
+        try { draw(); } catch (error) { console.error(error); }
+    });
 }
 
 /**

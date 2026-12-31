@@ -408,11 +408,25 @@ if ( ! function_exists( 'faz_disable_banner' ) ) {
 		// banner — we wired them into blocking, so the blast radius is ours.
 		$faz_can_preview = function_exists( 'current_user_can' ) && current_user_can( 'edit_posts' );
 
+		// Avada Live runs on the front end: the editor window is the page with
+		// ?fb-edit=1, its canvas an iframe with ?builder=true, and the preview
+		// tab carries ?fbpreview=true with a builder_id. The canvas always
+		// loads the Google Maps API and then a library that reads `google`
+		// while it loads, so holding the API for consent stopped the editor on
+		// a ReferenceError. The URL is read here rather than asking Avada's
+		// fusion_is_builder_frame(): this runs on `init`, and that function
+		// would build Avada's app before Avada does. Its existence is only the
+		// proof that Avada is installed.
+		$faz_avada_live = isset( $_GET['fb-edit'] )
+			|| ( isset( $_GET['builder'] ) && 'true' === $_GET['builder'] )
+			|| ( isset( $_GET['fbpreview'], $_GET['builder_id'] ) && 'true' === $_GET['fbpreview'] );
+
 		if ( $faz_can_preview
 			&& ( ( isset( $_GET['et_fb'] ) && function_exists( 'et_fb_is_enabled' ) )
 				|| ( defined( 'ET_FB_ENABLED' ) && ET_FB_ENABLED )
 				|| ( isset( $_GET['elementor-preview'] ) && did_action( 'elementor/loaded' ) )
-				|| ( isset( $_POST['cs_preview_state'] ) && defined( 'CS_VERSION' ) ) )
+				|| ( isset( $_POST['cs_preview_state'] ) && defined( 'CS_VERSION' ) )
+				|| ( $faz_avada_live && function_exists( 'fusion_is_builder_frame' ) ) )
 		) {
 			return true;
 		}
