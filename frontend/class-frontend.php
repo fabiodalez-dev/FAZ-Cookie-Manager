@@ -16893,15 +16893,15 @@ class Frontend {
 				$end      = false === $end ? strlen( $tag ) : $end;
 				$blocked .= substr( $tag, $offset, $start - $offset );
 				$element  = substr( $tag, $start, $end - $start );
-				$opening  = substr( $element, 0, strlen( self::opening_tag_outline( $element ) ) );
-				$external = false !== self::attribute_name_position_without_regex( $opening, 'src' );
+				$src      = self::attribute_without_regex( $element, 'src' );
+				$external = false !== $src['offset'];
 				$own      = false;
 				if ( ! $external ) {
 					// Code another rule holds keeps its own category here too.
 					// Nothing found, or PCRE failing again, holds it with the script.
-					$attrs = (string) substr( $opening, strlen( '<script' ) );
+					$attrs = (string) substr( $element, strlen( '<script' ), $src['end'] - strlen( '<script' ) );
 					$id    = $this->extract_tag_attr( $attrs, 'id' );
-					$own   = $this->inline_script_block_category( $attrs, (string) substr( $element, strlen( $opening ) + 1 ), $id, str_replace( '-js-before', '', $id ) );
+					$own   = $this->inline_script_block_category( $attrs, (string) substr( $element, $src['end'] + 1 ), $id, str_replace( '-js-before', '', $id ) );
 				}
 				$parked = self::block_script_tag_without_regex( $element, false === $own ? $category : $own );
 				// The external script only: the inline code is not named after it.
@@ -17039,10 +17039,8 @@ class Frontend {
 			return $tag;
 		}
 
-		$open_end    = strpos( $tag, '>', $script_pos );
-		$opening_tag = false === $open_end
-			? substr( $tag, $script_pos )
-			: substr( $tag, $script_pos, $open_end - $script_pos + 1 );
+		$script      = substr( $tag, $script_pos );
+		$opening_tag = substr( $script, 0, self::attribute_without_regex( $script, '' )['end'] + 1 );
 		$attrs       = substr( $opening_tag, strlen( '<script' ), -1 );
 		$replacement = '<script' . self::script_attrs_type_plain_without_regex( $attrs );
 		if ( '' !== $category && false === stripos( $opening_tag, 'data-faz-category' ) ) {
@@ -17060,7 +17058,7 @@ class Frontend {
 	 */
 	private static function script_attrs_type_plain_without_regex( string $attrs ): string {
 		$opening_tag  = '<script' . $attrs . '>';
-		$original_type = self::script_type_without_regex( $opening_tag );
+		$original_type = self::attribute_without_regex( $opening_tag, 'type' )['value'];
 		$replacement   = ' type="text/plain"';
 		if ( '' !== $original_type
 			&& 'text/plain' !== strtolower( $original_type )
@@ -17084,13 +17082,11 @@ class Frontend {
 		if ( false === $link_pos ) {
 			return $tag;
 		}
-		$open_end = strpos( $tag, '>', $link_pos );
-		$opening  = false === $open_end
-			? substr( $tag, $link_pos )
-			: substr( $tag, $link_pos, $open_end - $link_pos + 1 );
-		$href_pos = self::attribute_name_position_without_regex( $opening, 'href' );
-		if ( false !== $href_pos ) {
-			$tag = substr_replace( $tag, 'data-faz-href', $link_pos + $href_pos, strlen( 'href' ) );
+		$link    = substr( $tag, $link_pos );
+		$href    = self::attribute_without_regex( $link, 'href' );
+		$opening = substr( $link, 0, $href['end'] + 1 );
+		if ( false !== $href['offset'] ) {
+			$tag = substr_replace( $tag, 'data-faz-href', $link_pos + $href['offset'], strlen( 'href' ) );
 		}
 		if ( false === stripos( $opening, 'data-faz-category' ) ) {
 			$tag = substr_replace(
@@ -17104,122 +17100,56 @@ class Frontend {
 	}
 
 	/**
-	 * An opening tag up to its closing `>`, with every quoted value blanked, so
-	 * that a name or a `>` written inside a value is not taken for markup.
-	 * Offsets are those of the original. No PCRE.
+	 * Read one attribute of an opening tag as a browser does, without PCRE.
 	 *
-	 * @param string $tag Markup starting with the tag.
-	 * @return string
+	 * The first occurrence with a value is returned. One pass over the tag,
+	 * whatever its values contain.
+	 *
+	 * @param string $tag  Markup starting with the tag.
+	 * @param string $name Attribute name, or '' to learn only where the tag ends.
+	 * @return array{offset:int|false,value:string,end:int} Offset of the name,
+	 *               value without quotes, offset of the `>` closing the tag (the
+	 *               length of $tag when there is none).
 	 */
-	private static function opening_tag_outline( string $tag ): string {
+	private static function attribute_without_regex( string $tag, string $name ): array {
+		$space  = " \t\n\r\f";
 		$length = strlen( $tag );
-		$out    = '';
-		$cursor = 0;
-		while ( $cursor < $length ) {
-			$part    = substr( $tag, $cursor, strcspn( $tag, '"\'>', $cursor ) );
-			$out    .= $part;
-			$cursor += strlen( $part );
+		$found  = array(
+			'offset' => false,
+			'value'  => '',
+		);
+		$cursor = strcspn( $tag, $space . '/>' );
+		while ( true ) {
+			$cursor += strspn( $tag, $space . '/', $cursor );
 			if ( $cursor >= $length || '>' === $tag[ $cursor ] ) {
-				break;
+				return $found + array( 'end' => $cursor );
 			}
-			// A quote opens a value only after `=`; elsewhere it is a stray character.
-			$end = '=' === substr( rtrim( $part ), -1 ) ? strpos( $tag, $tag[ $cursor ], $cursor + 1 ) : $cursor;
-			$end = false === $end ? $length - 1 : $end;
-			$out   .= str_repeat( '_', $end - $cursor ) . ' ';
-			$cursor = $end + 1;
-		}
-		return $out;
-	}
-
-	/**
-	 * Locate a standalone attribute name in an opening HTML tag.
-	 *
-	 * @param string $opening_tag Opening tag.
-	 * @param string $attribute   Attribute name.
-	 * @return int|false
-	 */
-	private static function attribute_name_position_without_regex( string $opening_tag, string $attribute ) {
-		$opening_tag = self::opening_tag_outline( $opening_tag );
-		$length = strlen( $opening_tag );
-		$cursor = 0;
-		$attr_length = strlen( $attribute );
-		while ( $cursor < $length ) {
-			$pos = stripos( $opening_tag, $attribute, $cursor );
-			if ( false === $pos ) {
-				return false;
-			}
-			$before = $pos > 0 ? $opening_tag[ $pos - 1 ] : '';
-			$after  = $pos + $attr_length < $length ? $opening_tag[ $pos + $attr_length ] : '';
-			if ( ctype_space( $before ) && ( '=' === $after || ctype_space( $after ) ) ) {
-				$value_pos = $pos + $attr_length;
-				while ( $value_pos < $length && ctype_space( $opening_tag[ $value_pos ] ) ) {
-					$value_pos++;
-				}
-				if ( $value_pos < $length && '=' === $opening_tag[ $value_pos ] ) {
-					return $pos;
-				}
-			}
-			$cursor = $pos + $attr_length;
-		}
-		return false;
-	}
-
-	/**
-	 * Read the opening script tag's type attribute without PCRE.
-	 *
-	 * Handles quoted and unquoted HTML attribute values and ignores names such
-	 * as data-type. It is intentionally narrow: the normal path uses the common
-	 * attribute helpers; this parser exists only for the PCRE-failure fallback.
-	 *
-	 * @param string $opening_tag Opening script tag.
-	 * @return string
-	 */
-	private static function script_type_without_regex( string $opening_tag ): string {
-		$length = strlen( $opening_tag );
-		$cursor = 0;
-		while ( $cursor < $length ) {
-			$pos = stripos( $opening_tag, 'type', $cursor );
-			if ( false === $pos ) {
-				return '';
-			}
-
-			$attribute_pos = self::attribute_name_position_without_regex( $opening_tag, 'type' );
-			if ( false === $attribute_pos || $attribute_pos !== $pos ) {
-				$cursor = $pos + 4;
+			$start   = $cursor;
+			$cursor += 1 + strcspn( $tag, $space . '/>=', $cursor + 1 );
+			$key     = substr( $tag, $start, $cursor - $start );
+			$equals  = $cursor + strspn( $tag, $space, $cursor );
+			if ( $equals >= $length || '=' !== $tag[ $equals ] ) {
 				continue;
 			}
-
-			$value_pos = $pos + 4;
-			while ( $value_pos < $length && ctype_space( $opening_tag[ $value_pos ] ) ) {
-				$value_pos++;
-			}
-			if ( $value_pos >= $length || '=' !== $opening_tag[ $value_pos ] ) {
-				$cursor = $pos + 4;
-				continue;
-			}
-			$value_pos++;
-			while ( $value_pos < $length && ctype_space( $opening_tag[ $value_pos ] ) ) {
-				$value_pos++;
-			}
-			if ( $value_pos >= $length ) {
-				return '';
-			}
-
-			$quote = $opening_tag[ $value_pos ];
+			$cursor  = $equals + 1;
+			$cursor += strspn( $tag, $space, $cursor );
+			$quote   = $cursor < $length ? $tag[ $cursor ] : '';
 			if ( '"' === $quote || "'" === $quote ) {
-				$value_pos++;
-				$value_end = strpos( $opening_tag, $quote, $value_pos );
-				return false === $value_end ? '' : substr( $opening_tag, $value_pos, $value_end - $value_pos );
+				++$cursor;
+				$end    = strpos( $tag, $quote, $cursor );
+				$end    = false === $end ? $length : $end;
+				$value  = substr( $tag, $cursor, $end - $cursor );
+				$cursor = min( $end + 1, $length );
+			} else {
+				$value   = substr( $tag, $cursor, strcspn( $tag, $space . '>', $cursor ) );
+				$cursor += strlen( $value );
 			}
-
-			$value_end = $value_pos;
-			while ( $value_end < $length
-				&& ! ctype_space( $opening_tag[ $value_end ] )
-				&& '>' !== $opening_tag[ $value_end ] ) {
-				$value_end++;
+			if ( false === $found['offset'] && 0 === strcasecmp( $key, $name ) ) {
+				$found = array(
+					'offset' => $start,
+					'value'  => $value,
+				);
 			}
-			return substr( $opening_tag, $value_pos, $value_end - $value_pos );
 		}
-		return '';
 	}
 }

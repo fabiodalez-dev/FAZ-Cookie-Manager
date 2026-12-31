@@ -253,10 +253,29 @@ namespace {
 		eq( $labels( $html ), array( 'marketing', 'functional' ), 'B9 a "src" in another name or in a value does not make code external, form ' . ( $i + 1 ) );
 	}
 
-	$outline = function ( $tag ) { return callm( arrange( array(), array() ), 'opening_tag_outline', array( $tag ) ); };
-	eq( $outline( '<script a="x>y" b = \'"\' c=1>var d="e";</script>' ), '<script a=____  b = __  c=1', 'B10 opening_tag_outline(): values blanked, length kept, body left out' );
-	eq( array( $outline( '<script a="x' ), $outline( '<script a" src=1>' ), $outline( '' ) ), array( '<script a=_ ', '<script a  src=1', '' ), 'B11 an unclosed value, a stray quote and an empty string' );
-	eq( callm( arrange( array(), array() ), 'script_type_without_regex', array( '<script title=" type=module" type="text/x">' ) ), 'text/x', 'B12 the type is not read inside another value' );
+	$read = function ( $tag, $name ) { return array_values( callm( arrange( array(), array() ), 'attribute_without_regex', array( $tag, $name ) ) ); };
+	$reads = array(
+		'a `>` inside a value'               => array( '<script a="x>y" type=\'text/x\'>var type="b";</script>', 'type', array( 16, 'text/x', 29 ) ),
+		'a name inside a value'              => array( '<script a=" type=module" TYPE = text/x>', 'type', array( 25, 'text/x', 38 ) ),
+		'a quote inside an unquoted value'   => array( '<script a=x"type=module src="/a.js">', 'type', array( false, '', 35 ) ),
+		'no space after a quoted value'      => array( '<script a="x"type=module>', 'type', array( 13, 'module', 24 ) ),
+		'a slash before the name'            => array( '<script/type=module>', 'type', array( 8, 'module', 19 ) ),
+		'another name ending the same way'   => array( '<script data-type="module">', 'type', array( false, '', 26 ) ),
+		'a name without a value'             => array( '<script type async>', 'type', array( false, '', 18 ) ),
+		'two of them: the first'             => array( '<script type=a type=b>', 'type', array( 8, 'a', 21 ) ),
+		'a value that never closes'          => array( '<script type="a>', 'type', array( 8, 'a>', 16 ) ),
+		'nothing after the equals sign'      => array( '<script type=', 'type', array( 8, '', 13 ) ),
+		'an empty string'                    => array( '', 'type', array( false, '', 0 ) ),
+	);
+	foreach ( $reads as $label => $case ) {
+		eq( $read( $case[0], $case[1] ), $case[2], 'B10 attribute_without_regex(): ' . $label );
+	}
+	$park = function ( $tag ) { return callm( arrange( array(), array() ), 'block_script_tag_without_regex', array( $tag, 'marketing' ) ); };
+	eq( strpos( $park( '<script title=x"type=application/json src="/a.js"></script>' ), 'data-faz-original-type' ), false, 'B11 a type inside an unquoted value is not kept for the restore' );
+	eq( $park( '<script title="a > b" type="module" src="/a.js">x</script>' ), '<script data-faz-category="marketing" type="text/plain" data-faz-original-type="module" title="a > b" type="module" src="/a.js">x</script>', 'B12 one after a `>` in a value is' );
+	$link = function ( $tag ) { return callm( arrange( array(), array() ), 'block_link_tag_without_regex', array( $tag, 'marketing' ) ); };
+	eq( $link( '<link title="a > b" rel="stylesheet" href="/a.css">' ), '<link data-faz-category="marketing" title="a > b" rel="stylesheet" data-faz-href="/a.css">', 'B13 a stylesheet is held also after a `>` in a value' );
+	eq( $link( '<link title=" href=x" href = "/a.css">' ), '<link data-faz-category="marketing" title=" href=x" data-faz-href = "/a.css">', 'B14 and by its own address, not by one inside a value' );
 
 	echo "\n  C. Avada's map queue\n";
 	// The string Avada 7.17.3 prints; %s is its filtered callback.
