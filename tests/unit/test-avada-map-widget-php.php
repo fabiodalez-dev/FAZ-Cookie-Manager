@@ -149,9 +149,11 @@ namespace {
 	$js     = '<div class="shortcode-map fusion-google-map fusion-maps-js-type" style="--awb-height:300px;--awb-width:100%;" id="fusion_map_69540a1b2c3d4"></div>';
 	$theme  = '<div class="shortcode-map fusion-google-map avada-google-map" id="fusion_map_69540a1b2c3d5" style="height:415px;width:100%;"></div>';
 	$old    = '<div class="shortcode-map fusion-google-map" id="fusion_map_58ff0a1b2c3d4" style="height:300px;width:100%;"></div>';
-	$static = '<div class="shortcode-map fusion-google-map fusion-maps-static-type" style=""><img alt="Map of Padova" src="https://maps.googleapis.com/maps/api/staticmap?key=k"></div>';
+	$static = '<div class="shortcode-map fusion-google-map fusion-maps-static-type" style=""><img alt="Map of Padova" %s="https://maps.googleapis.com/maps/api/staticmap?key=k"></div>';
+	$image  = str_replace( array( '<img', '%s' ), array( '<img data-faz-category="functional"', 'data-faz-src' ), $static );
+	$static = str_replace( '%s', 'src', $static );
 	$embed  = '<div class="shortcode-map fusion-google-map fusion-maps-embed-type" id="where"><iframe src="https://www.google.com/maps/embed/v1/place?q=Padova"></iframe></div>';
-	foreach ( array( 'A1 Avada 7' => $js, 'A2 the theme contact map' => $theme, 'A3 Avada 5' => $old, 'A4 a static map' => $static ) as $label => $html ) {
+	foreach ( array( 'A1 Avada 7' => $js, 'A2 the theme contact map' => $theme, 'A3 Avada 5' => $old, 'A4 a static map whose image is held' => $image ) as $label => $html ) {
 		$out = $widget( $html );
 		eq( array( $notices( $out ), (bool) preg_match( '#^<p data-notice="google-maps" data-cat="functional"></p><div class="shortcode-map fusion-google-map[^"]* faz-hidden"[^>]* data-faz-category="functional" data-faz-service="google-maps">#', $out ) ), array( 1, true ), $label . ': one notice, the map hidden behind it' );
 	}
@@ -175,6 +177,7 @@ namespace {
 	$plain = '<div class="fusion-google-map" id="mine"></div>';
 	eq( $widget( $plain ), $plain, 'A18 a div that only borrows the class is left alone' );
 	eq( $notices( $widget( $js . $old ) ), 2, 'A19 two maps, two notices' );
+	eq( $widget( $static ), $static, 'A20 a static map whose image is free gets no notice' );
 
 	echo "\n  B. the map script of older versions: is_avada_direct_map_script(), process_script_tag()\n";
 	$body = "\n\t\t\tvar map_fusion_map_1;\n\t\t\tvar markers = [];\n\t\t\tfunction fusion_run_map_fusion_map_1() {\n\t\t\t\tjQuery('#fusion_map_1').fusion_maps({\n\t\t\t\t\taddresses: [{\"address\":\"Padova\"}],\n\t\t\t\t\tzoom: 14\n\t\t\t\t});\n\t\t\t}\n\n\t\t\t%s\n\t\t";
@@ -196,12 +199,19 @@ namespace {
 	};
 	eq( $parked( $judge( $direct ), 'functional' ), true, 'B5 it is held, labelled as Google Maps' );
 	eq( strpos( $judge( $direct ), '>' . $direct . '</script>' ) !== false, true, 'B6 its code is not altered' );
-	eq( strpos( $judge( $queued ), 'text/plain' ), false, 'B7 the queued map script runs' );
-	eq( strpos( $judge( $direct, null, array( 'marketing' ) ), 'text/plain' ), false, 'B8 nothing is held once accepted' );
+	$live = function ( $code ) { return '<script type="text/javascript">' . $code . '</script>'; };
+	eq( $judge( $queued ), $live( $queued ), 'B7 the queued map script runs' );
+	eq( $judge( $direct, null, array( 'marketing' ) ), $live( $direct ), 'B8 nothing is held once accepted' );
 	eq( $parked( $judge( $direct, array( 'google-maps-api' => 'marketing' ) + $maps ), 'marketing' ), true, 'B9 it follows the category of the Google script' );
-	eq( strpos( $judge( $direct, null, null, array( 'google-maps' => 'yes' ) ), 'text/plain' ), false, 'B10 accepted by service: it runs' );
+	eq( $judge( $direct, null, null, array( 'google-maps' => 'yes' ) ), $live( $direct ), 'B10 accepted by service: it runs' );
 	eq( $parked( $judge( $direct, null, array(), array( 'google-maps' => 'no' ) ), 'functional' ), true, 'B11 refused by service: it is held' );
 	eq( substr_count( $judge( $direct, null, null, array(), ' type="text/plain" data-faz-category="functional"' ), 'data-faz-category' ), 1, 'B12 a script already held is not labelled twice' );
+	// An optimiser can merge a tracker into the map script.
+	$merged = $direct . "fbq('init','123');";
+	$fbq    = $maps + array( 'fbq(' => 'marketing' );
+	eq( strpos( $judge( $merged, $fbq, array( 'marketing' ) ), 'data-faz-category="marketing"' ) !== false, true, 'B13 a tracker merged into it is held although Google Maps is accepted' );
+	eq( strpos( $judge( $merged, $fbq ), 'data-faz-category="marketing"' ) !== false, true, 'B14 and with both refused it waits for the tracker\'s category' );
+	eq( $parked( $judge( $merged, $fbq, array( 'functional' ) ), 'functional' ), true, 'B15 with only Google Maps refused it goes with the map' );
 
 	echo "\n  C. the info-box library of older versions: is_avada_direct_infobox(), filter_script_loader_tag()\n";
 	$src  = 'https://example.test/wp-content/themes/Avada/includes/lib/assets/min/js/library/infobox_packed.js?ver=7.11.11';
@@ -219,6 +229,14 @@ namespace {
 	eq( $parked( $load( false, array( 'google-maps-api' => 'marketing' ) + $maps ), 'marketing' ), true, 'C7 it follows the category of the Google script' );
 	eq( $load( false, null, null, 'google-maps-infobox', null, array( 'google-maps' => 'yes' ) ), $tag, 'C8 accepted by service: it loads' );
 
+	foreach ( array(
+		'C9 the id first'            => '<script id="google-maps-infobox-js" src="' . $src . '"></script>',
+		'C10 a ">" in another value' => '<script title="x>y" src="' . $src . '" id=\'google-maps-infobox-js\'></script>',
+	) as $label => $variant ) {
+		$GLOBALS['faz_scripts']->before = false;
+		eq( $parked( str_replace( 'x>y', 'xy', arrange( $maps, $blocked )->filter_script_loader_tag( $variant, 'google-maps-infobox', $src ) ), 'functional' ), true, $label . ': the service is still named' );
+	}
+
 	echo "\n  D. both page passes run it\n";
 	$page = '<html><body><script>var s = "<div class=\'fusion-google-map\' id=\'fusion_map_9\'></div>";</script>' . $js . '</body></html>';
 	$out  = arrange( $maps, $blocked )->process_output_buffer( $page );
@@ -227,6 +245,10 @@ namespace {
 	eq( array( $notices( $out ), substr_count( $out, 'type="text/plain"' ) ), array( 1, 1 ), 'D2 post content: one notice, the old map script held' );
 	$again = arrange( $maps, $blocked )->process_output_buffer( $out );
 	eq( array( $notices( $again ), substr_count( $again, 'type="text/plain"' ) ), array( 1, 1 ), 'D3 the full page after it adds nothing' );
+
+	$rules = array( 'maps.googleapis.com/maps/api/staticmap?key=k' => 'marketing' ) + $maps;
+	$out   = arrange( $rules, $blocked )->process_output_buffer( '<html><body>' . $static . '</body></html>' );
+	eq( array( substr_count( $out, 'data-notice="google-maps" data-cat="marketing"' ), substr_count( $out, '<img data-faz-category="marketing"' ) ), array( 1, 1 ), 'D4 a static map: the notice asks for the category its image is held under' );
 
 	echo "\n  {$passed} passed, {$failed} failed\n\n";
 	exit( $failed > 0 ? 1 : 0 );

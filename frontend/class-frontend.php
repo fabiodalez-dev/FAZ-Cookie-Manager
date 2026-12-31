@@ -6145,12 +6145,15 @@ class Frontend {
 			return $full;
 		}
 
-		// The map script of an Avada without the queue goes with its map.
-		if ( $this->is_avada_direct_map_script( $content ) ) {
-			$map_category = $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers );
-			if ( '' === $map_category ) {
-				return $full;
-			}
+		// The map script of an Avada without the queue goes with its map, unless
+		// the usual rules hold it already: an optimiser can merge a tracker into
+		// it, and accepting Google Maps must not release that.
+		$map_category = $this->is_avada_direct_map_script( $content )
+			? $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers )
+			: '';
+		if ( '' !== $map_category
+			&& ! in_array( $this->match_script_to_provider( $attrs, $match_body, $providers, $blocked_categories ), $blocked_categories, true )
+			&& true !== $this->check_per_service_blocking( $attrs, $match_body ) ) {
 			return '<script' . $this->label_category_first( $this->set_script_type_plain( $attrs ), $map_category ) . ' data-faz-service="google-maps">' . $content . '</script>';
 		}
 
@@ -14363,7 +14366,13 @@ class Frontend {
 			}
 			// The service lets a choice made on Google Maps alone release it:
 			// its own address does not name Google.
-			$tag = preg_replace( '#<script(?=\s[^>]*\sid=(["\'])google-maps-infobox-js\1)#i', '<script data-faz-service="google-maps"', $tag, 1 ) ?? $tag;
+			$tag = preg_replace_callback(
+				'#<script(?=[\s/>])(' . self::ATTR_WALK . ')#i',
+				function ( $m ) {
+					return 'google-maps-infobox-js' === $this->extract_tag_attr( $m[1], 'id' ) ? '<script data-faz-service="google-maps"' . $m[1] : $m[0];
+				},
+				$tag
+			) ?? $tag;
 			return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle );
 		}
 
@@ -16623,6 +16632,10 @@ class Frontend {
 	 * generates for it, and the static image, known by its class. The third is
 	 * an iframe and gets its placeholder from the iframe pass.
 	 *
+	 * The static map follows its image: the image pass has judged the real URL,
+	 * so the notice is there only when the image is held, under its category.
+	 * Post content is filtered before that pass, and is left to the full page.
+	 *
 	 * @param string $content            HTML content.
 	 * @param array  $blocked_categories Blocked category slugs.
 	 * @param array  $providers          Merged provider category map.
@@ -16634,7 +16647,7 @@ class Frontend {
 		}
 		// Led by tag_token_skip(): see process_wpgmp_map_widgets().
 		$result = preg_replace_callback(
-			'#' . self::tag_token_skip( 'div' ) . '<div(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>#is',
+			'#' . self::tag_token_skip( 'div' ) . '<div(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(?=\s*+(?:<img(?=[\s/>])(' . self::ATTR_WALK . '))?+)#is',
 			function ( $m ) use ( $blocked_categories, $providers ) {
 				$attrs = $m[1];
 				if ( false === stripos( $attrs, 'fusion-google-map' ) || $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
@@ -16648,7 +16661,8 @@ class Frontend {
 				if ( 0 === strpos( $this->extract_tag_attr( $attrs, 'id' ), 'fusion_map_' ) ) {
 					$category = $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers );
 				} elseif ( in_array( 'fusion-maps-static-type', $classes, true ) ) {
-					$category = $this->blocked_google_map_category( $attrs, 'src="https://maps.googleapis.com/maps/api/staticmap"', '', $blocked_categories, $providers );
+					$image    = isset( $m[2] ) ? $m[2] : '';
+					$category = $this->has_attr_token( $image, 'data-faz-src' ) ? $this->extract_tag_attr( $image, 'data-faz-category' ) : '';
 				} else {
 					return $m[0];
 				}

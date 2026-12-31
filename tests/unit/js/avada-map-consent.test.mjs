@@ -36,7 +36,7 @@ const MARKUP = `
   <div class="faz-placeholder faz-social-placeholder" data-faz-category="functional" data-faz-service="google-maps"></div>
   <div class="shortcode-map fusion-google-map faz-hidden" id="${ID}" data-faz-category="functional" data-faz-service="google-maps"></div>`;
 
-async function open({ queue = false, plugin = true, throws = false } = {}) {
+async function open({ queue = false, plugin = true } = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${MARKUP}</body></html>`, { runScripts: 'dangerously', url: 'https://shop.example/' });
   const { window } = dom;
   await new Promise((done) => (window.document.readyState === 'complete' ? done() : window.addEventListener('load', done)));
@@ -50,7 +50,6 @@ async function open({ queue = false, plugin = true, throws = false } = {}) {
   const data = new Map();
   // The part of jQuery and of Avada's plugin that matters: drawn once per map.
   window.jQuery = Object.assign((selector) => ({ fusion_maps: () => {
-    if (throws) throw new Error('map code failed');
     const map = window.document.querySelector(selector);
     if (!data.has(map)) { data.set(map, true); drawn.push(map.className.includes('faz-hidden') ? 'hidden' : 'visible'); }
   } }), { data: (map) => data.get(map), fn: plugin ? { fusion_maps: () => {} } : {} });
@@ -105,11 +104,19 @@ function arrive({ window }, id) {
   page.window.close();
 }
 {
-  const page = await open({ throws: true });
-  let error = null;
+  // The first of two maps fails, as with a broken address list.
+  const page = await open();
+  const { document } = page.window;
+  const second = document.createElement('div');
+  second.id = 'fusion_map_2';
+  second.className = 'fusion-google-map';
+  document.body.appendChild(second);
+  page.window.fusion_run_map_fusion_map_2 = () => page.window.jQuery('#fusion_map_2').fusion_maps({});
   accept(page); arrive(page, 'google-maps-api-js');
-  try { arrive(page, 'google-maps-infobox-js'); page.window.eval('_fazInitConsentedAvadaMaps()'); } catch (e) { error = String(e); }
-  eq('a map that fails does not stop the rest', error, null);
+  page.window.eval(`Object.defineProperty(window, 'fusion_run_map_${ID}', { value: function () { throw new Error('map code failed'); } })`);
+  document.getElementById('map-code').textContent = 'window.mapCodeRead = 1;';
+  arrive(page, 'google-maps-infobox-js');
+  eq('a map that fails does not stop the next one', [page.window.mapCodeRead, page.data.has(second)], [1, true]);
   page.window.close();
 }
 {
