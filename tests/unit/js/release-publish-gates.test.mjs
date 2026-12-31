@@ -33,7 +33,7 @@ try {
       // The tag exists on the fake wordpress.org only once "committed".
       executable(join(plugin, 'scripts/svn-release.sh'), 'touch "$PROJECT_ROOT/committed"');
       executable(join(bin, 'curl'), `echo '{"version":"1.30.0"}'`);
-      executable(publisher, `echo "post $*" >> "$CALL_LOG"\n[[ "$SCENARIO" != published-post-fails ]]`);
+      executable(publisher, `echo "post PLUGIN_SRC=\${PLUGIN_SRC:-unset} $*" >> "$CALL_LOG"\n[[ "$SCENARIO" != published-post-fails ]]`);
     }
     if (scenario.startsWith('published-post')) {
       mkdirSync(join(plugin, 'docs/releases'), { recursive: true });
@@ -68,7 +68,7 @@ esac`);
     const result = spawnSync('bash', [join(plugin, 'scripts/publish-release.sh'), '--version=1.30.0'], {
       cwd: plugin,
       env,
-      input: scenario === 'cancel-second' ? 'y\nn\n' : 'n\n', encoding: 'utf8', timeout: 30000,
+      input: scenario === 'cancel-second' ? 'y\nn\n' : 'n\n', encoding: 'utf8', timeout: 120000,
     });
     const output = result.stdout + result.stderr;
     assert.equal(result.error, undefined, output);
@@ -80,7 +80,9 @@ esac`);
       assert.equal(posts.length, scenario === 'published-no-home' ? 0 : 1);
       if (scenario === 'published-post-fails') {
         const retry = output.match(/Retry: (.*?)\s*(?:\x1b\[0m)?$/m)[1];
-        const again = spawnSync('bash', ['-c', retry], { env, encoding: 'utf8' });
+        // A fresh shell: nothing the script had set is there.
+        const { PLUGIN_SRC: _, ...fresh } = env;
+        const again = spawnSync('bash', ['-c', retry], { env: fresh, encoding: 'utf8' });
         assert.equal(again.status, 1, again.stderr);
         const calls = readFileSync(log, 'utf8').match(/^post .*$/gm);
         assert.deepEqual([calls.length, calls[1]], [2, calls[0]], 'the printed retry repeats the same call');

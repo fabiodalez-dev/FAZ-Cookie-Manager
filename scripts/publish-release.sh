@@ -234,7 +234,7 @@ elif PLUGIN_SRC="${PLUGIN_SRC}" "${POST_CMD}" --version="${VERSION}" --content="
 else
     red "  ! the write-up did not publish — the release itself is fine."
     # Quoted, so the printed line can be pasted even when a path has spaces.
-    red "    Retry: $(printf '%q ' "${POST_CMD}" "--version=${VERSION}" "--content=${POST_BODY}")"
+    red "    Retry: $(printf '%q ' "PLUGIN_SRC=${PLUGIN_SRC}" "${POST_CMD}" "--version=${VERSION}" "--content=${POST_BODY}")"
 fi
 
 rm -f "${PLUGIN_SRC}/.release-notes-${VERSION}.md"
