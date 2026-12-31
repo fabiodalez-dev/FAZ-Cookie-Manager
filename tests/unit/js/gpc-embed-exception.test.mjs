@@ -28,7 +28,7 @@ function check(label, condition) {
 
 // Mirrors the reporter's site: GDPR, functional flagged as sale/share (the
 // pre-1.17.2 schema default), per-service consent on.
-function loadFrontend({ gpc = true, cookie = '', revision = 1, ageGate = false, law = 'gdpr' } = {}) {
+function loadFrontend({ gpc = true, cookie = '', revision = 1, ageGate = false, law = 'gdpr', perService = true } = {}) {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
     runScripts: 'outside-only', url: 'https://villa.example.test/',
   });
@@ -46,7 +46,7 @@ function loadFrontend({ gpc = true, cookie = '', revision = 1, ageGate = false, 
       { id: 'ads', category: 'marketing' },
     ],
     _providersToBlock: [], _cookieCategoryMap: {}, _whitelistedCookiePatterns: [], _userWhitelist: [],
-    _perServiceConsent: true, _perCookieConsent: false, _rootDomain: '', _consentRevision: revision,
+    _perServiceConsent: perService, _perCookieConsent: false, _rootDomain: '', _consentRevision: revision,
     _ageGate: ageGate ? { enabled: true, minAge: 16 } : { enabled: false },
     _bannerConfig: { settings: { applicableLaw: law }, behaviours: { respectGPC: false }, config: { revisitConsent: { status: false } } },
     _shortCodes: [],
@@ -255,6 +255,7 @@ check('(n) the visitor opts out without GPC', get(n0, 'consent') === 'yes' && ge
 const n1 = ccpa(cookieValue(n0));
 acceptOnPlaceholder(n1, 'google-maps', 'functional');
 check('(n) with GPC on later, an embed click does not lift it', get(n1, 'svc.google-maps') !== 'yes' && get(n1, 'gpcx.google-maps') !== '1');
+check('(n) and leaves no grant in the cookie the server reads', !decodeURIComponent(cookieValue(n1)).includes('google-maps'));
 const n2 = ccpa(cookieValue(n1));
 acceptOnPlaceholder(n2, 'google-maps', 'functional');
 check('(n) nor on the page after that save', get(n2, 'svc.google-maps') !== 'yes');
@@ -277,6 +278,31 @@ const q3 = ccpa();
 q3._fazConfig._preferenceOriginTag = 'settings-button';
 q3.eval("_fazAcceptCookies('custom')");
 check('(q) so does a save from the preference panel', get(q3, '__scope.saleOptOut') === 'gpc');
+// (r) the same request on a "Both" banner, which runs under the opt-in law and
+// keeps it in its own key. Confirmed through the popup's own handler.
+for (const perService of [true, false]) {
+  const label = `(r) Both, per-service consent ${perService ? 'on' : 'off'}`;
+  const both = (cookie = '') => {
+    const win = loadFrontend({ cookie, perService });
+    win.document.body.innerHTML = '<input type="checkbox" id="fazCCPAOptOut">';
+    win.eval('_fazApplyGpcOptOut()');
+    return win;
+  };
+  const r0 = both();
+  acceptOnPlaceholder(r0, 'google-maps', 'functional');
+  check(`${label}: before it, the click opens the embed`, get(r0, 'svc.google-maps') === 'yes' && get(r0, 'gpcx.google-maps') === '1');
+  r0._fazConfig._preferenceOriginTag = 'donotsell-button';
+  r0.document.getElementById('fazCCPAOptOut').checked = true;
+  r0.eval('_fazHandleOptoutConfirm()()');
+  check(`${label}: confirming is recorded and closes it`, get(r0, '__scope.saleOptOut') === 'yes' && get(r0, 'svc.google-maps') !== 'yes');
+  const r1 = both(cookieValue(r0));
+  acceptOnPlaceholder(r1, 'google-maps', 'functional');
+  check(`${label}: after a reload a click does not lift it`, get(r1, '__scope.saleOptOut') === 'yes' && !/(svc|gpcx)\.google-maps:(yes|1)/.test(decodeURIComponent(cookieValue(r1))));
+  check(`${label}: nor open the category`, get(r1, 'functional') === 'no');
+  const r2 = both(`${cookieValue(r0).replace('saleOptOut:yes', 'saleOptOut:gpc').replace('saleOptOut%3Ayes', 'saleOptOut%3Agpc')}`);
+  acceptOnPlaceholder(r2, 'google-maps', 'functional');
+  check(`${label}: the signal's own mark does not count as a request`, get(r2, 'svc.google-maps') === 'yes' && get(r2, 'gpcx.google-maps') === '1');
+}
 // (p) GPC switched off: the box is the visitor's again.
 const p1 = ccpa(cookieValue(m1), false);
 p1.document.getElementById('fazCCPAOptOut').checked = false;

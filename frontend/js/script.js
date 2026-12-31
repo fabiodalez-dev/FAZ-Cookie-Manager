@@ -5162,6 +5162,9 @@ function _fazAnnounceConsent() {
  */
 function _fazGpcHeldCategories() {
     if (_fazPreviewEnabled() || _fazDnsmpiCookieActive()) return [];
+    // The visitor's own Do Not Sell holds them too, and then no embed opens
+    // with its button: the notice would be wrong on both counts.
+    if (_fazRef._fazGetFromStore("__scope.saleOptOut") === "yes") return [];
     return (_fazStore._categories || []).filter(function (category) {
         return !category.isNecessary && category.ccpaDoNotSell && !category.requiresSeparateOptIn &&
             _fazGpcCloses(category.slug) && _fazRef._fazGetFromStore(category.slug) !== "yes";
@@ -5397,11 +5400,14 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     }
     // Read before this save rewrites the record.
     const ownCcpaOptOut = activeLaw === "ccpa" && _fazIsOwnCcpaOptOut(gpcActive, ccpaCheckBoxValue);
+    // A "Both" banner runs under the opt-in law and keeps the same request in its
+    // own key: there "yes" is only ever written by confirming the popup.
+    const ownSaleOptOut = ownCcpaOptOut || _fazRef._fazGetFromStore("__scope.saleOptOut") === "yes";
     const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut || (embedGrant && ownCcpaOptOut);
     // The GPC exception applies only when GPC is the SOLE binding source. A
     // standing Do Not Sell request or a Do Not Sell box the visitor ticked are
     // themselves explicit visitor acts, so they keep winning over an embed click.
-    const gpcOnlyBinding = (gpcActive || gpcUnnamed.length > 0) && !dnsmpiActive && !popupOptOut && !(embedGrant && ownCcpaOptOut);
+    const gpcOnlyBinding = (gpcActive || gpcUnnamed.length > 0) && !dnsmpiActive && !popupOptOut && !(embedGrant && ownSaleOptOut);
     // An Accept click on one service's own blocked embed. The service id is
     // set by _fazAcceptService for the duration of this call only, and the
     // exception is minted only for a click on that service's own placeholder.
@@ -5590,17 +5596,21 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // those targeted overrides once more so the binding signal cannot be
     // bypassed through a service or cookie toggle — except a GPC exception,
     // which is not a bypass but a consent the visitor gave to that service.
+    let droppedGrants = 0;
     if (bindingSaleShareOptOut) {
-        _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
+        droppedGrants = _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
     } else if (saleShareOptOut) {
         // A ticked opt-out box saved from the category panel. The visible
         // categories follow their own switches there, but a hidden sale/share
         // category was withheld above and its services have no switch: a
         // grant restored from the snapshot would let one of them run inside
         // the category the visitor just opted out of.
-        _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
+        droppedGrants = _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
     }
-    if (gpcUnnamed.length && !bindingSaleShareOptOut) _fazClearStoredServiceConsent(gpcUnnamed, true);
+    if (gpcUnnamed.length && !bindingSaleShareOptOut) droppedGrants += _fazClearStoredServiceConsent(gpcUnnamed, true);
+    // The clear works on the store alone. When no later write rebuilt the
+    // cookie, the grant dropped here stayed in it for the server to read.
+    if (droppedGrants) _fazRef._fazPersistConsentCookie();
     _fazPruneGpcExceptions(gpcActive || gpcUnnamed.length > 0);
     if (_fazEndUnusedGpcOverride(bindingSaleShareSlugs)) responseCategories.gpc = true;
 
@@ -9155,6 +9165,7 @@ function _fazDrainScriptRestoreQueue() {
             _fazScriptRestoreBusy = false;
         }
     }
+    _fazInitConsentedAvadaMaps();
 }
 
 /**
@@ -9592,6 +9603,27 @@ function _fazUnblockServerSide() {
             }
             placeholder.remove();
         });
+    _fazInitConsentedAvadaMaps();
+}
+
+/**
+ * Draw the maps of an Avada without the awbGoogleMaps queue after consent.
+ *
+ * Their released script waits for the page's load event, which has already
+ * fired. Avada's own privacy feature calls the same function in that case, and
+ * its map plugin ignores a map it has already drawn. Before the load event
+ * there is nothing to do: the script gets there by itself.
+ *
+ * @returns {void}
+ */
+function _fazInitConsentedAvadaMaps() {
+    if (document.readyState !== 'complete' || window.awbGoogleMaps) return;
+    if (!window.google || !window.google.maps || !window.google.maps.Map || !window.jQuery || !window.jQuery.fn || !window.jQuery.fn.fusion_maps) return;
+    document.querySelectorAll('.fusion-google-map[id^="fusion_map_"]:not([data-faz-category])').forEach(function (map) {
+        var draw = window['fusion_run_map_' + map.id];
+        if (typeof draw !== 'function' || window.jQuery.data(map, 'plugin_fusion_maps')) return;
+        try { draw(); } catch (error) { console.error(error); }
+    });
 }
 
 /**
@@ -12192,6 +12224,8 @@ function _fazHandleOptoutConfirm() {
         if ( _fazAcceptCookies( "custom", true ) === false ) {
             return;
         }
+        // It speaks of an Accept All this answer has just replaced.
+        _fazCloseGpcNotice();
         _fazShowOptoutSuccessMessage();
     };
 }
