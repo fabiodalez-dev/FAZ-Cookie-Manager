@@ -223,6 +223,17 @@ namespace {
 	foreach ( array( $i18n . $long . $tail, $plain . $tail, str_replace( '<script ', '<script data-faz-category="analytics" ', $long ) . $tail ) as $markup ) {
 		$own[] = callm( arrange( $two, $blocked ), 'block_composite_script_tag', array( $markup, 'functional', 'script handle acme' ) );
 	}
+	// The external script however its address is written; its id names another rule.
+	$both     = array( 'acme-pixel.js' => 'functional', 'acme-js' => 'marketing' );
+	$external = array();
+	foreach ( array( ' src="%s"', ' src = "%s"', "\n\tSRC\n=\n'%s'", ' src=%s', ' data-src="x.js" src ="%s"', ' data-tip="a > b" src="%s"', ' data-tip="a"src="%s"' ) as $form ) {
+		$markup     = $i18n . $plain . '<script id="acme-js"' . sprintf( $form, 'https://example.test/acme-pixel.js' ) . '></script>';
+		$external[] = callm( arrange( $both, $blocked ), 'block_composite_script_tag', array( $markup, 'functional', 'script handle acme', 'acme' ) );
+	}
+	$decoys = array();
+	foreach ( array( ' data-src="x.js"', ' title=" src=x.js"', ' title=\'a > b src="x.js" \'' ) as $form ) {
+		$decoys[] = callm( arrange( $two, $blocked ), 'block_composite_script_tag', array( str_replace( '<script', '<script' . $form, $long ) . $tail, 'functional', 'script handle acme' ) );
+	}
 	ini_set( 'pcre.backtrack_limit', $limit );
 	ini_set( 'pcre.jit', $jit );
 	$labels = function ( $html ) { preg_match_all( '/data-faz-category="([^"]*)"/', $html, $m ); return $m[1]; };
@@ -234,6 +245,18 @@ namespace {
 	eq( array( $labels( $own[0] ), states( $own[0], 'marketing' ) ), array( array( 'functional', 'marketing', 'functional' ), '?P?' ), 'B5 a tracker in the "before" code keeps its own category here too' );
 	eq( $labels( $own[1] ), array( 'functional', 'functional' ), 'B6 code no rule names is held with its script' );
 	eq( $labels( $own[2] ), array( 'analytics', 'functional' ), 'B7 a category already written on it is kept' );
+
+	foreach ( $external as $i => $html ) {
+		eq( array( array_slice( $labels( $html ), -1 ), substr_count( $html, 'data-faz-service="acme"' ) ), array( array( 'functional' ), 1 ), 'B8 the external script keeps the category of its address, form ' . ( $i + 1 ) );
+	}
+	foreach ( $decoys as $i => $html ) {
+		eq( $labels( $html ), array( 'marketing', 'functional' ), 'B9 a "src" in another name or in a value does not make code external, form ' . ( $i + 1 ) );
+	}
+
+	$outline = function ( $tag ) { return callm( arrange( array(), array() ), 'opening_tag_outline', array( $tag ) ); };
+	eq( $outline( '<script a="x>y" b = \'"\' c=1>var d="e";</script>' ), '<script a=____  b = __  c=1', 'B10 opening_tag_outline(): values blanked, length kept, body left out' );
+	eq( array( $outline( '<script a="x' ), $outline( '<script a" src=1>' ), $outline( '' ) ), array( '<script a=_ ', '<script a  src=1', '' ), 'B11 an unclosed value, a stray quote and an empty string' );
+	eq( callm( arrange( array(), array() ), 'script_type_without_regex', array( '<script title=" type=module" type="text/x">' ) ), 'text/x', 'B12 the type is not read inside another value' );
 
 	echo "\n  C. Avada's map queue\n";
 	// The string Avada 7.17.3 prints; %s is its filtered callback.

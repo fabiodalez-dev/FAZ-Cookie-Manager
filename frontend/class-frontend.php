@@ -16893,8 +16893,8 @@ class Frontend {
 				$end      = false === $end ? strlen( $tag ) : $end;
 				$blocked .= substr( $tag, $offset, $start - $offset );
 				$element  = substr( $tag, $start, $end - $start );
-				$opening  = strtr( substr( $element, 0, strcspn( $element, '>' ) ), "\t\n\r\f", '    ' );
-				$external = false !== stripos( $opening, ' src=' );
+				$opening  = substr( $element, 0, strlen( self::opening_tag_outline( $element ) ) );
+				$external = false !== self::attribute_name_position_without_regex( $opening, 'src' );
 				$own      = false;
 				if ( ! $external ) {
 					// Code another rule holds keeps its own category here too.
@@ -17104,6 +17104,34 @@ class Frontend {
 	}
 
 	/**
+	 * An opening tag up to its closing `>`, with every quoted value blanked, so
+	 * that a name or a `>` written inside a value is not taken for markup.
+	 * Offsets are those of the original. No PCRE.
+	 *
+	 * @param string $tag Markup starting with the tag.
+	 * @return string
+	 */
+	private static function opening_tag_outline( string $tag ): string {
+		$length = strlen( $tag );
+		$out    = '';
+		$cursor = 0;
+		while ( $cursor < $length ) {
+			$part    = substr( $tag, $cursor, strcspn( $tag, '"\'>', $cursor ) );
+			$out    .= $part;
+			$cursor += strlen( $part );
+			if ( $cursor >= $length || '>' === $tag[ $cursor ] ) {
+				break;
+			}
+			// A quote opens a value only after `=`; elsewhere it is a stray character.
+			$end = '=' === substr( rtrim( $part ), -1 ) ? strpos( $tag, $tag[ $cursor ], $cursor + 1 ) : $cursor;
+			$end = false === $end ? $length - 1 : $end;
+			$out   .= str_repeat( '_', $end - $cursor ) . ' ';
+			$cursor = $end + 1;
+		}
+		return $out;
+	}
+
+	/**
 	 * Locate a standalone attribute name in an opening HTML tag.
 	 *
 	 * @param string $opening_tag Opening tag.
@@ -17111,6 +17139,7 @@ class Frontend {
 	 * @return int|false
 	 */
 	private static function attribute_name_position_without_regex( string $opening_tag, string $attribute ) {
+		$opening_tag = self::opening_tag_outline( $opening_tag );
 		$length = strlen( $opening_tag );
 		$cursor = 0;
 		$attr_length = strlen( $attribute );
