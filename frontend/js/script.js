@@ -5005,6 +5005,9 @@ function _fazAnnounceConsent() {
  */
 function _fazGpcHeldCategoryNames() {
     if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return [];
+    // The visitor's own Do Not Sell holds them too, and then no embed opens
+    // with its button: the notice would be wrong on both counts.
+    if (_fazRef._fazGetFromStore("__scope.saleOptOut") === "yes") return [];
     return (_fazStore._categories || []).filter(function (category) {
         return !category.isNecessary && category.ccpaDoNotSell && _fazRef._fazGetFromStore(category.slug) !== "yes";
     }).map(function (category) { return category.name || category.slug; });
@@ -5198,11 +5201,14 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     }
     // Read before this save rewrites the record.
     const ownCcpaOptOut = activeLaw === "ccpa" && _fazIsOwnCcpaOptOut(gpcActive, ccpaCheckBoxValue);
+    // A "Both" banner runs under the opt-in law and keeps the same request in its
+    // own key: there "yes" is only ever written by confirming the popup.
+    const ownSaleOptOut = ownCcpaOptOut || _fazRef._fazGetFromStore("__scope.saleOptOut") === "yes";
     const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut || (embedGrant && ownCcpaOptOut);
     // The GPC exception applies only when GPC is the SOLE binding source. A
     // standing Do Not Sell request or a Do Not Sell box the visitor ticked are
     // themselves explicit visitor acts, so they keep winning over an embed click.
-    const gpcOnlyBinding = gpcActive && !dnsmpiActive && !popupOptOut && !(embedGrant && ownCcpaOptOut);
+    const gpcOnlyBinding = gpcActive && !dnsmpiActive && !popupOptOut && !(embedGrant && ownSaleOptOut);
     // An Accept click on one service's own blocked embed. The service id is
     // set by _fazAcceptService for the duration of this call only, and the
     // exception is minted only for a click on that service's own placeholder.
@@ -5387,16 +5393,20 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // those targeted overrides once more so the binding signal cannot be
     // bypassed through a service or cookie toggle — except a GPC exception,
     // which is not a bypass but a consent the visitor gave to that service.
+    let droppedGrants = 0;
     if (bindingSaleShareOptOut) {
-        _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
+        droppedGrants = _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
     } else if (saleShareOptOut) {
         // A ticked opt-out box saved from the category panel. The visible
         // categories follow their own switches there, but a hidden sale/share
         // category was withheld above and its services have no switch: a
         // grant restored from the snapshot would let one of them run inside
         // the category the visitor just opted out of.
-        _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
+        droppedGrants = _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
     }
+    // The clear works on the store alone. When no later write rebuilt the
+    // cookie, the grant dropped here stayed in it for the server to read.
+    if (droppedGrants) _fazRef._fazPersistConsentCookie();
     _fazPruneGpcExceptions(gpcActive);
 
     // Clean up only after granular choices have been persisted, so an
@@ -11979,6 +11989,8 @@ function _fazHandleOptoutConfirm() {
         if ( _fazAcceptCookies( "custom", true ) === false ) {
             return;
         }
+        // It speaks of an Accept All this answer has just replaced.
+        _fazCloseGpcNotice();
         _fazShowOptoutSuccessMessage();
     };
 }

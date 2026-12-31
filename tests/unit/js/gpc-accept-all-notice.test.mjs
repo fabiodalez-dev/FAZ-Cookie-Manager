@@ -124,6 +124,25 @@ for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']])
   check('a category name is printed as text', notice(w2)?.textContent.includes('<img id="injected"> $& Marketing') && !w2.document.getElementById('injected'));
 }
 
+// Do Not Sell confirmed in its popup, through the handler of its button.
+const doNotSell = async (w) => {
+  if (!w.document.getElementById('fazCCPAOptOut')) w.document.body.insertAdjacentHTML('beforeend', '<input type="checkbox" id="fazCCPAOptOut">');
+  w.document.getElementById('fazCCPAOptOut').checked = true;
+  w._fazConfig._preferenceOriginTag = 'donotsell-button';
+  w.eval('_fazHandleOptoutConfirm()()');
+  await frame();
+};
+{
+  const w = load();
+  await press(w, 'all');
+  const shown = !!notice(w);
+  await doNotSell(w);
+  check('Do Not Sell after Accept All: the notice goes', shown && !notice(w) && get(w, '__scope.saleOptOut') === 'yes');
+  const w2 = load({ cookie: cookieValue(w) });
+  await press(w2, 'all');
+  check('Accept All after a Do Not Sell: no notice, no embed would open', !notice(w2) && get(w2, 'marketing') === 'no');
+}
+
 {
   // A banner stylesheet still loading holds the notice back. What the visitor
   // answers meanwhile decides whether there is one at the end, and only one.
@@ -134,7 +153,8 @@ for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']])
     w.document.head.appendChild(link);
     const kept = [];
     for (const answer of answers) {
-      await press(w, answer);
+      if (answer === 'donotsell') await doNotSell(w);
+      else await press(w, answer);
       kept.push(w.sessionStorage.getItem('faz_gpc_notice'));
     }
     const early = !!notice(w);
@@ -146,11 +166,12 @@ for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']])
   const twice = await slow({}, ['all', 'all']);
   check('a slow stylesheet: the notice waits for it, and there is one', !twice.early && twice.count === 1);
   check('Reject while it loads: no notice afterwards', (await slow({}, ['all', 'reject'])).count === 0);
+  check('nor after Do Not Sell', (await slow({}, ['all', 'donotsell'])).count === 0);
   check('nor after a saved selection', (await slow({}, ['all', ''])).count === 0);
   check('Accept All again after that Reject: the notice is back', (await slow({}, ['all', 'reject', 'all'])).count === 1);
   check('a reload while it loads: the notice is remembered', (await slow({ reload: true }, ['all'])).kept[0] === '1');
   // The reload waits for the storage clean-up, so there is time to answer again.
-  for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']]) {
+  for (const [label, option] of [['Reject', 'reject'], ['a saved selection', ''], ['Do Not Sell', 'donotsell']]) {
     const r = await slow({ reload: true }, ['all', option]);
     check(`but not when the last answer is ${label}`, r.kept[0] === '1' && r.kept[1] === null);
     const next = load({ reload: true, cookie: r.cookie, session: r.kept[1] ? { faz_gpc_notice: r.kept[1] } : {} });
