@@ -256,15 +256,16 @@ namespace {
 	$gtag_url = 'https://www.googletagmanager.com/gtag/js?id=G-TEST';
 	$gtag     = inline_tag( 'site-gtag-js-before', 'window.siteGtag = 1;' ) . external_tag( 'site-gtag', $gtag_url );
 	$gmap     = array( 'googletagmanager.com' => 'analytics' );
-	$advanced = function ( $tag, $handle, $src, $map ) use ( $blocked ) {
+	$advanced = function ( $tag, $handle, $src, $map, $emitted = true ) use ( $blocked ) {
 		$fe = arrange( $map, $blocked );
-		setp( $fe, 'gcm_default_emitted', true );
+		setp( $fe, 'gcm_default_emitted', $emitted );
 		setp( $fe, 'gcm_settings', new FazTest_Advanced_Gcm() );
 		return $fe->filter_script_loader_tag( $tag, $handle, $src );
 	};
 	eq( states( $advanced( $gtag, 'site-gtag', $gtag_url, $gmap ), 'analytics' ), 'PL', 'D1 gtag.js with "before" code is left to the output buffer' );
 	eq( states( $run( $gtag, $gmap, $blocked, 'site-gtag', $gtag_url ), 'analytics' ), 'PP', 'D2 with Advanced mode off it is held' );
 	eq( states( $advanced( $before . $ext, 'acme-pixel', $url, $rule ) ), 'PP', 'D3 Advanced mode does not release other scripts' );
+	eq( states( $advanced( $gtag, 'site-gtag', $gtag_url, $gmap, false ), 'analytics' ), 'PP', 'D4 nor gtag.js while the denied default has not been printed' );
 
 	echo "\n  {$passed} passed, {$failed} failed\n\n";
 	exit( $failed > 0 ? 1 : 0 );

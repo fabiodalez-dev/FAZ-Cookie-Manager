@@ -118,6 +118,8 @@ for (const version of ['5', '711', '717']) {
     await expect(map).toBeHidden();
     expect({ requests, errors }).toEqual({ requests: 0, errors: [] });
 
+    // Gone if the page is reloaded.
+    await page.evaluate(() => { (window as unknown as { e2eSamePage?: number }).e2eSamePage = 1; });
     await notice.locator('[data-faz-accept]').click();
     await expect(map).toHaveAttribute('data-drawn', '1', { timeout: 60_000 });
     await expect(notice).toHaveCount(0);
@@ -125,5 +127,6 @@ for (const version of ['5', '711', '717']) {
     // Drawn in a hidden box, a Google map comes out grey.
     expect(Number(await map.getAttribute('data-width-when-drawn'))).toBeGreaterThan(0);
     expect({ requests, errors }).toEqual({ requests: 1, errors: [] });
+    expect(await page.evaluate(() => (window as unknown as { e2eSamePage?: number }).e2eSamePage)).toBe(1);
   });
 }

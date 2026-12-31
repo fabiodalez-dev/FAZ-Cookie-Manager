@@ -95,8 +95,11 @@ test('before a choice neither script is requested and nothing fails', async ({ p
 
 test('Accept loads both in order and draws the map without a reload', async ({ page, wpBaseURL }) => {
   const seen = await visit(page, wpBaseURL);
+  // Gone if the page is reloaded.
+  await page.evaluate(() => { (window as unknown as { e2eSamePage?: number }).e2eSamePage = 1; });
   await page.locator('[data-faz-tag="accept-button"]').first().click();
   await expect(page.locator('#e2e-map')).toHaveAttribute('data-drawn', '1', { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { e2ePixelLoaded?: number }).e2ePixelLoaded)).toBe(1);
   expect(seen).toEqual({ errors: [], maps: 1, pixel: 1 });
+  expect(await page.evaluate(() => (window as unknown as { e2eSamePage?: number }).e2eSamePage)).toBe(1);
 });
