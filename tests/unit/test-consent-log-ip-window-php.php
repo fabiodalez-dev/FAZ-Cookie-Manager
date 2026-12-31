@@ -222,6 +222,23 @@ namespace {
 	ipw_check( 'logged' === $post( $id, 'partial', array( 'analytics' => 'no', 'marketing' => 'no' ) ), 'accept then a partial save 4 s later is logged' );
 	ipw_check( 'partial' === $newest_status( $id ), 'and the register carries the partial decision' );
 
+	// 2b. Accept All under GPC, then "Turn them on anyway" in the notice, seconds
+	//     later. With a category that needs its own opt-in both are "partial".
+	$held     = array( 'necessary' => 'yes', 'analytics' => 'no', 'marketing' => 'no', 'profiling' => 'no' );
+	$override = array( 'marketing' => 'yes', 'meta.gpc_override' => 'yes' ) + $held;
+	faz_reset();
+	$post( $id, 'partial', $held );
+	faz_advance( 4 );
+	ipw_check( 'logged' === $post( $id, 'partial', $override ), 'turning on what GPC closes 4 s after Accept All is logged' );
+	$row = Controller::get_instance()->get_log_by_consent_id( $id );
+	ipw_check( isset( $row['categories']['meta.gpc_override'] ) && 'yes' === $row['categories']['marketing'], 'and the register says so' );
+	faz_advance( 4 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $override ), 'its replay is throttled' );
+	ipw_check( 'throttled' === $post( 'another-visitor-id-0123456789abcdef', 'partial', $override ), 'and so is the same post under a consent_id not on record' );
+	faz_advance( 20 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $override ), 'the replay is throttled past the IP window too' );
+	ipw_check( 'logged' === $post( $id, 'partial', array( 'analytics' => 'yes' ) + $override ), 'one more category turned on in the same 300 s is logged' );
+
 	// 3. What the IP gate is for is untouched: a DIFFERENT consent_id from the
 	//    same address inside the window is still refused (the ipBucketOnly E2E
 	//    decision, 6b4fa219).

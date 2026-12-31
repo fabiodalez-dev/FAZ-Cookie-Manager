@@ -1111,7 +1111,9 @@ if (!_fazConsentInvalidated) {
 if (!_fazConsentInvalidated) {
     if (fazcookieConsentMap.gpc && _fazGpcActive()) _fazRef._fazConsentStore.set("gpc", fazcookieConsentMap.gpc);
     if (fazcookieConsentMap.dnsmpi && _fazDnsmpiCookieActive()) _fazRef._fazConsentStore.set("dnsmpi", fazcookieConsentMap.dnsmpi);
-    if (fazcookieConsentMap["__scope.saleOptOut"] === "yes") _fazRef._fazConsentStore.set("__scope.saleOptOut", "yes");
+    if (["yes", "gpc"].indexOf(fazcookieConsentMap["__scope.saleOptOut"]) !== -1) {
+        _fazRef._fazConsentStore.set("__scope.saleOptOut", fazcookieConsentMap["__scope.saleOptOut"]);
+    }
     if (fazcookieConsentMap.undecided === "1") _fazRef._fazConsentStore.set("undecided", "1");
 }
 // Always track the revision currently in effect so next _fazSetInStore()
@@ -5345,7 +5347,10 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         _fazPendingAgeGatedGrants.length = 0;
     }
     // Past the age gate, so a refused answer records no override either.
-    if (source === "gpc-notice") _fazOverrideGpc(_fazGpcNoticeSlugs);
+    // The notice's button answers for the categories it names. What the visitor
+    // chose elsewhere since then stays as it is.
+    const noticeSlugs = source === "gpc-notice" ? _fazGpcNoticeSlugs.slice() : null;
+    if (noticeSlugs) _fazOverrideGpc(noticeSlugs);
 
     // Past the age gate the choice WILL be recorded below, so announce the
     // saved outcome here — this is the single point every consent path passes
@@ -5390,13 +5395,13 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     } else if (activeLaw !== "ccpa" && choice === "all" && !gpcActive && !dnsmpiActive) {
         _fazRef._fazConsentStore.delete("__scope.saleOptOut");
     }
-    const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut ||
-        (embedGrant && activeLaw === "ccpa" && ccpaCheckBoxValue);
+    // Read before this save rewrites the record.
+    const ownCcpaOptOut = activeLaw === "ccpa" && _fazIsOwnCcpaOptOut(gpcActive, ccpaCheckBoxValue);
+    const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut || (embedGrant && ownCcpaOptOut);
     // The GPC exception applies only when GPC is the SOLE binding source. A
-    // standing Do Not Sell request or a ticked Do Not Sell box are themselves
-    // later explicit visitor acts, so they keep winning over an embed click.
-    const gpcOnlyBinding = (gpcActive || gpcUnnamed.length > 0) && !dnsmpiActive && !popupOptOut &&
-        !(embedGrant && activeLaw === "ccpa" && ccpaCheckBoxValue);
+    // standing Do Not Sell request or a Do Not Sell box the visitor ticked are
+    // themselves explicit visitor acts, so they keep winning over an embed click.
+    const gpcOnlyBinding = (gpcActive || gpcUnnamed.length > 0) && !dnsmpiActive && !popupOptOut && !(embedGrant && ownCcpaOptOut);
     // An Accept click on one service's own blocked embed. The service id is
     // set by _fazAcceptService for the duration of this call only, and the
     // exception is minted only for a click on that service's own placeholder.
@@ -5412,7 +5417,8 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     const bindingSaleShareSlugs = _fazHiddenSaleShareSlugs();
     // The opt-out popup expresses no change to unrelated service/cookie
     // choices, even if stale controls remain in the hidden preference panel.
-    if (!popupOptOut) _fazClearStoredServiceConsent();
+    if (noticeSlugs) _fazClearStoredServiceConsent(noticeSlugs);
+    else if (!popupOptOut) _fazClearStoredServiceConsent();
 
     // A hidden category has no toggle. A click never grants it beyond its
     // pre-consent default.
@@ -5472,6 +5478,12 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         _fazRef._fazSetInStore("consent", choice === "reject" ? "no" : "yes");
     } else {
         _fazRef._fazSetInStore("consent", ccpaCheckBoxValue ? "yes" : "no");
+        // Under GPC that value comes from the box the signal ticks: keep whose
+        // opt-out it is. Without GPC the box is the visitor's own.
+        if (activeLaw === "ccpa") {
+            if (gpcActive) _fazRef._fazSetInStore("__scope.saleOptOut", ownCcpaOptOut ? "yes" : "gpc");
+            else _fazRef._fazConsentStore.delete("__scope.saleOptOut");
+        }
     }
     const responseCategories = { accepted: [], rejected: [], action: choice };
     const rejectedCategoryObjects = [];
@@ -5498,7 +5510,10 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         }
         // Separate sensitive consent is a jurisdiction requirement in BOTH
         // banner modes. Accept All must never bundle it into an ordinary grant.
-        if (choice === "all" && category.requiresSeparateOptIn && !category.isNecessary) {
+        if (noticeSlugs && !category.isNecessary && noticeSlugs.indexOf(category.slug) === -1) {
+            valueToSet = _fazRef._fazGetFromStore(category.slug) === "yes" ? "yes" : "no";
+            if (valueToSet === "no") separateOptInWithheld = true;
+        } else if (choice === "all" && category.requiresSeparateOptIn && !category.isNecessary) {
             valueToSet = "no";
             separateOptInWithheld = true;
         }
@@ -12206,6 +12221,24 @@ function _fazHandleOptoutPopupClose() {
  */
 function _fazGpcLocksOptOut() {
     return !_fazPreviewEnabled() && _fazGpcActive();
+}
+
+/**
+ * Whether a CCPA opt-out is the visitor's own, not one GPC put in the box.
+ *
+ * Under GPC the box is ticked and locked, and a save records it as consent:yes
+ * like a Do Not Sell. "__scope.saleOptOut" tells the two apart: "gpc" for the
+ * signal, "yes" for the visitor. A record without it that says consent:yes
+ * predates the key and counts as the visitor's.
+ *
+ * @param {boolean} gpcActive Whether the signal is binding.
+ * @param {boolean} boxValue  Value of the opt-out box.
+ * @returns {boolean}
+ */
+function _fazIsOwnCcpaOptOut(gpcActive, boxValue) {
+    if (!gpcActive) return !!boxValue;
+    const origin = _fazRef._fazGetFromStore("__scope.saleOptOut");
+    return origin === "yes" || (origin !== "gpc" && _fazRef._fazGetFromStore("consent") === "yes");
 }
 
 function _fazSavedOptOutChecked() {

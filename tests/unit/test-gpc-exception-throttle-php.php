@@ -122,6 +122,12 @@ namespace {
 	// still off afterwards.
 	gpcx_check( $is_new( 'abc', array( 'meta.gpc_override' => 'yes' ), $row( array( 'necessary' => 'yes' ) ) ), 'the visitor overriding the signal is a change' );
 	gpcx_check( ! $is_new( 'abc', array( 'meta.gpc_override' => 'yes' ), $row( array( 'meta.gpc_override' => 'yes' ) ) ), 'its replay is not' );
+	$one = array( 'analytics' => 'no', 'marketing' => 'yes', 'svc.ads' => 'no', 'meta.gpc_override' => 'yes' );
+	gpcx_check( $is_new( 'abc', array( 'analytics' => 'yes' ) + $one, $row( $one ) ), 'one more category turned on, with an override on record, is a change' );
+	gpcx_check( ! $is_new( 'abc', $one, $row( $one ) ), 'the same categories again are not' );
+	gpcx_check( ! $is_new( 'abc', array( 'svc.ads' => 'yes' ) + $one, $row( $one ) ), 'nor is a service switched on inside them' );
+	gpcx_check( ! $is_new( 'abc', array( 'marketing' => 'no' ) + $one, $row( $one ) ), 'nor a category turned off' );
+	gpcx_check( ! $is_new( 'abc', array( 'analytics' => 'yes' ), $row( array( 'analytics' => 'no' ) ) ), 'nor a category turned on without an override' );
 
 	// One newest-row lookup per request, shared by both comparisons. The
 	// second, identical SELECT ran before the throttle verdict, so it was paid

@@ -378,12 +378,24 @@ namespace {
 		$out = cf_render( cf_request( $consent ), '<html><body>' . $markup . '</body></html>' );
 		return false !== strpos( preg_replace( '#\sdata-faz-[a-z-]+=("[^"]*"|\'[^\']*\')#', '', $out ), 'fbcdn.net' );
 	};
+	// The page as served, with every live attribute of the tag as written.
+	$untouched = function ( $consent, $markup ) {
+		return false !== strpos( cf_render( cf_request( $consent ), '<html><body>' . $markup . '</body></html>' ), $markup );
+	};
 	foreach ( $mixed as $what => $markup ) {
 		cf_check( ! $fbcdn_live( $ig_yes, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: naming both, a yes to Instagram alone does not open it" );
 		cf_check( ! $fbcdn_live( $fb_yes, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: nor a yes to the Facebook feed alone" );
-		cf_check( $fbcdn_live( $ig_yes . ',svc.custom-facebook-feed:yes', sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: a yes to both does" );
-		cf_check( $fbcdn_live( $ig_yes, sprintf( $markup, $ig_url, $ig_urls['the shared host, a photo'] ) ), "{$what}: Instagram's only, its yes is enough" );
+		cf_check( $untouched( $ig_yes . ',svc.custom-facebook-feed:yes', sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: a yes to both leaves every address live" );
+		cf_check( $untouched( $ig_yes, sprintf( $markup, $ig_url, $ig_urls['the shared host, a photo'] ) ), "{$what}: Instagram's only, its yes leaves every address live" );
 	}
+	// An exempt address holds nothing, and exempts no other.
+	$fb_host = (string) parse_url( $fb_url, PHP_URL_HOST );
+	cf_settings( true, array( $fb_host . '/' ) );
+	foreach ( $mixed as $what => $markup ) {
+		cf_check( $untouched( $ig_yes, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: the Facebook address on the whitelist, a yes to Instagram is enough" );
+	}
+	cf_check( ! $fbcdn_live( $ig_yes, sprintf( $mixed['an image, src and srcset'], $ig_url, $fb_url . ' 1x, https://static.other.fbcdn.net/x.jpg' ) ), 'another Facebook address next to it is still held' );
+	cf_settings( true );
 	cf_settings( false );
 	foreach ( $ig_urls as $what => $url ) {
 		cf_check( $all( $ig_live( $accepted, $url ) ) && $none( $ig_live( $rejected, $url ) ), "{$what}: per-service consent off, the category decides" );

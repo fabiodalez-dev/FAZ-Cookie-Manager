@@ -642,7 +642,9 @@ class AMP_Consent_Rest {
 		}
 		$purposes      = self::normalize_purpose_consent( $purpose_input, $context['purposes'], $state );
 		$stored        = function_exists( 'faz_get_valid_consent_cookie' ) ? faz_get_valid_consent_cookie( '', self::cookie_scope( $context ) ) : '';
-		$overridden    = self::gpc_overridden_purposes( $stored, 'accepted' === $state ? $purposes : array(), $context['purposes'] );
+		// A record the check no longer honours, its lifetime included, renews no override.
+		$renewable     = false !== self::state_from_cookie( $stored, $context ) ? $stored : '';
+		$overridden    = self::gpc_overridden_purposes( $renewable, 'accepted' === $state ? $purposes : array(), $context['purposes'] );
 		$gpc_active    = self::is_gpc_active() && ! $overridden;
 		self::apply_gpc_to_purposes( $purposes, $context['purposes'], $overridden );
 		$expires       = time() + ( $context['expiry_days'] * DAY_IN_SECONDS );

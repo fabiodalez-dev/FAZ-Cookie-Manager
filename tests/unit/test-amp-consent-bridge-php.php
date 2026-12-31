@@ -1342,6 +1342,11 @@ namespace {
 	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'a consent given to another banner does not count' );
 	list( $faz_o_cookie ) = $faz_amp_accept( str_replace( 'gpc_override:marketing', 'gpc_override:1', $faz_over ), 'accepted', $faz_all );
 	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'nor one that names no category' );
+	// Issued under a longer lifetime than the banner now allows: the check asks
+	// again, so the answer to it is a new one.
+	$faz_long = preg_replace( '/(^|,)exp:\d+/', '${1}exp:' . ( time() + 400 * DAY_IN_SECONDS ), $faz_over, 1, $faz_long_n );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_long, 'accepted', $faz_all );
+	amp_ok( 1 === $faz_long_n && 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'nor one in a record that outlives the allowed lifetime' );
 	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . ',secret:no,svc.clip:yes,gpcx.clip:1', 'accepted', $faz_all );
 	amp_ok( isset( $faz_o_cookie['gpcx.clip'], $faz_o_cookie['svc.clip'] ), 'an embed opened on its own stays open next to it' );
 	Category_Controller::$items[1]['sell_personal_data'] = 1;

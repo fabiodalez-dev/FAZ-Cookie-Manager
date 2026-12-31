@@ -7477,7 +7477,10 @@ class Frontend {
 			}
 			// Not esc_attr(): it empties a value that is not valid UTF-8, and the
 			// address would then match no provider.
-			$probe    = ' src="' . str_replace( '"', '%22', $url ) . '"';
+			$probe = ' src="' . str_replace( '"', '%22', $url ) . '"';
+			if ( $this->is_whitelisted( $probe, '' ) ) {
+				continue; // Exempt: it holds nothing, and says nothing of the others.
+			}
 			$category = $this->match_script_to_provider( $probe, '', $providers, $blocked_categories );
 			if ( $category && in_array( $category, $blocked_categories, true ) && false !== $this->check_per_service_blocking( $probe, '' ) ) {
 				return false;

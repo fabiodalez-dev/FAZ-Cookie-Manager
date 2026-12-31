@@ -128,6 +128,29 @@ console.log('Turning on what Global Privacy Control closes (jsdom)');
   check('with no other one there is no notice', !notice(w3));
 }
 
+for (const perService of [false, true]) {
+  // Between Accept All and the button the visitor opens content of a category
+  // the notice does not name: that choice is not the button's to undo.
+  const services = [{ id: 'clip', category: 'functional' }, { id: 'ads', category: 'marketing' }];
+  const w = load({ separate: ['functional'], perService, services });
+  await press(w, 'all');
+  const before = get(w, 'functional');
+  w.fazcookie._fazSetInStore('functional', 'yes');
+  button(w)?.click();
+  await frame();
+  const last = w.__updates[w.__updates.length - 1];
+  check(`per-service ${perService}: a category opened meanwhile stays on`, before === 'no' && get(w, 'functional') === 'yes' && get(w, 'marketing') === 'yes' && last?.action === 'all');
+  const w2 = load({ separate: ['functional'], perService, services });
+  await press(w2, 'all');
+  w2.fazcookie._fazSetInStore('svc.clip', 'yes');
+  w2.fazcookie._fazSetInStore('svc.ads', 'no');
+  button(w2)?.click();
+  await frame();
+  check(`per-service ${perService}: so does a service opened alone, and its category stays off`, get(w2, 'svc.clip') === 'yes' && get(w2, 'functional') === 'no' && pairs(w2)['svc.clip'] === 'yes');
+  check(`per-service ${perService}: a service refused inside a named category follows the button`, get(w2, 'svc.ads') !== 'no' && get(w2, 'marketing') === 'yes');
+  check(`per-service ${perService}: with something still off it is a partial choice`, w2.__updates[w2.__updates.length - 1]?.action === 'custom');
+}
+
 {
   // Colorado: 4 CCR 904-3, Rule 7.05 limits asking again after an opt-out.
   const w = load({ noticeOnly: true });
