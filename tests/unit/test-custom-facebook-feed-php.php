@@ -532,13 +532,33 @@ namespace {
 		'before a query'             => "<img src=\"https://www.facebook.com?x.fbcdn.net/tr\" data-original=\"{$cdn}\">",
 		'on a script'                => "<script data-original=\"{$cdn}\">fbq('track','PageView');</script>",
 	);
+	$parked_as = array(
+		'as its poster'     => 'data-faz-src="[^"]*www\.facebook\.com',
+		'in the same style' => 'data-faz-style="[^"]*www\.facebook\.com',
+		'on a script'       => 'type="text/plain"',
+	);
 	foreach ( $foreign as $what => $markup ) {
 		$out  = $inside( $markup );
 		$live = preg_match( '#<(?:img|video|div|script)(?=[^>]*(?:www\.facebook\.com|data-original))(?![^>]*text/plain)(?=[^>]*\s(?:src|srcset|style|class)=(?:"[^"]*www\.facebook\.com|"[^"]*faz-skip))[^>]*>#', $out, $m );
 		cf_check( 0 === $live, "a pixel in an exempt feed that names the CDN {$what} stays held", $m[0] ?? '' );
+		$proof = $parked_as[ $what ] ?? 'data-faz-src(?:set)?="[^"]*www\.facebook\.com';
+		cf_check( 1 === preg_match( '#<(?:img|video|div|script)(?=[^>]*\s' . $proof . ')(?=[^>]*data-faz-category="marketing")[^>]*>#', $out ), "parked, not lost ({$what})", $out );
 	}
 	$local = "<img class=\"mine\" src=\"http://example.test/a.png\" data-original=\"{$cdn}\" srcset=\"{$cdn} 1x, {$cdn}?x=1 2x\">";
 	cf_check( 1 === preg_match( '#<img class="mine faz-skip"#', $inside( $local ) ), 'a photo of the feed with a local stand-in is still exempt' );
+	foreach ( array( '/wp-content', '../wp-content', 'http://example.test/wp-content', 'https://cdn.example.test/wp-content' ) as $base ) {
+		foreach ( array( 'custom-facebook-feed', 'custom-facebook-feed-pro' ) as $dir ) {
+			$src = "{$base}/plugins/{$dir}/assets/img/placeholder.png";
+			foreach ( array( '', " data-original=\"{$cdn}\"" ) as $lazy ) {
+				$out = $inside( "<img id=\"own\" src=\"{$src}\"{$lazy}>" );
+				cf_check( 1 === preg_match( '#<img(?=[^>]* id="own")(?=[^>]*class="faz-skip")(?=[^>]* src="' . preg_quote( $src, '#' ) . '")#', $out ), "the plugin's own image {$src}" . ( $lazy ? ' standing in for a photo' : '' ) . ' is exempt', $out );
+			}
+		}
+	}
+	foreach ( array( "{$pixel1}&amp;u=/wp-content/plugins/custom-facebook-feed/a.png", 'https://www.facebook.com/plugins/custom-facebook-feed/tr?id=1' ) as $src ) {
+		$out = $inside( "<img id=\"own\" src=\"{$src}\">" );
+		cf_check( 1 === preg_match( '#<img(?=[^>]* id="own")(?=[^>]*data-faz-src="' . preg_quote( $src, '#' ) . '")(?![^>]*faz-skip)#', $out ), "a pixel does not become the plugin's by naming its directory: {$src}", $out );
+	}
 	$out = cf_view( cf_request( $accepted ), $skip_wrapper );
 	cf_check( cf_css_live( $out ) && cf_js_live( $out ) && false === strpos( $out, 'data-faz-' ), 'with marketing accepted there is nothing to release' );
 	foreach ( array( 'the plugin directory' => array( 'plugins/custom-facebook-feed' ), 'both handles' => array( 'cff', 'cffscripts' ) ) as $what => $entries ) {

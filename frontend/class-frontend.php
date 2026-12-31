@@ -17195,8 +17195,10 @@ class Frontend {
 	 *
 	 * faz-skip exempts the whole tag, so naming Meta's CDN is not enough: a
 	 * pixel can name it in an attribute nothing is requested from. The element
-	 * is judged once more without the addresses the exemption is about, Meta's
-	 * CDN and the plugin's own files, and nothing else in it may be held.
+	 * is judged once more without what the exemption is about, and nothing else
+	 * in it may be held. That is an address on Meta's CDN, taken out whole, and
+	 * the plugin's directory in a path: only the directory, so a host that is
+	 * held stays held whatever its path says, and a relative path counts too.
 	 *
 	 * @param string $tag                Tag name.
 	 * @param string $attrs              Attribute string.
@@ -17206,16 +17208,19 @@ class Frontend {
 	 */
 	private function feed_exemption_covers( $tag, $attrs, $providers, $blocked_categories ) {
 		$tag = strtolower( $tag );
-		if ( false === stripos( $attrs, 'fbcdn.net' ) || in_array( $tag, array( 'script', 'style', 'iframe' ), true ) ) {
+		if ( in_array( $tag, array( 'script', 'style', 'iframe' ), true ) ) {
 			return false;
 		}
 		$rest = preg_replace(
-			'~(?:https?:)?//(?:(?:[^\s"\'/?#\\\\]*\.)?fbcdn\.net(?::\d+)?|[^\s"\'?#\\\\]*/custom-facebook-feed(?:-pro)?)/[^\s"\')]*~i',
+			array(
+				'~(?:https?:)?//(?:[^\s"\'/?#\\\\]*\.)?fbcdn\.net(?::\d+)?/[^\s"\')]*~i',
+				'~/custom-facebook-feed(?:-pro)?(?=/)~i',
+			),
 			'',
 			$attrs
 		);
-		if ( null === $rest ) {
-			return false;
+		if ( null === $rest || $rest === $attrs ) {
+			return false; // Nothing in it is the exemption's.
 		}
 		$inert = array(
 			'img'  => array( 'href', 'xlink:href' ),
@@ -17233,7 +17238,7 @@ class Frontend {
 	}
 
 	/**
-	 * Mark an exempted feed, and every element in it that names Meta's CDN,
+	 * Mark an exempted feed, and every element in it that it covers,
 	 * with faz-skip, the class every image and style pass, here and in
 	 * script.js, already honours. On the feed itself it tells script.js to
 	 * leave alone the posts that are added to it later.
