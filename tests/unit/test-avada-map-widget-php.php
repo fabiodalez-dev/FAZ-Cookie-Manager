@@ -77,6 +77,7 @@ namespace {
 	/** The "before" code registered for google-maps-api, as WP_Scripts returns it. */
 	class FazTest_Scripts {
 		public $before = false;
+		public $registered = array();
 		public function get_data( $handle, $key ) { return 'google-maps-api' === $handle && 'before' === $key ? $this->before : false; }
 	}
 	$GLOBALS['faz_scripts'] = new FazTest_Scripts();
@@ -170,6 +171,36 @@ namespace {
 	eq( strpos( $widget( $js, array( 'google-maps-api' => 'marketing' ) + $maps ), 'data-cat="marketing"' ) !== false, true, 'A13 a rule on the handle gives the map the category of its script' );
 	eq( $notices( $widget( $js, null, array(), array(), array( 'google-maps' => 'no' ) ) ), 1, 'A14 Google Maps refused by service, category accepted: held' );
 	eq( $widget( $js, null, null, array(), array( 'google-maps' => 'yes' ) ), $js, 'A15 Google Maps accepted by service, category refused: free' );
+	// The address the script is registered with, as Avada and Bricks write it.
+	$register = function ( $handle, $url ) {
+		$GLOBALS['faz_scripts']->registered = null === $url ? array() : array( $handle => (object) array( 'src' => $url ) );
+	};
+	$api   = 'https://maps.googleapis.com/maps/api/js?key=k&language=it&loading=async&callback=awbMapInit';
+	$keyed = array( 'maps.googleapis.com/maps/api/js?key=' => 'marketing' ) + $maps;
+	$tag   = '<script src="' . $api . '" id="google-maps-api-js"></script>';
+	$cat   = function ( $html ) { return preg_match( '/data-faz-category="([^"]*)"/', $html, $m ) ? $m[1] : ''; };
+	foreach ( array( 'both refused' => $blocked, 'the generic rule accepted' => array( 'marketing' ) ) as $label => $denied ) {
+		$register( 'google-maps-api', $api );
+		$script = $cat( arrange( $keyed, $denied )->filter_script_loader_tag( $tag, 'google-maps-api', $api ) );
+		eq( array( $script, $cat( $widget( $js, $keyed, $denied ) ) ), array( 'marketing', 'marketing' ), "A21 a rule on the key, {$label}: script and map wait for the same category" );
+	}
+	$entry = 'maps.googleapis.com/maps/api/js?key=k';
+	eq( array( $cat( arrange( $maps, $blocked, array( $entry ) )->filter_script_loader_tag( $tag, 'google-maps-api', $api ) ), $cat( $widget( $js, null, null, array( $entry ) ) ) ), array( 'functional', 'functional' ), 'A22 an exemption never reads the parameters: it frees neither the script nor the map' );
+	$register( 'google-maps-api', '//maps.googleapis.com/maps/api/js?key=k' );
+	eq( $cat( $widget( $js, $keyed ) ), 'marketing', 'A23 an address without the protocol is read too' );
+	foreach ( array( 'not registered' => null, 'another library under the handle' => 'https://example.test/leaflet.js', 'a look-alike host' => 'https://maps.googleapis.com.example.test/js?key=k' ) as $label => $url ) {
+		$register( 'google-maps-api', $url );
+		eq( $cat( $widget( $js, $keyed ) ), 'functional', "A24 {$label}: the usual address decides" );
+	}
+	$bricks = '<div class="brxe-map" data-bricks-map-options="{}"></div>';
+	$wpgmp  = '<div class="wpgmp_map_container wpgmp-map-provider-google"><div class="wpgmp_map" id="map1"></div></div>';
+	foreach ( array( 'process_bricks_map_widgets' => array( $bricks, 'bricks-google-maps', 'https://maps.googleapis.com/maps/api/js?callback=bricksMap&loading=async&key=k', '&loading=async&key=' ), 'process_wpgmp_map_widgets' => array( $wpgmp, 'wpgmp-google-api', 'https://maps.google.com/maps/api/js?key=k&callback=wpgmpInitMap', '?key=' ) ) as $method => $case ) {
+		$rules = array( $case[3] => 'marketing', 'maps.google' => 'functional' );
+		$register( $case[1], $case[2] );
+		$known = $cat( callm( arrange( $rules, $blocked ), $method, array( $case[0], $blocked, $rules ) ) );
+		$register( $case[1], null );
+		eq( array( $known, $cat( callm( arrange( $rules, $blocked ), $method, array( $case[0], $blocked, $rules ) ) ) ), array( 'marketing', 'functional' ), "A25 {$method}(): the same, and the usual address when not registered" );
+	}
 	$quoted = '<span data-tip="<div class=\'fusion-google-map\' id=\'fusion_map_1\'></div>">x</span>';
 	eq( $widget( $quoted ), $quoted, 'A16 a map written inside an attribute value is text' );
 	$osm = '<div class="shortcode-map fusion-open-street-map" id="fusion_map_1"></div>';

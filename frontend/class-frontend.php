@@ -16456,6 +16456,26 @@ class Frontend {
 	}
 
 	/**
+	 * The Google Maps script tag of a handle, with the address it is registered with.
+	 *
+	 * A rule can name a parameter only the site's own address has (`js?key=`).
+	 * The address given stands in while the script is not registered, or when
+	 * the handle carries another library (WP Maps in Leaflet mode).
+	 *
+	 * @param string $handle   Script handle.
+	 * @param string $fallback Attributes to use when the address is not known.
+	 * @return string
+	 */
+	private function google_map_api_tag( $handle, $fallback ) {
+		$scripts = function_exists( 'wp_scripts' ) ? wp_scripts() : null;
+		$src     = isset( $scripts->registered[ $handle ]->src ) ? (string) $scripts->registered[ $handle ]->src : '';
+		if ( ! preg_match( '#^(?:https?:)?//maps\.google(?:apis)?\.com/#i', $src ) ) {
+			return $fallback;
+		}
+		return 'id="' . $handle . '-js" src="' . str_replace( '"', '%22', $src ) . '"';
+	}
+
+	/**
 	 * The category a JavaScript-drawn Google map is parked under on this
 	 * render, or '' when it may load.
 	 *
@@ -16481,6 +16501,7 @@ class Frontend {
 	 * @return string
 	 */
 	private function blocked_google_map_category( $attrs, $src, $handle, $blocked_categories, $providers ) {
+		$src = $this->google_map_api_tag( $handle, $src );
 		if ( $this->is_whitelisted( $attrs, '' ) || $this->is_whitelisted( $src, '' ) ) {
 			return '';
 		}
