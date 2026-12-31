@@ -5279,9 +5279,10 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     } else {
         _fazRef._fazSetInStore("consent", ccpaCheckBoxValue ? "yes" : "no");
         // Under GPC that value comes from the box the signal ticks: keep whose
-        // opt-out it is. Without GPC the box is the visitor's own.
+        // opt-out it is. Confirming the Do Not Sell popup makes it the
+        // visitor's, and without GPC the box always is.
         if (activeLaw === "ccpa") {
-            if (gpcActive) _fazRef._fazSetInStore("__scope.saleOptOut", ownCcpaOptOut ? "yes" : "gpc");
+            if (gpcActive) _fazRef._fazSetInStore("__scope.saleOptOut", popupOptOut || ownCcpaOptOut ? "yes" : "gpc");
             else _fazRef._fazConsentStore.delete("__scope.saleOptOut");
         }
     }

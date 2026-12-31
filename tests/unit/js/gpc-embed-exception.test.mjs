@@ -262,6 +262,21 @@ check('(n) nor on the page after that save', get(n2, 'svc.google-maps') !== 'yes
 const o1 = ccpa('consentid:x,consent:yes,action:yes,necessary:yes,functional:no,marketing:no,gpc:1,rev:1');
 acceptOnPlaceholder(o1, 'google-maps', 'functional');
 check('(o) an older record that may be a Do Not Sell counts as one', get(o1, 'svc.google-maps') !== 'yes');
+// (q) the Do Not Sell popup confirmed while GPC is on is the visitor's request.
+const q0 = ccpa();
+q0._fazConfig._preferenceOriginTag = 'donotsell-button';
+q0.eval("_fazAcceptCookies('custom', true)");
+check('(q) the record says it is the visitor\'s', get(q0, '__scope.saleOptOut') === 'yes');
+const q1 = ccpa(cookieValue(q0));
+acceptOnPlaceholder(q1, 'google-maps', 'functional');
+check('(q) an embed click does not lift it', get(q1, 'svc.google-maps') !== 'yes' && get(q1, 'gpcx.google-maps') !== '1');
+const q2 = ccpa();
+q2.eval("_fazAcceptCookies('all')");
+check('(q) Accept All leaves the opt-out the signal\'s', get(q2, '__scope.saleOptOut') === 'gpc');
+const q3 = ccpa();
+q3._fazConfig._preferenceOriginTag = 'settings-button';
+q3.eval("_fazAcceptCookies('custom')");
+check('(q) so does a save from the preference panel', get(q3, '__scope.saleOptOut') === 'gpc');
 // (p) GPC switched off: the box is the visitor's again.
 const p1 = ccpa(cookieValue(m1), false);
 p1.document.getElementById('fazCCPAOptOut').checked = false;

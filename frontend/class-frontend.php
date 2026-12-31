@@ -6963,7 +6963,7 @@ class Frontend {
 		if ( $this->has_attr_token( $attrs, 'data-faz-src' ) && ! $this->has_attr_token( $attrs, 'src' ) && ! $this->has_attr_token( $attrs, 'srcset' ) ) {
 			return $full;
 		}
-		if ( $this->is_whitelisted( $attrs, '' ) ) {
+		if ( $this->is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 		// A data: src is not a request: the engine decodes it in place, and an
@@ -7063,7 +7063,7 @@ class Frontend {
 			&& ! $this->has_attr_token( $attrs, 'href' ) && ! $this->has_attr_token( $attrs, 'xlink:href' ) && ! $this->has_attr_token( $attrs, 'src' ) ) {
 			return $full; // Parked, and nothing live left (a bare sentinel does not exempt).
 		}
-		if ( $this->is_whitelisted( $attrs, '' ) ) {
+		if ( $this->is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 
@@ -7442,6 +7442,28 @@ class Frontend {
 	}
 
 	/**
+	 * Whether the whitelist exempts a tag that can name several addresses.
+	 *
+	 * faz-skip, an id or a class exempts the tag. An address exempts itself: the
+	 * candidates next to it are judged one by one.
+	 *
+	 * @param string $attrs              Attribute string.
+	 * @param array  $providers          Provider-to-category map.
+	 * @param array  $blocked_categories Currently blocked category slugs.
+	 * @return bool
+	 */
+	private function is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) {
+		if ( ! $this->is_whitelisted( $attrs, '' ) ) {
+			return false;
+		}
+		$named = $attrs;
+		foreach ( array( 'src', 'href', 'xlink:href' ) as $name ) {
+			$named = $this->strip_attr_tokens( $named, $name );
+		}
+		return $this->is_whitelisted( $named, '' ) || $this->every_candidate_allowed( $attrs, $providers, $blocked_categories );
+	}
+
+	/**
 	 * Whether the visitor's yes to a service covers every address of a tag.
 	 *
 	 * check_per_service_blocking() reads src and srcset as one text, where a yes
@@ -7477,7 +7499,8 @@ class Frontend {
 				continue; // Exempt: it holds nothing, and says nothing of the others.
 			}
 			$category = $this->match_script_to_provider( $probe, '', $providers, $blocked_categories );
-			if ( $category && in_array( $category, $blocked_categories, true ) && false !== $this->check_per_service_blocking( $probe, '' ) ) {
+			$refused  = $this->check_per_service_blocking( $probe, '' );
+			if ( true === $refused || ( false !== $refused && $category && in_array( $category, $blocked_categories, true ) ) ) {
 				return false;
 			}
 		}
@@ -8985,7 +9008,7 @@ class Frontend {
 		if ( $this->is_own_asset_tag_id( $this->extract_tag_attr( $attrs, 'id' ), '-css' ) ) {
 			return $full;
 		}
-		if ( $this->is_whitelisted( $attrs, '' ) ) {
+		if ( $this->is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 		if ( ( $this->has_attr_token( $attrs, 'data-faz-href' ) || $this->has_attr_token( $attrs, 'data-faz-imagesrcset' ) )
