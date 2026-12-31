@@ -206,7 +206,7 @@ namespace {
 	 * which wants it between separators. A tag one layer parks and the other
 	 * cannot attribute to the service stays parked for ever.
 	 */
-	function cf_page( $frontend, $body, $dir = 'custom-facebook-feed-pro' ) {
+	function cf_page( $frontend, $body, $dir = 'custom-facebook-feed-pro', $before = '', $after = '' ) {
 		$base = 'http://example.test/wp-content/plugins/' . $dir . '/assets/';
 		$css  = $base . 'css/cff-style.min.css?ver=4.5';
 		$js   = $base . 'js/cff-scripts.min.js?ver=4.5';
@@ -214,7 +214,7 @@ namespace {
 		return '<html><head>'
 			. $frontend->filter_style_loader_tag( "<link rel='stylesheet' id='cff-css' href='{$css}' media='all' />\n", 'cff', $css, 'all' )
 			. '</head><body><p>Before</p>' . str_replace( 'custom-facebook-feed-pro', $dir, $body ) . '<p>After</p>'
-			. $frontend->filter_script_loader_tag( "<script src=\"{$js}\" id=\"cffscripts-js\"></script>\n", 'cffscripts', $js )
+			. $frontend->filter_script_loader_tag( $before . "<script src=\"{$js}\" id=\"cffscripts-js\"></script>\n" . $after, 'cffscripts', $js )
 			. '</body></html>';
 	}
 	/** One request that prints $body in that page. */
@@ -492,6 +492,21 @@ namespace {
 		$out = cf_view( cf_request(), $skip_wrapper . '<script id="' . $id . '">fbq("track","PageView");</script>' );
 		cf_check( 1 === preg_match( '#<script(?=[^>]*id="' . $id . '")(?![^>]*\ssrc=)[^>]*type="text/plain"#', $out ), "inline code under the id {$id} is not one of them: a pixel in it stays held", $out );
 	}
+	// The same code printed with the script, as WordPress hands it to the loader filter.
+	$cf_inline  = function ( $where, $code ) { return '<script id="cffscripts-js-' . $where . '" type="module">' . $code . "</script>\n"; };
+	$cf_running = function ( $html, $where ) { return 1 === preg_match( '#<script(?=[^>]*id="cffscripts-js-' . $where . '")(?=[^>]*type="module")(?![^>]*text/plain)(?![^>]*data-faz-)#', $html ); };
+	$benign     = 'window.cffExtra = 1;';
+	$with       = function ( $feed_html, $before, $after ) use ( $cf_inline ) {
+		$fe = cf_request();
+		return cf_render( $fe, cf_page( $fe, $feed_html, 'custom-facebook-feed-pro', $cf_inline( 'before', $before ), $cf_inline( 'after', $after ) ) );
+	};
+	$out = $with( $skip_wrapper, $benign, $benign );
+	cf_check( cf_js_live( $out ) && $cf_running( $out, 'before' ) && $cf_running( $out, 'after' ), 'code attached to the script goes with it, its own type kept', $out );
+	cf_check( 2 === substr_count( $out, $benign ) && strpos( $out, 'cffscripts-js-before' ) < strpos( $out, 'id="cffscripts-js"' ), 'unchanged, and in its place' );
+	$out = $with( $skip_wrapper, 'fbq("track","PageView");', $benign );
+	cf_check( cf_js_live( $out ) && ! $cf_running( $out, 'before' ) && $cf_running( $out, 'after' ), 'a pixel in it stays held, alone', $out );
+	$out = $with( $feed, $benign, $benign );
+	cf_check( ! cf_js_live( $out ) && ! $cf_running( $out, 'before' ), 'with a feed that is not exempt both wait', $out );
 	$out = cf_view( cf_request( $accepted ), $skip_wrapper );
 	cf_check( cf_css_live( $out ) && cf_js_live( $out ) && false === strpos( $out, 'data-faz-' ), 'with marketing accepted there is nothing to release' );
 	foreach ( array( 'the plugin directory' => array( 'plugins/custom-facebook-feed' ), 'both handles' => array( 'cff', 'cffscripts' ) ) as $what => $entries ) {

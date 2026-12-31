@@ -5761,7 +5761,7 @@ class Frontend {
 		}
 
 		// Before the image and style passes: see process_facebook_feed_widgets().
-		$html = $this->process_facebook_feed_widgets( $html, $blocked_categories, $providers );
+		$html = $this->process_facebook_feed_widgets( $html, $blocked_categories, $providers, $inert_stash );
 
 		// 1. Block <script> tags.
 		if ( false !== stripos( $html, '<script' ) ) {
@@ -16062,7 +16062,7 @@ class Frontend {
 		// Before the inert spans come back, as in the full-page buffer: a map
 		// div spelled inside a script body is not a map.
 		$content = $this->process_wpgmp_map_widgets( $content, $blocked_categories, $providers );
-		$content = $this->process_facebook_feed_widgets( $content, $blocked_categories, $providers );
+		$content = $this->process_facebook_feed_widgets( $content, $blocked_categories, $providers, $inert_stash );
 		$content = $this->process_avada_map_widgets( $content, $blocked_categories, $providers );
 
 		if ( ! empty( $inert_stash ) ) {
@@ -17037,9 +17037,10 @@ class Frontend {
 	 * @param string $content            HTML content, inert spans stashed.
 	 * @param array  $blocked_categories Blocked category slugs.
 	 * @param array  $providers          Merged provider category map.
+	 * @param array  $inert_stash        The stashed spans, script bodies included.
 	 * @return string
 	 */
-	private function process_facebook_feed_widgets( $content, $blocked_categories, $providers ) {
+	private function process_facebook_feed_widgets( $content, $blocked_categories, $providers, array $inert_stash = array() ) {
 		if ( 1 !== preg_match( '/cff-wrapper|\bid\s*=\s*["\']?\s*cff\b/i', $content ) ) {
 			return $content;
 		}
@@ -17080,7 +17081,7 @@ class Frontend {
 				$feed['length']
 			);
 		}
-		return $exempt && '' !== $category ? $this->release_facebook_feed_assets( $content ) : $content;
+		return $exempt && '' !== $category ? $this->release_facebook_feed_assets( $content, $inert_stash ) : $content;
 	}
 
 	/**
@@ -17092,14 +17093,38 @@ class Frontend {
 	 * did, and adds faz-skip so that no later pass, here or in script.js, holds
 	 * them again. Another feed on the page that is not exempt stays hidden.
 	 *
-	 * Only the two files: code attached to the script with
-	 * wp_add_inline_script() (`-js-before`, `-js-after`) can be anyone's, a
-	 * pixel included, and the exemption of a feed says nothing about it.
+	 * Code attached to the script with wp_add_inline_script() (`-js-before`,
+	 * `-js-after`) was held because its script was, and follows it here too:
+	 * left behind, the "before" code would run after the script. It can be
+	 * anyone's, though, so what it says is judged: a pixel in it stays held.
 	 *
-	 * @param string $content HTML content, inert spans stashed.
+	 * @param string $content     HTML content, inert spans stashed.
+	 * @param array  $inert_stash The stashed spans, script bodies included.
 	 * @return string
 	 */
-	private function release_facebook_feed_assets( $content ) {
+	private function release_facebook_feed_assets( $content, array $inert_stash = array() ) {
+		if ( false !== stripos( $content, 'cffscripts-js-' ) ) {
+			$attached = preg_replace_callback(
+				'#' . self::script_token_skip() . '<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)(</script(?=[\s/>])[^>]*>)#is',
+				function ( $m ) use ( $inert_stash ) {
+					if ( ! in_array( $this->extract_tag_attr( $m[1], 'id' ), array( 'cffscripts-js-before', 'cffscripts-js-after' ), true )
+						|| $this->has_attr_token( $m[1], 'src' ) ) {
+						return $m[0];
+					}
+					// Not held yet when the loader filters did not see it: the
+					// script pass, which comes next, would do it for its id.
+					$attrs = $this->has_attr_token( $m[1], 'data-faz-category' ) ? $this->unpark_script_attrs( $m[1] ) : $m[1];
+					// No id and no handle: only the code itself can hold it now.
+					if ( false !== $this->inline_script_block_category( $this->strip_attr_tokens( $attrs, 'id' ), strtr( $m[2], $inert_stash ), '', '' ) ) {
+						return $m[0];
+					}
+					$class = trim( $this->extract_tag_attr( $attrs, 'class' ) . ' faz-skip' );
+					return '<script class="' . esc_attr( $class ) . '"' . $this->strip_attr_tokens( $attrs, 'class' ) . '>' . $m[2] . $m[3];
+				},
+				$content
+			);
+			$content  = null !== $attached ? $attached : $content;
+		}
 		$result = preg_replace_callback(
 			'#' . self::tag_token_skip( '(?:link|script)' ) . '<(link|script)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
 			function ( $m ) {
@@ -17110,13 +17135,9 @@ class Frontend {
 					return $m[0];
 				}
 				if ( $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
-					if ( $is_link ) {
-						$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-href' => 'href' ) )[0];
-					} else {
-						$attrs = $this->strip_attr_tokens( $attrs, 'type' );
-						$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-original-type' => 'type' ) )[0];
-					}
-					$attrs = $this->strip_attr_tokens( $attrs, 'data-faz-category' );
+					$attrs = $is_link
+						? $this->strip_attr_tokens( $this->rename_attr_tokens( $attrs, array( 'data-faz-href' => 'href' ) )[0], 'data-faz-category' )
+						: $this->unpark_script_attrs( $attrs );
 				}
 				$class = trim( $this->extract_tag_attr( $attrs, 'class' ) . ' faz-skip' );
 				return '<' . $m[1] . ' class="' . esc_attr( $class ) . '"' . $this->strip_attr_tokens( $attrs, 'class' ) . $m[3] . '>';
@@ -17124,6 +17145,18 @@ class Frontend {
 			$content
 		);
 		return null !== $result ? $result : $content;
+	}
+
+	/**
+	 * Undo set_script_type_plain() and the category written next to it.
+	 *
+	 * @param string $attrs Attributes of a held script.
+	 * @return string
+	 */
+	private function unpark_script_attrs( $attrs ) {
+		$attrs = $this->strip_attr_tokens( $attrs, 'type' );
+		$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-original-type' => 'type' ) )[0];
+		return $this->strip_attr_tokens( $attrs, 'data-faz-category' );
 	}
 
 	/**
