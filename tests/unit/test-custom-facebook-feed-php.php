@@ -395,6 +395,27 @@ namespace {
 		cf_check( $untouched( $ig_yes, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: the Facebook address on the whitelist, a yes to Instagram is enough" );
 	}
 	cf_check( ! $fbcdn_live( $ig_yes, sprintf( $mixed['an image, src and srcset'], $ig_url, $fb_url . ' 1x, https://static.other.fbcdn.net/x.jpg' ) ), 'another Facebook address next to it is still held' );
+	// The other way round: the exempt address is the one in src or href.
+	foreach ( array( false, true ) as $per_service ) {
+		$mode = $per_service ? 'per-service on' : 'per-service off';
+		foreach ( $mixed as $what => $markup ) {
+			if ( false === strpos( $markup, '="%1$s"' ) ) {
+				continue; // Lists alone: the whitelist never reads them.
+			}
+			cf_settings( $per_service, array( 'cdninstagram.com/' ) );
+			cf_check( ! $fbcdn_live( '', sprintf( $markup, $ig_url, $fb_url ) ), "{$what}, {$mode}: Instagram on the whitelist does not exempt the Facebook address" );
+			cf_check( $untouched( '', sprintf( $markup, $ig_url, $ig_urls['the shared host, a photo'] ) ), "{$what}, {$mode}: with Instagram's addresses only it is exempt" );
+			cf_settings( $per_service, array( 'cdninstagram.com/', $fb_host . '/' ) );
+			cf_check( $untouched( '', sprintf( $markup, $ig_url, $fb_url ) ), "{$what}, {$mode}: both on the whitelist, exempt" );
+			cf_settings( $per_service, array( 'cdninstagram.com/', 'my-photo' ) );
+			foreach ( array( 'class="faz-skip"', 'class="my-photo"', 'id="my-photo"' ) as $attr ) {
+				$named = preg_replace( '#<(img|link|image) #', '<$1 ' . $attr . ' ', $markup, 1 );
+				cf_check( $untouched( '', sprintf( $named, $ig_url, $fb_url ) ), "{$what}, {$mode}: {$attr} exempts the whole tag" );
+			}
+		}
+	}
+	cf_settings( true, array( 'cdninstagram.com/' ) );
+	cf_check( ! $fbcdn_live( $accepted . ',svc.custom-facebook-feed:no', sprintf( $mixed['an image, src and srcset'], $ig_url, $fb_url ) ), 'marketing accepted, the Facebook feed refused: an exempt src does not open the Facebook address' );
 	cf_settings( true );
 	cf_settings( false );
 	foreach ( $ig_urls as $what => $url ) {
