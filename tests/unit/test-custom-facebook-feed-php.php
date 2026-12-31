@@ -414,6 +414,32 @@ namespace {
 			}
 		}
 	}
+	// An attribute the element requests nothing from neither exempts nor hides.
+	$host_live = function ( $consent, $markup ) use ( $fb_host ) {
+		$out = cf_render( cf_request( $consent ), '<html><body>' . $markup . '</body></html>' );
+		return false !== strpos( preg_replace( '#\sdata-faz-[a-z-]+=("[^"]*"|\'[^\']*\')#', '', $out ), $fb_host );
+	};
+	$inert = array(
+		'an image with an href'               => '<img src="%2$s" href="%1$s" alt="x">',
+		'a preload with a src'                => '<link rel="preload" as="image" src="%1$s" href="%2$s">',
+		'an SVG image with a src'             => '<svg><image src="%1$s" href="%2$s"/></svg>',
+		'an SVG image with a src, old href'   => '<svg><image src="%1$s" xlink:href="%2$s"/></svg>',
+		'an SVG image with both href'         => '<svg><image href="%2$s" xlink:href="%1$s"/></svg>',
+		'an <image> outside an SVG, two URLs' => '<image src="%2$s" href="%1$s">',
+	);
+	foreach ( $inert as $what => $markup ) {
+		cf_settings( false, array( 'cdninstagram.com/' ) );
+		cf_check( ! $host_live( '', sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: a whitelisted address there exempts nothing" );
+		cf_settings( false );
+		cf_check( ! $host_live( '', sprintf( $markup, 'http://example.test/local.png', $fb_url ) ), "{$what}: a local address there hides nothing" );
+		cf_check( $untouched( $accepted, sprintf( $markup, $ig_url, $fb_url ) ), "{$what}: accepted, as written" );
+		cf_settings( false, array( 'my-photo' ) );
+		$named = preg_replace( '#<(img|link|image) #', '<$1 class="my-photo" ', $markup, 1 );
+		cf_check( $untouched( '', sprintf( $named, $ig_url, $fb_url ) ), "{$what}: a class exempts the tag" );
+	}
+	cf_settings( false );
+	cf_check( $untouched( '', sprintf( $inert['an SVG image with both href'], $fb_url, 'http://example.test/local.png' ) ), 'an xlink:href that href overrides holds nothing' );
+	cf_check( $untouched( '', sprintf( $inert['an image with an href'], $fb_url, 'http://example.test/local.png' ) ), 'nor the href of an image' );
 	cf_settings( true, array( 'cdninstagram.com/' ) );
 	cf_check( ! $fbcdn_live( $accepted . ',svc.custom-facebook-feed:no', sprintf( $mixed['an image, src and srcset'], $ig_url, $fb_url ) ), 'marketing accepted, the Facebook feed refused: an exempt src does not open the Facebook address' );
 	cf_settings( true );
