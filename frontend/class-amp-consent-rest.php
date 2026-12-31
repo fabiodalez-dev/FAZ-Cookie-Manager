@@ -14,8 +14,10 @@ use FazCookie\Admin\Modules\Banners\Includes\Controller as Banner_Controller;
 use FazCookie\Admin\Modules\Consentlogs\Includes\Controller as Consent_Log_Controller;
 use FazCookie\Admin\Modules\Cookies\Includes\Category_Controller;
 use FazCookie\Admin\Modules\Cookies\Includes\Cookie_Categories;
+use FazCookie\Admin\Modules\Cookies\Includes\Cookie_Controller;
 use FazCookie\Frontend\Includes\Geo_Runtime;
 use FazCookie\Includes\Geolocation;
+use FazCookie\Includes\Known_Providers;
 
 /**
  * Remote consent state used by AMP's checkConsentHref/onUpdateHref flow.
@@ -644,7 +646,7 @@ class AMP_Consent_Rest {
 		$stored        = function_exists( 'faz_get_valid_consent_cookie' ) ? faz_get_valid_consent_cookie( '', self::cookie_scope( $context ) ) : '';
 		// A record the check no longer honours, its lifetime included, renews no override.
 		$renewable     = false !== self::state_from_cookie( $stored, $context ) ? $stored : '';
-		$overridden    = self::gpc_overridden_purposes( $renewable, 'accepted' === $state ? $purposes : array(), $context['purposes'] );
+		$overridden    = 'accepted' === $state ? self::gpc_overridden_purposes( $renewable, $purposes, $context['purposes'] ) : array();
 		$gpc_active    = self::is_gpc_active() && ! $overridden;
 		self::apply_gpc_to_purposes( $purposes, $context['purposes'], $overridden );
 		$expires       = time() + ( $context['expiry_days'] * DAY_IN_SECONDS );
@@ -742,8 +744,9 @@ class AMP_Consent_Rest {
 	 *
 	 * script.js stores gpc_override:<slug>.<slug> when a visitor turns on the
 	 * categories the notice named (_fazOverrideGpc()); any other sale/share
-	 * purpose stays closed. As there, it lasts while one of them is on: a
-	 * decision that leaves them all off, or a Do Not Sell request, ends it.
+	 * purpose stays closed. As there, it lasts while one of them, or a service
+	 * in one of them, is on: a decision that leaves them all off, or a Do Not
+	 * Sell request, ends it. The caller does not ask for a rejection.
 	 *
 	 * @param string $cookie   Consent cookie valid for this banner, or ''.
 	 * @param array  $values   Purpose slug => bool map of the decision.
@@ -765,7 +768,38 @@ class AMP_Consent_Rest {
 				$used         = $used || ! empty( $values[ $id ] );
 			}
 		}
+		foreach ( $used || ! $overridden ? array() : $pairs as $key => $value ) {
+			if ( 'yes' === $value && 0 === strpos( $key, 'svc.' ) && in_array( self::service_category( substr( $key, 4 ) ), $overridden, true ) ) {
+				$used = true;
+				break;
+			}
+		}
 		return $used ? $overridden : array();
+	}
+
+	/**
+	 * Category of a service the visitor can answer for on its own.
+	 *
+	 * The two sources of Frontend::get_enforceable_services(): the provider
+	 * database and the cookies the administrator declared.
+	 *
+	 * @param string $id Service id.
+	 * @return string Category slug, or '' for an unknown service.
+	 */
+	private static function service_category( $id ) {
+		if ( class_exists( Known_Providers::class ) ) {
+			$known = Known_Providers::get_all();
+			if ( isset( $known[ $id ]['category'] ) ) {
+				return sanitize_key( $known[ $id ]['category'] );
+			}
+		}
+		if ( class_exists( Cookie_Controller::class ) ) {
+			$declared = Cookie_Controller::get_instance()->get_declared_service_map();
+			if ( isset( $declared['services'][ $id ]['category'] ) ) {
+				return sanitize_key( $declared['services'][ $id ]['category'] );
+			}
+		}
+		return '';
 	}
 
 	/**
