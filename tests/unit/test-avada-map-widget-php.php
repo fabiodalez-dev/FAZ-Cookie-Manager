@@ -188,9 +188,10 @@ namespace {
 	eq( array( $cat( arrange( $maps, $blocked, array( $entry ) )->filter_script_loader_tag( $tag, 'google-maps-api', $api ) ), $cat( $widget( $js, null, null, array( $entry ) ) ) ), array( 'functional', 'functional' ), 'A22 an exemption never reads the parameters: it frees neither the script nor the map' );
 	$register( 'google-maps-api', '//maps.googleapis.com/maps/api/js?key=k' );
 	eq( $cat( $widget( $js, $keyed ) ), 'marketing', 'A23 an address without the protocol is read too' );
-	foreach ( array( 'not registered' => null, 'another library under the handle' => 'https://example.test/leaflet.js', 'a look-alike host' => 'https://maps.googleapis.com.example.test/js?key=k' ) as $label => $url ) {
+	foreach ( array( 'not registered' => null, 'another library under the handle' => 'https://example.test/leaflet.js?key=k', 'a look-alike host' => 'https://maps.googleapis.com.example.test/js?key=k' ) as $label => $url ) {
 		$register( 'google-maps-api', $url );
-		eq( $cat( $widget( $js, $keyed ) ), 'functional', "A24 {$label}: the usual address decides" );
+		// The rule names the parameter alone, so reading the wrong address shows.
+		eq( $cat( $widget( $js, array( '?key=' => 'marketing' ) + $maps ) ), 'functional', "A24 {$label}: the usual address decides" );
 	}
 	$bricks = '<div class="brxe-map" data-bricks-map-options="{}"></div>';
 	$wpgmp  = '<div class="wpgmp_map_container wpgmp-map-provider-google"><div class="wpgmp_map" id="map1"></div></div>';

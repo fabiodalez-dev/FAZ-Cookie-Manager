@@ -16893,10 +16893,19 @@ class Frontend {
 				$end      = false === $end ? strlen( $tag ) : $end;
 				$blocked .= substr( $tag, $offset, $start - $offset );
 				$element  = substr( $tag, $start, $end - $start );
-				$parked   = self::block_script_tag_without_regex( $element, $category );
-				// The external script only: nothing has judged the inline code.
-				$opening = strtr( substr( $element, 0, strcspn( $element, '>' ) ), "\t\n\r\f", '    ' );
-				if ( ! $named && false !== stripos( $opening, ' src=' ) ) {
+				$opening  = strtr( substr( $element, 0, strcspn( $element, '>' ) ), "\t\n\r\f", '    ' );
+				$external = false !== stripos( $opening, ' src=' );
+				$own      = false;
+				if ( ! $external ) {
+					// Code another rule holds keeps its own category here too.
+					// Nothing found, or PCRE failing again, holds it with the script.
+					$attrs = (string) substr( $opening, strlen( '<script' ) );
+					$id    = $this->extract_tag_attr( $attrs, 'id' );
+					$own   = $this->inline_script_block_category( $attrs, (string) substr( $element, strlen( $opening ) + 1 ), $id, str_replace( '-js-before', '', $id ) );
+				}
+				$parked = self::block_script_tag_without_regex( $element, false === $own ? $category : $own );
+				// The external script only: the inline code is not named after it.
+				if ( ! $named && $external ) {
 					$named  = true;
 					$parked = '<script data-faz-service="' . esc_attr( $service ) . '"' . substr( $parked, strlen( '<script' ) );
 				}

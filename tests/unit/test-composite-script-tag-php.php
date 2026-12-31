@@ -213,12 +213,27 @@ namespace {
 	ini_set( 'error_log', '/dev/null' );
 	$failsafe = callm( $fe, 'block_composite_script_tag', array( $tricky . $ext, 'marketing', 'script handle acme-pixel' ) );
 	$named = callm( $fe, 'block_composite_script_tag', array( $tricky . $ext, 'functional', 'script handle acme-pixel', 'google-maps' ) );
+	// Enough for the short patterns that judge the inline code, not for its body.
+	ini_set( 'pcre.backtrack_limit', '500' );
+	$long  = inline_tag( 'acme-js-before', "mixpanel.track('x');" . str_repeat( ' var a = 1;', 200 ) );
+	$plain = inline_tag( 'acme-js-before', str_repeat( ' var a = 1;', 200 ) );
+	$two   = array( 'acme-pixel.js' => 'functional', 'mixpanel.track(' => 'marketing' );
+	$tail  = external_tag( 'acme', 'https://example.test/acme-pixel.js' );
+	$own   = array();
+	foreach ( array( $i18n . $long . $tail, $plain . $tail, str_replace( '<script ', '<script data-faz-category="analytics" ', $long ) . $tail ) as $markup ) {
+		$own[] = callm( arrange( $two, $blocked ), 'block_composite_script_tag', array( $markup, 'functional', 'script handle acme' ) );
+	}
 	ini_set( 'pcre.backtrack_limit', $limit );
 	ini_set( 'pcre.jit', $jit );
+	$labels = function ( $html ) { preg_match_all( '/data-faz-category="([^"]*)"/', $html, $m ); return $m[1]; };
 	eq( states( $failsafe ), 'PP', 'B1 both tags are inert and labelled' );
 	eq( strpos( $failsafe, 'var t = "<script src=\'x.js\'>"; var u = 1;' ) !== false, true, 'B2 inline code is not altered' );
 	eq( states( $named, 'functional' ), 'PP', 'B3 with a service to name, both are held too' );
 	eq( array( substr_count( $named, 'data-faz-service="google-maps"' ), (bool) preg_match( '#<script data-faz-service="google-maps"[^>]* src=#', $named ), substr_count( $failsafe, 'data-faz-service' ) ), array( 1, true, 0 ), 'B4 and the external script alone is named after it' );
+
+	eq( array( $labels( $own[0] ), states( $own[0], 'marketing' ) ), array( array( 'functional', 'marketing', 'functional' ), '?P?' ), 'B5 a tracker in the "before" code keeps its own category here too' );
+	eq( $labels( $own[1] ), array( 'functional', 'functional' ), 'B6 code no rule names is held with its script' );
+	eq( $labels( $own[2] ), array( 'analytics', 'functional' ), 'B7 a category already written on it is kept' );
 
 	echo "\n  C. Avada's map queue\n";
 	// The string Avada 7.17.3 prints; %s is its filtered callback.
