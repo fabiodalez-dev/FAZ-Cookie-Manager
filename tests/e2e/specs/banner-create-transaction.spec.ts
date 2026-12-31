@@ -143,7 +143,7 @@ test.describe('Banner create is one transaction (#431)', () => {
   });
 
   test('a default create whose clear of the other defaults fails does not leave two defaults', () => {
-    const r = createBanner('faz-e2e-tx-default', true, 'SET `banner_default` = 0');
+    const r = createBanner('faz-e2e-tx-default', true, 'SET `banner_default` = IF');
     expect(r.injected, 'the clear of the other defaults was reached and broken').toBeGreaterThan(0);
     expect(r.status).toBe(500);
     expect(r.rows_with_name, 'no second default row survives').toBe(0);

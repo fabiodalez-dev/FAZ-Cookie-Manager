@@ -58,6 +58,9 @@ namespace FazCookie\Frontend\Includes {
 		public static function is_enabled() {
 			return self::$enabled;
 		}
+		public static function resolve_for_country( $country ) {
+			return null;
+		}
 	}
 }
 
@@ -235,6 +238,43 @@ namespace {
 	function faz_disable_banner() {
 		return false;
 	}
+	// The production cookie helpers and the real AMP endpoint class: the AMP
+	// role rule must give the endpoint's own answer, not a copy of it.
+	function faz_get_consent_cookie_value() {
+		return isset( $GLOBALS['brg_consent_cookie'] ) ? (string) $GLOBALS['brg_consent_cookie'] : '';
+	}
+	if ( ! function_exists( 'sanitize_title' ) ) {
+		function sanitize_title( $title ) {
+			return trim( preg_replace( '/[^a-z0-9_\-]+/', '-', strtolower( (string) $title ) ), '-' );
+		}
+	}
+	if ( ! function_exists( 'absint' ) ) {
+		function absint( $value ) {
+			return abs( (int) $value );
+		}
+	}
+	if ( ! defined( 'DAY_IN_SECONDS' ) ) {
+		define( 'DAY_IN_SECONDS', 86400 );
+	}
+	if ( ! function_exists( 'wp_hash' ) ) {
+		function wp_hash( $data, $scheme = 'auth' ) {
+			return hash_hmac( 'md5', (string) $data, 'brg-' . $scheme );
+		}
+	}
+	require_once __DIR__ . '/helpers/load-consent-scope.php';
+	require_once dirname( __DIR__, 2 ) . '/frontend/class-amp-consent-rest.php';
+	/** The banner an AMP page renders. */
+	class Brg_Banner {
+		public function get_slug() {
+			return 'gdpr';
+		}
+		public function get_law() {
+			return 'gdpr';
+		}
+		public function get_settings() {
+			return array( 'settings' => array( 'consentExpiry' => array( 'value' => 180 ) ) );
+		}
+	}
 	function faz_is_front_end_request() {
 		return true;
 	}
@@ -283,10 +323,10 @@ namespace {
 		$p->setValue( $fe, $settings );
 		return $fe;
 	}
-	function brg_call( $fe, $method ) {
+	function brg_call( $fe, $method, ...$args ) {
 		$m = new ReflectionMethod( Frontend::class, $method );
 		$m->setAccessible( true );
-		return $m->invoke( $fe );
+		return $m->invoke( $fe, ...$args );
 	}
 	function brg_user( $roles ) {
 		$GLOBALS['brg_logged_in'] = null !== $roles;
@@ -374,6 +414,40 @@ namespace {
 	$anon = brg_frontend( brg_settings( array( 'administrator' ) ) );
 	brg_check( false === brg_call( $anon, 'role_suppression_applies' ) && array() === $GLOBALS['brg_actions'], 'an anonymous visitor: no veto' );
 
+	$out[] = '';
+	$out[] = '== AMP: the prompt is withheld until the check endpoint would report a choice ==';
+	brg_user( array( 'administrator' ) );
+	$amp_fe     = brg_frontend( brg_settings( array( 'administrator' ) ) );
+	$amp_banner = new Brg_Banner();
+	$amp_scope  = '__scope.banner:gdpr,__scope.law:gdpr,__scope.fp:' . faz_scope_fingerprint( 'gdpr', 'gdpr' );
+	$amp_rev    = 'rev:' . faz_get_consent_revision();
+	$amp_choice = "consentid:abc,consent:no,action:yes,{$amp_scope},necessary:yes,analytics:no,{$amp_rev}";
+	$GLOBALS['brg_consent_cookie'] = '';
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'listed role, no stored choice: the AMP prompt is withheld' );
+	$GLOBALS['brg_consent_cookie'] = $amp_choice;
+	brg_check(
+		false !== \FazCookie\Frontend\AMP_Consent_Rest::state_from_cookie( $amp_choice, \FazCookie\Frontend\AMP_Consent_Rest::context_for_banner( $amp_banner ) ),
+		'(precondition) the check endpoint reads this record as a choice'
+	);
+	brg_check( false === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'listed role with a stored choice: the normal AMP markup renders, revisit control included' );
+	// What script.js writes when GPC or Do Not Sell acts before anyone answers.
+	$GLOBALS['brg_consent_cookie'] = "consentid:abc,consent:no,action:yes,undecided:1,gpc:1,{$amp_scope},necessary:yes,analytics:no,{$amp_rev}";
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'a record a signal wrote before anyone answered (action:yes, undecided:1) keeps the prompt withheld' );
+	$GLOBALS['brg_consent_cookie'] = str_replace( '__scope.banner:gdpr', '__scope.banner:other', $amp_choice );
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'a choice stored for another banner keeps the prompt withheld' );
+	$GLOBALS['brg_consent_cookie'] = str_replace( '__scope.law:gdpr', '__scope.law:ccpa', $amp_choice );
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'a choice stored under another law keeps the prompt withheld' );
+	$GLOBALS['brg_consent_cookie'] = 'consentid:abc,consent:no,action:yes,necessary:yes,analytics:no,' . $amp_rev;
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'a record with no scope keys keeps the prompt withheld' );
+	$GLOBALS['brg_consent_cookie'] = $amp_choice . ',exp:' . ( time() - 60 );
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role', $amp_banner ), 'an expired choice keeps the prompt withheld' );
+	$GLOBALS['brg_consent_cookie'] = $amp_choice;
+	brg_check( true === brg_call( $amp_fe, 'amp_notice_hidden_for_role' ), 'without the banner the page renders there is no choice to honour: withheld' );
+	brg_user( array( 'subscriber' ) );
+	$GLOBALS['brg_consent_cookie'] = '';
+	brg_check( false === brg_call( brg_frontend( brg_settings( array( 'administrator' ) ) ), 'amp_notice_hidden_for_role', $amp_banner ), 'a role that is not listed: the AMP prompt renders' );
+	brg_user( array( 'administrator' ) );
+
 	// From here output has started: the veto can no longer go out.
 	ob_end_flush();
 	echo "\n";
@@ -387,8 +461,25 @@ namespace {
 	$out[]  = '== Wiring ==';
 	$source = file_get_contents( dirname( __DIR__, 2 ) . '/frontend/class-frontend.php' );
 	$utils  = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-utils.php' );
+	brg_check(
+		false !== strpos( file_get_contents( dirname( __DIR__, 2 ) . '/frontend/class-amp-consent.php' ), 'call_user_func( $this->hide_notice_for_role, $banner )' )
+			&& false !== strpos( $source, 'return $this->amp_notice_hidden_for_role( $banner );' ),
+		'the AMP render hands the banner it renders to the role rule'
+	);
 	preg_match( '/public function banner_html\(\) \{(.*?)\n\t\}\n/s', $source, $banner_html );
-	brg_check( isset( $banner_html[1] ) && false !== strpos( $banner_html[1], '$this->role_suppression_applies()' ), 'banner_html() asks the role gate' );
+	brg_check(
+		isset( $banner_html[1] ) && false === strpos( $banner_html[1], 'role_suppression_applies' ) && false === strpos( $banner_html[1], 'is_role_hidden_render' ),
+		'banner_html() keeps the template for a listed role: the preference center and the revisit control are in it'
+	);
+	brg_check(
+		false !== strpos( $source, "'_noticeHiddenForRole' => \$this->role_suppression_applies()," ),
+		'the runtime is told to keep the notice closed, by the same decision that installs the cache veto'
+	);
+	brg_check(
+		1 === preg_match( '/const STATIC_CONFIG_KEYS = array\((.*?)\);/s', $source, $static_keys )
+			&& false === strpos( $static_keys[1], '_noticeHiddenForRole' ),
+		'... and the flag is never written to the shared static config file'
+	);
 	preg_match( '/public function send_geo_cache_headers\(\) \{(.*?)\n\t\}\n/s', $source, $send_headers );
 	brg_check( isset( $send_headers[1] ) && false !== strpos( $send_headers[1], '$this->role_suppression_applies()' ), 'the veto is installed on send_headers, before output' );
 	preg_match( '/function faz_disable_banner\(\) \{(.*?)\n\}\n/s', $utils, $disable );
@@ -396,7 +487,7 @@ namespace {
 		isset( $disable[1] ) && false === stripos( $disable[1], 'role' ) && false === strpos( $utils, 'Banner_Role_Gate' ) && false === strpos( $utils, 'hidden_for_roles' ),
 		'faz_disable_banner() knows nothing about roles: blocking is never switched off by this setting'
 	);
-	brg_check( 3 === substr_count( $source, '$this->role_suppression_applies()' ), 'the role gate is shared by the AMP notice, classic notice and cache headers' );
+	brg_check( 3 === substr_count( $source, '$this->role_suppression_applies()' ), 'the role gate is shared by the AMP prompt, the runtime flag and the cache headers' );
 	preg_match( '/protected function is_banner_ui_suppressed\(\) \{(.*?)\n\t\}\n/s', $source, $ui );
 	brg_check( isset( $ui[1] ) && false === strpos( $ui[1], 'role_' ), 'is_banner_ui_suppressed() is untouched, so placeholder CSS for blocked embeds still loads' );
 
@@ -405,8 +496,9 @@ namespace {
 	$view    = file_get_contents( $root . '/admin/views/settings.php' );
 	$page_js = file_get_contents( $root . '/admin/assets/js/pages/settings.js' );
 	brg_check(
-		false !== strpos( $view, 'they cannot open the banner or the cookie settings from the page' ),
-		'the help text says a listed person cannot reopen their choice from the page'
+		false !== strpos( $view, 'They can still make or change a choice from the cookie settings button' )
+			&& false === strpos( $view, 'they cannot open the banner or the cookie settings from the page' ),
+		'the help text says a listed person can still make or change a choice'
 	);
 	brg_check(
 		false === strpos( $view, 'necessary cookies only' ) && false === strpos( file_get_contents( $root . '/readme.txt' ), 'they browse with necessary cookies only' ),

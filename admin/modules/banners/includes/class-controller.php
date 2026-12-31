@@ -190,22 +190,22 @@ class Controller extends Base_Controller {
 	 * issued here: MySQL's START TRANSACTION would commit theirs. A failure is
 	 * answered with no id and the caller rolls back its batch.
 	 *
-	 * Creation requires InnoDB so rollback can undo every write.
+	 * The rollback relies on InnoDB, as update_item() and delete_item() do. On
+	 * a table the activator could not convert from MyISAM, ROLLBACK undoes
+	 * nothing and a failed create can leave its row behind, also inside a
+	 * caller's batch (POST banners/bulk, the setup wizard), exactly as a
+	 * failed update or delete there always could. That is accepted on
+	 * purpose. Refusing to create there would leave such a site with no
+	 * banner at all, the default ones written on activation included, which
+	 * is worse than a leftover row after a write that also failed. A
+	 * compensating DELETE is not the answer either: once the new default has
+	 * cleared the flag on the others, deleting it leaves no default.
 	 *
 	 * @param object $banner Banner object. Its id is 0 after a failed create.
 	 * @return void
 	 */
 	public function create_item( $banner ) {
 		global $wpdb;
-		// Check before the INSERT, including when bulk owns the transaction.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$engine = $wpdb->get_var( $wpdb->prepare(
-			'SELECT ENGINE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',
-			$wpdb->prefix . 'faz_banners'
-		) );
-		if ( 'InnoDB' !== $engine ) {
-			return;
-		}
 		$owns_transaction = empty( $GLOBALS['faz_external_db_transaction'] );
 		$had_flag         = array_key_exists( 'faz_external_db_transaction', $GLOBALS );
 		$flag_value       = $had_flag ? $GLOBALS['faz_external_db_transaction'] : null;
@@ -1113,9 +1113,15 @@ class Controller extends Base_Controller {
 		if ( $keep_id <= 0 ) {
 			return true;
 		}
+		// One statement sets the kept row and clears the others. As two (the
+		// row's own write, then a clear of the rest) two saves racing on a
+		// table without transactions could each clear the other's row and
+		// leave no default at all; this way the last one to run is the
+		// default, on any engine.
 		$cleared = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"UPDATE `{$wpdb->prefix}faz_banners` SET `banner_default` = 0 WHERE `banner_default` = 1 AND `banner_id` <> %d",
+				"UPDATE `{$wpdb->prefix}faz_banners` SET `banner_default` = IF( `banner_id` = %d, 1, 0 ) WHERE `banner_default` = 1 OR `banner_id` = %d",
+				$keep_id,
 				$keep_id
 			)
 		);

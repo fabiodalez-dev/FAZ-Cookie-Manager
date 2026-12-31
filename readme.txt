@@ -4,7 +4,7 @@ Donate link: https://buymeacoffee.com/fabiodalez
 Tags: cookie, gdpr, ccpa, consent, privacy
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 1.42.0
+Stable tag: 1.43.0
 Requires PHP: 7.4
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -250,7 +250,7 @@ No. A hosting cron that calls WordPress’s `wp-cron.php` runs the plugin’s sc
 
 = Can I hide the banner for administrators or other user roles? =
 
-Yes. Under Settings → Banner Control, tick the roles in **Hide the banner for these user roles**. A logged-in person with one of those roles is no longer shown the banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice they already made in that browser still applies. While their role is listed they cannot open the banner or the cookie settings from the page, so they cannot change that choice there. The setting does nothing under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, because both serve the same page to every visitor.
+Yes. Under Settings → Banner Control, tick the roles in **Hide the banner for these user roles**. A logged-in person with one of those roles is no longer shown the banner. Hiding the banner records no consent and changes no blocking rule: scripts and cookies are handled for them as for a visitor who has not answered, and a choice they already made in that browser still applies. They can still make or change a choice from the cookie settings button, where the banner has one or the visitor's jurisdiction requires it, and from a cookie settings link or shortcode on the page. On AMP pages those controls appear only once a choice is stored. The setting does nothing under Cache Compatibility Mode or the cache-safe jurisdiction bootstrap, because both serve the same page to every visitor.
 
 = Why can I not see the banner after changing its privacy law? =
 
@@ -535,6 +535,16 @@ The full changelog (every release back to 1.0.0) lives at:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/blob/main/CHANGELOG.md
 and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
+
+= 1.43.0 =
+* Added: Settings → Banner Control can hide the first notice from chosen user roles. Blocking stays on, no consent is recorded for them, and the preference center stays reachable from the revisit button or a cookie-settings link; on AMP pages only once a choice is stored (#240).
+* Added: the plugin's name in the cookie policy disclaimer can link to its page; off by default (#434).
+* Added: the admin screens warn when one of the plugin's tables is not on InnoDB, and give the statement that converts it.
+* Changed: per-service consent has its own Consent granularity card in Settings, and the Cookies page names the services that could each have a switch (#252).
+* Fixed: with Cache-safe jurisdiction bootstrap on, Google Analytics counted a new user and session on every page, because the cookie cleanup ran before the jurisdiction was resolved (1.28.0 to 1.42.0).
+* Fixed: Reject released a script held under a category the banner does not show, such as WooCommerce order attribution (#433). Hidden categories now follow the visitor's law, Global Privacy Control and Do Not Sell.
+* Fixed: closing the preference center without saving now discards the changed switches (#432).
+* Fixed: creating a banner is a single database transaction, so a failed create leaves no banner behind on InnoDB tables; on MyISAM a failed step cannot be undone, which the new notice reports (#431).
 
 = 1.42.0 =
 * Added: the banner can follow the language of the page instead of the browser's, for sites translated by a plugin FAZ does not detect (Languages → Banner language follows) (#424).

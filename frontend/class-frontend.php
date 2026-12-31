@@ -132,6 +132,12 @@ class Frontend {
 	const ATTR_WALK = '(?:\s++|/(?!\s*+>)|[^\s"\'>/=]++(?:\s*+=\s*+(?:"[^"]*+"|\'[^\']*+\'|[^\s>"\'][^\s>]*+))?|[^\s>/])*+';
 
 	/**
+	 * The Google Maps script tag Avada enqueues, as provider rules and
+	 * exemptions see it. Its maps are judged as this tag.
+	 */
+	const AVADA_MAPS_API_TAG = 'id="google-maps-api-js" src="https://maps.googleapis.com/maps/api/js?callback=awbMapInit"';
+
+	/**
 	 * The ID of this plugin.
 	 *
 	 * @since    3.0.0
@@ -419,8 +425,8 @@ class Frontend {
 		// unless legal_links.enabled is on and at least one published page is
 		// selected, so instantiating it unconditionally costs one option read.
 		new \FazCookie\Frontend\Modules\Legal_Links\Legal_Links();
-		new AMP_Consent( function () {
-			return $this->role_suppression_applies();
+		new AMP_Consent( function ( $banner = null ) {
+			return $this->amp_notice_hidden_for_role( $banner );
 		} );
 		new Translation_Compat();
 		add_action( 'init', array( $this, 'load_banner' ) );
@@ -2978,7 +2984,8 @@ class Frontend {
 	 * Whether this response withholds the banner notice because of the
 	 * logged-in person's role (#240).
 	 *
-	 * Only the notice. Blocking stays on and no consent is assumed: this is
+	 * Only the notice. Blocking stays on, no consent is assumed, and the
+	 * preference center and the revisit control are still rendered: this is
 	 * not a branch of faz_disable_banner() on purpose, see Banner_Role_Gate.
 	 *
 	 * False under Cache Compatibility Mode and the cached jurisdiction shell
@@ -3036,6 +3043,37 @@ class Frontend {
 		}
 		$this->role_variance_cache_vetoed = true;
 		return true;
+	}
+
+	/**
+	 * Whether the AMP prompt is withheld for this person's role (#240).
+	 *
+	 * amp-consent shows its prompt whenever consent is required and unknown,
+	 * and its revisit control only reopens that prompt: there is no way to
+	 * keep the prompt available without showing it. So on AMP the role rule
+	 * applies only while nothing is stored. Once a choice exists the prompt
+	 * no longer opens by itself, and the normal markup is rendered so the
+	 * revisit control can withdraw that choice.
+	 *
+	 * "A choice exists" is the answer of the AMP check endpoint, not a looser
+	 * one: a record a privacy signal wrote before anyone answered
+	 * (undecided:1), one for another banner or law, or an expired one is
+	 * reported there as unknown, and amp-consent would open the prompt for
+	 * it. Those keep the prompt withheld.
+	 *
+	 * @param object|null $banner The banner the AMP page renders.
+	 * @return bool
+	 */
+	private function amp_notice_hidden_for_role( $banner = null ) {
+		if ( ! $this->role_suppression_applies() ) {
+			return false;
+		}
+		if ( ! is_object( $banner ) || ! class_exists( AMP_Consent_Rest::class ) || ! function_exists( 'faz_get_valid_consent_cookie' ) ) {
+			return true;
+		}
+		$context = AMP_Consent_Rest::context_for_banner( $banner );
+		$cookie  = (string) faz_get_valid_consent_cookie( '', AMP_Consent_Rest::cookie_scope( $context ) );
+		return false === AMP_Consent_Rest::state_from_cookie( $cookie, $context );
 	}
 
 	/**
@@ -3398,14 +3436,11 @@ class Frontend {
 		if ( $this->is_banner_ui_suppressed() ) {
 			return;
 		}
-		// Hidden for this person's role (#240). Only the markup is withheld:
-		// the runtime still loads and blocks, script.js copes with an absent
-		// template (the same state as the geo fallback above), and nothing is
-		// consented on their behalf. Not folded into is_banner_ui_suppressed()
-		// because that also drops the placeholder CSS blocked embeds need.
-		if ( $this->role_suppression_applies() ) {
-			return;
-		}
+		// A notice hidden for this person's role (#240) does not drop the
+		// template: the preference center and the revisit control in it are
+		// how a choice is made or withdrawn, and a jurisdiction rule can
+		// require that route. get_store_data() tells script.js to keep the
+		// notice itself closed.
 		// AMP pages use <amp-consent> — skip regular banner template.
 		if ( apply_filters( 'faz_is_amp_request', false ) ) {
 			return;
@@ -4453,6 +4488,9 @@ class Frontend {
 			'_rootDomain'   => $this->get_cookie_domain(),
 			'_block'        => true,
 			'_showBanner'   => true,
+			// The notice stays closed for this logged-in person's role (#240).
+			// True only on a response already kept out of shared caches.
+			'_noticeHiddenForRole' => $this->role_suppression_applies(),
 			'_bannerConfig' => $this->prepare_config(),
 			'_version'      => $this->version,
 			'_logConsent'   => isset( $settings['consent_logs']['status'] ) && true === $settings['consent_logs']['status'] ? true : false,
@@ -5982,11 +6020,13 @@ class Frontend {
 			@ini_set( 'pcre.recursion_limit', (string) $old_recursion ); // phpcs:ignore WordPress.PHP.NoSilencedErrors,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring the original PCRE recursion_limit value (paired with the temporary raise above).
 		}
 
-		// WP Maps reads only opening tags, so it runs while script and style
-		// bodies, comments and <noscript> blocks are still stashed: a
-		// `<div class='wpgmp_map'>` written inside a JavaScript string is text,
-		// and rewriting it with double-quoted keys would end that string.
+		// The WP Maps and Avada passes read only opening tags, so they run while
+		// script and style bodies, comments and <noscript> blocks are still
+		// stashed: a `<div class='wpgmp_map'>` written inside a JavaScript
+		// string is text, and rewriting it with double-quoted keys would end
+		// that string.
 		$html = $this->process_wpgmp_map_widgets( $html, $blocked_categories, $providers );
+		$html = $this->process_avada_map_widgets( $html, $blocked_categories, $providers );
 
 		// Restore <noscript> blocks we stashed before the filter pass.
 		if ( ! empty( $noscript_stash ) ) {
@@ -6045,7 +6085,7 @@ class Frontend {
 		// and the checkout cannot safely choose a guest/authenticated flow when
 		// they are inert. Keep this invariant ahead of every provider/custom-rule
 		// decision so integrations cannot accidentally reclassify the handles.
-		if ( $this->is_strictly_necessary_script( '', $id ) ) {
+		if ( $this->is_strictly_necessary_script( '', $id ) || $this->is_avada_map_queue( $id, $content ) ) {
 			return $full;
 		}
 		if ( $this->is_own_inline_script_id( $id ) ) {
@@ -6103,6 +6143,18 @@ class Frontend {
 		// Skip non-executable script types (structured data, templates, etc.).
 		if ( in_array( $type, array( 'application/ld+json', 'application/json', 'text/template', 'text/html', 'importmap' ), true ) ) {
 			return $full;
+		}
+
+		// The map script of an Avada without the queue goes with its map, unless
+		// the usual rules hold it already: an optimiser can merge a tracker into
+		// it, and accepting Google Maps must not release that.
+		$map_category = $this->is_avada_direct_map_script( $content )
+			? $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers )
+			: '';
+		if ( '' !== $map_category
+			&& ! in_array( $this->match_script_to_provider( $attrs, $match_body, $providers, $blocked_categories ), $blocked_categories, true )
+			&& true !== $this->check_per_service_blocking( $attrs, $match_body ) ) {
+			return '<script' . $this->label_category_first( $this->set_script_type_plain( $attrs ), $map_category ) . ' data-faz-service="google-maps">' . $content . '</script>';
 		}
 
 		// The plugin's own Google tag (#371 review). print_google_tag() prints it
@@ -14338,6 +14390,17 @@ class Frontend {
 			}
 		}
 
+		// The info-box library of an Avada without the queue goes with the map,
+		// unless a rule of its own holds it already.
+		if ( ! in_array( $matched_category, $blocked, true ) && $this->is_avada_direct_infobox( (string) $handle, $tag_src ) ) {
+			$map_category = $this->blocked_google_map_category( '', self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked, $providers );
+			if ( '' !== $map_category ) {
+				// The service lets a choice made on Google Maps alone release
+				// it: its own address does not name Google.
+				return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle, 'google-maps' );
+			}
+		}
+
 		if ( false === $matched_category ) {
 			return $tag;
 		}
@@ -14353,7 +14416,7 @@ class Frontend {
 		}
 
 		if ( $should_block ) {
-			$tag = $this->block_script_tag_safely( $tag, $matched_category, 'script handle ' . $handle );
+			$tag = $this->block_composite_script_tag( $tag, $matched_category, 'script handle ' . $handle );
 		}
 
 		return $tag;
@@ -14431,7 +14494,7 @@ class Frontend {
 		if ( true === faz_disable_banner() || $this->is_banner_disabled_by_settings() || $this->is_blocking_disabled_for_page() ) {
 			return false;
 		}
-		if ( $this->is_strictly_necessary_script( $handle, $id ) ) {
+		if ( $this->is_strictly_necessary_script( $handle, $id ) || $this->is_avada_map_queue( $id, $content ) ) {
 			return false;
 		}
 		// Guard: never block FAZ's own localize/translation/config inline scripts.
@@ -15743,6 +15806,7 @@ class Frontend {
 		// Before the inert spans come back, as in the full-page buffer: a map
 		// div spelled inside a script body is not a map.
 		$content = $this->process_wpgmp_map_widgets( $content, $blocked_categories, $providers );
+		$content = $this->process_avada_map_widgets( $content, $blocked_categories, $providers );
 
 		if ( ! empty( $inert_stash ) ) {
 			$content = strtr( $content, $inert_stash );
@@ -16392,6 +16456,26 @@ class Frontend {
 	}
 
 	/**
+	 * The Google Maps script tag of a handle, with the address it is registered with.
+	 *
+	 * A rule can name a parameter only the site's own address has (`js?key=`).
+	 * The address given stands in while the script is not registered, or when
+	 * the handle carries another library (WP Maps in Leaflet mode).
+	 *
+	 * @param string $handle   Script handle.
+	 * @param string $fallback Attributes to use when the address is not known.
+	 * @return string
+	 */
+	private function google_map_api_tag( $handle, $fallback ) {
+		$scripts = function_exists( 'wp_scripts' ) ? wp_scripts() : null;
+		$src     = isset( $scripts->registered[ $handle ]->src ) ? (string) $scripts->registered[ $handle ]->src : '';
+		if ( ! preg_match( '#^(?:https?:)?//maps\.google(?:apis)?\.com/#i', $src ) ) {
+			return $fallback;
+		}
+		return 'id="' . $handle . '-js" src="' . str_replace( '"', '%22', $src ) . '"';
+	}
+
+	/**
 	 * The category a JavaScript-drawn Google map is parked under on this
 	 * render, or '' when it may load.
 	 *
@@ -16417,6 +16501,7 @@ class Frontend {
 	 * @return string
 	 */
 	private function blocked_google_map_category( $attrs, $src, $handle, $blocked_categories, $providers ) {
+		$src = $this->google_map_api_tag( $handle, $src );
 		if ( $this->is_whitelisted( $attrs, '' ) || $this->is_whitelisted( $src, '' ) ) {
 			return '';
 		}
@@ -16540,6 +16625,64 @@ class Frontend {
 				// The class token is written here rather than through
 				// faz_add_hidden_class(), whose regex would extend the first
 				// `class="` in the string, quoted values included.
+				$widget = '<div class="' . esc_attr( $class . ' faz-hidden' ) . '"' . $this->strip_attr_tokens( $attrs, 'class' )
+					. ' data-faz-category="' . esc_attr( $category ) . '" data-faz-service="google-maps">';
+				return Placeholder_Builder::build_social( 'google-maps', Placeholder_Builder::get_service_name( 'google-maps' ), $category ) . $widget;
+			},
+			$content
+		);
+		return null !== $result ? $result : $content;
+	}
+
+	/**
+	 * Give an Avada Google map the same consent UI as an iframe.
+	 *
+	 * Avada prints an empty `<div class="shortcode-map fusion-google-map">` and
+	 * draws it from JavaScript, so with Google held the visitor saw an empty
+	 * box. The div is hidden behind the Google Maps placeholder, as the Bricks
+	 * and WP Maps ones are, and script.js reveals it on consent.
+	 *
+	 * Two of Avada's three map types: the JavaScript one, known by the id Avada
+	 * generates for it, and the static image, known by its class. The third is
+	 * an iframe and gets its placeholder from the iframe pass.
+	 *
+	 * The static map follows its image: the image pass has judged the real URL,
+	 * so the notice is there only when the image is held, under its category.
+	 * Post content is filtered before that pass, and is left to the full page.
+	 *
+	 * @param string $content            HTML content.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @param array  $providers          Merged provider category map.
+	 * @return string
+	 */
+	private function process_avada_map_widgets( $content, $blocked_categories, $providers ) {
+		if ( false === stripos( $content, 'fusion-google-map' ) ) {
+			return $content;
+		}
+		// Led by tag_token_skip(): see process_wpgmp_map_widgets().
+		$result = preg_replace_callback(
+			'#' . self::tag_token_skip( 'div' ) . '<div(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(?=\s*+(?:<img(?=[\s/>])(' . self::ATTR_WALK . '))?+)#is',
+			function ( $m ) use ( $blocked_categories, $providers ) {
+				$attrs = $m[1];
+				if ( false === stripos( $attrs, 'fusion-google-map' ) || $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
+					return $m[0];
+				}
+				$class   = $this->extract_tag_attr( $attrs, 'class' );
+				$classes = preg_split( '/\s+/', trim( $class ) );
+				if ( ! in_array( 'fusion-google-map', $classes, true ) ) {
+					return $m[0];
+				}
+				if ( 0 === strpos( $this->extract_tag_attr( $attrs, 'id' ), 'fusion_map_' ) ) {
+					$category = $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers );
+				} elseif ( in_array( 'fusion-maps-static-type', $classes, true ) ) {
+					$image    = isset( $m[2] ) ? $m[2] : '';
+					$category = $this->has_attr_token( $image, 'data-faz-src' ) ? $this->extract_tag_attr( $image, 'data-faz-category' ) : '';
+				} else {
+					return $m[0];
+				}
+				if ( '' === $category ) {
+					return $m[0];
+				}
 				$widget = '<div class="' . esc_attr( $class . ' faz-hidden' ) . '"' . $this->strip_attr_tokens( $attrs, 'class' )
 					. ' data-faz-category="' . esc_attr( $category ) . '" data-faz-service="google-maps">';
 				return Placeholder_Builder::build_social( 'google-maps', Placeholder_Builder::get_service_name( 'google-maps' ), $category ) . $widget;
@@ -16676,6 +16819,179 @@ class Frontend {
 	}
 
 	/**
+	 * Park an enqueued script printed together with its inline code.
+	 *
+	 * `script_loader_tag` receives one string: translations, "before" code, the
+	 * external script, "after" code. The external script is the one the rule
+	 * names, so it is always parked. The "before" code is parked with it, since
+	 * it may start the tracker. Translations are data, and "after" code has
+	 * been judged by filter_inline_script_attributes(): both are left as they
+	 * are. A Google tag Advanced Consent Mode may load before consent is left to
+	 * the output buffer when it has "before" code, as it always was: the buffer
+	 * knows that exemption and an explicit refusal of the service. Parking only
+	 * the first tag, as this filter used to, left the external script live
+	 * behind any "before" code. The output buffer matches URLs only, so a rule
+	 * written on the handle then held nothing.
+	 *
+	 * @param string $tag      Markup WordPress prints for the handle.
+	 * @param string $category Consent category.
+	 * @param string $context  Diagnostic context for the error log.
+	 * @param string $service  Service to name on what is parked, when neither the
+	 *                         address nor the code names it.
+	 * @return string
+	 */
+	private function block_composite_script_tag( string $tag, string $category, string $context, string $service = '' ): string {
+		$external_seen = false;
+		$inline_held   = false;
+		// Whole elements, so a tag written inside a string of the inline code
+		// is not taken for a script of its own.
+		$blocked = preg_replace_callback(
+			'#<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)</script(?=[\s/>])[^>]*>#is',
+			function ( $m ) use ( $category, $context, $service, &$external_seen, &$inline_held ) {
+				if ( $external_seen ) {
+					return $m[0];
+				}
+				if ( $this->has_attr_token( $m[1], 'src' ) ) {
+					$external_seen = true;
+					if ( $inline_held && $this->is_advanced_consent_exempt( $m[1], '' ) ) {
+						return $m[0];
+					}
+				} else {
+					$id = $this->extract_tag_attr( $m[1], 'id' );
+					if ( $this->is_wp_localize_or_translations_inline_id( $id ) || $this->is_avada_map_queue( $id, $m[2] ) ) {
+						return $m[0];
+					}
+					$inline_held = true;
+					// Code another rule holds keeps its own category and is
+					// not named after the script it is attached to: accepting
+					// that script must not release it.
+					if ( 'text/plain' === strtolower( trim( $this->extract_tag_attr( $m[1], 'type' ) ) ) && $this->has_attr_token( $m[1], 'data-faz-category' ) ) {
+						return $m[0];
+					}
+					$own_category = $this->inline_script_block_category( $m[1], $m[2], $id, (string) preg_replace( '/-js-before$/', '', $id ) );
+					if ( false !== $own_category ) {
+						return $this->block_script_tag_safely( $m[0], $own_category, $context );
+					}
+				}
+				$parked = $this->block_script_tag_safely( $m[0], $category, $context );
+				return '' === $service ? $parked : '<script data-faz-service="' . esc_attr( $service ) . '"' . substr( $parked, strlen( '<script' ) );
+			},
+			$tag
+		);
+		if ( null === $blocked ) {
+			// Read first: esc_attr() runs a regex of its own and resets it.
+			$error = preg_last_error();
+			// Fail closed, every element, without relying on PCRE again. The
+			// search resumes after each </script, so a tag written inside a
+			// string of the inline code is not rewritten.
+			$blocked = '';
+			$offset  = 0;
+			$named   = '' === $service;
+			$start   = stripos( $tag, '<script' );
+			while ( false !== $start ) {
+				$end      = stripos( $tag, '</script', $start );
+				$end      = false === $end ? strlen( $tag ) : $end;
+				$blocked .= substr( $tag, $offset, $start - $offset );
+				$element  = substr( $tag, $start, $end - $start );
+				$src      = self::attribute_without_regex( $element, 'src' );
+				$external = false !== $src['offset'];
+				$own      = false;
+				if ( ! $external ) {
+					// Code another rule holds keeps its own category here too.
+					// Nothing found, or PCRE failing again, holds it with the script.
+					$attrs = (string) substr( $element, strlen( '<script' ), $src['end'] - strlen( '<script' ) );
+					$id    = $this->extract_tag_attr( $attrs, 'id' );
+					$own   = $this->inline_script_block_category( $attrs, (string) substr( $element, $src['end'] + 1 ), $id, str_replace( '-js-before', '', $id ) );
+				}
+				$parked = self::block_script_tag_without_regex( $element, false === $own ? $category : $own );
+				// The external script only: the inline code is not named after it.
+				if ( ! $named && $external ) {
+					$named  = true;
+					$parked = '<script data-faz-service="' . esc_attr( $service ) . '"' . substr( $parked, strlen( '<script' ) );
+				}
+				$blocked .= $parked;
+				$offset   = $end;
+				$start    = stripos( $tag, '<script', $offset );
+			}
+			error_log( '[FAZ Cookie Manager] PCRE error ' . $error . ' while blocking ' . $context ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return $blocked . substr( $tag, $offset );
+		}
+		// No external script in the string: hold its first tag.
+		return $external_seen ? $blocked : $this->block_script_tag_safely( $tag, $category, $context );
+	}
+
+	/**
+	 * Whether an inline script is the queue Avada's maps wait in.
+	 *
+	 * Avada (7.17.3) attaches it before its Google Maps script. For versions
+	 * without it see is_avada_direct_map_script(). It requests nothing: it
+	 * defines `awbGoogleMaps.ready()`, and the callback Google's script calls
+	 * once loaded runs what was queued. Avada's maps and their info-box library
+	 * go through it, so with the queue live and Google held they wait for
+	 * consent by themselves. With the queue held they ran at once, failed on
+	 * `google is not defined`, and the map stayed empty after Accept until the
+	 * page was reloaded.
+	 *
+	 * wp_add_inline_script() lets any plugin append code to the same tag, so
+	 * the whole body has to be Avada's. Anything else is judged as usual.
+	 *
+	 * @param string $id      Script element ID.
+	 * @param string $content Inline script body.
+	 * @return bool
+	 */
+	private function is_avada_map_queue( $id, $content ) {
+		if ( 'google-maps-api-js-before' !== $id ) {
+			return false;
+		}
+		$head = 'window.awbGoogleMaps=window.awbGoogleMaps||{loaded:false,queue:[],ready:function(c){if(this.loaded){c();}else{this.queue.push(c);}}};function awbMapInit(){var c=';
+		$tail = ',f=window;awbGoogleMaps.loaded=true;while(awbGoogleMaps.queue.length){awbGoogleMaps.queue.shift()();}if(c){c.split(".").forEach(function(p){f=f&&f[p];});if("function"===typeof f){f();}}}';
+		// Between the two, the callback name a site can set through Avada's
+		// filter; after them, only the sourceURL comment WordPress adds.
+		return 1 === preg_match(
+			'~^' . preg_quote( $head, '~' ) . '(?:false|"[A-Za-z_$][\w$.]*")' . preg_quote( $tail, '~' ) . '(?:\s*\n//\# sourceURL=[\w%.-]*)?$~D',
+			trim( (string) $content )
+		);
+	}
+
+	/**
+	 * Whether an inline script is the map script of an Avada without the queue.
+	 *
+	 * Before `awbGoogleMaps` existed (seen in 5.1 to 7.14) each map printed
+	 * `fusion_run_map_<id>()` and handed it to Google's own event helper. With
+	 * Google held that failed at once and nothing ran it again. No provider
+	 * pattern names this code, so it is recognised here and held with the map;
+	 * script.js calls the function after consent.
+	 *
+	 * @param string $content Inline script body.
+	 * @return bool
+	 */
+	private function is_avada_direct_map_script( $content ) {
+		$content = (string) $content;
+		return false !== strpos( $content, 'function fusion_run_map_' ) && false === strpos( $content, 'awbGoogleMaps' );
+	}
+
+	/**
+	 * Whether an enqueued script is the info-box library of an Avada without
+	 * the queue.
+	 *
+	 * It extends a Google Maps class as soon as it loads, so with Google held
+	 * it failed and custom info boxes were missing after consent. With the
+	 * queue, the library waits by itself and must stay live: Google's callback
+	 * can draw the maps before a held copy would be back.
+	 *
+	 * @param string $handle Script handle.
+	 * @param string $src    Script URL.
+	 * @return bool
+	 */
+	private function is_avada_direct_infobox( $handle, $src ) {
+		if ( 'google-maps-infobox' !== $handle || false === strpos( $src, 'infobox_packed' ) ) {
+			return false;
+		}
+		$before = wp_scripts()->get_data( 'google-maps-api', 'before' );
+		return false === strpos( implode( '', array_filter( (array) $before, 'is_string' ) ), 'awbGoogleMaps' );
+	}
+
+	/**
 	 * Neutralise one script tag and retain the original markup on PCRE failure.
 	 *
 	 * @param string $tag      Complete script tag.
@@ -16723,10 +17039,8 @@ class Frontend {
 			return $tag;
 		}
 
-		$open_end    = strpos( $tag, '>', $script_pos );
-		$opening_tag = false === $open_end
-			? substr( $tag, $script_pos )
-			: substr( $tag, $script_pos, $open_end - $script_pos + 1 );
+		$script      = substr( $tag, $script_pos );
+		$opening_tag = substr( $script, 0, self::attribute_without_regex( $script, '' )['end'] + 1 );
 		$attrs       = substr( $opening_tag, strlen( '<script' ), -1 );
 		$replacement = '<script' . self::script_attrs_type_plain_without_regex( $attrs );
 		if ( '' !== $category && false === stripos( $opening_tag, 'data-faz-category' ) ) {
@@ -16744,7 +17058,7 @@ class Frontend {
 	 */
 	private static function script_attrs_type_plain_without_regex( string $attrs ): string {
 		$opening_tag  = '<script' . $attrs . '>';
-		$original_type = self::script_type_without_regex( $opening_tag );
+		$original_type = self::attribute_without_regex( $opening_tag, 'type' )['value'];
 		$replacement   = ' type="text/plain"';
 		if ( '' !== $original_type
 			&& 'text/plain' !== strtolower( $original_type )
@@ -16768,13 +17082,11 @@ class Frontend {
 		if ( false === $link_pos ) {
 			return $tag;
 		}
-		$open_end = strpos( $tag, '>', $link_pos );
-		$opening  = false === $open_end
-			? substr( $tag, $link_pos )
-			: substr( $tag, $link_pos, $open_end - $link_pos + 1 );
-		$href_pos = self::attribute_name_position_without_regex( $opening, 'href' );
-		if ( false !== $href_pos ) {
-			$tag = substr_replace( $tag, 'data-faz-href', $link_pos + $href_pos, strlen( 'href' ) );
+		$link    = substr( $tag, $link_pos );
+		$href    = self::attribute_without_regex( $link, 'href' );
+		$opening = substr( $link, 0, $href['end'] + 1 );
+		if ( false !== $href['offset'] ) {
+			$tag = substr_replace( $tag, 'data-faz-href', $link_pos + $href['offset'], strlen( 'href' ) );
 		}
 		if ( false === stripos( $opening, 'data-faz-category' ) ) {
 			$tag = substr_replace(
@@ -16788,93 +17100,56 @@ class Frontend {
 	}
 
 	/**
-	 * Locate a standalone attribute name in an opening HTML tag.
+	 * Read one attribute of an opening tag as a browser does, without PCRE.
 	 *
-	 * @param string $opening_tag Opening tag.
-	 * @param string $attribute   Attribute name.
-	 * @return int|false
+	 * The first occurrence with a value is returned. One pass over the tag,
+	 * whatever its values contain.
+	 *
+	 * @param string $tag  Markup starting with the tag.
+	 * @param string $name Attribute name, or '' to learn only where the tag ends.
+	 * @return array{offset:int|false,value:string,end:int} Offset of the name,
+	 *               value without quotes, offset of the `>` closing the tag (the
+	 *               length of $tag when there is none).
 	 */
-	private static function attribute_name_position_without_regex( string $opening_tag, string $attribute ) {
-		$length = strlen( $opening_tag );
-		$cursor = 0;
-		$attr_length = strlen( $attribute );
-		while ( $cursor < $length ) {
-			$pos = stripos( $opening_tag, $attribute, $cursor );
-			if ( false === $pos ) {
-				return false;
+	private static function attribute_without_regex( string $tag, string $name ): array {
+		$space  = " \t\n\r\f";
+		$length = strlen( $tag );
+		$found  = array(
+			'offset' => false,
+			'value'  => '',
+		);
+		$cursor = strcspn( $tag, $space . '/>' );
+		while ( true ) {
+			$cursor += strspn( $tag, $space . '/', $cursor );
+			if ( $cursor >= $length || '>' === $tag[ $cursor ] ) {
+				return $found + array( 'end' => $cursor );
 			}
-			$before = $pos > 0 ? $opening_tag[ $pos - 1 ] : '';
-			$after  = $pos + $attr_length < $length ? $opening_tag[ $pos + $attr_length ] : '';
-			if ( ctype_space( $before ) && ( '=' === $after || ctype_space( $after ) ) ) {
-				$value_pos = $pos + $attr_length;
-				while ( $value_pos < $length && ctype_space( $opening_tag[ $value_pos ] ) ) {
-					$value_pos++;
-				}
-				if ( $value_pos < $length && '=' === $opening_tag[ $value_pos ] ) {
-					return $pos;
-				}
-			}
-			$cursor = $pos + $attr_length;
-		}
-		return false;
-	}
-
-	/**
-	 * Read the opening script tag's type attribute without PCRE.
-	 *
-	 * Handles quoted and unquoted HTML attribute values and ignores names such
-	 * as data-type. It is intentionally narrow: the normal path uses the common
-	 * attribute helpers; this parser exists only for the PCRE-failure fallback.
-	 *
-	 * @param string $opening_tag Opening script tag.
-	 * @return string
-	 */
-	private static function script_type_without_regex( string $opening_tag ): string {
-		$length = strlen( $opening_tag );
-		$cursor = 0;
-		while ( $cursor < $length ) {
-			$pos = stripos( $opening_tag, 'type', $cursor );
-			if ( false === $pos ) {
-				return '';
-			}
-
-			$attribute_pos = self::attribute_name_position_without_regex( $opening_tag, 'type' );
-			if ( false === $attribute_pos || $attribute_pos !== $pos ) {
-				$cursor = $pos + 4;
+			$start   = $cursor;
+			$cursor += 1 + strcspn( $tag, $space . '/>=', $cursor + 1 );
+			$key     = substr( $tag, $start, $cursor - $start );
+			$equals  = $cursor + strspn( $tag, $space, $cursor );
+			if ( $equals >= $length || '=' !== $tag[ $equals ] ) {
 				continue;
 			}
-
-			$value_pos = $pos + 4;
-			while ( $value_pos < $length && ctype_space( $opening_tag[ $value_pos ] ) ) {
-				$value_pos++;
-			}
-			if ( $value_pos >= $length || '=' !== $opening_tag[ $value_pos ] ) {
-				$cursor = $pos + 4;
-				continue;
-			}
-			$value_pos++;
-			while ( $value_pos < $length && ctype_space( $opening_tag[ $value_pos ] ) ) {
-				$value_pos++;
-			}
-			if ( $value_pos >= $length ) {
-				return '';
-			}
-
-			$quote = $opening_tag[ $value_pos ];
+			$cursor  = $equals + 1;
+			$cursor += strspn( $tag, $space, $cursor );
+			$quote   = $cursor < $length ? $tag[ $cursor ] : '';
 			if ( '"' === $quote || "'" === $quote ) {
-				$value_pos++;
-				$value_end = strpos( $opening_tag, $quote, $value_pos );
-				return false === $value_end ? '' : substr( $opening_tag, $value_pos, $value_end - $value_pos );
+				++$cursor;
+				$end    = strpos( $tag, $quote, $cursor );
+				$end    = false === $end ? $length : $end;
+				$value  = substr( $tag, $cursor, $end - $cursor );
+				$cursor = min( $end + 1, $length );
+			} else {
+				$value   = substr( $tag, $cursor, strcspn( $tag, $space . '>', $cursor ) );
+				$cursor += strlen( $value );
 			}
-
-			$value_end = $value_pos;
-			while ( $value_end < $length
-				&& ! ctype_space( $opening_tag[ $value_end ] )
-				&& '>' !== $opening_tag[ $value_end ] ) {
-				$value_end++;
+			if ( false === $found['offset'] && 0 === strcasecmp( $key, $name ) ) {
+				$found = array(
+					'offset' => $start,
+					'value'  => $value,
+				);
 			}
-			return substr( $opening_tag, $value_pos, $value_end - $value_pos );
 		}
-		return '';
 	}
 }

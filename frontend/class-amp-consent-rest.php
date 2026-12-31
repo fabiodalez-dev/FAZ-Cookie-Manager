@@ -779,6 +779,21 @@ class AMP_Consent_Rest {
 			}
 		}
 
+		return self::context_for_banner( $banner, $slug );
+	}
+
+	/**
+	 * The consent context of one banner: its scope, revision and lifetime.
+	 *
+	 * Shared by the endpoints and by the page render, so "is this cookie a
+	 * choice for this banner" has one answer on both (see state_from_cookie()).
+	 *
+	 * @param object $banner Banner, with its runtime law rendition applied.
+	 * @param string $slug   Banner slug. Defaults to the banner's own.
+	 * @return array
+	 */
+	public static function context_for_banner( $banner, $slug = '' ) {
+		$slug = '' !== (string) $slug ? (string) $slug : sanitize_title( (string) $banner->get_slug() );
 		// The RAW law, not a gdpr/ccpa fold. class-frontend.php hashes
 		// $banner->get_law() verbatim into _scopeFingerprint, and the banner UI
 		// offers a third value ("gdpr_ccpa"), with the setup wizard writing
