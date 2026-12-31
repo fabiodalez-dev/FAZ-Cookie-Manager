@@ -407,5 +407,25 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   check('an age gate that refuses the answer: nothing is turned on or recorded', refused && !!notice(w) && pairs(w).gpc_override === undefined && held(w, 'marketing'));
 }
 
+{
+  // "Both" banner: the opt-out popup confirmed after the button, through its own handler.
+  const services = [{ id: 'ads', category: 'marketing' }];
+  const body = '<input type="checkbox" id="fazCCPAOptOut"><button id="open" data-faz-accept="marketing" data-faz-accept-service="ads" data-faz-accept-key="test-response-key"></button>';
+  const w = await turnOn({ services, body });
+  const on = pairs(w).gpc_override === NAMED;
+  w._fazConfig._preferenceOriginTag = 'donotsell-button';
+  w.document.getElementById('fazCCPAOptOut').checked = true;
+  w.eval('_fazHandleOptoutConfirm()()');
+  await frame();
+  check('Both: confirming Do Not Sell in the popup ends it', on && pairs(w).gpc_override === undefined && pairs(w)['__scope.saleOptOut'] === 'yes' && get(w, 'marketing') === 'no');
+  const w2 = load({ services, body, cookie: cookieValue(w) });
+  await init(w2);
+  w2.eval('_fazWatchBannerElement()');
+  w2.document.getElementById('open').click();
+  check('Both: then an embed click opens nothing on the next page', held(w2, 'marketing') && !cookieValue(w2).includes('ads'));
+  await press(w2, 'all');
+  check('Both: and Accept All does not offer the button again', !notice(w2) && pairs(w2).gpc_override === undefined && get(w2, 'marketing') === 'no');
+}
+
 console.log(`\n${failed ? '\x1b[31m' : '\x1b[32m'}${passed} passed, ${failed} failed\x1b[0m`);
 process.exit(failed ? 1 : 0);
