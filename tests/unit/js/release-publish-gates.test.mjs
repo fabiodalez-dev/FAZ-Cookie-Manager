@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // Exercise the real shell orchestration with isolated files and fake remote CLIs.
@@ -10,7 +10,7 @@ const repo = resolve(import.meta.dirname, '../../..');
 const fixture = mkdtempSync(join(tmpdir(), 'faz-release-gates-'));
 const executable = (path, body) => writeFileSync(path, `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
 try {
-  for (const scenario of ['cancel-first', 'cancel-second', 'missing-remote-tag', 'ci-missing', 'ci-unavailable', 'published-no-home', 'published-no-publisher', 'published-post', 'published-post-fails']) {
+  for (const scenario of ['cancel-first', 'cancel-second', 'missing-remote-tag', 'ci-missing', 'ci-unavailable', 'published-no-home', 'published-no-publisher', 'published-post', 'published-post-default', 'published-post-fails']) {
     const completes = scenario.startsWith('published');
     // A space in the path: the retry line must still be pasteable.
     const root = join(fixture, completes ? `${scenario} dir` : scenario);
@@ -28,12 +28,15 @@ try {
     for (const script of ['bump-version.sh', 'build-release.sh']) executable(join(plugin, 'scripts', script), 'exit 0');
     writeFileSync(join(plugin, 'scripts/verify-release-evidence.py'), 'pass\n');
     if (scenario === 'missing-remote-tag') executable(join(plugin, 'scripts/svn-release.sh'), 'exit 0');
-    const publisher = join(root, 'publish post.sh');
+    const publisher = scenario === 'published-post-default'
+      ? join(root, 'repos/faz-release-tools/publish-release-post.sh') // where the script looks by itself, under HOME
+      : join(root, 'publish post.sh');
     if (completes) {
       // The tag exists on the fake wordpress.org only once "committed".
       executable(join(plugin, 'scripts/svn-release.sh'), 'touch "$PROJECT_ROOT/committed"');
       executable(join(bin, 'curl'), `echo '{"version":"1.30.0"}'`);
-      executable(publisher, `echo "post PLUGIN_SRC=\${PLUGIN_SRC:-unset} $*" >> "$CALL_LOG"\n[[ "$SCENARIO" != published-post-fails ]]`);
+      mkdirSync(dirname(publisher), { recursive: true });
+      executable(publisher, `(IFS='|'; echo "post PLUGIN_SRC=\${PLUGIN_SRC:-unset}|$*") >> "$CALL_LOG"\n[[ "$SCENARIO" != published-post-fails ]]`);
     }
     if (completes && scenario !== 'published-no-home') {
       mkdirSync(join(plugin, 'docs/releases'), { recursive: true });
@@ -64,7 +67,8 @@ esac`);
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, PLUGIN_SRC: plugin, PROJECT_ROOT: root, SVN_DIR: join(root, 'svn'), STAGE_DIR: join(root, 'stage'), CALL_LOG: log, SCENARIO: scenario };
     delete env.FAZ_RELEASE_POST_CMD;
     if (scenario === 'published-no-home') delete env.HOME;
-    if (scenario.startsWith('published-post')) env.FAZ_RELEASE_POST_CMD = publisher;
+    if (scenario === 'published-post-default') env.HOME = root;
+    else if (scenario.startsWith('published-post')) env.FAZ_RELEASE_POST_CMD = publisher;
     if (scenario === 'published-no-publisher') env.FAZ_RELEASE_POST_CMD = join(root, 'missing', 'publish post.sh');
     const result = spawnSync('bash', [join(plugin, 'scripts/publish-release.sh'), '--version=1.30.0'], {
       cwd: plugin,
@@ -76,9 +80,10 @@ esac`);
     if (completes) {
       assert.equal(result.status, 0, output);
       assert.match(output, /Published 1\.30\.0\./, 'the closing steps are always reached');
-      assert.equal(/Read the write-up back/.test(output), scenario === 'published-post', output);
+      assert.equal(/Read the write-up back/.test(output), ['published-post', 'published-post-default'].includes(scenario), output);
       const posts = readFileSync(log, 'utf8').match(/^post .*$/gm) || [];
-      assert.equal(posts.length, scenario.startsWith('published-no-') ? 0 : 1);
+      const call = `post PLUGIN_SRC=${plugin}|--version=1.30.0|--content=${join(plugin, 'docs/releases/1.30.0.html')}`;
+      assert.deepEqual(posts, scenario.startsWith('published-no-') ? [] : [call]);
       assert.equal(output.includes(`no write-up publisher at ${env.FAZ_RELEASE_POST_CMD} — skipped`), scenario === 'published-no-publisher', output);
       if (scenario === 'published-post-fails') {
         const retry = output.match(/Retry: (.*?)\s*(?:\x1b\[0m)?$/m)[1];
@@ -105,7 +110,7 @@ esac`);
     assert.doesNotMatch(state, /svn_committed|tagged|published/);
     assert.doesNotMatch(readFileSync(log, 'utf8'), /svn ci|git tag|git push|--draft=false|UNEXPECTED/);
   }
-  console.log('9 release publication scenarios passed');
+  console.log('10 release publication scenarios passed');
 } finally {
   rmSync(fixture, { recursive: true, force: true });
 }
