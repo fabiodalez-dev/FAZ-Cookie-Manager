@@ -42,8 +42,8 @@ function readGdpr(): string {
 }
 
 test.describe('Smash Balloon: a rule that cannot take effect says so', () => {
-  let restore = '';
-  let restorePlugin: () => void = () => {};
+  // Nothing to put back until the setup below has changed something.
+  let restoreSite: () => void = () => {};
 
   test.beforeAll(() => {
     test.skip(!WP_PATH, 'requires WP_PATH to read and set Instagram Feed’s own option');
@@ -53,16 +53,18 @@ test.describe('Smash Balloon: a rule that cannot take effect says so', () => {
     // installed but switched off, so the spec turns it on for itself and puts
     // the site back afterwards; it skips only where the plugin is not there.
     test.skip(!isPluginInstalled('instagram-feed'), 'Instagram Feed is not installed on this environment');
-    restore = readGdpr();
-    restorePlugin = activatePluginForTest('instagram-feed');
+    const gdpr = readGdpr();
+    const restorePlugin = activatePluginForTest('instagram-feed');
+    restoreSite = () => {
+      try {
+        setGdpr(gdpr || 'auto');
+      } finally {
+        restorePlugin();
+      }
+    };
   });
 
-  test.afterAll(() => {
-    if (WP_PATH) {
-      setGdpr(restore || 'auto');
-      restorePlugin();
-    }
-  });
+  test.afterAll(() => restoreSite());
 
   test('the card is marked inert only while Instagram Feed is limiting itself', async ({ page, loginAsAdmin }) => {
     test.skip(!WP_PATH, 'requires WP_PATH');
