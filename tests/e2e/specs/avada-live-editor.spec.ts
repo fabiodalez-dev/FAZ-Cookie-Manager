@@ -97,7 +97,9 @@ test('the canvas iframe loads its libraries without errors', async ({ page, wpBa
 test('the editor window carries nothing of the plugin', async ({ page, wpBaseURL }) => {
   await signIn(page, wpBaseURL);
   const response = await page.goto(`${wpBaseURL}/${SLUG}/?${EDITOR_WINDOW}`, { waitUntil: 'domcontentloaded' });
+  expect(response!.status()).toBe(200);
   const html = await response!.text();
+  expect(html).toContain('Page edited in Avada Live.');
   expect(html).not.toContain('faz-cookie-manager/frontend/js/script');
   expect(html).not.toContain('faz-consent-container');
 });
