@@ -7,6 +7,8 @@ All notable changes to FAZ Cookie Manager are documented in this file.
 ### Fixed
 - **A blocking rule on a script's handle now holds the script even when another plugin attached inline code before it.** WordPress prints that inline code and the external script together, and only the first of the two was held. When the script's address also matched a rule or a known provider, a second check stopped it anyway. A rule written on the handle alone had no second check, so the script loaded before consent. Both are now held, and both run in order after consent.
 - **Avada's Google maps appear on Accept, without a reload.** The same mistake held the small script Avada's maps wait in for Google. The map code ran at once, failed with `google is not defined`, and the map stayed empty until the page was reloaded. That script contacts nobody, so it now runs, while Google Maps stays held until consent. It is recognised by its exact content, and any other code added to it is held as before. Checked with Avada 7.17.3.
+- **An Avada Google map shows the consent notice in its place.** Before consent there was only an empty box. The visitor now sees the same notice with an *Accept cookies* button that Bricks and WP Maps already had, for both the JavaScript map and the static image. Avada's embed map is an iframe and already had one.
+- **Maps of older Avada versions appear on Accept too.** Before Avada introduced the waiting script, each map called Google as soon as the page was read. With Google held it failed, and nothing drew it again until a reload. The map's own code and its info-box library are now held with Google Maps and run after consent. Checked with the map code of Avada 5.7 and 7.11.
 
 ## [1.43.0] - 2026-12-21
 

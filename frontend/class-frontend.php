@@ -132,6 +132,12 @@ class Frontend {
 	const ATTR_WALK = '(?:\s++|/(?!\s*+>)|[^\s"\'>/=]++(?:\s*+=\s*+(?:"[^"]*+"|\'[^\']*+\'|[^\s>"\'][^\s>]*+))?|[^\s>/])*+';
 
 	/**
+	 * The Google Maps script tag Avada enqueues, as provider rules and
+	 * exemptions see it. Its maps are judged as this tag.
+	 */
+	const AVADA_MAPS_API_TAG = 'id="google-maps-api-js" src="https://maps.googleapis.com/maps/api/js?callback=awbMapInit"';
+
+	/**
 	 * The ID of this plugin.
 	 *
 	 * @since    3.0.0
@@ -6014,11 +6020,13 @@ class Frontend {
 			@ini_set( 'pcre.recursion_limit', (string) $old_recursion ); // phpcs:ignore WordPress.PHP.NoSilencedErrors,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring the original PCRE recursion_limit value (paired with the temporary raise above).
 		}
 
-		// WP Maps reads only opening tags, so it runs while script and style
-		// bodies, comments and <noscript> blocks are still stashed: a
-		// `<div class='wpgmp_map'>` written inside a JavaScript string is text,
-		// and rewriting it with double-quoted keys would end that string.
+		// The WP Maps and Avada passes read only opening tags, so they run while
+		// script and style bodies, comments and <noscript> blocks are still
+		// stashed: a `<div class='wpgmp_map'>` written inside a JavaScript
+		// string is text, and rewriting it with double-quoted keys would end
+		// that string.
 		$html = $this->process_wpgmp_map_widgets( $html, $blocked_categories, $providers );
+		$html = $this->process_avada_map_widgets( $html, $blocked_categories, $providers );
 
 		// Restore <noscript> blocks we stashed before the filter pass.
 		if ( ! empty( $noscript_stash ) ) {
@@ -6135,6 +6143,15 @@ class Frontend {
 		// Skip non-executable script types (structured data, templates, etc.).
 		if ( in_array( $type, array( 'application/ld+json', 'application/json', 'text/template', 'text/html', 'importmap' ), true ) ) {
 			return $full;
+		}
+
+		// The map script of an Avada without the queue goes with its map.
+		if ( $this->is_avada_direct_map_script( $content ) ) {
+			$map_category = $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers );
+			if ( '' === $map_category ) {
+				return $full;
+			}
+			return '<script' . $this->label_category_first( $this->set_script_type_plain( $attrs ), $map_category ) . ' data-faz-service="google-maps">' . $content . '</script>';
 		}
 
 		// The plugin's own Google tag (#371 review). print_google_tag() prints it
@@ -14338,6 +14355,18 @@ class Frontend {
 		$tag_src = '' !== (string) $src ? (string) $src : $this->extract_tag_attr( $tag, 'src' );
 		$blocked = $this->get_blocked_categories();
 
+		// The info-box library of an Avada without the queue goes with the map.
+		if ( $this->is_avada_direct_infobox( (string) $handle, $tag_src ) ) {
+			$map_category = $this->blocked_google_map_category( '', self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked, $providers );
+			if ( '' === $map_category ) {
+				return $tag;
+			}
+			// The service lets a choice made on Google Maps alone release it:
+			// its own address does not name Google.
+			$tag = preg_replace( '#<script(?=\s[^>]*\sid=(["\'])google-maps-infobox-js\1)#i', '<script data-faz-service="google-maps"', $tag, 1 ) ?? $tag;
+			return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle );
+		}
+
 		// Several patterns can match one script, and the order of this map is
 		// an accident of how it is assembled (cookie DB, then the provider
 		// database, then admin rules, then a filter) — not a policy. Stopping
@@ -15775,6 +15804,7 @@ class Frontend {
 		// Before the inert spans come back, as in the full-page buffer: a map
 		// div spelled inside a script body is not a map.
 		$content = $this->process_wpgmp_map_widgets( $content, $blocked_categories, $providers );
+		$content = $this->process_avada_map_widgets( $content, $blocked_categories, $providers );
 
 		if ( ! empty( $inert_stash ) ) {
 			$content = strtr( $content, $inert_stash );
@@ -16582,6 +16612,59 @@ class Frontend {
 	}
 
 	/**
+	 * Give an Avada Google map the same consent UI as an iframe.
+	 *
+	 * Avada prints an empty `<div class="shortcode-map fusion-google-map">` and
+	 * draws it from JavaScript, so with Google held the visitor saw an empty
+	 * box. The div is hidden behind the Google Maps placeholder, as the Bricks
+	 * and WP Maps ones are, and script.js reveals it on consent.
+	 *
+	 * Two of Avada's three map types: the JavaScript one, known by the id Avada
+	 * generates for it, and the static image, known by its class. The third is
+	 * an iframe and gets its placeholder from the iframe pass.
+	 *
+	 * @param string $content            HTML content.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @param array  $providers          Merged provider category map.
+	 * @return string
+	 */
+	private function process_avada_map_widgets( $content, $blocked_categories, $providers ) {
+		if ( false === stripos( $content, 'fusion-google-map' ) ) {
+			return $content;
+		}
+		// Led by tag_token_skip(): see process_wpgmp_map_widgets().
+		$result = preg_replace_callback(
+			'#' . self::tag_token_skip( 'div' ) . '<div(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>#is',
+			function ( $m ) use ( $blocked_categories, $providers ) {
+				$attrs = $m[1];
+				if ( false === stripos( $attrs, 'fusion-google-map' ) || $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
+					return $m[0];
+				}
+				$class   = $this->extract_tag_attr( $attrs, 'class' );
+				$classes = preg_split( '/\s+/', trim( $class ) );
+				if ( ! in_array( 'fusion-google-map', $classes, true ) ) {
+					return $m[0];
+				}
+				if ( 0 === strpos( $this->extract_tag_attr( $attrs, 'id' ), 'fusion_map_' ) ) {
+					$category = $this->blocked_google_map_category( $attrs, self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked_categories, $providers );
+				} elseif ( in_array( 'fusion-maps-static-type', $classes, true ) ) {
+					$category = $this->blocked_google_map_category( $attrs, 'src="https://maps.googleapis.com/maps/api/staticmap"', '', $blocked_categories, $providers );
+				} else {
+					return $m[0];
+				}
+				if ( '' === $category ) {
+					return $m[0];
+				}
+				$widget = '<div class="' . esc_attr( $class . ' faz-hidden' ) . '"' . $this->strip_attr_tokens( $attrs, 'class' )
+					. ' data-faz-category="' . esc_attr( $category ) . '" data-faz-service="google-maps">';
+				return Placeholder_Builder::build_social( 'google-maps', Placeholder_Builder::get_service_name( 'google-maps' ), $category ) . $widget;
+			},
+			$content
+		);
+		return null !== $result ? $result : $content;
+	}
+
+	/**
 	 * Answer WP Maps' "Cookies Acceptance" gate (filters wpgmp_accept_cookies
 	 * and wpgmp_is_cookies_accepted).
 	 *
@@ -16781,13 +16864,14 @@ class Frontend {
 	/**
 	 * Whether an inline script is the queue Avada's maps wait in.
 	 *
-	 * Avada (7.17.3) attaches it before its Google Maps script. It requests
-	 * nothing: it defines `awbGoogleMaps.ready()`, and the callback Google's
-	 * script calls once loaded runs what was queued. Avada's maps and their
-	 * info-box library go through it, so with the queue live and Google held
-	 * they wait for consent by themselves. With the queue held they ran at
-	 * once, failed on `google is not defined`, and the map stayed empty after
-	 * Accept until the page was reloaded.
+	 * Avada (7.17.3) attaches it before its Google Maps script. For versions
+	 * without it see is_avada_direct_map_script(). It requests nothing: it
+	 * defines `awbGoogleMaps.ready()`, and the callback Google's script calls
+	 * once loaded runs what was queued. Avada's maps and their info-box library
+	 * go through it, so with the queue live and Google held they wait for
+	 * consent by themselves. With the queue held they ran at once, failed on
+	 * `google is not defined`, and the map stayed empty after Accept until the
+	 * page was reloaded.
 	 *
 	 * wp_add_inline_script() lets any plugin append code to the same tag, so
 	 * the whole body has to be Avada's. Anything else is judged as usual.
@@ -16808,6 +16892,44 @@ class Frontend {
 			'~^' . preg_quote( $head, '~' ) . '(?:false|"[A-Za-z_$][\w$.]*")' . preg_quote( $tail, '~' ) . '(?:\s*\n//\# sourceURL=[\w%.-]*)?$~D',
 			trim( (string) $content )
 		);
+	}
+
+	/**
+	 * Whether an inline script is the map script of an Avada without the queue.
+	 *
+	 * Before `awbGoogleMaps` existed (seen in 5.1 to 7.14) each map printed
+	 * `fusion_run_map_<id>()` and handed it to Google's own event helper. With
+	 * Google held that failed at once and nothing ran it again. No provider
+	 * pattern names this code, so it is recognised here and held with the map;
+	 * script.js calls the function after consent.
+	 *
+	 * @param string $content Inline script body.
+	 * @return bool
+	 */
+	private function is_avada_direct_map_script( $content ) {
+		$content = (string) $content;
+		return false !== strpos( $content, 'function fusion_run_map_' ) && false === strpos( $content, 'awbGoogleMaps' );
+	}
+
+	/**
+	 * Whether an enqueued script is the info-box library of an Avada without
+	 * the queue.
+	 *
+	 * It extends a Google Maps class as soon as it loads, so with Google held
+	 * it failed and custom info boxes were missing after consent. With the
+	 * queue, the library waits by itself and must stay live: Google's callback
+	 * can draw the maps before a held copy would be back.
+	 *
+	 * @param string $handle Script handle.
+	 * @param string $src    Script URL.
+	 * @return bool
+	 */
+	private function is_avada_direct_infobox( $handle, $src ) {
+		if ( 'google-maps-infobox' !== $handle || false === strpos( $src, 'infobox_packed' ) ) {
+			return false;
+		}
+		$before = wp_scripts()->get_data( 'google-maps-api', 'before' );
+		return false === strpos( implode( '', array_filter( (array) $before, 'is_string' ) ), 'awbGoogleMaps' );
 	}
 
 	/**
