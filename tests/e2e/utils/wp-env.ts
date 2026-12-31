@@ -262,7 +262,14 @@ export function activatePluginForTest(slug: string): () => void {
     return () => {};
   }
   const before = listActivePluginFiles();
-  wp(['plugin', 'activate', slug]);
+  try {
+    wp(['plugin', 'activate', slug]);
+  } catch (error) {
+    // The command can fail, or be killed on its timeout, after WordPress has
+    // saved the activation; the caller gets no restore function then.
+    restoreActivePluginFiles(before);
+    throw error;
+  }
   return () => {
     try {
       wp(['plugin', 'deactivate', slug]);
