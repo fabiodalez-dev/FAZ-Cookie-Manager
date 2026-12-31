@@ -62,7 +62,7 @@ jobs:
         run: npm run test:unit
 
       - name: PHPStan
-        run: vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=2G
+        run: vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=3G
 
       - name: Generated JavaScript is current
         run: |
