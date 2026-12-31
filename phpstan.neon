@@ -5,7 +5,7 @@ parameters:
     level: 2
     # Keep peak memory deterministic on GitHub-hosted runners. Analysing the
     # complete WordPress surface in several workers produces avoidable memory
-    # spikes; the Quality workflow also grants this serial run an explicit 2 GiB.
+    # spikes; the Quality workflow also grants this serial run an explicit 3 GiB.
     parallel:
         maximumNumberOfProcesses: 1
     # Some integration-specific ignoreErrors patterns may not match on every
