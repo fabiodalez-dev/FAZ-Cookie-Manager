@@ -14366,14 +14366,7 @@ class Frontend {
 			}
 			// The service lets a choice made on Google Maps alone release it:
 			// its own address does not name Google.
-			$tag = preg_replace_callback(
-				'#<script(?=[\s/>])(' . self::ATTR_WALK . ')#i',
-				function ( $m ) {
-					return 'google-maps-infobox-js' === $this->extract_tag_attr( $m[1], 'id' ) ? '<script data-faz-service="google-maps"' . $m[1] : $m[0];
-				},
-				$tag
-			) ?? $tag;
-			return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle );
+			return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle, 'google-maps' );
 		}
 
 		// Several patterns can match one script, and the order of this map is
@@ -16822,16 +16815,18 @@ class Frontend {
 	 * @param string $tag      Markup WordPress prints for the handle.
 	 * @param string $category Consent category.
 	 * @param string $context  Diagnostic context for the error log.
+	 * @param string $service  Service to name on what is parked, when neither the
+	 *                         address nor the code names it.
 	 * @return string
 	 */
-	private function block_composite_script_tag( string $tag, string $category, string $context ): string {
+	private function block_composite_script_tag( string $tag, string $category, string $context, string $service = '' ): string {
 		$external_seen = false;
 		$inline_held   = false;
 		// Whole elements, so a tag written inside a string of the inline code
 		// is not taken for a script of its own.
 		$blocked = preg_replace_callback(
 			'#<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)</script(?=[\s/>])[^>]*>#is',
-			function ( $m ) use ( $category, $context, &$external_seen, &$inline_held ) {
+			function ( $m ) use ( $category, $context, $service, &$external_seen, &$inline_held ) {
 				if ( $external_seen ) {
 					return $m[0];
 				}
@@ -16847,7 +16842,8 @@ class Frontend {
 					}
 					$inline_held = true;
 				}
-				return $this->block_script_tag_safely( $m[0], $category, $context );
+				$parked = $this->block_script_tag_safely( $m[0], $category, $context );
+				return '' === $service ? $parked : '<script data-faz-service="' . esc_attr( $service ) . '"' . substr( $parked, strlen( '<script' ) );
 			},
 			$tag
 		);

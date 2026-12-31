@@ -237,6 +237,11 @@ namespace {
 		eq( $parked( str_replace( 'x>y', 'xy', arrange( $maps, $blocked )->filter_script_loader_tag( $variant, 'google-maps-infobox', $src ) ), 'functional' ), true, $label . ': the service is still named' );
 	}
 
+	$code   = 'var t = "<script id=\'google-maps-infobox-js\'>";';
+	$before = '<script id="google-maps-infobox-js-before">' . $code . '</script>';
+	$out    = arrange( $maps, $blocked )->filter_script_loader_tag( $before . $tag, 'google-maps-infobox', $src );
+	eq( array( strpos( $out, '>' . $code . '</script>' ) !== false, substr_count( $out, 'type="text/plain"' ), substr_count( $out, 'data-faz-service="google-maps"' ) ), array( true, 2, 2 ), 'C11 code attached before it is held with it and not altered' );
+
 	echo "\n  D. both page passes run it\n";
 	$page = '<html><body><script>var s = "<div class=\'fusion-google-map\' id=\'fusion_map_9\'></div>";</script>' . $js . '</body></html>';
 	$out  = arrange( $maps, $blocked )->process_output_buffer( $page );

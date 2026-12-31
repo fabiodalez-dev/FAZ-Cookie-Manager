@@ -109,7 +109,9 @@ for (const version of ['5', '711', '717']) {
     const map = page.locator('#fusion_map_e2e1');
     const notice = page.locator('.faz-social-placeholder[data-faz-service="google-maps"]');
 
-    await page.goto(`${wpBaseURL}/${SLUG}/?avada=${version}`, { waitUntil: 'load', timeout: 90_000 });
+    await page.goto(`${wpBaseURL}/${SLUG}/?avada=${version}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    // The case that failed: the visitor accepts after the load event.
+    await page.waitForLoadState('load', { timeout: 90_000 });
     await expect(page.locator('html')).toHaveClass(/faz-ready/, { timeout: 60_000 });
     await expect(notice).toHaveCount(1);
     await expect(notice).toBeVisible();
