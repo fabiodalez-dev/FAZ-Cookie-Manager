@@ -218,7 +218,10 @@ fi
 # Deliberately AFTER the SVN commit, and never fatal: a blog post is not worth
 # failing a published release over.
 cyan "═══ F. Release write-up ═══"
-POST_CMD="${FAZ_RELEASE_POST_CMD:-${HOME}/repos/faz-release-tools/publish-release-post.sh}"
+# HOME can be unset (cron, a bare CI shell); under `set -u` that must not stop
+# the script here, after the release is already public.
+POST_CMD="${FAZ_RELEASE_POST_CMD:-${HOME:-}/repos/faz-release-tools/publish-release-post.sh}"
+POST_PUBLISHED=false
 POST_BODY="${PLUGIN_SRC}/docs/releases/${VERSION}.html"
 [[ -f "${POST_BODY}" ]] || POST_BODY="${PLUGIN_SRC}/.release-post-${VERSION}.html"
 if [[ ! -f "${POST_BODY}" ]]; then
@@ -226,10 +229,12 @@ if [[ ! -f "${POST_BODY}" ]]; then
 elif [[ ! -x "${POST_CMD}" ]]; then
     red "  ! no write-up publisher at ${POST_CMD} — skipped (set FAZ_RELEASE_POST_CMD)."
 elif PLUGIN_SRC="${PLUGIN_SRC}" "${POST_CMD}" --version="${VERSION}" --content="${POST_BODY}"; then
+    POST_PUBLISHED=true
     green "  ✓ write-up published; source retained"
 else
     red "  ! the write-up did not publish — the release itself is fine."
-    red "    Retry: ${POST_CMD} --version=${VERSION} --content=${POST_BODY}"
+    # Quoted, so the printed line can be pasted even when a path has spaces.
+    red "    Retry: $(printf '%q ' "${POST_CMD}" "--version=${VERSION}" "--content=${POST_BODY}")"
 fi
 
 rm -f "${PLUGIN_SRC}/.release-notes-${VERSION}.md"
@@ -252,6 +257,8 @@ echo "    Needs the local e2e stack up (nginx on 127.0.0.1:9998), since globalSe
 echo "      cd ${PLUGIN_SRC} && RUN_PLAYGROUND_TEST=1 npx playwright test \\"
 echo "        -c tests/e2e/playwright.config.ts tests/e2e/specs/playground-compat.spec.ts --retries=0"
 echo "  • Eyeball https://wordpress.org/plugins/${SLUG}/ once the directory page updates."
-echo "  • Read the FAZ post back on https://fabiodalez.it/category/faz/ — it is public the moment it is created."
+if [[ "${POST_PUBLISHED}" == "true" ]]; then
+    echo "  • Read the write-up back — it is public the moment it is created."
+fi
 echo
 echo "State file kept at ${STATE} — delete it once you are satisfied."

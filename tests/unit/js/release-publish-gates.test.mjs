@@ -10,8 +10,10 @@ const repo = resolve(import.meta.dirname, '../../..');
 const fixture = mkdtempSync(join(tmpdir(), 'faz-release-gates-'));
 const executable = (path, body) => writeFileSync(path, `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
 try {
-  for (const scenario of ['cancel-first', 'cancel-second', 'missing-remote-tag', 'ci-missing', 'ci-unavailable']) {
-    const root = join(fixture, scenario);
+  for (const scenario of ['cancel-first', 'cancel-second', 'missing-remote-tag', 'ci-missing', 'ci-unavailable', 'published-no-home', 'published-post', 'published-post-fails']) {
+    const completes = scenario.startsWith('published');
+    // A space in the path: the retry line must still be pasteable.
+    const root = join(fixture, completes ? `${scenario} dir` : scenario);
     const plugin = join(root, 'plugin');
     const bin = join(root, 'bin');
     for (const path of [bin, join(plugin, 'scripts'), join(root, 'svn/.svn'), join(root, 'svn/trunk'), join(root, 'archive/faz-cookie-manager')]) mkdirSync(path, { recursive: true });
@@ -26,6 +28,17 @@ try {
     for (const script of ['bump-version.sh', 'build-release.sh']) executable(join(plugin, 'scripts', script), 'exit 0');
     writeFileSync(join(plugin, 'scripts/verify-release-evidence.py'), 'pass\n');
     if (scenario === 'missing-remote-tag') executable(join(plugin, 'scripts/svn-release.sh'), 'exit 0');
+    const publisher = join(root, 'publish post.sh');
+    if (completes) {
+      // The tag exists on the fake wordpress.org only once "committed".
+      executable(join(plugin, 'scripts/svn-release.sh'), 'touch "$PROJECT_ROOT/committed"');
+      executable(join(bin, 'curl'), `echo '{"version":"1.30.0"}'`);
+      executable(publisher, `echo "post $*" >> "$CALL_LOG"\n[[ "$SCENARIO" != published-post-fails ]]`);
+    }
+    if (scenario.startsWith('published-post')) {
+      mkdirSync(join(plugin, 'docs/releases'), { recursive: true });
+      writeFileSync(join(plugin, 'docs/releases/1.30.0.html'), '<p>Fixture.</p>');
+    }
     executable(join(bin, 'git'), `
 while [[ "\${1:-}" == "-C" ]]; do shift 2; done
 case "$*" in
@@ -43,18 +56,37 @@ if [[ "$1" == api ]]; then
 echo "svn $*" >> "$CALL_LOG"
 case "$1" in
   --version) echo 1.14.0 ;;
-  ls) exit 1 ;;
+  ls) [[ -e "$PROJECT_ROOT/committed" ]] || exit 1; echo readme.txt ;;
   status) echo 'M       trunk/readme.txt' ;;
   ci) echo 'UNEXPECTED COMMIT' >> "$CALL_LOG"; exit 99 ;;
 esac`);
     const log = join(root, 'calls.log');
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, PLUGIN_SRC: plugin, PROJECT_ROOT: root, SVN_DIR: join(root, 'svn'), STAGE_DIR: join(root, 'stage'), CALL_LOG: log, SCENARIO: scenario };
+    delete env.FAZ_RELEASE_POST_CMD;
+    if (scenario === 'published-no-home') delete env.HOME;
+    if (scenario.startsWith('published-post')) env.FAZ_RELEASE_POST_CMD = publisher;
     const result = spawnSync('bash', [join(plugin, 'scripts/publish-release.sh'), '--version=1.30.0'], {
       cwd: plugin,
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PLUGIN_SRC: plugin, PROJECT_ROOT: root, SVN_DIR: join(root, 'svn'), STAGE_DIR: join(root, 'stage'), CALL_LOG: log, SCENARIO: scenario },
+      env,
       input: scenario === 'cancel-second' ? 'y\nn\n' : 'n\n', encoding: 'utf8', timeout: 30000,
     });
     const output = result.stdout + result.stderr;
     assert.equal(result.error, undefined, output);
+    if (completes) {
+      assert.equal(result.status, 0, output);
+      assert.match(output, /Published 1\.30\.0\./, 'the closing steps are always reached');
+      assert.equal(/Read the write-up back/.test(output), scenario === 'published-post', output);
+      const posts = readFileSync(log, 'utf8').match(/^post .*$/gm) || [];
+      assert.equal(posts.length, scenario === 'published-no-home' ? 0 : 1);
+      if (scenario === 'published-post-fails') {
+        const retry = output.match(/Retry: (.*?)\s*(?:\x1b\[0m)?$/m)[1];
+        const again = spawnSync('bash', ['-c', retry], { env, encoding: 'utf8' });
+        assert.equal(again.status, 1, again.stderr);
+        const calls = readFileSync(log, 'utf8').match(/^post .*$/gm);
+        assert.deepEqual([calls.length, calls[1]], [2, calls[0]], 'the printed retry repeats the same call');
+      }
+      continue;
+    }
     assert.notEqual(result.status, 0, output);
     if (scenario.startsWith('ci-')) {
       assert.match(output, /cannot read CI|required CI checks/);
@@ -69,7 +101,7 @@ esac`);
     assert.doesNotMatch(state, /svn_committed|tagged|published/);
     assert.doesNotMatch(readFileSync(log, 'utf8'), /svn ci|git tag|git push|--draft=false|UNEXPECTED/);
   }
-  console.log('5 release publication gate regressions passed');
+  console.log('8 release publication scenarios passed');
 } finally {
   rmSync(fixture, { recursive: true, force: true });
 }
