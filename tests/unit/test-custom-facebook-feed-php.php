@@ -495,6 +495,7 @@ namespace {
 	// The same code printed with the script, as WordPress hands it to the loader filter.
 	$cf_inline  = function ( $where, $code ) { return '<script id="cffscripts-js-' . $where . '" type="module">' . $code . "</script>\n"; };
 	$cf_running = function ( $html, $where ) { return 1 === preg_match( '#<script(?=[^>]*id="cffscripts-js-' . $where . '")(?=[^>]*type="module")(?![^>]*text/plain)(?![^>]*data-faz-)#', $html ); };
+	$cf_parked  = function ( $html, $where ) { return 1 === preg_match( '#<script(?=[^>]*id="cffscripts-js-' . $where . '")(?=[^>]*\stype="text/plain")(?=[^>]*data-faz-category=")(?=[^>]*data-faz-original-type="module")#', $html ); };
 	$benign     = 'window.cffExtra = 1;';
 	$with       = function ( $feed_html, $before, $after ) use ( $cf_inline ) {
 		$fe = cf_request();
@@ -504,9 +505,40 @@ namespace {
 	cf_check( cf_js_live( $out ) && $cf_running( $out, 'before' ) && $cf_running( $out, 'after' ), 'code attached to the script goes with it, its own type kept', $out );
 	cf_check( 2 === substr_count( $out, $benign ) && strpos( $out, 'cffscripts-js-before' ) < strpos( $out, 'id="cffscripts-js"' ), 'unchanged, and in its place' );
 	$out = $with( $skip_wrapper, 'fbq("track","PageView");', $benign );
-	cf_check( cf_js_live( $out ) && ! $cf_running( $out, 'before' ) && $cf_running( $out, 'after' ), 'a pixel in it stays held, alone', $out );
+	cf_check( cf_js_live( $out ) && $cf_parked( $out, 'before' ) && $cf_running( $out, 'after' ), 'a pixel in it stays held, alone', $out );
 	$out = $with( $feed, $benign, $benign );
-	cf_check( ! cf_js_live( $out ) && ! $cf_running( $out, 'before' ), 'with a feed that is not exempt both wait', $out );
+	cf_check( ! cf_js_live( $out ) && $cf_parked( $out, 'before' ) && $cf_parked( $out, 'after' ), 'with a feed that is not exempt all of it waits', $out );
+	$beacon = 'navigator.sendBeacon("https://metrics.example.test/collect","visit");';
+	foreach ( array( 'cffscripts-js-before', '-js-before' ) as $pattern ) {
+		cf_settings( false, array(), array( array( 'pattern' => $pattern, 'category' => 'analytics' ) ) );
+		$out = $with( $skip_wrapper, $beacon, $benign );
+		cf_check( cf_js_live( $out ) && $cf_parked( $out, 'before' ) && $cf_running( $out, 'after' ), "a rule on {$pattern} still holds that code, and that code alone", $out );
+	}
+	cf_settings( false, array( 'cffscripts-js-before' ), array( array( 'pattern' => 'cffscripts-js-before', 'category' => 'analytics' ) ) );
+	cf_check( $cf_running( $with( $skip_wrapper, $beacon, $benign ), 'before' ), 'unless the same id is on the whitelist' );
+	cf_settings( false, array(), array( array( 'pattern' => 'cffscripts', 'category' => 'analytics' ) ) );
+	cf_check( $cf_running( $with( $skip_wrapper, $benign, $benign ), 'before' ), 'a rule on the handle is the script\'s, which the feed exempts' );
+	cf_settings();
+	$cdn    = 'https://scontent.xx.fbcdn.net/a.jpg';
+	$pixel1 = 'https://www.facebook.com/tr?id=1';
+	$inside = function ( $markup ) use ( $feed ) { return cf_view( cf_request(), str_replace( '<div class="cff-wrapper">', '<div class="cff-wrapper faz-skip">' . $markup, $feed ) ); };
+	$foreign = array(
+		'in metadata'                => "<img src=\"{$pixel1}\" data-original=\"{$cdn}\">",
+		'in its own query'           => "<img src=\"{$pixel1}&amp;u={$cdn}\">",
+		'in an attribute it ignores' => "<img href=\"{$cdn}\" src=\"{$pixel1}\">",
+		'next to it in the srcset'   => "<img src=\"{$cdn}\" srcset=\"{$cdn} 1x, {$pixel1} 2x\">",
+		'as its poster'              => "<video poster=\"{$cdn}\" src=\"{$pixel1}\"></video>",
+		'in the same style'          => "<div style=\"background-image:url({$cdn}),url({$pixel1})\"></div>",
+		'before a query'             => "<img src=\"https://www.facebook.com?x.fbcdn.net/tr\" data-original=\"{$cdn}\">",
+		'on a script'                => "<script data-original=\"{$cdn}\">fbq('track','PageView');</script>",
+	);
+	foreach ( $foreign as $what => $markup ) {
+		$out  = $inside( $markup );
+		$live = preg_match( '#<(?:img|video|div|script)(?=[^>]*(?:www\.facebook\.com|data-original))(?![^>]*text/plain)(?=[^>]*\s(?:src|srcset|style|class)=(?:"[^"]*www\.facebook\.com|"[^"]*faz-skip))[^>]*>#', $out, $m );
+		cf_check( 0 === $live, "a pixel in an exempt feed that names the CDN {$what} stays held", $m[0] ?? '' );
+	}
+	$local = "<img class=\"mine\" src=\"http://example.test/a.png\" data-original=\"{$cdn}\" srcset=\"{$cdn} 1x, {$cdn}?x=1 2x\">";
+	cf_check( 1 === preg_match( '#<img class="mine faz-skip"#', $inside( $local ) ), 'a photo of the feed with a local stand-in is still exempt' );
 	$out = cf_view( cf_request( $accepted ), $skip_wrapper );
 	cf_check( cf_css_live( $out ) && cf_js_live( $out ) && false === strpos( $out, 'data-faz-' ), 'with marketing accepted there is nothing to release' );
 	foreach ( array( 'the plugin directory' => array( 'plugins/custom-facebook-feed' ), 'both handles' => array( 'cff', 'cffscripts' ) ) as $what => $entries ) {

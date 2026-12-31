@@ -17032,7 +17032,7 @@ class Frontend {
 			}
 			if ( $listed || $this->is_whitelisted( $feed['attrs'], '' ) || $this->is_whitelisted( $feed['inner'], '' ) ) {
 				$length  = $feed['end'] - $feed['start'];
-				$content = substr_replace( $content, $this->exempt_facebook_images( substr( $content, $feed['start'], $length ) ), $feed['start'], $length );
+				$content = substr_replace( $content, $this->exempt_facebook_images( substr( $content, $feed['start'], $length ), $providers, $blocked_categories ), $feed['start'], $length );
 				$exempt  = true;
 				continue;
 			}
@@ -17050,7 +17050,7 @@ class Frontend {
 				$feed['length']
 			);
 		}
-		return $exempt && '' !== $category ? $this->release_facebook_feed_assets( $content, $inert_stash ) : $content;
+		return $exempt && '' !== $category ? $this->release_facebook_feed_assets( $content, $inert_stash, $providers, $blocked_categories ) : $content;
 	}
 
 	/**
@@ -17065,17 +17065,19 @@ class Frontend {
 	 * Code attached to the script with wp_add_inline_script() (`-js-before`,
 	 * `-js-after`) was held because its script was, and follows it here too:
 	 * left behind, the "before" code would run after the script. It can be
-	 * anyone's, though, so what it says is judged: a pixel in it stays held.
+	 * anyone's, though: attached_code_is_held() tells what stays.
 	 *
-	 * @param string $content     HTML content, inert spans stashed.
-	 * @param array  $inert_stash The stashed spans, script bodies included.
+	 * @param string $content            HTML content, inert spans stashed.
+	 * @param array  $inert_stash        The stashed spans, script bodies included.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
 	 * @return string
 	 */
-	private function release_facebook_feed_assets( $content, array $inert_stash = array() ) {
+	private function release_facebook_feed_assets( $content, array $inert_stash, $providers, $blocked_categories ) {
 		if ( false !== stripos( $content, 'cffscripts-js-' ) ) {
 			$attached = preg_replace_callback(
 				'#' . self::script_token_skip() . '<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)(</script(?=[\s/>])[^>]*>)#is',
-				function ( $m ) use ( $inert_stash ) {
+				function ( $m ) use ( $inert_stash, $providers, $blocked_categories ) {
 					if ( ! in_array( $this->extract_tag_attr( $m[1], 'id' ), array( 'cffscripts-js-before', 'cffscripts-js-after' ), true )
 						|| $this->has_attr_token( $m[1], 'src' ) ) {
 						return $m[0];
@@ -17083,8 +17085,7 @@ class Frontend {
 					// Not held yet when the loader filters did not see it: the
 					// script pass, which comes next, would do it for its id.
 					$attrs = $this->has_attr_token( $m[1], 'data-faz-category' ) ? $this->unpark_script_attrs( $m[1] ) : $m[1];
-					// No id and no handle: only the code itself can hold it now.
-					if ( false !== $this->inline_script_block_category( $this->strip_attr_tokens( $attrs, 'id' ), strtr( $m[2], $inert_stash ), '', '' ) ) {
+					if ( $this->attached_code_is_held( $attrs, strtr( $m[2], $inert_stash ), 'cffscripts-js', $providers, $blocked_categories ) ) {
 						return $m[0];
 					}
 					$class = trim( $this->extract_tag_attr( $attrs, 'class' ) . ' faz-skip' );
@@ -17117,6 +17118,36 @@ class Frontend {
 	}
 
 	/**
+	 * Whether code attached to a released script is held for a reason of its own.
+	 *
+	 * The reason is not its own when the rule matches the script's id too: that
+	 * is the rule the script has just been exempted from. A rule on the id of
+	 * the code alone (`…-js-before`), or on what the code says, still holds it.
+	 *
+	 * @param string $attrs              Attributes of the inline script, not held.
+	 * @param string $code               Its body.
+	 * @param string $script_id          Id of the script it is attached to.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @return bool
+	 */
+	private function attached_code_is_held( $attrs, $code, $script_id, $providers, $blocked_categories ) {
+		if ( $this->is_whitelisted( $attrs, '' ) ) {
+			return false;
+		}
+		$id = $this->extract_tag_attr( $attrs, 'id' );
+		foreach ( $providers as $pattern => $category ) {
+			$pattern = (string) $pattern;
+			if ( '' !== $pattern && false !== stripos( $id, $pattern ) && false === stripos( $script_id, $pattern )
+				&& in_array( $category, $blocked_categories, true ) ) {
+				return true;
+			}
+		}
+		// Without the id, so that only the code is judged.
+		return false !== $this->inline_script_block_category( $this->strip_attr_tokens( $attrs, 'id' ), $code, '', '' );
+	}
+
+	/**
 	 * Undo set_script_type_plain() and the category written next to it.
 	 *
 	 * @param string $attrs Attributes of a held script.
@@ -17129,20 +17160,64 @@ class Frontend {
 	}
 
 	/**
+	 * Whether the exemption of a feed covers an element in it.
+	 *
+	 * faz-skip exempts the whole tag, so naming Meta's CDN is not enough: a
+	 * pixel can name it in an attribute nothing is requested from. The element
+	 * is judged once more without the addresses the exemption is about, Meta's
+	 * CDN and the plugin's own files, and nothing else in it may be held.
+	 *
+	 * @param string $tag                Tag name.
+	 * @param string $attrs              Attribute string.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @return bool
+	 */
+	private function feed_exemption_covers( $tag, $attrs, $providers, $blocked_categories ) {
+		$tag = strtolower( $tag );
+		if ( false === stripos( $attrs, 'fbcdn.net' ) || in_array( $tag, array( 'script', 'style', 'iframe' ), true ) ) {
+			return false;
+		}
+		$rest = preg_replace(
+			'~(?:https?:)?//(?:(?:[^\s"\'/?#\\\\]*\.)?fbcdn\.net(?::\d+)?|[^\s"\'?#\\\\]*/custom-facebook-feed(?:-pro)?)/[^\s"\')]*~i',
+			'',
+			$attrs
+		);
+		if ( null === $rest ) {
+			return false;
+		}
+		$inert = array(
+			'img'  => array( 'href', 'xlink:href' ),
+			'link' => array( 'src' ),
+		);
+		$rest  = $this->without_inert_attrs( $rest, $inert[ $tag ] ?? array() );
+		foreach ( array( 'src', 'srcset', 'href', 'xlink:href', 'background', 'poster', 'data', 'imagesrcset' ) as $name ) {
+			if ( $this->has_attr_token( $rest, $name ) && false !== $this->resource_attr_block_category( $rest, $name, $providers, $blocked_categories ) ) {
+				return false;
+			}
+		}
+		$categories = array();
+		$this->neutralize_blocked_css_urls( self::decode_html_references( $this->extract_tag_attr( $rest, 'style' ) ), $providers, $blocked_categories, $categories );
+		return empty( $categories );
+	}
+
+	/**
 	 * Mark an exempted feed, and every element in it that names Meta's CDN,
 	 * with faz-skip, the class every image and style pass, here and in
 	 * script.js, already honours. On the feed itself it tells script.js to
 	 * leave alone the posts that are added to it later.
 	 *
-	 * @param string $feed The feed's markup.
+	 * @param string $feed               The feed's markup.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
 	 * @return string
 	 */
-	private function exempt_facebook_images( $feed ) {
+	private function exempt_facebook_images( $feed, $providers, $blocked_categories ) {
 		$is_feed = true; // The first tag is the feed's own.
 		$result  = preg_replace_callback(
 			'#' . self::non_opening_token_skip() . '<([a-zA-Z][^\s/>]*+)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
-			function ( $m ) use ( &$is_feed ) {
-				$mark    = $is_feed || false !== stripos( $m[2], 'fbcdn.net' );
+			function ( $m ) use ( &$is_feed, $providers, $blocked_categories ) {
+				$mark    = $is_feed || $this->feed_exemption_covers( $m[1], $m[2], $providers, $blocked_categories );
 				$is_feed = false;
 				if ( ! $mark ) {
 					return $m[0];
