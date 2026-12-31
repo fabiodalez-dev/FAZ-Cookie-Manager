@@ -16841,6 +16841,16 @@ class Frontend {
 						return $m[0];
 					}
 					$inline_held = true;
+					// Code another rule holds keeps its own category and is
+					// not named after the script it is attached to: accepting
+					// that script must not release it.
+					if ( 'text/plain' === strtolower( trim( $this->extract_tag_attr( $m[1], 'type' ) ) ) && $this->has_attr_token( $m[1], 'data-faz-category' ) ) {
+						return $m[0];
+					}
+					$own_category = $this->inline_script_block_category( $m[1], $m[2], $id, (string) preg_replace( '/-js-before$/', '', $id ) );
+					if ( false !== $own_category ) {
+						return $this->block_script_tag_safely( $m[0], $own_category, $context );
+					}
 				}
 				$parked = $this->block_script_tag_safely( $m[0], $category, $context );
 				return '' === $service ? $parked : '<script data-faz-service="' . esc_attr( $service ) . '"' . substr( $parked, strlen( '<script' ) );

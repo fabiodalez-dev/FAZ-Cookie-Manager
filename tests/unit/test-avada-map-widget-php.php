@@ -241,6 +241,12 @@ namespace {
 	$before = '<script id="google-maps-infobox-js-before">' . $code . '</script>';
 	$out    = arrange( $maps, $blocked )->filter_script_loader_tag( $before . $tag, 'google-maps-infobox', $src );
 	eq( array( strpos( $out, '>' . $code . '</script>' ) !== false, substr_count( $out, 'type="text/plain"' ), substr_count( $out, 'data-faz-service="google-maps"' ) ), array( true, 2, 2 ), 'C11 code attached before it is held with it and not altered' );
+	$pixel = '<script id="google-maps-infobox-js-before">fbq(\'init\',\'123\');</script>';
+	$held  = str_replace( '<script ', '<script type="text/plain" data-faz-category="marketing" ', $pixel );
+	foreach ( array( 'C12 a tracker attached before it' => $pixel, 'C13 the same, held already' => $held ) as $label => $attached ) {
+		$out = arrange( $maps + array( 'fbq(' => 'marketing' ), $blocked )->filter_script_loader_tag( $attached . $tag, 'google-maps-infobox', $src );
+		eq( array( substr_count( $out, 'data-faz-category="marketing"' ), substr_count( $out, 'data-faz-category="functional"' ), substr_count( $out, 'data-faz-service' ) ), array( 1, 1, 1 ), $label . ' keeps its category and is not named Google Maps' );
+	}
 
 	echo "\n  D. both page passes run it\n";
 	$page = '<html><body><script>var s = "<div class=\'fusion-google-map\' id=\'fusion_map_9\'></div>";</script>' . $js . '</body></html>';

@@ -195,6 +195,14 @@ namespace {
 	$once = $run( $before . $ext, $rule, $blocked, 'acme-pixel', $url );
 	$twice = $run( $once, $rule, $blocked, 'acme-pixel', $url );
 	eq( preg_replace( '/ +/', ' ', $twice ), preg_replace( '/ +/', ' ', $once ), 'A11 a second pass changes nothing but spacing' );
+	// "Before" code can carry a tracker of a stricter category than its script.
+	$mixed = array( 'acme-pixel.js' => 'functional', 'fbq(' => 'marketing' );
+	$pixel = inline_tag( 'acme-js-before', "fbq('init','1');" );
+	$out   = $run( $pixel . external_tag( 'acme', 'https://example.test/acme-pixel.js' ), $mixed, $blocked, 'acme', 'https://example.test/acme-pixel.js' );
+	eq( states( $out ) . states( $out, 'functional' ), 'P??P', 'A12 a tracker in the "before" code keeps its own category' );
+	$held = str_replace( '<script ', '<script type="text/plain" data-faz-category="marketing" ', $pixel );
+	$out  = $run( $held . external_tag( 'acme', 'https://example.test/acme-pixel.js' ), $mixed, $blocked, 'acme', 'https://example.test/acme-pixel.js' );
+	eq( states( $out ) . states( $out, 'functional' ), 'P??P', 'A13 also when it was held already' );
 
 	echo "\n  B. when PCRE gives up, everything is held\n";
 	$limit = ini_get( 'pcre.backtrack_limit' );
