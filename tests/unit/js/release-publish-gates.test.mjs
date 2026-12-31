@@ -10,7 +10,7 @@ const repo = resolve(import.meta.dirname, '../../..');
 const fixture = mkdtempSync(join(tmpdir(), 'faz-release-gates-'));
 const executable = (path, body) => writeFileSync(path, `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
 try {
-  for (const scenario of ['cancel-first', 'cancel-second', 'missing-remote-tag', 'ci-missing', 'ci-unavailable', 'published-no-home', 'published-post', 'published-post-fails']) {
+  for (const scenario of ['cancel-first', 'cancel-second', 'missing-remote-tag', 'ci-missing', 'ci-unavailable', 'published-no-home', 'published-no-publisher', 'published-post', 'published-post-fails']) {
     const completes = scenario.startsWith('published');
     // A space in the path: the retry line must still be pasteable.
     const root = join(fixture, completes ? `${scenario} dir` : scenario);
@@ -35,7 +35,7 @@ try {
       executable(join(bin, 'curl'), `echo '{"version":"1.30.0"}'`);
       executable(publisher, `echo "post PLUGIN_SRC=\${PLUGIN_SRC:-unset} $*" >> "$CALL_LOG"\n[[ "$SCENARIO" != published-post-fails ]]`);
     }
-    if (scenario.startsWith('published-post')) {
+    if (completes && scenario !== 'published-no-home') {
       mkdirSync(join(plugin, 'docs/releases'), { recursive: true });
       writeFileSync(join(plugin, 'docs/releases/1.30.0.html'), '<p>Fixture.</p>');
     }
@@ -65,6 +65,7 @@ esac`);
     delete env.FAZ_RELEASE_POST_CMD;
     if (scenario === 'published-no-home') delete env.HOME;
     if (scenario.startsWith('published-post')) env.FAZ_RELEASE_POST_CMD = publisher;
+    if (scenario === 'published-no-publisher') env.FAZ_RELEASE_POST_CMD = join(root, 'missing', 'publish post.sh');
     const result = spawnSync('bash', [join(plugin, 'scripts/publish-release.sh'), '--version=1.30.0'], {
       cwd: plugin,
       env,
@@ -77,7 +78,8 @@ esac`);
       assert.match(output, /Published 1\.30\.0\./, 'the closing steps are always reached');
       assert.equal(/Read the write-up back/.test(output), scenario === 'published-post', output);
       const posts = readFileSync(log, 'utf8').match(/^post .*$/gm) || [];
-      assert.equal(posts.length, scenario === 'published-no-home' ? 0 : 1);
+      assert.equal(posts.length, scenario.startsWith('published-no-') ? 0 : 1);
+      assert.equal(output.includes(`no write-up publisher at ${env.FAZ_RELEASE_POST_CMD} — skipped`), scenario === 'published-no-publisher', output);
       if (scenario === 'published-post-fails') {
         const retry = output.match(/Retry: (.*?)\s*(?:\x1b\[0m)?$/m)[1];
         // A fresh shell: nothing the script had set is there.
@@ -103,7 +105,7 @@ esac`);
     assert.doesNotMatch(state, /svn_committed|tagged|published/);
     assert.doesNotMatch(readFileSync(log, 'utf8'), /svn ci|git tag|git push|--draft=false|UNEXPECTED/);
   }
-  console.log('8 release publication scenarios passed');
+  console.log('9 release publication scenarios passed');
 } finally {
   rmSync(fixture, { recursive: true, force: true });
 }
