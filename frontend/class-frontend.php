@@ -14358,17 +14358,6 @@ class Frontend {
 		$tag_src = '' !== (string) $src ? (string) $src : $this->extract_tag_attr( $tag, 'src' );
 		$blocked = $this->get_blocked_categories();
 
-		// The info-box library of an Avada without the queue goes with the map.
-		if ( $this->is_avada_direct_infobox( (string) $handle, $tag_src ) ) {
-			$map_category = $this->blocked_google_map_category( '', self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked, $providers );
-			if ( '' === $map_category ) {
-				return $tag;
-			}
-			// The service lets a choice made on Google Maps alone release it:
-			// its own address does not name Google.
-			return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle, 'google-maps' );
-		}
-
 		// Several patterns can match one script, and the order of this map is
 		// an accident of how it is assembled (cookie DB, then the provider
 		// database, then admin rules, then a filter) — not a policy. Stopping
@@ -14398,6 +14387,17 @@ class Frontend {
 			}
 			if ( false === $matched_category ) {
 				$matched_category = $category;
+			}
+		}
+
+		// The info-box library of an Avada without the queue goes with the map,
+		// unless a rule of its own holds it already.
+		if ( ! in_array( $matched_category, $blocked, true ) && $this->is_avada_direct_infobox( (string) $handle, $tag_src ) ) {
+			$map_category = $this->blocked_google_map_category( '', self::AVADA_MAPS_API_TAG, 'google-maps-api', $blocked, $providers );
+			if ( '' !== $map_category ) {
+				// The service lets a choice made on Google Maps alone release
+				// it: its own address does not name Google.
+				return $this->block_composite_script_tag( $tag, $map_category, 'script handle ' . $handle, 'google-maps' );
 			}
 		}
 
@@ -16865,12 +16865,21 @@ class Frontend {
 			// string of the inline code is not rewritten.
 			$blocked = '';
 			$offset  = 0;
+			$named   = '' === $service;
 			$start   = stripos( $tag, '<script' );
 			while ( false !== $start ) {
 				$end      = stripos( $tag, '</script', $start );
 				$end      = false === $end ? strlen( $tag ) : $end;
 				$blocked .= substr( $tag, $offset, $start - $offset );
-				$blocked .= self::block_script_tag_without_regex( substr( $tag, $start, $end - $start ), $category );
+				$element  = substr( $tag, $start, $end - $start );
+				$parked   = self::block_script_tag_without_regex( $element, $category );
+				// The external script only: nothing has judged the inline code.
+				$opening = strtr( substr( $element, 0, strcspn( $element, '>' ) ), "\t\n\r\f", '    ' );
+				if ( ! $named && false !== stripos( $opening, ' src=' ) ) {
+					$named  = true;
+					$parked = '<script data-faz-service="' . esc_attr( $service ) . '"' . substr( $parked, strlen( '<script' ) );
+				}
+				$blocked .= $parked;
 				$offset   = $end;
 				$start    = stripos( $tag, '<script', $offset );
 			}

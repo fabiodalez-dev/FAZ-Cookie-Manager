@@ -212,10 +212,13 @@ namespace {
 	ini_set( 'pcre.backtrack_limit', '1' );
 	ini_set( 'error_log', '/dev/null' );
 	$failsafe = callm( $fe, 'block_composite_script_tag', array( $tricky . $ext, 'marketing', 'script handle acme-pixel' ) );
+	$named = callm( $fe, 'block_composite_script_tag', array( $tricky . $ext, 'functional', 'script handle acme-pixel', 'google-maps' ) );
 	ini_set( 'pcre.backtrack_limit', $limit );
 	ini_set( 'pcre.jit', $jit );
 	eq( states( $failsafe ), 'PP', 'B1 both tags are inert and labelled' );
 	eq( strpos( $failsafe, 'var t = "<script src=\'x.js\'>"; var u = 1;' ) !== false, true, 'B2 inline code is not altered' );
+	eq( states( $named, 'functional' ), 'PP', 'B3 with a service to name, both are held too' );
+	eq( array( substr_count( $named, 'data-faz-service="google-maps"' ), (bool) preg_match( '#<script data-faz-service="google-maps"[^>]* src=#', $named ), substr_count( $failsafe, 'data-faz-service' ) ), array( 1, true, 0 ), 'B4 and the external script alone is named after it' );
 
 	echo "\n  C. Avada's map queue\n";
 	// The string Avada 7.17.3 prints; %s is its filtered callback.

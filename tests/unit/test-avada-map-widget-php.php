@@ -228,6 +228,17 @@ namespace {
 	eq( $load( false, null, null, 'google-maps-infobox', 'https://example.test/own.js' ), $tag, 'C6 nor is another file under that handle' );
 	eq( $parked( $load( false, array( 'google-maps-api' => 'marketing' ) + $maps ), 'marketing' ), true, 'C7 it follows the category of the Google script' );
 	eq( $load( false, null, null, 'google-maps-infobox', null, array( 'google-maps' => 'yes' ) ), $tag, 'C8 accepted by service: it loads' );
+	// A rule written on the library itself.
+	$own = array( 'google-maps-infobox' => 'marketing' ) + $maps;
+	foreach ( array(
+		'C8a a rule of its own holds it when Google Maps is accepted' => array( array( 'marketing' ), array() ),
+		'C8b also by service'                                        => array( $blocked, array( 'google-maps' => 'yes' ) ),
+		'C8c and decides its category when both are refused'         => array( $blocked, array() ),
+	) as $label => $case ) {
+		$out = $load( false, $own, $case[0], 'google-maps-infobox', null, $case[1] );
+		eq( array( (bool) preg_match( '#^<script(?=[^>]* type="text/plain")(?=[^>]* data-faz-category="marketing")#', $out ), strpos( $out, 'data-faz-service' ) ), array( true, false ), $label );
+	}
+	eq( $parked( $load( false, $own, array( 'functional' ) ), 'functional' ), true, 'C8d with its own category accepted it goes with the map' );
 
 	foreach ( array(
 		'C9 the id first'            => '<script id="google-maps-infobox-js" src="' . $src . '"></script>',
@@ -245,7 +256,15 @@ namespace {
 	$held  = str_replace( '<script ', '<script type="text/plain" data-faz-category="marketing" ', $pixel );
 	foreach ( array( 'C12 a tracker attached before it' => $pixel, 'C13 the same, held already' => $held ) as $label => $attached ) {
 		$out = arrange( $maps + array( 'fbq(' => 'marketing' ), $blocked )->filter_script_loader_tag( $attached . $tag, 'google-maps-infobox', $src );
-		eq( array( substr_count( $out, 'data-faz-category="marketing"' ), substr_count( $out, 'data-faz-category="functional"' ), substr_count( $out, 'data-faz-service' ) ), array( 1, 1, 1 ), $label . ' keeps its category and is not named Google Maps' );
+		$one = function ( $id ) use ( $out ) {
+			preg_match( '#<script(?=[^>]* id="' . $id . '")[^>]*>#', $out, $m );
+			$at = function ( $name ) use ( $m ) {
+				return isset( $m[0] ) && preg_match( '# ' . $name . '="([^"]*)"#', $m[0], $v ) ? $v[1] : '';
+			};
+			return array( $at( 'type' ), $at( 'data-faz-category' ), $at( 'data-faz-service' ) );
+		};
+		eq( $one( 'google-maps-infobox-js-before' ), array( 'text/plain', 'marketing', '' ), $label . ' keeps its category and is not named Google Maps' );
+		eq( $one( 'google-maps-infobox-js' ), array( 'text/plain', 'functional', 'google-maps' ), $label . ': the library goes with the map' );
 	}
 
 	echo "\n  D. both page passes run it\n";
