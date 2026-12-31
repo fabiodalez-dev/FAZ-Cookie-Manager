@@ -6963,7 +6963,9 @@ class Frontend {
 		if ( $this->has_attr_token( $attrs, 'data-faz-src' ) && ! $this->has_attr_token( $attrs, 'src' ) && ! $this->has_attr_token( $attrs, 'srcset' ) ) {
 			return $full;
 		}
-		if ( $this->is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) ) {
+		// An <img> requests nothing from an href.
+		$judged = $this->without_inert_attrs( $attrs, array( 'href', 'xlink:href' ) );
+		if ( $this->is_resource_tag_exempt( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 		// A data: src is not a request: the engine decodes it in place, and an
@@ -6984,8 +6986,8 @@ class Frontend {
 			}
 		}
 
-		$matched_category = $this->match_script_to_provider( $attrs, '', $providers, $blocked_categories );
-		$svc_blocked      = $this->check_per_service_blocking( $attrs, '' );
+		$matched_category = $this->match_script_to_provider( $judged, '', $providers, $blocked_categories );
+		$svc_blocked      = $this->check_per_service_blocking( $judged, '' );
 
 		if ( ! $matched_category || ! in_array( $matched_category, $blocked_categories, true ) ) {
 			// No blocked provider matched: gate only on an explicit service denial.
@@ -6995,7 +6997,7 @@ class Frontend {
 			if ( ! $matched_category ) {
 				$matched_category = 'functional';
 			}
-		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $attrs, $providers, $blocked_categories ) ) {
+		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $judged, $providers, $blocked_categories ) ) {
 			// The category is blocked but this service was explicitly allowed.
 			return $full;
 		}
@@ -7063,12 +7065,23 @@ class Frontend {
 			&& ! $this->has_attr_token( $attrs, 'href' ) && ! $this->has_attr_token( $attrs, 'xlink:href' ) && ! $this->has_attr_token( $attrs, 'src' ) ) {
 			return $full; // Parked, and nothing live left (a bare sentinel does not exempt).
 		}
-		if ( $this->is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) ) {
+		// href wins over xlink:href. Outside an SVG the parser makes this an <img>,
+		// which reads src: with both, each is judged, and the one to hold decides.
+		$href   = $this->has_attr_token( $attrs, 'href' ) ? 'href' : 'xlink:href';
+		$judged = 'href' === $href ? $this->without_inert_attrs( $attrs, array( 'xlink:href' ) ) : $attrs;
+		if ( $this->has_attr_token( $judged, 'src' ) && $this->has_attr_token( $judged, $href ) ) {
+			if ( $this->resource_attr_block_category( $judged, $href, $providers, $blocked_categories ) ) {
+				$judged = $this->without_inert_attrs( $judged, array( 'src' ) );
+			} elseif ( $this->resource_attr_block_category( $judged, 'src', $providers, $blocked_categories ) ) {
+				$judged = $this->without_inert_attrs( $judged, array( $href ) );
+			}
+		}
+		if ( $this->is_resource_tag_exempt( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 
-		$matched_category = $this->match_script_to_provider( $attrs, '', $providers, $blocked_categories );
-		$svc_blocked      = $this->check_per_service_blocking( $attrs, '' );
+		$matched_category = $this->match_script_to_provider( $judged, '', $providers, $blocked_categories );
+		$svc_blocked      = $this->check_per_service_blocking( $judged, '' );
 
 		if ( ! $matched_category || ! in_array( $matched_category, $blocked_categories, true ) ) {
 			if ( true !== $svc_blocked ) {
@@ -7077,7 +7090,7 @@ class Frontend {
 			if ( ! $matched_category ) {
 				$matched_category = 'functional';
 			}
-		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $attrs, $providers, $blocked_categories ) ) {
+		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 
@@ -7439,6 +7452,25 @@ class Frontend {
 			return false;
 		}
 		return $matched_category;
+	}
+
+	/**
+	 * The attributes of a tag without those its element requests nothing from.
+	 *
+	 * The matchers read the first of src, href and xlink:href: an attribute the
+	 * browser ignores must neither exempt a tag nor hide the address it fetches.
+	 *
+	 * @param string   $attrs Attribute string.
+	 * @param string[] $inert Attribute names to leave out.
+	 * @return string
+	 */
+	private function without_inert_attrs( $attrs, $inert ) {
+		foreach ( $inert as $name ) {
+			if ( false !== stripos( $attrs, $name ) ) {
+				$attrs = $this->strip_attr_tokens( $attrs, $name );
+			}
+		}
+		return $attrs;
 	}
 
 	/**
@@ -9008,7 +9040,9 @@ class Frontend {
 		if ( $this->is_own_asset_tag_id( $this->extract_tag_attr( $attrs, 'id' ), '-css' ) ) {
 			return $full;
 		}
-		if ( $this->is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) ) {
+		// Nor a <link> from a src.
+		$judged = $this->without_inert_attrs( $attrs, array( 'src' ) );
+		if ( $this->is_resource_tag_exempt( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 		if ( ( $this->has_attr_token( $attrs, 'data-faz-href' ) || $this->has_attr_token( $attrs, 'data-faz-imagesrcset' ) )
@@ -9016,9 +9050,9 @@ class Frontend {
 			return $full; // Parked, and nothing live left (a bare sentinel does not exempt).
 		}
 
-		$matched_category = $this->match_script_to_provider( $attrs, '', $providers, $blocked_categories );
+		$matched_category = $this->match_script_to_provider( $judged, '', $providers, $blocked_categories );
 		if ( ! $matched_category || ! in_array( $matched_category, $blocked_categories, true ) ) {
-			$svc_blocked = $this->check_per_service_blocking( $attrs, '' );
+			$svc_blocked = $this->check_per_service_blocking( $judged, '' );
 			if ( true !== $svc_blocked ) {
 				return $full;
 			}
@@ -9026,8 +9060,8 @@ class Frontend {
 				$matched_category = 'functional';
 			}
 		} else {
-			$svc_blocked = $this->check_per_service_blocking( $attrs, '' );
-			if ( false === $svc_blocked && $this->every_candidate_allowed( $attrs, $providers, $blocked_categories ) ) {
+			$svc_blocked = $this->check_per_service_blocking( $judged, '' );
+			if ( false === $svc_blocked && $this->every_candidate_allowed( $judged, $providers, $blocked_categories ) ) {
 				return $full;
 			}
 		}
