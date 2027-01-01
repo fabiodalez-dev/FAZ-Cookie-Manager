@@ -121,6 +121,9 @@ namespace {
 		if ( 'faz_amp_component_purpose_map' === $hook && ! empty( $GLOBALS['faz_test_amp_map'] ) ) {
 			return array_merge( (array) $value, $GLOBALS['faz_test_amp_map'] );
 		}
+		if ( isset( $GLOBALS['faz_test_service_filters'][ $hook ] ) ) {
+			return $GLOBALS['faz_test_service_filters'][ $hook ]( $value );
+		}
 		return $value;
 	}
 	function do_action() {}
@@ -1359,6 +1362,41 @@ namespace {
 		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ",svc.{$faz_svc}", 'accepted', array( 'analytics' => 1 ) );
 		amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && '1' === $faz_o_cookie['gpc'], $faz_what );
 	}
+	// A site can move a service to another category with the two filters the
+	// browser's list goes through: the category it has there is the one that counts.
+	$faz_move = function ( $id, $category ) {
+		return function ( $services ) use ( $id, $category ) {
+			foreach ( $services as $i => $service ) {
+				if ( $id === $service['id'] ) { $services[ $i ]['category'] = $category; }
+			}
+			return $services;
+		};
+	};
+	foreach ( array(
+		array( 'faz_enforceable_services', 'facebook', 'analytics', false, 'a service moved out of the named category no longer keeps it' ),
+		array( 'faz_per_service_services', 'facebook', 'analytics', false, 'also when only the list with the toggles is filtered' ),
+		array( 'faz_enforceable_services', 'google-analytics', 'marketing', true, 'one moved into it does' ),
+		array( 'faz_per_service_services', 'google-analytics', 'marketing', true, 'by either filter' ),
+		array( 'faz_enforceable_services', 'booking', 'analytics', false, 'a declared cookie follows the same rule' ),
+		array( 'faz_enforceable_services', 'youtube', 'analytics', true, 'moving another service changes nothing for this one', 'facebook' ),
+	) as $faz_case ) {
+		list( $faz_hook, $faz_svc, $faz_cat, $faz_kept, $faz_what ) = $faz_case;
+		$GLOBALS['faz_test_service_filters'] = array( $faz_hook => $faz_move( $faz_svc, $faz_cat ) );
+		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.' . ( $faz_case[5] ?? $faz_svc ) . ':yes', 'accepted', array( 'analytics' => 1 ) );
+		amp_same( isset( $faz_o_cookie['gpc_override'] ), $faz_kept, $faz_what );
+	}
+	$GLOBALS['faz_test_service_filters'] = array(
+		'faz_enforceable_services' => function ( $services ) {
+			$services[] = array( 'id' => 'house-widget', 'label' => 'Widget', 'category' => 'marketing', 'patterns' => array(), 'cookies' => array() );
+			return $services;
+		},
+	);
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.house-widget:yes', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ), 'and a service the site adds counts too' );
+	$GLOBALS['faz_test_service_filters'] = array( 'faz_per_service_services' => function () { return array(); } );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ), 'one without a toggle is read from the enforceable list' );
+	$GLOBALS['faz_test_service_filters'] = array();
 	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'rejected', array() );
 	amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && ! isset( $faz_o_cookie['svc.facebook'] ), 'and a reject ends it with a service on too' );
 	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ), array( 'fazcookie-dnsmpi' => '1' ) );

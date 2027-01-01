@@ -768,38 +768,55 @@ class AMP_Consent_Rest {
 				$used         = $used || ! empty( $values[ $id ] );
 			}
 		}
-		foreach ( $used || ! $overridden ? array() : $pairs as $key => $value ) {
-			if ( 'yes' === $value && 0 === strpos( $key, 'svc.' ) && in_array( self::service_category( substr( $key, 4 ) ), $overridden, true ) ) {
-				$used = true;
-				break;
+		if ( $overridden && ! $used ) {
+			$in_named = array_intersect( self::service_categories(), $overridden );
+			foreach ( array_keys( $in_named ) as $service ) {
+				$used = $used || 'yes' === ( $pairs[ 'svc.' . $service ] ?? '' );
 			}
 		}
 		return $used ? $overridden : array();
 	}
 
 	/**
-	 * Category of a service the visitor can answer for on its own.
+	 * Category of every service the visitor can answer for on its own.
 	 *
-	 * The two sources of Frontend::get_enforceable_services(): the provider
-	 * database and the cookies the administrator declared.
+	 * The sources of Frontend::get_enforceable_services(), the provider database
+	 * and the cookies the administrator declared, and the same two filters, so a
+	 * service moved to another category counts there as it does in the browser
+	 * (_fazServiceCategory()): the list with the toggles first, then the
+	 * enforceable one.
 	 *
-	 * @param string $id Service id.
-	 * @return string Category slug, or '' for an unknown service.
+	 * @return array<string,string> Service id => category slug.
 	 */
-	private static function service_category( $id ) {
-		if ( class_exists( Known_Providers::class ) ) {
-			$known = Known_Providers::get_all();
-			if ( isset( $known[ $id ]['category'] ) ) {
-				return sanitize_key( $known[ $id ]['category'] );
-			}
+	private static function service_categories() {
+		$valid = array();
+		foreach ( Category_Controller::get_instance()->get_items() as $item ) {
+			$category = new Cookie_Categories( $item );
+			$valid[]  = $category->get_slug();
 		}
+		$sources = class_exists( Known_Providers::class ) ? Known_Providers::get_all() : array();
 		if ( class_exists( Cookie_Controller::class ) ) {
-			$declared = Cookie_Controller::get_instance()->get_declared_service_map();
-			if ( isset( $declared['services'][ $id ]['category'] ) ) {
-				return sanitize_key( $declared['services'][ $id ]['category'] );
-			}
+			$sources += Cookie_Controller::get_instance()->get_declared_service_map()['services']; // A known provider wins.
 		}
-		return '';
+		$services = array();
+		foreach ( $sources as $id => $service ) {
+			$category = sanitize_key( $service['category'] ?? '' );
+			if ( 'necessary' === $category || ! in_array( $category, $valid, true ) ) {
+				continue;
+			}
+			$services[] = array(
+				'id'       => sanitize_key( $id ),
+				'label'    => sanitize_text_field( $service['label'] ?? '' ),
+				'category' => $category,
+				'patterns' => array_values( array_filter( array_map( 'sanitize_text_field', (array) ( $service['patterns'] ?? array() ) ) ) ),
+				'cookies'  => array_map( 'sanitize_text_field', (array) ( $service['cookies'] ?? array() ) ),
+			);
+		}
+		/** This filter is documented in frontend/class-frontend.php */
+		$enforceable = (array) apply_filters( 'faz_enforceable_services', $services, $valid );
+		/** This filter is documented in frontend/class-frontend.php */
+		$shown = (array) apply_filters( 'faz_per_service_services', $enforceable, $valid );
+		return array_column( $shown, 'category', 'id' ) + array_column( $enforceable, 'category', 'id' );
 	}
 
 	/**
