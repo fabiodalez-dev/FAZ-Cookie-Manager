@@ -651,7 +651,7 @@ class AMP_Consent_Rest {
 		self::apply_gpc_to_purposes( $purposes, $context['purposes'], $overridden );
 		$expires       = time() + ( $context['expiry_days'] * DAY_IN_SECONDS );
 		$consent_id    = self::consent_id( $request->get_param( 'ampUserId' ) );
-		$cookie_value  = self::build_cookie_value( $state, $purposes, $context, $consent_id, $expires, null, $gpc_active );
+		$cookie_value  = self::build_cookie_value( $state, $purposes, $context, $consent_id, $expires, null, $gpc_active, $overridden ? array_diff( self::sale_share_slugs(), $overridden ) : array() );
 
 		if ( function_exists( 'faz_set_browser_cookie' ) ) {
 			// AMP Cache pages call the publisher endpoint cross-site. None+Secure
@@ -775,6 +775,22 @@ class AMP_Consent_Rest {
 			}
 		}
 		return $used ? $overridden : array();
+	}
+
+	/**
+	 * Sale or Sharing categories, those the banner does not show included.
+	 *
+	 * @return string[]
+	 */
+	private static function sale_share_slugs() {
+		$slugs = array();
+		foreach ( Category_Controller::get_instance()->get_items() as $item ) {
+			$category = new Cookie_Categories( $item );
+			if ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) {
+				$slugs[] = sanitize_key( (string) $category->get_slug() );
+			}
+		}
+		return $slugs;
 	}
 
 	/**
@@ -1281,9 +1297,10 @@ class AMP_Consent_Rest {
 	 * @param int    $expires         Absolute expiry timestamp.
 	 * @param string    $existing_cookie Current cookie value; read from $_COOKIE when null.
 	 * @param bool|null $gpc_active     Whether GPC binds this decision; when null, whether it is sent.
+	 * @param string[]  $gpc_closed     Categories GPC closes next to an override, which leaves $gpc_active false.
 	 * @return string
 	 */
-	public static function build_cookie_value( $state, $purposes, $context, $consent_id, $expires, $existing_cookie = null, $gpc_active = null ) {
+	public static function build_cookie_value( $state, $purposes, $context, $consent_id, $expires, $existing_cookie = null, $gpc_active = null, $gpc_closed = array() ) {
 		if ( null === $existing_cookie ) {
 			$existing_cookie = isset( $_COOKIE[ function_exists( 'faz_consent_cookie_name' ) ? faz_consent_cookie_name( 'fazcookie-consent' ) : 'fazcookie-consent' ] )
 				? sanitize_text_field( wp_unslash( $_COOKIE[ function_exists( 'faz_consent_cookie_name' ) ? faz_consent_cookie_name( 'fazcookie-consent' ) : 'fazcookie-consent' ] ) )
@@ -1354,6 +1371,7 @@ class AMP_Consent_Rest {
 		// without this, an AMP accept carried svc.<id>:yes forward while the
 		// standing opt-out denied its category.
 		$signal_active    = $gpc_active || self::is_dnsmpi_active();
+		$categories       = $gpc_closed && ! $signal_active ? self::service_categories() : array();
 		foreach ( $existing_pairs as $key => $value ) {
 			if ( isset( $pairs[ $key ] ) || isset( $purpose_keys[ $key ] ) ) {
 				continue;
@@ -1391,18 +1409,29 @@ class AMP_Consent_Rest {
 			// on its own blocked embed while GPC was asserted: script.js marks it
 			// gpcx.<id>:1. Dropping it here meant an Accept on an AMP page
 			// silently re-blocked a map the visitor had opened on a classic one.
-			if ( $signal_active && ( 0 === strpos( $key, 'svc.' ) || 0 === strpos( $key, 'ck.' ) ) ) {
+			//
+			// Next to an override only the categories it does not cover are
+			// cleared, as in the browser (_fazClearStoredServiceConsent()): a
+			// service nobody can place goes with them.
+			if ( 0 === strpos( $key, 'svc.' ) || 0 === strpos( $key, 'ck.' ) ) {
 				$granular_id = 0 === strpos( $key, 'svc.' ) ? substr( $key, 4 ) : self::ck_service_id( $key );
-				if ( '' !== $granular_id && isset( $gpc_exceptions[ $granular_id ] ) ) {
-					// The exception covers the service AND the per-cookie
-					// choices inside it. Keeping svc.<id>:yes while dropping a
-					// ck.<id>.<name>:no turned a recorded refusal of one cookie
-					// into consent, because both the server resolver and
-					// script.js fall back to the service decision when the
-					// ck key is absent.
-					$pairs[ $key ] = 0 === strpos( $key, 'svc.' ) ? 'yes' : $value;
+				$closed      = $signal_active;
+				if ( ! $closed && $gpc_closed ) {
+					$category = $categories[ $granular_id ] ?? '';
+					$closed   = '' === $category || in_array( $category, $gpc_closed, true );
 				}
-				continue;
+				if ( $closed ) {
+					if ( '' !== $granular_id && isset( $gpc_exceptions[ $granular_id ] ) ) {
+						// The exception covers the service AND the per-cookie
+						// choices inside it. Keeping svc.<id>:yes while dropping a
+						// ck.<id>.<name>:no turned a recorded refusal of one cookie
+						// into consent, because both the server resolver and
+						// script.js fall back to the service decision when the
+						// ck key is absent.
+						$pairs[ $key ] = 0 === strpos( $key, 'svc.' ) ? 'yes' : $value;
+					}
+					continue;
+				}
 			}
 			if ( ! $faz_carry_grants && 'gpc' !== $key && 'yes' === $value ) {
 				continue;
