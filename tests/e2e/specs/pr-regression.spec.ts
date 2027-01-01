@@ -7,7 +7,7 @@
  */
 import { completeAdminLogin, expect, test } from '../fixtures/wp-fixture';
 import { getWpLoginPath } from '../utils/wp-auth';
-import { isPluginActive, wpEval } from '../utils/wp-env';
+import { activatePluginForTest, isPluginInstalled, wpEval } from '../utils/wp-env';
 
 const WP_BASE = process.env.WP_BASE_URL ?? 'http://127.0.0.1:9998';
 const WP_ADMIN_USER = process.env.WP_ADMIN_USER ?? 'admin';
@@ -1150,23 +1150,29 @@ test.describe('Koko Analytics cookie recognition', () => {
   });
 
   test('Koko Analytics script pattern is recognized by Known Providers', async ({ page, loginAsAdmin }) => {
-    // The assertion below says "when plugin is active" but nothing ever checked
-    // that it was. Koko Analytics is installed on this box and deactivated, so
-    // the test failed on the third party's absence rather than on anything FAZ
-    // does — a red that carries no information. The sibling test above needs no
-    // such guard: it reads FAZ's own built-in cookie database, which knows about
-    // Koko whether or not the plugin is installed.
-    test.skip(!isPluginActive('koko-analytics'), 'Koko Analytics is not active on this environment');
-    await loginAsAdmin(page);
-    await page.goto(`${WP_BASE}/wp-admin/admin.php?page=faz-cookie-manager-cookies`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    // The assertion below needs Koko Analytics running, and a shared test site
+    // keeps it installed but switched off so its tracker does not change what
+    // every other spec sees. The test turns it on for itself and puts the site
+    // back afterwards; it skips only where the plugin is not installed at all,
+    // which is a red about the box rather than about anything FAZ does. The
+    // sibling test above needs neither: it reads FAZ's own built-in cookie
+    // database, which knows about Koko whether or not the plugin is present.
+    test.skip(!isPluginInstalled('koko-analytics'), 'Koko Analytics is not installed on this environment');
+    const restoreKoko = activatePluginForTest('koko-analytics');
+    try {
+      await loginAsAdmin(page);
+      await page.goto(`${WP_BASE}/wp-admin/admin.php?page=faz-cookie-manager-cookies`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
 
-    // Check that visiting the frontend shows koko-analytics in the page source
-    const frontPage = await page.context().newPage();
-    await frontPage.goto(`${WP_BASE}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    const html = await frontPage.content();
-    const hasKokoScript = html.includes('koko-analytics');
-    expect(hasKokoScript, 'Koko Analytics script should be present on frontend when plugin is active').toBe(true);
-    await frontPage.close();
+      // Check that visiting the frontend shows koko-analytics in the page source
+      const frontPage = await page.context().newPage();
+      await frontPage.goto(`${WP_BASE}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      const html = await frontPage.content();
+      const hasKokoScript = html.includes('koko-analytics');
+      expect(hasKokoScript, 'Koko Analytics script should be present on frontend when plugin is active').toBe(true);
+      await frontPage.close();
+    } finally {
+      restoreKoko();
+    }
   });
 });
 
