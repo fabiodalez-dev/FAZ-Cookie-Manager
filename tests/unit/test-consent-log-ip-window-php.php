@@ -55,18 +55,21 @@ namespace FazCookie\Admin\Modules\Consentlogs\Includes {
 			return md5( 'ip|' . $GLOBALS['faz_client_ip'] );
 		}
 		/** Stands for the real one, pinned in test-consentlog-ck-key-encoding-php.php. */
-		public function stored_decision_key( $key ) {
-			if ( 0 === strpos( (string) $key, 'ck.' ) ) {
-				return preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, (string) $key );
+		public function stored_decisions( $categories ) {
+			$clean = array();
+			foreach ( $categories as $key => $value ) {
+				$key = (string) $key;
+				if ( 0 === strpos( $key, 'ck.' ) ) {
+					$key = preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, $key );
+				}
+				if ( count( $clean ) < 200 && in_array( $value, array( 'yes', 'no' ), true ) && preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+					$clean[ $key ] = $value;
+				}
 			}
-			return preg_match( '/^[\x21-\x7E]+$/', (string) $key ) ? (string) $key : '';
+			return $clean;
 		}
 		public function log_consent( $data ) {
-			$stored = array();
-			foreach ( is_array( $data['categories'] ) ? $data['categories'] : array() as $key => $value ) {
-				$stored[ $this->stored_decision_key( $key ) ] = $value;
-			}
-			unset( $stored[''] );
+			$stored = $this->stored_decisions( is_array( $data['categories'] ) ? $data['categories'] : array() );
 			$row = array(
 				'ip_hash'    => $this->current_ip_hash(),
 				'created_at' => gmdate( 'Y-m-d H:i:s', FAZ_TEST_EPOCH + $GLOBALS['faz_fake_now'] ),
@@ -303,6 +306,13 @@ namespace {
 	$post( $id, 'partial', $odd );
 	faz_advance( 15 );
 	ipw_check( 'throttled' === $post( $id, 'partial', $odd ), 'a key the log drops does not make a replay look new' );
+	$junk = array( 'meta.gpc_override' => 'yes' );
+	for ( $i = 0; $i < 199; $i++ ) { $junk[ "svc.bad key{$i}" ] = 'yes'; }
+	$junk += $maps + array( 'svc.last' => 'yes' );
+	faz_advance( 15 );
+	ipw_check( 'logged' === $post( $id, 'partial', $junk ), 'a service posted after many dropped keys is still seen' );
+	faz_advance( 15 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $junk ), 'nor do many of them' );
 
 	// 3. What the IP gate is for is untouched: a DIFFERENT consent_id from the
 	//    same address inside the window is still refused (the ipBucketOnly E2E

@@ -22,11 +22,18 @@ namespace FazCookie\Admin\Modules\Consentlogs\Includes {
 	/** Stub of the real controller: only the row lookup the rule consults. */
 	class Controller {
 		/** Stands for the real one, pinned in test-consentlog-ck-key-encoding-php.php. */
-		public function stored_decision_key( $key ) {
-			if ( 0 === strpos( (string) $key, 'ck.' ) ) {
-				return preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, (string) $key );
+		public function stored_decisions( $categories ) {
+			$clean = array();
+			foreach ( $categories as $key => $value ) {
+				$key = (string) $key;
+				if ( 0 === strpos( $key, 'ck.' ) ) {
+					$key = preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, $key );
+				}
+				if ( count( $clean ) < 200 && in_array( $value, array( 'yes', 'no' ), true ) && preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+					$clean[ $key ] = $value;
+				}
 			}
-			return preg_match( '/^[\x21-\x7E]+$/', (string) $key ) ? (string) $key : '';
+			return $clean;
 		}
 		public static $row = null;
 		private static $instance = null;
@@ -47,6 +54,7 @@ namespace {
 		define( 'ABSPATH', __DIR__ . '/' );
 	}
 	if ( ! function_exists( 'sanitize_key' ) ) {
+		function sanitize_text_field( $value ) { return trim( (string) $value ); }
 		function sanitize_key( $key ) { return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $key ) ); }
 	}
 	if ( ! function_exists( 'wp_unslash' ) ) {

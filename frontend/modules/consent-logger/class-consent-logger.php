@@ -1092,13 +1092,8 @@ class Consent_Logger {
 		if ( '' === $consent_id || ! is_array( $categories ) ) {
 			return false;
 		}
-		$cap      = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
-		$seen     = 0;
 		$incoming = array();
-		foreach ( array_keys( $categories ) as $key ) {
-			if ( ++$seen > $cap ) {
-				break;
-			}
+		foreach ( array_keys( self::decisions_to_store( $categories ) ) as $key ) {
 			$key = (string) $key;
 			if ( 0 === strpos( $key, 'meta.gpc_exception.' ) ) {
 				$incoming[ $key ] = true;
@@ -1143,12 +1138,10 @@ class Consent_Logger {
 		if ( ! is_array( $categories ) ) {
 			return false;
 		}
-		// The same cap as has_new_gpc_exception(): keys past it are not stored.
-		$cap        = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
-		$categories = array_slice( $categories, 0, $cap, true );
-		$stored = is_array( $previous ) && isset( $previous['categories'] ) ? $previous['categories'] : array();
-		$stored = is_string( $stored ) ? json_decode( $stored, true ) : $stored;
-		$given  = isset( $categories['meta.gpc_override'] );
+		$categories = self::decisions_to_store( $categories );
+		$stored     = is_array( $previous ) && isset( $previous['categories'] ) ? $previous['categories'] : array();
+		$stored     = is_string( $stored ) ? json_decode( $stored, true ) : $stored;
+		$given      = isset( $categories['meta.gpc_override'] );
 		if ( ! is_array( $stored ) || $given !== isset( $stored['meta.gpc_override'] ) ) {
 			return $given || is_array( $stored );
 		}
@@ -1157,7 +1150,7 @@ class Consent_Logger {
 		}
 		foreach ( $categories as $key => $value ) {
 			// A dot marks meta.*, svc.* and ck.*: not a category.
-			if ( in_array( $value, array( 'yes', 'no' ), true ) && false === strpos( (string) $key, '.' ) && isset( $stored[ $key ] ) && $stored[ $key ] !== $value ) {
+			if ( false === strpos( (string) $key, '.' ) && isset( $stored[ $key ] ) && $stored[ $key ] !== $value ) {
 				return true;
 			}
 		}
@@ -1167,26 +1160,29 @@ class Consent_Logger {
 	}
 
 	/**
-	 * The svc.* and ck.* choices of a categories map, keyed as the log stores them.
+	 * What the log would store of a posted categories map.
 	 *
-	 * @param array $categories Categories map, posted or stored.
+	 * @param array $categories Posted map.
+	 * @return array<string,string> Key => yes|no.
+	 */
+	private static function decisions_to_store( $categories ) {
+		return Controller::get_instance()->stored_decisions( self::strip_server_only_keys( $categories ) );
+	}
+
+	/**
+	 * The svc.* and ck.* choices of a stored categories map.
+	 *
+	 * @param array $categories Map as the log stores it.
 	 * @return array<string,string> Key => yes|no.
 	 */
 	private static function granular_choices( $categories ) {
-		$choices = array();
-		foreach ( $categories as $key => $value ) {
-			$key = (string) $key;
-			if ( ! in_array( $value, array( 'yes', 'no' ), true ) ) {
-				continue;
-			}
-			if ( 0 === strpos( $key, 'ck.' ) || 0 === strpos( $key, 'svc.' ) ) {
-				$key = Controller::get_instance()->stored_decision_key( $key );
-				if ( '' !== $key ) {
-					$choices[ $key ] = $value;
-				}
-			}
-		}
-		return $choices;
+		return array_filter(
+			$categories,
+			static function ( $key ) {
+				return 0 === strpos( (string) $key, 'svc.' ) || 0 === strpos( (string) $key, 'ck.' );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
 	}
 
 	/**
