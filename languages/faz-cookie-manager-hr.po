@@ -5431,8 +5431,12 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Što blokira, određuje se na stranici Kolačići: posjetitelju koji šalje GPC (Brave, DuckDuckGo, Firefox s uključenom postavkom) odbijaju se sve kategorije označene kao Prodaja ili Dijeljenje, a nijedna druga kategorija nije dirnuta. Na web-stranici s IAB TCF-om povlače mu se i privole dodijeljene dobavljačima. Ako ti posjetitelji javljaju da se karte ili videozapisi nikad ne učitavaju, provjerite da kategorija „Functional” (funkcionalni kolačići) ondje nije označena."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Jedna iznimka: uz uključenu privolu po usluzi, posjetitelj koji klikne Prihvati na blokiranom ugrađenom sadržaju (karti, videozapisu) dobiva samo tu jednu uslugu, čak i uz GPC. Kategorija ostaje odbijena, sve ostale usluge ostaju blokirane, a zahtjev „Ne prodaj niti dijeli“ i dalje ima prednost pred klikom. Zapisi privola bilježe to kao GPC iznimku."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Jedna iznimka: posjetitelj koji klikne Prihvati na blokiranom ugrađenom sadržaju (karti, videozapisu) dobiva samo tu jednu uslugu, čak i uz GPC. Kategorija ostaje odbijena, sve ostale usluge ostaju blokirane, a zahtjev „Ne prodaj niti dijeli“ i dalje ima prednost pred klikom. Zapisi privola bilježe to kao GPC iznimku."
+
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Instagram Feed tvrtke Smash Balloon izuzet je dok je privola po usluzi isključena: uz GPC ga njegov gumb Prihvati ne otvara."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
@@ -8563,6 +8567,13 @@ msgstr "Potvrdite da ispunjavate najnižu dob za prihvaćanje neobveznih kolači
 #, php-format
 msgid "Banner closes automatically in %d s..."
 msgstr "Banner se automatski zatvara za %d s..."
+
+#. translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+#: frontend/class-frontend.php:4526
+#: frontend/modules/banner-rest/class-banner-rest.php:643
+#, php-format
+msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr "Vaš preglednik šalje signal Global Privacy Control, kojim se od web stranica traži da ne prodaju i ne dijele vaše podatke. Zato kolačići u ovim kategorijama ostaju isključeni iako ste ih prihvatili: %s. Većinu blokiranog sadržaja i dalje možete otvoriti pojedinačno, pomoću pripadajućeg gumba."
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

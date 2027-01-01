@@ -1099,7 +1099,9 @@ if (!_fazConsentInvalidated) {
 if (!_fazConsentInvalidated) {
     if (fazcookieConsentMap.gpc && _fazGpcActive()) _fazRef._fazConsentStore.set("gpc", fazcookieConsentMap.gpc);
     if (fazcookieConsentMap.dnsmpi && _fazDnsmpiCookieActive()) _fazRef._fazConsentStore.set("dnsmpi", fazcookieConsentMap.dnsmpi);
-    if (fazcookieConsentMap["__scope.saleOptOut"] === "yes") _fazRef._fazConsentStore.set("__scope.saleOptOut", "yes");
+    if (["yes", "gpc"].indexOf(fazcookieConsentMap["__scope.saleOptOut"]) !== -1) {
+        _fazRef._fazConsentStore.set("__scope.saleOptOut", fazcookieConsentMap["__scope.saleOptOut"]);
+    }
     if (fazcookieConsentMap.undecided === "1") _fazRef._fazConsentStore.set("undecided", "1");
 }
 // Always track the revision currently in effect so next _fazSetInStore()
@@ -1149,6 +1151,19 @@ if (!_fazConsentInvalidated && _fazStore._perServiceConsent && _fazStore._servic
         if ((k.indexOf('svc.') === 0 || k.indexOf('gpcx.') === 0) && !_fazRef._fazConsentStore.has(k)) {
             _fazRef._fazConsentStore.set(k, fazcookieConsentMap[k]);
         }
+    });
+}
+// With per-service consent off a svc.* token is a leftover from when the option
+// was on, and the category decides. The exception is an embed the visitor opened
+// from its own placeholder while GPC closed the category: that pair is the only
+// record of the choice. Read as the server reads it (get_gpc_exceptions()):
+// both tokens, the signal still asserted, no Do Not Sell request.
+if (!_fazConsentInvalidated && !_fazStore._perServiceConsent && _fazGpcActive() && !_fazDnsmpiCookieActive()) {
+    Object.keys(fazcookieConsentMap).forEach(function (k) {
+        const id = k.indexOf('gpcx.') === 0 ? k.substring(5) : "";
+        if (!id || fazcookieConsentMap[k] !== "1" || fazcookieConsentMap["svc." + id] !== "yes") return;
+        _fazRef._fazConsentStore.set("svc." + id, "yes");
+        _fazRef._fazConsentStore.set(k, "1");
     });
 }
 
@@ -1668,6 +1683,7 @@ function _fazInitOperations() {
         if (_fazStoredAction) _fazScheduleRestoreUnblock();
         if (_fazStoredAction && !_fazUndecided) {
             _fazRemoveBanner();
+            _fazResumeGpcNotice();
         } else {
             // GPC is not blanket consent. Keep the notice/preferences visible
             // so separate sensitive or ordinary opt-in choices remain possible.
@@ -4979,6 +4995,109 @@ function _fazAnnounceConsent() {
     });
 }
 
+/**
+ * Names of the categories a Global Privacy Control signal keeps closed for a
+ * visitor who has accepted everything. Empty when the signal is not the
+ * reason: not asserted, not applied (admin preview), or next to a Do Not Sell
+ * request, which the visitor made themselves.
+ *
+ * @returns {string[]}
+ */
+function _fazGpcHeldCategoryNames() {
+    if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return [];
+    // The visitor's own Do Not Sell holds them too, and then no embed opens
+    // with its button: the notice would be wrong on both counts.
+    if (_fazRef._fazGetFromStore("__scope.saleOptOut") === "yes") return [];
+    return (_fazStore._categories || []).filter(function (category) {
+        return !category.isNecessary && category.ccpaDoNotSell && _fazRef._fazGetFromStore(category.slug) !== "yes";
+    }).map(function (category) { return category.name || category.slug; });
+}
+
+/**
+ * Set while a reload keeps the notice for the next load of the page. `var`:
+ * Safari before 17 cannot read a block-level const from these functions.
+ */
+var _FAZ_GPC_NOTICE_KEY = 'faz_gpc_notice';
+
+/** Whether the last answer calls for the notice, in the page yet or not. */
+var _fazGpcNoticeWanted = false;
+
+/**
+ * Tell a visitor who has accepted everything why some categories stay off.
+ *
+ * The signal wins over Accept All (see _fazApplyGpcOptOut) and the banner goes
+ * away all the same, so without this the site looks as if it had ignored the
+ * answer. The notice explains and changes nothing. It stays until it is closed
+ * or the page is left, and does not take the focus.
+ *
+ * @returns {void}
+ */
+function _fazShowGpcNotice() {
+    _fazCloseGpcNotice();
+    const names = _fazGpcHeldCategoryNames();
+    if (!names.length) return;
+    _fazGpcNoticeWanted = true;
+    _fazWhenBannerCssReady(function () {
+        // While a slow stylesheet loads, the visitor can answer again: a Reject
+        // calls the notice off, a second Accept All must not add another.
+        if (!_fazGpcNoticeWanted || document.getElementById('faz-gpc-notice')) return;
+        const notice = document.createElement('div');
+        notice.id = 'faz-gpc-notice';
+        // The banner's colours are custom properties of its own container.
+        const banner = document.querySelector('.faz-consent-container');
+        if (banner) {
+            const colours = window.getComputedStyle(banner);
+            ['--faz-notice-background-color', '--faz-notice-border-color', '--faz-description-color'].forEach(function (name) {
+                const value = colours.getPropertyValue(name).trim();
+                if (value) notice.style.setProperty(name, value);
+            });
+        }
+        const text = document.createElement('p');
+        text.setAttribute('role', 'status');
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '\u00d7';
+        close.setAttribute('aria-label', _fazTranslate('gpc_notice_close', 'Close'));
+        close.addEventListener('click', function () {
+            _fazCloseGpcNotice();
+            _fazFocusRevisitIfFocusLost(true);
+        });
+        notice.appendChild(text);
+        notice.appendChild(close);
+        document.body.appendChild(notice);
+        const message = _fazTranslate('gpc_notice', 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.')
+            .replace('%s', function () { return names.join(', '); });
+        // A live region is announced when its text changes, not when it is
+        // inserted with the text already in it.
+        (window.requestAnimationFrame || function (cb) { setTimeout(cb, 16); })(function () {
+            text.textContent = message;
+        });
+    });
+}
+
+function _fazCloseGpcNotice() {
+    _fazGpcNoticeWanted = false;
+    // Also the one kept for a reload: it waits for the storage clean-up, and the
+    // visitor can answer again meanwhile.
+    try { sessionStorage.removeItem(_FAZ_GPC_NOTICE_KEY); } catch (e) { /* storage blocked */ }
+    const notice = document.getElementById('faz-gpc-notice');
+    if (notice) notice.remove();
+}
+
+/** The page is about to reload: show the notice after it, if it is still due. */
+function _fazKeepGpcNoticeForReload() {
+    if (!_fazGpcNoticeWanted) return;
+    try { sessionStorage.setItem(_FAZ_GPC_NOTICE_KEY, '1'); } catch (e) { /* storage blocked */ }
+}
+
+function _fazResumeGpcNotice() {
+    try {
+        if (sessionStorage.getItem(_FAZ_GPC_NOTICE_KEY) !== '1') return;
+        sessionStorage.removeItem(_FAZ_GPC_NOTICE_KEY);
+    } catch (e) { return; /* storage blocked */ }
+    _fazShowGpcNotice();
+}
+
 function _fazAcceptReject(option = "custom") {
     return () => {
         // The screen-reader announcement is fired centrally inside
@@ -4988,12 +5107,15 @@ function _fazAcceptReject(option = "custom") {
         if (_fazAcceptCookies(option) === false) return;
         _fazRemoveBanner();
         _fazHidePreferenceCenter();
+        if (option === "all") _fazShowGpcNotice();
+        else _fazCloseGpcNotice();
         _fazAfterConsent();
     };
 }
 
 function _fazActionClose() {
     _fazAcceptCookies("reject");
+    _fazCloseGpcNotice();
     _fazRemoveBanner();
     _fazHidePreferenceCenter();
     _fazAfterConsent();
@@ -5077,13 +5199,16 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     } else if (activeLaw !== "ccpa" && choice === "all" && !gpcActive && !dnsmpiActive) {
         _fazRef._fazConsentStore.delete("__scope.saleOptOut");
     }
-    const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut ||
-        (embedGrant && activeLaw === "ccpa" && ccpaCheckBoxValue);
+    // Read before this save rewrites the record.
+    const ownCcpaOptOut = activeLaw === "ccpa" && _fazIsOwnCcpaOptOut(gpcActive, ccpaCheckBoxValue);
+    // A "Both" banner runs under the opt-in law and keeps the same request in its
+    // own key: there "yes" is only ever written by confirming the popup.
+    const ownSaleOptOut = ownCcpaOptOut || _fazRef._fazGetFromStore("__scope.saleOptOut") === "yes";
+    const bindingSaleShareOptOut = gpcActive || dnsmpiActive || popupOptOut || (embedGrant && ownCcpaOptOut);
     // The GPC exception applies only when GPC is the SOLE binding source. A
-    // standing Do Not Sell request or a ticked Do Not Sell box are themselves
-    // later explicit visitor acts, so they keep winning over an embed click.
-    const gpcOnlyBinding = gpcActive && !dnsmpiActive && !popupOptOut &&
-        !(embedGrant && activeLaw === "ccpa" && ccpaCheckBoxValue);
+    // standing Do Not Sell request or a Do Not Sell box the visitor ticked are
+    // themselves explicit visitor acts, so they keep winning over an embed click.
+    const gpcOnlyBinding = gpcActive && !dnsmpiActive && !popupOptOut && !(embedGrant && ownSaleOptOut);
     // An Accept click on one service's own blocked embed. The service id is
     // set by _fazAcceptService for the duration of this call only, and the
     // exception is minted only for a click on that service's own placeholder.
@@ -5159,6 +5284,13 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         _fazRef._fazSetInStore("consent", choice === "reject" ? "no" : "yes");
     } else {
         _fazRef._fazSetInStore("consent", ccpaCheckBoxValue ? "yes" : "no");
+        // Under GPC that value comes from the box the signal ticks: keep whose
+        // opt-out it is. Confirming the Do Not Sell popup makes it the
+        // visitor's, and without GPC the box always is.
+        if (activeLaw === "ccpa") {
+            if (gpcActive) _fazRef._fazSetInStore("__scope.saleOptOut", popupOptOut || ownCcpaOptOut ? "yes" : "gpc");
+            else _fazRef._fazConsentStore.delete("__scope.saleOptOut");
+        }
     }
     const responseCategories = { accepted: [], rejected: [], action: choice };
     const rejectedCategoryObjects = [];
@@ -5261,16 +5393,20 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // those targeted overrides once more so the binding signal cannot be
     // bypassed through a service or cookie toggle — except a GPC exception,
     // which is not a bypass but a consent the visitor gave to that service.
+    let droppedGrants = 0;
     if (bindingSaleShareOptOut) {
-        _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
+        droppedGrants = _fazClearStoredServiceConsent(bindingSaleShareSlugs, gpcOnlyBinding);
     } else if (saleShareOptOut) {
         // A ticked opt-out box saved from the category panel. The visible
         // categories follow their own switches there, but a hidden sale/share
         // category was withheld above and its services have no switch: a
         // grant restored from the snapshot would let one of them run inside
         // the category the visitor just opted out of.
-        _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
+        droppedGrants = _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
     }
+    // The clear works on the store alone. When no later write rebuilt the
+    // cookie, the grant dropped here stayed in it for the server to read.
+    if (droppedGrants) _fazRef._fazPersistConsentCookie();
     _fazPruneGpcExceptions(gpcActive);
 
     // Clean up only after granular choices have been persisted, so an
@@ -5411,6 +5547,45 @@ function _fazGpcExceptionIds() {
         }
     });
     return ids;
+}
+
+/**
+ * Whether svc.* choices take part in blocking decisions on this page.
+ *
+ * Always with per-service consent on. With it off the category decides alone,
+ * except while the visitor holds an embed they opened under GPC: the store then
+ * carries that grant and no other svc.* key (see the restore pass at the top).
+ *
+ * @returns {boolean}
+ */
+function _fazServiceChoicesApply() {
+    return !!_fazStore._perServiceConsent || _fazGpcExceptionIds().length > 0;
+}
+
+/**
+ * Whether a click on this embed's placeholder has to open the embed alone.
+ *
+ * With per-service consent on it always does. With it off the click accepts the
+ * category, but a category GPC closes stays closed whatever is clicked, so the
+ * button did nothing for a visitor whose browser sends the signal. There the
+ * click opens that one embed, as an exception to the signal. Not with a Do Not
+ * Sell request: that is the visitor's own later act and keeps winning.
+ *
+ * @param {string} serviceId    Service named by the placeholder.
+ * @param {string} categorySlug Category named by the placeholder.
+ * @returns {boolean}
+ */
+function _fazClickOpensServiceOnly(serviceId, categorySlug) {
+    if (!serviceId) return false;
+    if (_fazStore._perServiceConsent) return true;
+    if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return false;
+    // Instagram Feed's script and images are patterns of `instagram`, a service
+    // of its own: a grant for the feed alone would show it empty.
+    if (serviceId === 'smash-balloon-instagram') return false;
+    if (!_fazIsRecognizedService(serviceId)) return false;
+    return (_fazStore._categories || []).concat(_fazStore._hiddenCategories || []).some(function (cat) {
+        return !!cat && cat.slug === categorySlug && !cat.isNecessary && !!cat.ccpaDoNotSell;
+    });
 }
 
 /**
@@ -5582,8 +5757,8 @@ function _fazIsRecognizedService(serviceId) {
 
 function _fazGetServiceConsentSnapshot() {
     var snapshot = {};
-    if (!_fazStore._perServiceConsent) return snapshot;
-    if (Array.isArray(_fazStore._services)) {
+    if (!_fazServiceChoicesApply()) return snapshot;
+    if (_fazStore._perServiceConsent && Array.isArray(_fazStore._services)) {
         _fazStore._services.forEach(function(service) {
             if (!service || !service.id || !service.category) return;
             // A service in a category the banner does not show has no switch,
@@ -5833,7 +6008,42 @@ function _fazImgShouldBlock(el, url) {
     try { if (new URL(url, location.href).host === location.host) return false; } catch (e) { return false; }
     if (el && el.classList && el.classList.contains("faz-skip")) return false;
     if (_fazIsUserWhitelisted(url, el)) return false;
+    if (_fazInExemptFacebookFeed(el) && _fazHostMatches(_fazUrlParts(url).host, "fbcdn.net")) return false;
     return _fazShouldBlockProvider(url);
+}
+// Whether an element belongs to a Custom Facebook Feed the administrator
+// exempted: its images on Meta's CDN are, as on the server, and nothing else
+// that may sit in it. The server marks what it prints; the posts the feed's script adds
+// later (Load more) carry no mark of their own, and its lightbox stands at the
+// end of the page. A feed that is not exempt is hidden, so it opens none.
+function _fazInExemptFacebookFeed(el) {
+    if (!el || typeof el.closest !== "function") return false;
+    var feed = ".cff-wrapper.faz-skip, #cff.faz-skip";
+    return !!(el.closest(feed) || (el.closest("#cff-lightbox-wrapper") && document.querySelector(feed)));
+}
+// Hands back an image of an exempt feed that was parked before it got there: a
+// script that builds an image and gives it its address first has it judged while
+// it is nowhere. The gated setters judge it again, so another provider's image
+// is parked again.
+function _fazReleaseExemptFeedImage(el) {
+    ["src", "srcset"].forEach(function (name) {
+        var url = el.getAttribute("data-faz-" + name);
+        if (!url || (name === "src" && !_fazIsRestorableSrc(url)) || !_fazInExemptFacebookFeed(el)) return;
+        el[name] = url;
+        if (el.getAttribute(name) !== url) return; // parked again
+        el.removeAttribute("data-faz-" + name);
+        if (name === "srcset") el.removeAttribute("data-faz-srcset-category");
+    });
+}
+// An address a script gives an image after a parked one replaces it: on consent,
+// or in an exempt feed, the old one must not come back over it. An empty or
+// inline value is no replacement: lazy loaders write one as a stand-in, also on
+// an image whose own address was parked before they ran.
+function _fazForgetReplacedPark(el, name, value) {
+    if ((name !== "src" && name !== "srcset") || !/^(?:img|source)$/i.test(el.nodeName || "")) return;
+    if (/^\s*(?:data:|$)/i.test(String(value == null ? "" : value))) return;
+    el.removeAttribute("data-faz-" + name);
+    if (name === "srcset") el.removeAttribute("data-faz-srcset-category");
 }
 function _fazImgCategory(url) {
     var providers = _fazMatchingProviders(url);
@@ -5903,6 +6113,7 @@ function _fazGateSrcSetter(proto, hideOnPark) {
                 }
             } catch (e) { /* fall through to the native setter on any error */ }
             nativeSet.call(this, val);
+            _fazForgetReplacedPark(this, "src", val);
         }
     });
 }
@@ -6236,7 +6447,8 @@ function _fazGateResourceSetAttribute(proto, opts) {
             try {
                 if (judge(this, String(name == null ? "" : name).toLowerCase(), value)) return;
             } catch (e) { /* fall through to native on any error */ }
-            return native.call(this, name, value);
+            native.call(this, name, value);
+            _fazForgetReplacedPark(this, String(name).toLowerCase(), value);
         }
     });
     // setAttributeNS is the only way to write a namespaced attribute, so an
@@ -6272,7 +6484,8 @@ function _fazGateResourceSetAttribute(proto, opts) {
                     return;
                 }
             } catch (e) { /* fall through to native on any error */ }
-            return nativeNS.call(this, ns, name, value);
+            nativeNS.call(this, ns, name, value);
+            if (ns == null || ns === "") _fazForgetReplacedPark(this, String(name).toLowerCase(), value);
         }
     });
 }
@@ -6434,6 +6647,7 @@ function _fazGateSrcsetSetter(proto) {
                 }
             } catch (e) { /* fall through to native */ }
             nativeSet.call(this, val);
+            _fazForgetReplacedPark(this, "srcset", val);
         }
     });
 }
@@ -6464,6 +6678,7 @@ function _fazParkResourceElementIfBlocked(el) {
         var inputImage = tag === "input" && String(el.getAttribute("type") || "").toLowerCase() === "image";
         if (tag === "img" || tag === "iframe" || tag === "source"
             || tag === "video" || tag === "audio" || tag === "embed" || tag === "track" || inputImage) {
+            if (tag === "img" || tag === "source") _fazReleaseExemptFeedImage(el);
             var src = el.getAttribute("src");
             var parkedFrameSrc = false;
             if (src && _fazImgShouldBlock(el, src)) {
@@ -8183,7 +8398,7 @@ function _fazMutationObserver(mutations) {
                         if (_fazInsideNoscript(nested[ni])) continue;
                         nodesToProcess.push(nested[ni]);
                     }
-                    var nestedRes = n.querySelectorAll('img[src], img[srcset], link[href], source[src], source[srcset], image, use, feImage, [background], iframe[srcdoc],'
+                    var nestedRes = n.querySelectorAll('img[src], img[srcset], img[data-faz-src], img[data-faz-srcset], link[href], source[src], source[srcset], source[data-faz-srcset], image, use, feImage, [background], iframe[srcdoc],'
                         + ' video[src], video[poster], audio[src], embed[src], object[data], track[src], input[type="image"][src]');
                     for (var ri = 0; ri < nestedRes.length; ri++) {
                         if (_fazInsideNoscript(nestedRes[ri])) continue;
@@ -9016,6 +9231,7 @@ function _fazUnblockServerSide() {
             el.href = fazHref;
             if (!el.getAttribute("href")) return; // gate re-parked it — stay parked, recoverable
             el.removeAttribute("data-faz-href");
+            _fazTrackRestoredStylesheet(el);
         });
 
     // 4a. <link imagesrcset> — a preload can carry its URL there instead of in
@@ -9134,15 +9350,37 @@ function _fazUnblockServerSide() {
             var cat = placeholder.getAttribute("data-faz-category");
             // Show the hidden social element that follows the placeholder.
             var next = placeholder.nextElementSibling;
-            var socialTarget = next ? (next.getAttribute("src") || next.outerHTML || "") : "";
+            // A feed the page itself carries has no URL of its own, and a link
+            // or a share button in a post must not decide for it: its service
+            // and category do, and the stylesheet below.
+            var styles = next ? (next.getAttribute("data-faz-styles") || "") : "";
+            var socialTarget = next && !styles ? (next.getAttribute("src") || next.outerHTML || "") : "";
             if (_fazShouldBlockResource(
                 cat,
                 socialTarget,
                 placeholder.getAttribute("data-faz-service") || ""
             )) return;
+            if (styles) {
+                var heldUnder = _fazFeedHeldCategory(styles);
+                if (heldUnder && heldUnder !== cat) {
+                    // Accepted, but one of the feed's two files is filed under
+                    // another category, still denied: ask for that one.
+                    placeholder.setAttribute("data-faz-category", heldUnder);
+                    next.setAttribute("data-faz-category", heldUnder);
+                    var button = placeholder.querySelector("[data-faz-accept]");
+                    if (button) button.setAttribute("data-faz-accept", heldUnder);
+                }
+                if (heldUnder || !_fazFeedStylesReady(styles)) return;
+            }
             if (next && next.getAttribute("data-faz-category") === cat) {
                 next.classList.remove('faz-hidden');
                 next.removeAttribute("data-faz-category");
+                if (styles) {
+                    next.removeAttribute("data-faz-styles");
+                    // The feed's script measured it while it was hidden, and
+                    // measures again when the window changes size.
+                    window.dispatchEvent(new Event("resize"));
+                }
                 if (next.hasAttribute('data-faz-bricks-map-options')) {
                     next.setAttribute('data-bricks-map-options', next.getAttribute('data-faz-bricks-map-options'));
                     next.removeAttribute('data-faz-bricks-map-options');
@@ -9174,6 +9412,77 @@ function _fazInitConsentedAvadaMaps() {
         if (typeof draw !== 'function' || window.jQuery.data(map, 'plugin_fusion_maps')) return;
         try { draw(); } catch (error) { console.error(error); }
     });
+}
+
+/**
+ * Remember that a stylesheet is on its way, given back just now or still loading,
+ * for a feed that must not be shown without it (_fazFeedStylesReady).
+ *
+ * @param {HTMLLinkElement} link
+ * @returns {void}
+ */
+function _fazTrackRestoredStylesheet(link) {
+    link._fazLoading = true;
+    var settle = function () {
+        if (!link._fazLoading) return;
+        link._fazLoading = false;
+        if (link._fazFeedWaits) _fazUnblockServerSide();
+    };
+    link.addEventListener("load", settle, { once: true });
+    link.addEventListener("error", settle, { once: true });
+    link._fazSettle = settle;
+}
+
+/**
+ * The denied category under which one of a feed's own files is still held, or
+ * "" when none is. Rules can file its stylesheet and its script under two
+ * categories, and the feed needs both. A script that is allowed and only waits
+ * its turn in the restore queue is not held.
+ *
+ * @param {string} name What the files' URLs contain (data-faz-styles).
+ * @returns {string}
+ */
+function _fazFeedHeldCategory(name) {
+    var held = "";
+    document.querySelectorAll('link[data-faz-href][data-faz-category], script[type="text/plain"][src][data-faz-category]').forEach(function (el) {
+        var url = el.getAttribute("data-faz-href") || el.getAttribute("src") || "";
+        var category = el.getAttribute("data-faz-category");
+        if (!held && url.indexOf(name) !== -1 && _fazShouldBlockResource(category, url, el.getAttribute("data-faz-service") || "")) held = category;
+    });
+    return held;
+}
+
+/**
+ * Whether a feed that depends on its own stylesheet can be shown.
+ *
+ * Not while that stylesheet is held, whatever holds it, and not while it is
+ * still on its way: the feed's icons have no size of their own, so without it
+ * each one fills the column. That goes for one the page printed live as well,
+ * when only the feed's script was held. The restore pass runs again when it
+ * arrives. One
+ * that fails, or is still missing after five seconds, does not keep the feed
+ * hidden: the visitor has accepted it.
+ *
+ * @param {string} name What the stylesheet's URL contains (data-faz-styles).
+ * @returns {boolean}
+ */
+function _fazFeedStylesReady(name) {
+    var ready = true;
+    document.querySelectorAll('link').forEach(function (link) {
+        if ((link.getAttribute("data-faz-href") || "").indexOf(name) !== -1) {
+            ready = false;
+        } else if ((link.getAttribute("href") || "").indexOf(name) !== -1) {
+            if (link._fazLoading === undefined && !link.sheet && /(^|\s)stylesheet(\s|$)/i.test(link.getAttribute("rel") || "")) {
+                _fazTrackRestoredStylesheet(link);
+            }
+            if (!link._fazLoading) return;
+            ready = false;
+            if (link._fazFeedWaits) return;
+            link._fazFeedWaits = true;
+            setTimeout(link._fazSettle, 5000);
+        }
+    });
+    return ready;
 }
 
 // Bricks' Google callback can arrive before its WP Rocket-delayed initializer.
@@ -9389,6 +9698,23 @@ function _fazGetProviderMatchTarget(target) {
     return _fazNormalizeResourceUrl(target);
 }
 
+// Instagram's media on Meta's shared CDN, read as if it were on Instagram's own
+// (cdninstagram.com): the reasons, and which patterns read it so, are at the
+// server's Frontend::instagram_media_as_cdninstagram(), which this mirrors.
+function _fazInstagramMediaAsCdninstagram(target) {
+    if (!/fbcdn\.net/i.test(target)) return target;
+    return target.replace(
+        /(^|[^a-z0-9.\-])(?:(?:[a-z0-9\-]+-)?instagram(?:\.[a-z0-9\-]+)*\.fbcdn\.net(?=[:\/])|(?:[a-z0-9\-]+\.)+fbcdn\.net(?=(?::\d+)?\/(?:[^\s"'?#,]*\/)?t51\.(?:2885-\d+|\d+-19)\/))/gi,
+        "$1fbcdn.cdninstagram.com"
+    );
+}
+
+// Whether a pattern or a whitelist entry names Instagram's own CDN.
+function _fazIsInstagramCdnPattern(pattern) {
+    var host = pattern.toLowerCase().replace(/^(?:https?:)?\/\//, "").split("/")[0];
+    return _fazHostMatches(host, "cdninstagram.com");
+}
+
 function _fazHasProviderBoundary(target, index, length) {
     // `\` is a slash to every special-scheme URL parser; `@` is deliberately
     // NOT here, see _fazNormalizeResourceUrl.
@@ -9517,12 +9843,16 @@ function _fazMatchingProviders(formattedRE) {
     var matchTarget = _fazGetProviderMatchTarget(formattedRE);
     if (matchTarget) {
         var normalizedTarget = matchTarget.toLowerCase();
+        var instagramTarget = _fazInstagramMediaAsCdninstagram(normalizedTarget);
+        var isInstagramMedia = instagramTarget !== normalizedTarget;
         for (var i = 0; i < list.length; i++) {
             var needle = state.needles[i];
             if (!needle) continue;
-            var idx = normalizedTarget.indexOf(needle);
+            var haystack = isInstagramMedia && (needle === "fbcdn.net/" || _fazIsInstagramCdnPattern(needle))
+                ? instagramTarget : normalizedTarget;
+            var idx = haystack.indexOf(needle);
             if (idx === -1) continue;
-            if (!_fazHasProviderBoundary(matchTarget, idx, needle.length)) continue;
+            if (!_fazHasProviderBoundary(haystack, idx, needle.length)) continue;
             matches.push(list[i]);
         }
     }
@@ -9534,7 +9864,7 @@ function _fazMatchingProviders(formattedRE) {
 }
 
 function _fazGetServiceConsentForTarget(formattedRE) {
-    if (!_fazStore._perServiceConsent) return "";
+    if (!_fazServiceChoicesApply()) return "";
     var providers = _fazMatchingProviders(formattedRE);
     if (!providers.length) return "";
 
@@ -9879,7 +10209,7 @@ function _fazShouldBlockResource(category, target, serviceId) {
         if (category) return _fazIsCategoryToBeBlocked(category);
         if (_fazMatchingProviders(target).length) return true;
     }
-    if (_fazStore._perServiceConsent) {
+    if (_fazServiceChoicesApply()) {
         if (serviceId && _fazIsRecognizedService(serviceId)) {
             // Honour an explicit per-service choice even when the service is not
             // in the scanner-detected _services list — a blocked element carries
@@ -10046,6 +10376,7 @@ function _fazWhitelistDomainMatches(value, patternHost, patternPath) {
 function _fazWhitelistUrlMatches(value, pattern) {
     value = String(value == null ? "" : value).trim();
     if (!value || !pattern) return false;
+    if (_fazIsInstagramCdnPattern(pattern)) value = _fazInstagramMediaAsCdninstagram(value);
     if (!/[?#]/.test(pattern)) {
         var cut = value.search(/[?#]/);
         if (cut !== -1) value = value.slice(0, cut);
@@ -10288,7 +10619,7 @@ function _fazShouldChangeType(element, src, typeOverride) {
     // first on the createElement path too, while a forged/unknown
     // data-faz-service id is still rejected by the allowlist. serviceCategory is
     // only consulted by the category fallback return below.
-    if (_fazStore._perServiceConsent && serviceId && _fazIsRecognizedService(serviceId)) {
+    if (serviceId && _fazServiceChoicesApply() && _fazIsRecognizedService(serviceId)) {
         var explicit = _fazRef._fazGetFromStore("svc." + serviceId);
         if (explicit === "no") return true;
         // As in _fazShouldBlockResource: the grant is for the tagged service
@@ -10785,6 +11116,7 @@ function _fazAfterConsent() {
     if (revokedServiceCookie || serviceRevoked || revoked || _fazStore._bannerConfig.behaviours.reloadBannerOnAccept === true) {
         _fazCategoriesBeforeConsent = null;
         _fazServicesBeforeConsent = null;
+        _fazKeepGpcNoticeForReload();
         _storageCleanupPromise.then(function() { window.location.reload(); });
         return;
     }
@@ -11450,8 +11782,7 @@ function _fazWatchBannerElement() {
         var cat = btn.getAttribute("data-faz-accept");
         var serviceId = btn.getAttribute("data-faz-accept-service");
         if (
-            serviceId &&
-            _fazStore._perServiceConsent &&
+            _fazClickOpensServiceOnly(serviceId, cat) &&
             typeof window._fazAcceptService === "function"
         ) {
             // Trust the placeholder's provider id even when it is absent from the
@@ -11680,6 +12011,8 @@ function _fazHandleOptoutConfirm() {
         if ( _fazAcceptCookies( "custom", true ) === false ) {
             return;
         }
+        // It speaks of an Accept All this answer has just replaced.
+        _fazCloseGpcNotice();
         _fazShowOptoutSuccessMessage();
     };
 }
@@ -11710,6 +12043,24 @@ function _fazHandleOptoutPopupClose() {
  */
 function _fazGpcLocksOptOut() {
     return !_fazPreviewEnabled() && _fazGpcActive();
+}
+
+/**
+ * Whether a CCPA opt-out is the visitor's own, not one GPC put in the box.
+ *
+ * Under GPC the box is ticked and locked, and a save records it as consent:yes
+ * like a Do Not Sell. "__scope.saleOptOut" tells the two apart: "gpc" for the
+ * signal, "yes" for the visitor. A record without it that says consent:yes
+ * predates the key and counts as the visitor's.
+ *
+ * @param {boolean} gpcActive Whether the signal is binding.
+ * @param {boolean} boxValue  Value of the opt-out box.
+ * @returns {boolean}
+ */
+function _fazIsOwnCcpaOptOut(gpcActive, boxValue) {
+    if (!gpcActive) return !!boxValue;
+    const origin = _fazRef._fazGetFromStore("__scope.saleOptOut");
+    return origin === "yes" || (origin !== "gpc" && _fazRef._fazGetFromStore("consent") === "yes");
 }
 
 function _fazSavedOptOutChecked() {
@@ -12901,6 +13252,13 @@ window._fazAcceptService = function (serviceId, categorySlug, trustService) {
     // recognition allowlist is now authoritative.) #134/#146.
     if (!_fazIsRecognizedService(serviceId)) {
         console.warn('FAZ: ignoring accept for unrecognized service id "' + serviceId + '" — not granting category to avoid silent over-consent.');
+        return;
+    }
+    // With per-service consent off there is no single-service grant to record,
+    // but for the click on an embed's own placeholder under GPC.
+    if (!_fazStore._perServiceConsent &&
+        !(_fazEmbedGrantFromPlaceholder && _fazClickOpensServiceOnly(serviceId, categorySlug))) {
+        console.warn('FAZ: ignoring accept for service "' + serviceId + '": per-service consent is off.');
         return;
     }
 

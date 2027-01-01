@@ -2962,6 +2962,14 @@ class Frontend {
 				&& preg_match( '/(?:^|,)svc\.[a-z0-9_-]+:(?:yes|no)(?=,|$)/', $consent ) ) {
 				return true;
 			}
+			// With the option off the one svc.* decision that is read is a GPC
+			// exception (see get_service_consent()). Told from the cookie
+			// alone: get_gpc_exceptions() needs the blocked categories, which
+			// are being computed when this runs, and a marker that turns out
+			// not to count costs this visitor a cached page, nothing more.
+			if ( $gpc && ! $dnsmpi && preg_match( '/(?:^|,)gpcx\.[a-z0-9_-]+:1(?=,|$)/', $consent ) ) {
+				return true;
+			}
 		}
 		return false;
 	}
@@ -4519,6 +4527,10 @@ class Frontend {
 				// non-English site.
 				// translators: %d is a number of seconds.
 				'optout_autoclose_countdown'            => sprintf( __( 'Banner closes automatically in %d s...', 'faz-cookie-manager' ), 0 ),
+				// Shown after Accept All to a visitor whose browser sends GPC.
+				// translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+				'gpc_notice'                            => __( 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.', 'faz-cookie-manager' ),
+				'gpc_notice_close'                      => __( 'Close', 'faz-cookie-manager' ),
 				// IAB TCF section of the preference centre, including the Right-to-Object
 				// controls: a legal notice to the visitor, so translated like the rest.
 				'iab_consent'                           => __( 'Consent', 'faz-cookie-manager' ),
@@ -4641,6 +4653,7 @@ class Frontend {
 		// map would leave the browser re-blocking the very script the server just
 		// allowed — the pattern reaching the page in _fazConfig is enough to do it.
 		// Explicit rules are carved out (see apply_client_provider_exemptions()).
+		$this->providers          = self::follow_facebook_feed_rule( $this->providers, $client_explicit, $pre_filter_client );
 		$client_exemptions        = $this->apply_client_provider_exemptions( $this->providers, $client_explicit );
 		$this->providers          = $client_exemptions['providers'];
 		$client_gateway_whitelist = $client_exemptions['whitelist'];
@@ -4657,12 +4670,17 @@ class Frontend {
 				're'         => $key,
 				'categories' => $value,
 			);
-			// Carry the provider's service id ONLY when per-service consent is on,
-			// so the client can resolve a matched embed (even a dynamically
+			// Carry the provider's service id when per-service consent is on, so
+			// the client can resolve a matched embed (even a dynamically
 			// injected one, or a clean server-allowed iframe after a reload) to
 			// its svc.<id> decision instead of re-blocking it under the still-
-			// denied category. No extra payload on non-per-service sites. #134/#146.
-			if ( $expose_provider_service && ! empty( $provider_services[ $key ] ) ) {
+			// denied category. #134/#146.
+			// With the option off, only the services that can stand behind a
+			// placeholder carry it: under Global Privacy Control a click there
+			// opens that one service (see get_gpc_exceptions()), and the client
+			// has to recognise its other resources to load them.
+			if ( ! empty( $provider_services[ $key ] )
+				&& ( $expose_provider_service || $this->is_third_party_service( $provider_services[ $key ] ) ) ) {
 				$entry['service'] = $provider_services[ $key ];
 			}
 			$providers[] = $entry;
@@ -5736,6 +5754,9 @@ class Frontend {
 				$inert_stash
 			);
 		}
+
+		// Before the image and style passes: see process_facebook_feed_widgets().
+		$html = $this->process_facebook_feed_widgets( $html, $blocked_categories, $providers, $inert_stash );
 
 		// 1. Block <script> tags.
 		if ( false !== stripos( $html, '<script' ) ) {
@@ -6962,7 +6983,9 @@ class Frontend {
 		if ( $this->has_attr_token( $attrs, 'data-faz-src' ) && ! $this->has_attr_token( $attrs, 'src' ) && ! $this->has_attr_token( $attrs, 'srcset' ) ) {
 			return $full;
 		}
-		if ( $this->is_whitelisted( $attrs, '' ) ) {
+		// An <img> requests nothing from an href.
+		$judged = $this->without_inert_attrs( $attrs, array( 'href', 'xlink:href' ) );
+		if ( $this->is_resource_tag_exempt( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 		// A data: src is not a request: the engine decodes it in place, and an
@@ -6983,8 +7006,8 @@ class Frontend {
 			}
 		}
 
-		$matched_category = $this->match_script_to_provider( $attrs, '', $providers, $blocked_categories );
-		$svc_blocked      = $this->check_per_service_blocking( $attrs, '' );
+		$matched_category = $this->match_script_to_provider( $judged, '', $providers, $blocked_categories );
+		$svc_blocked      = $this->check_per_service_blocking( $judged, '' );
 
 		if ( ! $matched_category || ! in_array( $matched_category, $blocked_categories, true ) ) {
 			// No blocked provider matched: gate only on an explicit service denial.
@@ -6994,7 +7017,7 @@ class Frontend {
 			if ( ! $matched_category ) {
 				$matched_category = 'functional';
 			}
-		} elseif ( false === $svc_blocked ) {
+		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $judged, $providers, $blocked_categories ) ) {
 			// The category is blocked but this service was explicitly allowed.
 			return $full;
 		}
@@ -7062,12 +7085,23 @@ class Frontend {
 			&& ! $this->has_attr_token( $attrs, 'href' ) && ! $this->has_attr_token( $attrs, 'xlink:href' ) && ! $this->has_attr_token( $attrs, 'src' ) ) {
 			return $full; // Parked, and nothing live left (a bare sentinel does not exempt).
 		}
-		if ( $this->is_whitelisted( $attrs, '' ) ) {
+		// href wins over xlink:href. Outside an SVG the parser makes this an <img>,
+		// which reads src: with both, each is judged, and the one to hold decides.
+		$href   = $this->has_attr_token( $attrs, 'href' ) ? 'href' : 'xlink:href';
+		$judged = 'href' === $href ? $this->without_inert_attrs( $attrs, array( 'xlink:href' ) ) : $attrs;
+		if ( $this->has_attr_token( $judged, 'src' ) && $this->has_attr_token( $judged, $href ) ) {
+			if ( $this->resource_attr_block_category( $judged, $href, $providers, $blocked_categories ) ) {
+				$judged = $this->without_inert_attrs( $judged, array( 'src' ) );
+			} elseif ( $this->resource_attr_block_category( $judged, 'src', $providers, $blocked_categories ) ) {
+				$judged = $this->without_inert_attrs( $judged, array( $href ) );
+			}
+		}
+		if ( $this->is_resource_tag_exempt( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 
-		$matched_category = $this->match_script_to_provider( $attrs, '', $providers, $blocked_categories );
-		$svc_blocked      = $this->check_per_service_blocking( $attrs, '' );
+		$matched_category = $this->match_script_to_provider( $judged, '', $providers, $blocked_categories );
+		$svc_blocked      = $this->check_per_service_blocking( $judged, '' );
 
 		if ( ! $matched_category || ! in_array( $matched_category, $blocked_categories, true ) ) {
 			if ( true !== $svc_blocked ) {
@@ -7076,7 +7110,7 @@ class Frontend {
 			if ( ! $matched_category ) {
 				$matched_category = 'functional';
 			}
-		} elseif ( false === $svc_blocked ) {
+		} elseif ( false === $svc_blocked && $this->every_candidate_allowed( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 
@@ -7434,10 +7468,95 @@ class Frontend {
 			}
 			return $matched_category ? $matched_category : 'functional';
 		}
-		if ( false === $svc_blocked ) {
+		if ( false === $svc_blocked && $this->every_candidate_allowed( $probe, $providers, $blocked_categories ) ) {
 			return false;
 		}
 		return $matched_category;
+	}
+
+	/**
+	 * The attributes of a tag without those its element requests nothing from.
+	 *
+	 * The matchers read the first of src, href and xlink:href: an attribute the
+	 * browser ignores must neither exempt a tag nor hide the address it fetches.
+	 *
+	 * @param string   $attrs Attribute string.
+	 * @param string[] $inert Attribute names to leave out.
+	 * @return string
+	 */
+	private function without_inert_attrs( $attrs, $inert ) {
+		foreach ( $inert as $name ) {
+			if ( false !== stripos( $attrs, $name ) ) {
+				$attrs = $this->strip_attr_tokens( $attrs, $name );
+			}
+		}
+		return $attrs;
+	}
+
+	/**
+	 * Whether the whitelist exempts a tag that can name several addresses.
+	 *
+	 * faz-skip, an id or a class exempts the tag. An address exempts itself: the
+	 * candidates next to it are judged one by one.
+	 *
+	 * @param string $attrs              Attribute string.
+	 * @param array  $providers          Provider-to-category map.
+	 * @param array  $blocked_categories Currently blocked category slugs.
+	 * @return bool
+	 */
+	private function is_resource_tag_exempt( $attrs, $providers, $blocked_categories ) {
+		if ( ! $this->is_whitelisted( $attrs, '' ) ) {
+			return false;
+		}
+		$named = $attrs;
+		foreach ( array( 'src', 'href', 'xlink:href' ) as $name ) {
+			$named = $this->strip_attr_tokens( $named, $name );
+		}
+		return $this->is_whitelisted( $named, '' ) || $this->every_candidate_allowed( $attrs, $providers, $blocked_categories );
+	}
+
+	/**
+	 * Whether the visitor's yes to a service covers every address of a tag.
+	 *
+	 * check_per_service_blocking() reads src and srcset as one text, where a yes
+	 * to one service answered for the others too: an image naming Instagram and
+	 * Facebook was requested from both after a yes to Instagram alone. A tag with
+	 * a candidate list is therefore read again address by address, as the browser
+	 * does (_fazSrcsetBlockedCategory()), and one address still waiting holds it.
+	 *
+	 * @param string $attrs              Attribute string.
+	 * @param array  $providers          Provider-to-category map.
+	 * @param array  $blocked_categories Currently blocked category slugs.
+	 * @return bool
+	 */
+	private function every_candidate_allowed( $attrs, $providers, $blocked_categories ) {
+		$list = $this->normalize_resource_list( $this->extract_tag_attr( $attrs, 'srcset' ) )
+			. ', ' . $this->normalize_resource_list( $this->extract_tag_attr( $attrs, 'imagesrcset' ) );
+		if ( '' === trim( $list, ', ' ) ) {
+			return true; // One address: the answer already given is its own.
+		}
+		$urls = explode( ', ', $list );
+		foreach ( array( 'src', 'href', 'xlink:href' ) as $name ) {
+			$urls[] = $this->normalize_resource_url( $this->extract_tag_attr( $attrs, $name ) );
+		}
+		foreach ( $urls as $url ) {
+			$url = trim( $url );
+			if ( '' === $url || 0 === stripos( $url, 'data:' ) ) {
+				continue; // Nothing is requested for it.
+			}
+			// Not esc_attr(): it empties a value that is not valid UTF-8, and the
+			// address would then match no provider.
+			$probe = ' src="' . str_replace( '"', '%22', $url ) . '"';
+			if ( $this->is_whitelisted( $probe, '' ) ) {
+				continue; // Exempt: it holds nothing, and says nothing of the others.
+			}
+			$category = $this->match_script_to_provider( $probe, '', $providers, $blocked_categories );
+			$refused  = $this->check_per_service_blocking( $probe, '' );
+			if ( true === $refused || ( false !== $refused && $category && in_array( $category, $blocked_categories, true ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -8941,7 +9060,9 @@ class Frontend {
 		if ( $this->is_own_asset_tag_id( $this->extract_tag_attr( $attrs, 'id' ), '-css' ) ) {
 			return $full;
 		}
-		if ( $this->is_whitelisted( $attrs, '' ) ) {
+		// Nor a <link> from a src.
+		$judged = $this->without_inert_attrs( $attrs, array( 'src' ) );
+		if ( $this->is_resource_tag_exempt( $judged, $providers, $blocked_categories ) ) {
 			return $full;
 		}
 		if ( ( $this->has_attr_token( $attrs, 'data-faz-href' ) || $this->has_attr_token( $attrs, 'data-faz-imagesrcset' ) )
@@ -8949,9 +9070,9 @@ class Frontend {
 			return $full; // Parked, and nothing live left (a bare sentinel does not exempt).
 		}
 
-		$matched_category = $this->match_script_to_provider( $attrs, '', $providers, $blocked_categories );
+		$matched_category = $this->match_script_to_provider( $judged, '', $providers, $blocked_categories );
 		if ( ! $matched_category || ! in_array( $matched_category, $blocked_categories, true ) ) {
-			$svc_blocked = $this->check_per_service_blocking( $attrs, '' );
+			$svc_blocked = $this->check_per_service_blocking( $judged, '' );
 			if ( true !== $svc_blocked ) {
 				return $full;
 			}
@@ -8959,8 +9080,8 @@ class Frontend {
 				$matched_category = 'functional';
 			}
 		} else {
-			$svc_blocked = $this->check_per_service_blocking( $attrs, '' );
-			if ( false === $svc_blocked ) {
+			$svc_blocked = $this->check_per_service_blocking( $judged, '' );
+			if ( false === $svc_blocked && $this->every_candidate_allowed( $judged, $providers, $blocked_categories ) ) {
 				return $full;
 			}
 		}
@@ -9487,6 +9608,9 @@ class Frontend {
 		$pattern = trim( (string) $pattern );
 		if ( '' === $value || '' === $pattern ) {
 			return false;
+		}
+		if ( false !== stripos( $pattern, 'cdninstagram.com' ) ) {
+			$value = self::instagram_media_as_cdninstagram( $value );
 		}
 		// A whitelist token in the query or the fragment is not the resource:
 		// `pixel.png?x=jquery.min.js` is the pixel. Unless the pattern itself
@@ -10669,17 +10793,21 @@ class Frontend {
 		if ( $this->is_cache_compatibility_enabled() || $this->is_geo_bootstrap_cache_active() ) {
 			return $this->service_consent_cache;
 		}
-		// 1.18.3: per-service consent reintroduced — read the option again so the
-		// cookie-shredder honours svc.* opt-outs. When the option is off this
-		// returns an empty map and enforcement stays purely category-level.
-		$settings    = $this->get_faz_settings();
-		$per_service = ! empty( $settings['banner_control']['per_service_consent'] );
-		if ( ! $per_service ) {
+		$consent = $this->get_scoped_valid_consent_cookie();
+		if ( empty( $consent ) ) {
 			return $this->service_consent_cache;
 		}
 
-		$consent = $this->get_scoped_valid_consent_cookie();
-		if ( empty( $consent ) ) {
+		// 1.18.3: per-service consent reintroduced — read the option again so the
+		// cookie-shredder honours svc.* opt-outs. When the option is off
+		// enforcement stays category-level, with one decision left to read: the
+		// embed a visitor opened from its own placeholder while their browser
+		// sends Global Privacy Control. The category stays denied there, so
+		// without this the next page would close it again.
+		$settings       = $this->get_faz_settings();
+		$per_service    = ! empty( $settings['banner_control']['per_service_consent'] );
+		$gpc_exceptions = $per_service ? array() : $this->get_gpc_exceptions( $consent );
+		if ( ! $per_service && empty( $gpc_exceptions ) ) {
 			return $this->service_consent_cache;
 		}
 
@@ -10698,6 +10826,9 @@ class Frontend {
 		if ( preg_match_all( '/(?:^|,)svc\.([a-z0-9_-]+):(yes|no)(?=,|$)/', $consent, $matches, PREG_SET_ORDER ) ) {
 			foreach ( $matches as $match ) {
 				if ( ! isset( $active_service_ids[ $match[1] ] ) ) {
+					continue;
+				}
+				if ( ! $per_service && ( 'yes' !== $match[2] || ! isset( $gpc_exceptions[ $match[1] ] ) ) ) {
 					continue;
 				}
 				if ( 'yes' === $match[2] && isset( $signal_blocked_services[ $match[1] ] ) ) {
@@ -10735,36 +10866,65 @@ class Frontend {
 	}
 
 	/**
+	 * Categories a sale/share signal closes on this request, with the signal
+	 * that closed each: 'gpc' or 'dnsmpi'.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_signal_closed_categories() {
+		if ( ! $this->request_has_gpc() && ! $this->request_has_dnsmpi() ) {
+			return array();
+		}
+		$this->get_blocked_categories();
+		return is_array( $this->signal_blocked_categories ) ? $this->signal_blocked_categories : array();
+	}
+
+	/**
+	 * Services the visitor opened from their own placeholder while Global
+	 * Privacy Control closed the category (gpcx.<id>:1 next to svc.<id>:yes).
+	 *
+	 * GPC permits such an exception; a Do Not Sell request never does, so
+	 * with one there are none.
+	 *
+	 * The service's catalogue category is not asked: a rule can file the embed
+	 * elsewhere, and it is the placeholder's category that GPC closed. The
+	 * marker proves that, being written by a click on that placeholder only.
+	 * script.js reads the pair the same way.
+	 *
+	 * @param string $consent Valid consent cookie.
+	 * @return array<string,bool>
+	 */
+	private function get_gpc_exceptions( $consent ) {
+		$closed = $this->get_signal_closed_categories();
+		if ( empty( $closed ) || in_array( 'dnsmpi', $closed, true ) ) {
+			return array();
+		}
+		$exceptions = array();
+		foreach ( $this->get_enforceable_services() as $service ) {
+			$id = preg_quote( $service['id'], '/' );
+			// A marker without its live service grant is not an exception.
+			if ( preg_match( '/(?:^|,)gpcx\.' . $id . ':1(?=,|$)/', $consent )
+				&& preg_match( '/(?:^|,)svc\.' . $id . ':yes(?=,|$)/', $consent ) ) {
+				$exceptions[ $service['id'] ] = true;
+			}
+		}
+		return $exceptions;
+	}
+
+	/**
 	 * Services whose grants cannot override the current sale/share opt-out.
 	 * Shared by svc.* and ck.*: a per-cookie YES must not reopen a category
 	 * after the service grant has already been filtered. Explicit NO survives.
-	 * GPC permits a marked exception; a Do Not Sell request never does.
 	 *
 	 * @param string $consent Valid consent cookie.
 	 * @return array<string,bool>
 	 */
 	private function get_signal_blocked_services( $consent ) {
-		$gpc_header     = $this->request_has_gpc();
-		$dnsmpi_req     = $this->request_has_dnsmpi();
-		$signal_blocked = array();
-		if ( $gpc_header || $dnsmpi_req ) {
-			$this->get_blocked_categories();
-			$signal_blocked = is_array( $this->signal_blocked_categories ) ? $this->signal_blocked_categories : array();
-		}
-		$gpc_exceptions = array();
-		if ( ! empty( $signal_blocked ) && ! in_array( 'dnsmpi', $signal_blocked, true ) ) {
-			if ( preg_match_all( '/(?:^|,)gpcx\.([a-z0-9_-]+):1(?=,|$)/', $consent, $gx, PREG_SET_ORDER ) ) {
-				foreach ( $gx as $g ) {
-					// A marker without its live service grant is not an exception.
-					if ( preg_match( '/(?:^|,)svc\.' . preg_quote( $g[1], '/' ) . ':yes(?=,|$)/', $consent ) ) {
-						$gpc_exceptions[ $g[1] ] = true;
-					}
-				}
-			}
-		}
-		$blocked = array();
+		$closed     = $this->get_signal_closed_categories();
+		$exceptions = $this->get_gpc_exceptions( $consent );
+		$blocked    = array();
 		foreach ( $this->get_enforceable_services() as $service ) {
-			if ( isset( $signal_blocked[ $service['category'] ] ) && ! isset( $gpc_exceptions[ $service['id'] ] ) ) {
+			if ( isset( $closed[ $service['category'] ] ) && ! isset( $exceptions[ $service['id'] ] ) ) {
 				$blocked[ $service['id'] ] = true;
 			}
 		}
@@ -11080,6 +11240,9 @@ class Frontend {
 		if ( '' === $target || '' === $pattern ) {
 			return false;
 		}
+		if ( 'fbcdn.net/' === $pattern || false !== stripos( $pattern, 'cdninstagram.com' ) ) {
+			$target = self::instagram_media_as_cdninstagram( $target );
+		}
 
 		$offset = 0;
 		$length = strlen( $pattern );
@@ -11091,6 +11254,41 @@ class Frontend {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Read Instagram's media on Meta's shared CDN as if it were on Instagram's
+	 * own, cdninstagram.com.
+	 *
+	 * Instagram serves photos and avatars from `fbcdn.net` too, so the host does
+	 * not say whose an image is. Two things do: a first label `instagram`
+	 * (`instagram.fmxp5-1.fna.fbcdn.net`, `z-p3-instagram.…`), or, under the
+	 * `scontent` hosts both services use, a path type only Instagram has:
+	 * `t51.2885-…` for its photos, `t51.<n>-19` for its profile pictures. The
+	 * remaining `t51` types are also those of Facebook posts shared from
+	 * Instagram, so they stay with Facebook.
+	 *
+	 * Used only for the catalogue pattern `fbcdn.net/`, which must not match
+	 * these, and for patterns naming cdninstagram.com, which must; anything else
+	 * is matched against the address as written. The target may hold several
+	 * addresses (src and srcset) and each is read on its own.
+	 *
+	 * Mirrors frontend/js/script.js::_fazInstagramMediaAsCdninstagram().
+	 *
+	 * @param string $target URL, or text holding URLs.
+	 * @return string
+	 */
+	private static function instagram_media_as_cdninstagram( $target ) {
+		if ( false === stripos( $target, 'fbcdn.net' ) ) {
+			return $target;
+		}
+		$read = preg_replace(
+			'~(^|[^a-z0-9.-])(?:(?:[a-z0-9-]+-)?instagram(?:\.[a-z0-9-]+)*\.fbcdn\.net(?=[:/])'
+				. '|(?:[a-z0-9-]+\.)+fbcdn\.net(?=(?::\d+)?/(?:[^\s"\'?#,]*/)?t51\.(?:2885-\d+|\d+-19)/))~i',
+			'$1fbcdn.cdninstagram.com',
+			$target
+		);
+		return null === $read ? $target : $read;
 	}
 
 	/**
@@ -11254,6 +11452,7 @@ class Frontend {
 		// Pattern list read from the provider database rather than repeated here,
 		// so the two cannot drift apart.
 		$sb_exempt_patterns = self::smash_balloon_exempt_patterns();
+		$map                = self::follow_facebook_feed_rule( $map, $custom_patterns, $pre_filter_map );
 
 		foreach ( array_keys( $map ) as $p ) {
 			$is_explicit_rule = isset( $custom_patterns[ $p ] ) || ! array_key_exists( $p, $pre_filter_map );
@@ -11617,6 +11816,9 @@ class Frontend {
 	private function provider_pattern_matches_lc( $target_lc, $pattern_lc ) {
 		if ( '' === $target_lc || '' === $pattern_lc ) {
 			return false;
+		}
+		if ( 'fbcdn.net/' === $pattern_lc || false !== strpos( $pattern_lc, 'cdninstagram.com' ) ) {
+			$target_lc = self::instagram_media_as_cdninstagram( $target_lc );
 		}
 
 		$offset = 0;
@@ -12581,7 +12783,8 @@ class Frontend {
 		// DOM order and the classic chevron keeps its padding. Same reason.
 		// v7: style the consent identifier in both inline and detached modals.
 		// v8: the comfortable phone layout follows the markup order (#368).
-		$cache_key = 'faz_boosted_css_v8_' . FAZ_VERSION . '_' . $layout . '_' . md5( $raw_css );
+		// v9: the notice shown after Accept All under Global Privacy Control.
+		$cache_key = 'faz_boosted_css_v9_' . FAZ_VERSION . '_' . $layout . '_' . md5( $raw_css );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			return $cached;
@@ -12616,10 +12819,32 @@ class Frontend {
 		$css_fixes .= '#faz-consent [data-faz-tag="detail-consent-id"],.faz-modal [data-faz-tag="detail-consent-id"]{display:block;margin:12px 24px;font-size:12px;color:var(--faz-detail-description-color,#212121);}'
 			. '#faz-consent [data-faz-tag="detail-consent-id"][hidden],.faz-modal [data-faz-tag="detail-consent-id"][hidden]{display:none;}'
 			. '#faz-consent [data-faz-tag="detail-consent-id"] input,.faz-modal [data-faz-tag="detail-consent-id"] input{display:block;width:100%;max-width:100%;margin-top:4px;padding:6px 8px;border:1px solid #c5c7cb;border-radius:4px;background:transparent;color:inherit;font-size:12px;}';
-		$css = $css_reset . $css . $css_fixes . self::settings_button_css() . self::markup_order_mobile_css() . self::compact_mobile_css( $layout );
+		$css = $css_reset . $css . $css_fixes . self::settings_button_css() . self::gpc_notice_css() . self::markup_order_mobile_css() . self::compact_mobile_css( $layout );
 
 		set_transient( $cache_key, $css, DAY_IN_SECONDS );
 		return $css;
+	}
+
+	/**
+	 * The notice script.js shows after Accept All to a visitor whose browser
+	 * sends Global Privacy Control.
+	 *
+	 * It sits outside #faz-consent, so it carries its own font and box rules,
+	 * and script.js copies the banner's colours onto it. Centred between the
+	 * two corners the revisit widget can take; on a phone, above the widget.
+	 *
+	 * @return string
+	 */
+	private static function gpc_notice_css() {
+		return '#faz-gpc-notice{position:fixed;z-index:999999;left:0;right:0;bottom:15px;margin:0 auto;box-sizing:border-box;width:calc(100% - 30px);max-width:480px;'
+			. 'display:flex;align-items:flex-start;gap:8px;padding:14px 16px;border:1px solid var(--faz-notice-border-color,#f4f4f4);border-radius:6px;'
+			. 'background:var(--faz-notice-background-color,#fff);color:var(--faz-description-color,#212121);box-shadow:0 2px 12px rgba(0,0,0,.25);'
+			. 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;}'
+			. '#faz-gpc-notice p{flex:1 1 auto;min-width:0;margin:0;padding:0;color:inherit;font-size:14px;line-height:1.5;overflow-wrap:anywhere;}'
+			. '#faz-gpc-notice button{flex:0 0 auto;width:32px;height:32px;min-width:0;min-height:0;margin-block:-6px 0;margin-inline:0 -8px;padding:0;border:0;'
+			. 'background:transparent;box-shadow:none;color:inherit;font-size:22px;line-height:1;cursor:pointer;}'
+			. '#faz-gpc-notice button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}'
+			. '@media (max-width:640px){#faz-gpc-notice{bottom:75px;}}';
 	}
 
 	/**
@@ -15806,6 +16031,7 @@ class Frontend {
 		// Before the inert spans come back, as in the full-page buffer: a map
 		// div spelled inside a script body is not a map.
 		$content = $this->process_wpgmp_map_widgets( $content, $blocked_categories, $providers );
+		$content = $this->process_facebook_feed_widgets( $content, $blocked_categories, $providers, $inert_stash );
 		$content = $this->process_avada_map_widgets( $content, $blocked_categories, $providers );
 
 		if ( ! empty( $inert_stash ) ) {
@@ -16456,6 +16682,40 @@ class Frontend {
 	}
 
 	/**
+	 * The category the loader filters put an enqueued asset under, or ''
+	 * when no rule matches it.
+	 *
+	 * Walks the map as filter_script_loader_tag() and filter_style_loader_tag()
+	 * do: in its order, each rule on the handle and on the URL; the first
+	 * blocked match decides, the first allowed one is a fallback.
+	 *
+	 * @param string $handle             Registered handle.
+	 * @param string $url                Asset URL.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @param array  $providers          Merged provider category map.
+	 * @return string
+	 */
+	private function loader_tag_category( $handle, $url, $blocked_categories, $providers ) {
+		$category = '';
+		foreach ( $providers as $pattern => $rule_category ) {
+			$pattern = (string) $pattern;
+			if ( '' === $pattern ) {
+				continue;
+			}
+			if ( false === stripos( $handle, $pattern ) && false === stripos( $url, $pattern ) ) {
+				continue;
+			}
+			if ( in_array( $rule_category, $blocked_categories, true ) ) {
+				return (string) $rule_category;
+			}
+			if ( '' === $category ) {
+				$category = (string) $rule_category;
+			}
+		}
+		return $category;
+	}
+
+	/**
 	 * The Google Maps script tag of a handle, with the address it is registered with.
 	 *
 	 * A rule can name a parameter only the site's own address has (`js?key=`).
@@ -16513,23 +16773,7 @@ class Frontend {
 		// parked under marketing and the map under functional, so accepting
 		// one of the two released only half of the map.
 		$url      = preg_match( '/\ssrc\s*=\s*"([^"]*)"/i', ' ' . $src, $src_match ) ? $src_match[1] : '';
-		$category = false;
-		foreach ( $providers as $pattern => $rule_category ) {
-			$pattern = (string) $pattern;
-			if ( '' === $pattern ) {
-				continue;
-			}
-			if ( false === stripos( $handle, $pattern ) && false === stripos( $url, $pattern ) ) {
-				continue;
-			}
-			if ( in_array( $rule_category, $blocked_categories, true ) ) {
-				$category = $rule_category;
-				break;
-			}
-			if ( false === $category ) {
-				$category = $rule_category;
-			}
-		}
+		$category = $this->loader_tag_category( $handle, $url, $blocked_categories, $providers );
 		if ( ! $category ) {
 			$known    = Known_Providers::get_all();
 			$category = $known['google-maps']['category'] ?? 'functional';
@@ -16540,6 +16784,459 @@ class Frontend {
 			$blocked = 'yes' !== $consent['google-maps'];
 		}
 		return $blocked ? (string) $category : '';
+	}
+
+	/**
+	 * The stylesheet and the script Custom Facebook Feed (Smash Balloon) draws
+	 * its feed with: registered handle => attribute carrying the URL, and URL.
+	 *
+	 * The URL is the registered one when the plugin has registered it already.
+	 * Before that, and in a page part rendered on its own, the plugin's own
+	 * directory is enough: provider rules and whitelist entries name that.
+	 *
+	 * @return array<string,array{0:string,1:string}>
+	 */
+	private function facebook_feed_assets() {
+		$base   = defined( 'CFF_PLUGIN_URL' ) ? (string) CFF_PLUGIN_URL : '/wp-content/plugins/custom-facebook-feed-pro/';
+		$assets = array(
+			'cff'        => array( 'href', $base . 'assets/css/cff-style.min.css' ),
+			'cffscripts' => array( 'src', $base . 'assets/js/cff-scripts.min.js' ),
+		);
+		$queues = array(
+			'cff'        => function_exists( 'wp_styles' ) ? wp_styles() : null,
+			'cffscripts' => function_exists( 'wp_scripts' ) ? wp_scripts() : null,
+		);
+		foreach ( $queues as $handle => $queue ) {
+			if ( ! empty( $queue->registered[ $handle ]->src ) && is_string( $queue->registered[ $handle ]->src ) ) {
+				// A quote would end the attribute the checks below write it into.
+				$assets[ $handle ][1] = str_replace( '"', '%22', $queue->registered[ $handle ]->src );
+			}
+		}
+		return $assets;
+	}
+
+	/**
+	 * Whether one of those assets is on the administrator's whitelist.
+	 *
+	 * @param string $handle Registered handle.
+	 * @param array  $asset  Attribute and URL, from facebook_feed_assets().
+	 * @return bool
+	 */
+	private function is_facebook_feed_asset_whitelisted( $handle, $asset ) {
+		$suffix = 'href' === $asset[0] ? '-css' : '-js';
+		return $this->is_whitelisted( ' id="' . $handle . $suffix . '" ' . $asset[0] . '="' . $asset[1] . '"', '' );
+	}
+
+	/**
+	 * Whether the administrator's whitelist names both files of Custom Facebook
+	 * Feed, which exempts every feed on the page.
+	 *
+	 * Such an entry names the plugin, not the CDN its images come from:
+	 * honouring it for the two files alone would show the feed without a
+	 * picture. The rule for that host stays, for the rest of the page.
+	 *
+	 * @return bool
+	 */
+	private function is_facebook_feed_whitelisted() {
+		foreach ( $this->facebook_feed_assets() as $handle => $asset ) {
+			if ( ! $this->is_facebook_feed_asset_whitelisted( $handle, $asset ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Keep the rules for Custom Facebook Feed Pro's directory and for Meta's
+	 * image CDN under the rule for `custom-facebook-feed`.
+	 *
+	 * That rule already matches the Pro directory where a rule is looked for
+	 * anywhere in the URL, but not where it has to stand between separators,
+	 * which is how a per-service choice and the browser read it; and it never
+	 * named the feed's images. Both are listed for that, and must not become
+	 * rules to know about: a custom rule or a filter that moves or removes
+	 * `custom-facebook-feed` keeps deciding for the whole feed, unless it
+	 * names one of these itself.
+	 *
+	 * A rule somebody wrote on `fbcdn.net/` means the whole host, Instagram's
+	 * media included, which the listed pattern leaves to Instagram: it is
+	 * repeated under the name instagram_media_as_cdninstagram() gives them.
+	 *
+	 * @param array $map      Pattern => category, or list of categories.
+	 * @param array $explicit Pattern => true for the administrator's rules.
+	 * @param array $before   The map before the developer filter.
+	 * @return array
+	 */
+	private static function follow_facebook_feed_rule( array $map, array $explicit, array $before ) {
+		foreach ( array( 'custom-facebook-feed-pro', 'fbcdn.net/' ) as $pattern ) {
+			if ( ! isset( $map[ $pattern ], $before[ $pattern ] ) || isset( $explicit[ $pattern ] ) || $before[ $pattern ] !== $map[ $pattern ] ) {
+				if ( 'fbcdn.net/' === $pattern && isset( $map[ $pattern ] ) ) {
+					$map['fbcdn.cdninstagram.com/'] = $map[ $pattern ];
+				}
+				continue;
+			}
+			if ( isset( $map['custom-facebook-feed'] ) ) {
+				$map[ $pattern ] = $map['custom-facebook-feed'];
+			} else {
+				unset( $map[ $pattern ] );
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * The category a Custom Facebook Feed is held under on this render, or ''
+	 * when it may be shown.
+	 *
+	 * Judged on the feed's own stylesheet and script, by the rules that judge
+	 * their tags: the feed is hidden for as long as either is held, whatever
+	 * holds it (the category, a custom rule, a refusal of the service). The
+	 * icons in it have no size of their own, so without that stylesheet each
+	 * one fills the column.
+	 *
+	 * @param array $blocked_categories Blocked category slugs.
+	 * @param array $providers          Merged provider category map.
+	 * @return string
+	 */
+	private function blocked_facebook_feed_category( $blocked_categories, $providers ) {
+		foreach ( $this->facebook_feed_assets() as $handle => $asset ) {
+			if ( $this->is_facebook_feed_asset_whitelisted( $handle, $asset ) ) {
+				continue;
+			}
+			$category = $this->loader_tag_category( $handle, $asset[1], $blocked_categories, $providers );
+			if ( '' === $category ) {
+				continue;
+			}
+			$service = $this->check_per_service_blocking( ' ' . $asset[0] . '="' . $asset[1] . '"', '' );
+			if ( null === $service ? in_array( $category, $blocked_categories, true ) : $service ) {
+				return $category;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Find the Custom Facebook Feeds in a piece of markup.
+	 *
+	 * Every release prints `<div class="cff-wrapper">` around the page header
+	 * (cover and avatar) and `<div id="cff">`, the posts. The wrapper is the
+	 * feed; a `#cff` that has none around it is one too. Both are read from the
+	 * element's own class and id tokens: `cff-wrapper-ctn`, `cff-load-more` and
+	 * the `cff_<page>_<post>` ids are parts of a feed.
+	 *
+	 * Tokenised as process_wpgmp_map_widgets() is, and for the same reasons.
+	 *
+	 * @param string $content Markup whose script and style bodies and comments are stashed.
+	 * @return array<int,array{start:int,length:int,end:int,attrs:string,inner:string}>|null
+	 *         In document order: where the opening tag starts, its length, where
+	 *         the element ends, its attributes and those of the `#cff` in it.
+	 *         Null when the markup could not be read.
+	 */
+	private function find_facebook_feeds( $content ) {
+		$found = preg_match_all(
+			'#<noscript(?=[\s/>])' . self::ATTR_WALK . '>.*?</noscript(?=[\s/>])[^>]*+>(*SKIP)(*FAIL)'
+				. '|</div(?=[\s/>])' . self::ATTR_WALK . '(?:/\s*+)?>|' . self::tag_token_skip( 'div' )
+				. '<div(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>#is',
+			$content,
+			$tags,
+			PREG_SET_ORDER | PREG_OFFSET_CAPTURE
+		);
+		if ( false === $found ) {
+			return null;
+		}
+		$feeds = array();
+		$depth = 0;
+		$open  = 0; // Depth of the feed being read, 0 outside one.
+		foreach ( $tags as $tag ) {
+			if ( ! isset( $tag[1] ) ) {
+				if ( $open && $open === $depth ) {
+					$feeds[ count( $feeds ) - 1 ]['end'] = $tag[0][1];
+					$open = 0;
+				}
+				$depth = max( 0, $depth - 1 );
+				continue;
+			}
+			++$depth;
+			$attrs = $tag[1][0];
+			if ( false === stripos( $attrs, 'cff' ) ) {
+				continue;
+			}
+			$is_posts = 'cff' === trim( $this->extract_tag_attr( $attrs, 'id' ) );
+			if ( $open ) {
+				if ( $is_posts ) {
+					$feeds[ count( $feeds ) - 1 ]['inner'] = $attrs;
+				}
+				continue;
+			}
+			$classes = preg_split( '/\s+/', strtolower( trim( $this->extract_tag_attr( $attrs, 'class' ) ) ) );
+			if ( ! $is_posts && ! in_array( 'cff-wrapper', $classes, true ) ) {
+				continue;
+			}
+			$open    = $depth;
+			$feeds[] = array(
+				'start'  => $tag[0][1],
+				'length' => strlen( $tag[0][0] ),
+				'end'    => strlen( $content ),
+				'attrs'  => $attrs,
+				'inner'  => '',
+			);
+		}
+		return $feeds;
+	}
+
+	/**
+	 * Put each Custom Facebook Feed behind one placeholder until it may load.
+	 *
+	 * The plugin prints the whole feed on the server. Holding its stylesheet
+	 * and script alone left that markup in the page unstyled: icons as wide as
+	 * the column, and the page several times its height. So the feed is hidden
+	 * whole, header included, as Smash Balloon's Instagram feed is, and
+	 * script.js shows it again once its stylesheet has loaded
+	 * (data-faz-styles says which one to wait for).
+	 *
+	 * Runs before the passes that park images, so that a feed the
+	 * administrator exempted (faz-skip or a whitelist entry, on the wrapper or
+	 * on the `#cff` in it, where the shortcode's class goes, or a whitelist
+	 * entry for the plugin's files) can keep its own: they carry no trace of the
+	 * exemption themselves.
+	 *
+	 * The plugin's own GDPR setting is not an exemption: with it on, the page
+	 * still carries cover, avatars and photos on Meta's CDN.
+	 *
+	 * @param string $content            HTML content, inert spans stashed.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $inert_stash        The stashed spans, script bodies included.
+	 * @return string
+	 */
+	private function process_facebook_feed_widgets( $content, $blocked_categories, $providers, array $inert_stash = array() ) {
+		if ( 1 !== preg_match( '/cff-wrapper|\bid\s*=\s*["\']?\s*cff\b/i', $content ) ) {
+			return $content;
+		}
+		$feeds = $this->find_facebook_feeds( $content );
+		if ( null === $feeds ) {
+			error_log( '[FAZ Cookie Manager] PCRE error ' . preg_last_error() . ' in process_facebook_feed_widgets' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return $content;
+		}
+		if ( empty( $feeds ) ) {
+			return $content;
+		}
+		$service_id = 'custom-facebook-feed';
+		$category   = $this->blocked_facebook_feed_category( $blocked_categories, $providers );
+		$listed     = $this->is_facebook_feed_whitelisted();
+		$exempt     = false;
+		// Last feed first: the offsets of the others stay true.
+		foreach ( array_reverse( $feeds ) as $feed ) {
+			if ( $this->has_attr_token( $feed['attrs'], 'data-faz-category' ) ) {
+				continue;
+			}
+			if ( $listed || $this->is_whitelisted( $feed['attrs'], '' ) || $this->is_whitelisted( $feed['inner'], '' ) ) {
+				$length  = $feed['end'] - $feed['start'];
+				$content = substr_replace( $content, $this->exempt_facebook_images( substr( $content, $feed['start'], $length ), $providers, $blocked_categories ), $feed['start'], $length );
+				$exempt  = true;
+				continue;
+			}
+			if ( '' === $category ) {
+				continue;
+			}
+			$class  = trim( $this->extract_tag_attr( $feed['attrs'], 'class' ) . ' faz-hidden' );
+			$widget = '<div class="' . esc_attr( $class ) . '"' . $this->strip_attr_tokens( $feed['attrs'], 'class' )
+				. ' data-faz-category="' . esc_attr( $category ) . '" data-faz-service="' . esc_attr( $service_id ) . '"'
+				. ' data-faz-styles="' . esc_attr( $service_id ) . '">';
+			$content = substr_replace(
+				$content,
+				Placeholder_Builder::build_social( $service_id, Placeholder_Builder::get_service_name( 'facebook' ), $category ) . $widget,
+				$feed['start'],
+				$feed['length']
+			);
+		}
+		return $exempt && '' !== $category ? $this->release_facebook_feed_assets( $content, $inert_stash, $providers, $blocked_categories ) : $content;
+	}
+
+	/**
+	 * Give an exempted feed its stylesheet and script back.
+	 *
+	 * The loader filters held both before the feed was printed, when nothing
+	 * said it was exempt, and without the stylesheet its icons fill the column.
+	 * Undoes what block_link_tag_without_regex() and set_script_type_plain()
+	 * did, and adds faz-skip so that no later pass, here or in script.js, holds
+	 * them again. Another feed on the page that is not exempt stays hidden.
+	 *
+	 * Code attached to the script with wp_add_inline_script() (`-js-before`,
+	 * `-js-after`) was held because its script was, and follows it here too:
+	 * left behind, the "before" code would run after the script. It can be
+	 * anyone's, though: attached_code_is_held() tells what stays.
+	 *
+	 * @param string $content            HTML content, inert spans stashed.
+	 * @param array  $inert_stash        The stashed spans, script bodies included.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @return string
+	 */
+	private function release_facebook_feed_assets( $content, array $inert_stash, $providers, $blocked_categories ) {
+		if ( false !== stripos( $content, 'cffscripts-js-' ) ) {
+			$attached = preg_replace_callback(
+				'#' . self::script_token_skip() . '<script(?=[\s/>])(' . self::ATTR_WALK . ')(?:/\s*+)?>(.*?)(</script(?=[\s/>])[^>]*>)#is',
+				function ( $m ) use ( $inert_stash, $providers, $blocked_categories ) {
+					if ( ! in_array( $this->extract_tag_attr( $m[1], 'id' ), array( 'cffscripts-js-before', 'cffscripts-js-after' ), true )
+						|| $this->has_attr_token( $m[1], 'src' ) ) {
+						return $m[0];
+					}
+					// Not held yet when the loader filters did not see it: the
+					// script pass, which comes next, would do it for its id.
+					$attrs = $this->has_attr_token( $m[1], 'data-faz-category' ) ? $this->unpark_script_attrs( $m[1] ) : $m[1];
+					if ( $this->attached_code_is_held( $attrs, strtr( $m[2], $inert_stash ), 'cffscripts-js', $providers, $blocked_categories ) ) {
+						return $m[0];
+					}
+					$class = trim( $this->extract_tag_attr( $attrs, 'class' ) . ' faz-skip' );
+					return '<script class="' . esc_attr( $class ) . '"' . $this->strip_attr_tokens( $attrs, 'class' ) . '>' . $m[2] . $m[3];
+				},
+				$content
+			);
+			$content  = null !== $attached ? $attached : $content;
+		}
+		$result = preg_replace_callback(
+			'#' . self::tag_token_skip( '(?:link|script)' ) . '<(link|script)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
+			function ( $m ) {
+				$attrs   = $m[2];
+				$is_link = 'link' === strtolower( $m[1] );
+				if ( ( $is_link ? 'cff-css' : 'cffscripts-js' ) !== $this->extract_tag_attr( $attrs, 'id' )
+					|| ( ! $is_link && ! $this->has_attr_token( $attrs, 'src' ) ) ) {
+					return $m[0];
+				}
+				if ( $this->has_attr_token( $attrs, 'data-faz-category' ) ) {
+					$attrs = $is_link
+						? $this->strip_attr_tokens( $this->rename_attr_tokens( $attrs, array( 'data-faz-href' => 'href' ) )[0], 'data-faz-category' )
+						: $this->unpark_script_attrs( $attrs );
+				}
+				$class = trim( $this->extract_tag_attr( $attrs, 'class' ) . ' faz-skip' );
+				return '<' . $m[1] . ' class="' . esc_attr( $class ) . '"' . $this->strip_attr_tokens( $attrs, 'class' ) . $m[3] . '>';
+			},
+			$content
+		);
+		return null !== $result ? $result : $content;
+	}
+
+	/**
+	 * Whether code attached to a released script is held for a reason of its own.
+	 *
+	 * The reason is not its own when the rule matches the script's id too: that
+	 * is the rule the script has just been exempted from. A rule on the id of
+	 * the code alone (`…-js-before`), or on what the code says, still holds it.
+	 *
+	 * @param string $attrs              Attributes of the inline script, not held.
+	 * @param string $code               Its body.
+	 * @param string $script_id          Id of the script it is attached to.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @return bool
+	 */
+	private function attached_code_is_held( $attrs, $code, $script_id, $providers, $blocked_categories ) {
+		if ( $this->is_whitelisted( $attrs, '' ) ) {
+			return false;
+		}
+		$id = $this->extract_tag_attr( $attrs, 'id' );
+		foreach ( $providers as $pattern => $category ) {
+			$pattern = (string) $pattern;
+			if ( '' !== $pattern && false !== stripos( $id, $pattern ) && false === stripos( $script_id, $pattern )
+				&& in_array( $category, $blocked_categories, true ) ) {
+				return true;
+			}
+		}
+		// Without the id, so that only the code is judged.
+		return false !== $this->inline_script_block_category( $this->strip_attr_tokens( $attrs, 'id' ), $code, '', '' );
+	}
+
+	/**
+	 * Undo set_script_type_plain() and the category written next to it.
+	 *
+	 * @param string $attrs Attributes of a held script.
+	 * @return string
+	 */
+	private function unpark_script_attrs( $attrs ) {
+		$attrs = $this->strip_attr_tokens( $attrs, 'type' );
+		$attrs = $this->rename_attr_tokens( $attrs, array( 'data-faz-original-type' => 'type' ) )[0];
+		return $this->strip_attr_tokens( $attrs, 'data-faz-category' );
+	}
+
+	/**
+	 * Whether the exemption of a feed covers an element in it.
+	 *
+	 * faz-skip exempts the whole tag, so naming Meta's CDN is not enough: a
+	 * pixel can name it in an attribute nothing is requested from. The element
+	 * is judged once more without what the exemption is about, and nothing else
+	 * in it may be held. That is an address on Meta's CDN, taken out whole, and
+	 * the plugin's directory in a path: only the directory, so a host that is
+	 * held stays held whatever its path says, and a relative path counts too.
+	 *
+	 * @param string $tag                Tag name.
+	 * @param string $attrs              Attribute string.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @return bool
+	 */
+	private function feed_exemption_covers( $tag, $attrs, $providers, $blocked_categories ) {
+		$tag = strtolower( $tag );
+		if ( in_array( $tag, array( 'script', 'style', 'iframe' ), true ) ) {
+			return false;
+		}
+		$rest = preg_replace(
+			array(
+				'~(?:https?:)?//(?:[^\s"\'/?#\\\\]*\.)?fbcdn\.net(?::\d+)?/[^\s"\')]*~i',
+				'~/custom-facebook-feed(?:-pro)?(?=/)~i',
+			),
+			'',
+			$attrs
+		);
+		if ( null === $rest || $rest === $attrs ) {
+			return false; // Nothing in it is the exemption's.
+		}
+		$inert = array(
+			'img'  => array( 'href', 'xlink:href' ),
+			'link' => array( 'src' ),
+		);
+		$rest  = $this->without_inert_attrs( $rest, $inert[ $tag ] ?? array() );
+		foreach ( array( 'src', 'srcset', 'href', 'xlink:href', 'background', 'poster', 'data', 'imagesrcset' ) as $name ) {
+			if ( $this->has_attr_token( $rest, $name ) && false !== $this->resource_attr_block_category( $rest, $name, $providers, $blocked_categories ) ) {
+				return false;
+			}
+		}
+		$categories = array();
+		$this->neutralize_blocked_css_urls( self::decode_html_references( $this->extract_tag_attr( $rest, 'style' ) ), $providers, $blocked_categories, $categories );
+		return empty( $categories );
+	}
+
+	/**
+	 * Mark an exempted feed, and every element in it that it covers,
+	 * with faz-skip, the class every image and style pass, here and in
+	 * script.js, already honours. On the feed itself it tells script.js to
+	 * leave alone the posts that are added to it later.
+	 *
+	 * @param string $feed               The feed's markup.
+	 * @param array  $providers          Merged provider category map.
+	 * @param array  $blocked_categories Blocked category slugs.
+	 * @return string
+	 */
+	private function exempt_facebook_images( $feed, $providers, $blocked_categories ) {
+		$is_feed = true; // The first tag is the feed's own.
+		$result  = preg_replace_callback(
+			'#' . self::non_opening_token_skip() . '<([a-zA-Z][^\s/>]*+)(?=[\s/>])(' . self::ATTR_WALK . ')(/?)\s*+>#is',
+			function ( $m ) use ( &$is_feed, $providers, $blocked_categories ) {
+				$mark    = $is_feed || $this->feed_exemption_covers( $m[1], $m[2], $providers, $blocked_categories );
+				$is_feed = false;
+				if ( ! $mark ) {
+					return $m[0];
+				}
+				$class = $this->extract_tag_attr( $m[2], 'class' );
+				if ( in_array( 'faz-skip', preg_split( '/\s+/', strtolower( $class ) ), true ) ) {
+					return $m[0];
+				}
+				return '<' . $m[1] . ' class="' . esc_attr( trim( $class . ' faz-skip' ) ) . '"'
+					. $this->strip_attr_tokens( $m[2], 'class' ) . $m[3] . '>';
+			},
+			$feed
+		);
+		return null !== $result ? $result : $feed;
 	}
 
 	/**

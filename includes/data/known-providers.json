@@ -1731,7 +1731,9 @@
         "patterns": [
             "cffscripts",
             "cfflinkhashtags",
-            "custom-facebook-feed"
+            "custom-facebook-feed",
+            "custom-facebook-feed-pro",
+            "fbcdn.net/"
         ],
         "cookies": []
     },

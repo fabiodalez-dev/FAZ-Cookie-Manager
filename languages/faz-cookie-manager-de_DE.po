@@ -5428,8 +5428,12 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Was es blockiert, wird auf der Seite Cookies festgelegt: Für einen Besucher, der GPC sendet (Brave, DuckDuckGo, Firefox mit aktivierter Einstellung), werden alle als Verkauf oder Weitergabe gekennzeichneten Kategorien abgelehnt, und keine andere Kategorie wird angetastet. Auf einer Website mit IAB TCF werden zusätzlich seine Vendor-Einwilligungen widerrufen. Wenn diese Besucher melden, dass Karten oder Videos nie laden, prüfen Sie, ob die Kategorie Funktionale dort gekennzeichnet ist."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Eine Ausnahme: Ist die dienst-spezifische Einwilligung aktiviert, erhält ein Besucher, der bei einer blockierten Einbettung (einer Karte, einem Video) auf Akzeptieren klickt, genau diesen einen Dienst, auch mit GPC. Die Kategorie bleibt abgelehnt, jeder andere Dienst bleibt blockiert, und eine „Nicht verkaufen oder weitergeben“-Anfrage hat weiterhin Vorrang vor dem Klick. Das Einwilligungsprotokoll verzeichnet dies als GPC-Ausnahme."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Eine Ausnahme: Ein Besucher, der bei einer blockierten Einbettung (einer Karte, einem Video) auf Akzeptieren klickt, erhält genau diesen einen Dienst, auch mit GPC. Die Kategorie bleibt abgelehnt, jeder andere Dienst bleibt blockiert, und eine „Nicht verkaufen oder weitergeben“-Anfrage hat weiterhin Vorrang vor dem Klick. Das Einwilligungsprotokoll verzeichnet dies als GPC-Ausnahme."
+
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Der Instagram Feed von Smash Balloon ist ausgenommen, solange die Einwilligung pro Dienst deaktiviert ist: Mit GPC öffnet ihn seine Schaltfläche „Akzeptieren“ nicht."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
@@ -8557,6 +8561,13 @@ msgstr "Bitte bestätigen Sie, dass Sie das Mindestalter erreichen, um optionale
 #, php-format
 msgid "Banner closes automatically in %d s..."
 msgstr "Banner schließt sich automatisch in %d s ..."
+
+#. translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+#: frontend/class-frontend.php:4526
+#: frontend/modules/banner-rest/class-banner-rest.php:643
+#, php-format
+msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr "Ihr Browser sendet das Signal Global Privacy Control, das Websites auffordert, Ihre Daten weder zu verkaufen noch weiterzugeben. Deshalb bleiben die Cookies in diesen Kategorien trotz Ihrer Zustimmung deaktiviert: %s. Die meisten blockierten Inhalte können Sie weiterhin einzeln über die jeweilige Schaltfläche öffnen."
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

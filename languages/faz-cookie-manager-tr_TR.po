@@ -5511,8 +5511,12 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Neyi engellediği Çerezler sayfasında belirlenir: GPC gönderen bir ziyaretçi (Brave, DuckDuckGo, ayarı açık Firefox), Satış veya Paylaşım olarak işaretlenen her kategoriden çıkış yapmış kabul edilir ve başka hiçbir kategoriye dokunulmaz. IAB TCF çalıştıran bir sitede, tedarikçi onayları da geri alınır. Bu ziyaretçiler haritaların veya videoların hiç yüklenmediğini bildirirse, İşlevsel kategorisinin orada işaretli olmadığını kontrol edin."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Bir istisna: hizmet bazında onay açıkken, bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Bir istisna: bir ziyaretçi engellenmiş bir gömmenin (bir harita, bir video) üzerinde Kabul'e tıklarsa, o tek hizmeti alır — GPC altında bile. Kategori reddedilmiş kalır, diğer tüm hizmetler engelli kalır ve bir Satmayın isteği, tıklamadan yine de üstündür. Onay kaydı bunu bir GPC istisnası olarak kaydeder."
+
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Smash Balloon'un Instagram Feed eklentisi, hizmet bazında onay kapalıyken bunun dışındadır: GPC altında Kabul düğmesi onu açmaz."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
@@ -8630,6 +8634,13 @@ msgstr "İsteğe bağlı çerezleri kabul etmek için asgari yaşı karşıladı
 #, php-format
 msgid "Banner closes automatically in %d s..."
 msgstr "Banner %d saniye içinde otomatik olarak kapanır..."
+
+#. translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+#: frontend/class-frontend.php:4526
+#: frontend/modules/banner-rest/class-banner-rest.php:643
+#, php-format
+msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr "Tarayıcınız, web sitelerinden verilerinizi satmamasını ve paylaşmamasını isteyen Global Privacy Control sinyalini gönderiyor. Bu nedenle, kabul etmiş olsanız da şu kategorilerdeki çerezler kapalı kalır: %s. Engellenen içeriklerin çoğunu yine de kendi düğmesiyle tek tek açabilirsiniz."
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

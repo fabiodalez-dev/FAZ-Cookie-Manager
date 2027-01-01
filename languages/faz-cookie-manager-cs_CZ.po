@@ -5437,8 +5437,12 @@ msgid "What it blocks is decided on the Cookies page: a visitor sending GPC (Bra
 msgstr "Co blokuje, se určuje na stránce Cookies: návštěvníkovi, který odesílá GPC (Brave, DuckDuckGo, Firefox se zapnutým nastavením), jsou odepřeny všechny kategorie označené jako Prodej nebo Sdílení a žádné jiné kategorie se to netýká. Na webu s IAB TCF se mu odvolají i souhlasy s dodavateli. Pokud tito návštěvníci hlásí, že se mapy nebo videa nikdy nenačtou, zkontrolujte, zda tam není označena kategorie Funkční."
 
 #: admin/views/banner.php:1184
-msgid "One exception: with per-service consent on, a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
-msgstr "Jedna výjimka: se zapnutým souhlasem podle služby získá návštěvník, který na zablokovaném vloženém obsahu (mapě, videu) klikne na Přijmout, právě tuto jednu službu, i při GPC. Kategorie zůstává odepřena, všechny ostatní služby zůstávají blokovány a žádost \"Neprodávat ani nesdílet\" má před kliknutím stále přednost. Záznamy souhlasu to evidují jako výjimku GPC."
+msgid "One exception: a visitor who clicks Accept on a blocked embed (a map, a video) gets that one service, even under GPC. The category stays denied, every other service stays blocked, and a Do Not Sell request still wins over the click. The consent log records it as a GPC exception."
+msgstr "Jedna výjimka: návštěvník, který na zablokovaném vloženém obsahu (mapě, videu) klikne na Přijmout, získá právě tuto jednu službu, i při GPC. Kategorie zůstává odepřena, všechny ostatní služby zůstávají blokovány a žádost \"Neprodávat ani nesdílet\" má před kliknutím stále přednost. Záznamy souhlasu to evidují jako výjimku GPC."
+
+#: admin/views/banner.php:1185
+msgid "Smash Balloon's Instagram Feed is left out while per-service consent is off: under GPC its Accept button does not open it."
+msgstr "Instagram Feed od Smash Balloon je vyňat, dokud je souhlas podle služby vypnutý: při GPC jej jeho tlačítko Přijmout neotevře."
 
 #: admin/views/banner.php:1256
 msgid "Geo source configured but not working"
@@ -8569,6 +8573,13 @@ msgstr "Potvrďte prosím, že splňujete minimální věk pro přijetí volitel
 #, php-format
 msgid "Banner closes automatically in %d s..."
 msgstr "Banner se automaticky zavře za %d s..."
+
+#. translators: %s is a comma-separated list of cookie category names, filled in by script.js.
+#: frontend/class-frontend.php:4526
+#: frontend/modules/banner-rest/class-banner-rest.php:643
+#, php-format
+msgid "Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button."
+msgstr "Váš prohlížeč odesílá signál Global Privacy Control, který žádá webové stránky, aby vaše údaje neprodávaly ani nesdílely. Soubory cookie v těchto kategoriích proto zůstávají vypnuté, i když jste je přijali: %s. Většinu blokovaného obsahu můžete přesto otevřít jednotlivě pomocí příslušného tlačítka."
 
 #: frontend/class-frontend.php:4341
 #: frontend/modules/banner-rest/class-banner-rest.php:626

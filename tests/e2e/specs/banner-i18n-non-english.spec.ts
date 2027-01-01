@@ -141,6 +141,8 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
       'age_confirm_label',
       'age_confirm_error',
       'optout_autoclose_countdown',
+      'gpc_notice',
+      'gpc_notice_close',
       'iab_consent',
       'iab_cookie_retention',
       'iab_features',
@@ -158,6 +160,9 @@ test.describe('Banner i18n — non-English locale renders translated copy', () =
       'Il banner si chiude automaticamente tra 0 s...',
     );
     expect(payload.i18n.cookie_consent_label).toBe('Consenso ai cookie');
+    // The %s stays: script.js puts the category names there.
+    expect(payload.i18n.gpc_notice).toMatch(/^Il tuo browser invia il segnale Global Privacy Control.*%s/);
+    expect(payload.i18n.gpc_notice_close).toBe('Chiudi');
     // #327: the consent ID shown in the preferences rides the payload as well.
     expect(payload.i18n.consent_id).toBe('ID consenso');
     // #424: the switch label templates a11y.js reads, so a swapped banner does

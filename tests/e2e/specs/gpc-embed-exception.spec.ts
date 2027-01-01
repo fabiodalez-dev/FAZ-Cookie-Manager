@@ -119,6 +119,36 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
     }
   });
 
+  test('with per-service consent off the click opens the map too, and only the map', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    // The default configuration. The click accepted the category there, which
+    // GPC keeps closed, so the button did nothing.
+    const setPerService = (on: boolean) => wpEval(
+      `$o=get_option('faz_settings',array());$o['banner_control']['per_service_consent']=${on ? 'true' : 'false'};update_option('faz_settings',$o);` +
+      `delete_option('faz_banner_template');`,
+    );
+    setPerService(false);
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    try {
+      await openPage(page, url);
+      await expect(placeholder(page)).toHaveCount(1);
+      await placeholder(page).locator('[data-faz-accept]').first().click();
+      await expect(liveMap(page), 'the map loads on the click').toHaveCount(1, { timeout: 10_000 });
+
+      const parsed = parseConsentCookie((await getConsentCookie(ctx))!.value);
+      expect(parsed['svc.google-maps']).toBe('yes');
+      expect(parsed['gpcx.google-maps']).toBe('1');
+      expect(parsed.functional, 'the CATEGORY stays denied').toBe('no');
+
+      await openPage(page, url);
+      await expect(liveMap(page), 'the map is still open after a reload').toHaveCount(1, { timeout: 10_000 });
+      await expect(placeholder(page)).toHaveCount(0);
+    } finally {
+      await ctx.close();
+      setPerService(true);
+    }
+  });
+
   test('the server blocks the same grant once the marker is gone', async ({ browser }) => {
     // The rule has to hold on the PHP render path too, not only in script.js:
     // is_cookie_allowed() consults the per-service map BEFORE the category, so
@@ -211,8 +241,55 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
       // gpcx.<id>:1 here would leave the map blocked and pass the line above.
       expect(parsed['gpcx.google-maps']).not.toBe('1');
 
+      // The banner is gone and the map is still blocked: the page says why.
+      const why = page.locator('#faz-gpc-notice');
+      await expect(why.locator('[role="status"]')).toContainText('Global Privacy Control');
+      await expect(why.locator('[role="status"]'), 'naming what the signal closed').toContainText(/Functional/);
+      await why.locator('button').click();
+      await expect(why).toHaveCount(0);
+
       await openPage(page, url);
       await expect(placeholder(page), 'and after a reload').toHaveCount(1);
+      await expect(why, 'the explanation belongs to the click, not to every page').toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('the explanation survives "reload after Accept" and fits beside the revisit icon on a phone', async ({ browser }) => {
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    try {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await openPage(page, url);
+      await page.evaluate(() => {
+        // @ts-expect-error runtime global of script.js
+        _fazStore._bannerConfig.behaviours.reloadBannerOnAccept = true;
+      });
+      const reloaded = page.waitForEvent('load');
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      await reloaded;
+      const why = page.locator('#faz-gpc-notice');
+      await expect(why.locator('[role="status"]')).toContainText('Global Privacy Control', { timeout: 10_000 });
+      const icon = page.locator('[data-faz-tag="revisit-consent"]');
+      await expect(icon).toBeVisible();
+      const [box, iconBox] = [(await why.boundingBox())!, (await icon.boundingBox())!];
+      expect(box.x >= 0 && box.x + box.width <= 360, 'inside the screen').toBe(true);
+      expect(box.y + box.height <= iconBox.y, 'above the icon, not over it').toBe(true);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('a visitor without the signal gets no explanation', async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    try {
+      await ctx.route(/^https:\/\/www\.google\.com\/maps\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'map' }));
+      await openPage(page, url);
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      await expect(liveMap(page)).toHaveCount(1, { timeout: 10_000 });
+      await expect(page.locator('#faz-gpc-notice')).toHaveCount(0);
     } finally {
       await ctx.close();
     }
