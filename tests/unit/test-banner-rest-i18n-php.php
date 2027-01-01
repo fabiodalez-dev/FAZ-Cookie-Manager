@@ -83,6 +83,7 @@ $client_i18n_keys = array(
 	'age_confirm_error',
 	'optout_autoclose_countdown',
 	'gpc_notice',
+	'gpc_notice_accept',
 	'gpc_notice_close',
 	'iab_consent',
 	'iab_cookie_retention',

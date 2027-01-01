@@ -65,5 +65,9 @@ check('a record the visitor answered carries no such key', !('meta.signal_only' 
 const d = fold('consent:yes,action:yes,gpcx.google-maps:0,svc.google-maps:yes');
 check('a marker whose value is not 1 is not logged as an exception', !('meta.gpc_exception.google-maps' in d));
 
+const o = fold('consent:yes,action:yes,marketing:yes,gpc_override:analytics.marketing');
+check('turning on what GPC closes is logged as meta.gpc_override:yes', o['meta.gpc_override'] === 'yes' && !('gpc_override' in o));
+check('not when it names no category', !('meta.gpc_override' in fold('consent:yes,action:yes,gpc_override:')));
+
 console.log(`\n${failed === 0 ? '\x1b[32m' : '\x1b[31m'}${passed} passed, ${failed} failed\x1b[0m`);
 process.exit(failed === 0 ? 0 : 1);

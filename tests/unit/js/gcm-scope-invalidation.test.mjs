@@ -102,7 +102,8 @@ function run(cookie, config, { discard = false, ready = undefined, change = unde
   window.console.error = () => {};
   window.console.warn = () => {};
 
-  window.eval(readFileSync(GCM_PATH, 'utf8'));
+  // gcm.js keeps its functions inside a closure: hand one out from there.
+  window.eval(readFileSync(GCM_PATH, 'utf8').replace(/\}\)\(\);\s*$/, 'window.__parse = parseConsentCookie;\n})();'));
 
   const fire = (type, detail) => window.document.dispatchEvent(new window.CustomEvent(type, { detail }));
   if (resolveGeo) config._geoBootstrapResolved = 'live';
@@ -125,6 +126,7 @@ function run(cookie, config, { discard = false, ready = undefined, change = unde
   return {
     updates: calls.filter((c) => c[0] === 'consent' && c[1] === 'update').map((c) => c[2]),
     sets: calls.filter((c) => c[0] === 'set'),
+    parsed: window.__parse(),
   };
 }
 
@@ -235,6 +237,11 @@ function main() {
 
   r = run(GDPR_EU, euConfig(), { change: null });
   eq('a live change that removes the record returns to the baseline', last(r.updates) && last(r.updates).ad_storage, 'denied');
+
+  // gpc_override is why the category is on, not a category of its own.
+  r = run(`${GDPR_EU},gpc_override:marketing`, euConfig());
+  eq('what a visitor turned on despite GPC reaches Google as granted', last(r.updates) && last(r.updates).ad_storage, 'granted');
+  eq('... and gpc_override keeps the names it holds', r.parsed && r.parsed.gpc_override, 'marketing');
 
   console.log(`\n  gcm-scope-invalidation: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

@@ -270,6 +270,21 @@ class Geo_Runtime {
 	}
 
 	/**
+	 * Whether the notice a GPC visitor sees after Accept All may offer to turn
+	 * the closed categories on.
+	 *
+	 * Not in Colorado: 4 CCR 904-3, Rule 7.05 limits asking for consent again
+	 * after an opt-out. Allowed where the ruleset does not say, and where the
+	 * visitor's jurisdiction is not known.
+	 *
+	 * @param array|null $ruleset Resolved ruleset.
+	 * @return bool
+	 */
+	public static function allows_gpc_reconsent( $ruleset ) {
+		return ! isset( $ruleset['ui']['gpc_reconsent_prompt'] ) || false !== $ruleset['ui']['gpc_reconsent_prompt'];
+	}
+
+	/**
 	 * Resolve the geo ruleset for the given visitor country, or null.
 	 *
 	 * The country is supplied by the caller (the same value used to select the

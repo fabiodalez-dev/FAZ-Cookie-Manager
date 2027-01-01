@@ -984,6 +984,10 @@ class Admin {
 						'metaGpcExceptionCarriedTitle' => __( 'Already recorded for this visitor in an earlier row and verified there; carried forward, not judged again.', 'faz-cookie-manager' ),
 						'metaGpcExceptionCarriedUnverifiedTitle' => __( 'Already recorded for this visitor in an earlier row the server could not corroborate; carried forward with that verdict, not judged again.', 'faz-cookie-manager' ),
 						'metaGpcExceptionCarriedNeutralTitle' => __( 'Already recorded for this visitor in an earlier row written before the server judged exceptions; carried forward with no verdict.', 'faz-cookie-manager' ),
+						// Label and tooltip for meta.gpc_override: told which
+						// categories the signal closes, the visitor turned them on.
+						'metaGpcOverride'          => __( 'GPC overridden by the visitor', 'faz-cookie-manager' ),
+						'metaGpcOverrideTitle'     => __( 'The visitor\'s browser sends Global Privacy Control. The notice shown after Accept All named the categories the signal keeps closed, and the visitor chose to turn them on.', 'faz-cookie-manager' ),
 						// Label for meta.signal_only: the record was created by a
 						// privacy signal and the visitor never answered the banner.
 						'metaSignalOnly'           => __( 'Privacy signal, banner unanswered', 'faz-cookie-manager' ),

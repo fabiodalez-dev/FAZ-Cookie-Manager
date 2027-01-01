@@ -121,6 +121,9 @@ namespace {
 		if ( 'faz_amp_component_purpose_map' === $hook && ! empty( $GLOBALS['faz_test_amp_map'] ) ) {
 			return array_merge( (array) $value, $GLOBALS['faz_test_amp_map'] );
 		}
+		if ( isset( $GLOBALS['faz_test_service_filters'][ $hook ] ) ) {
+			return $GLOBALS['faz_test_service_filters'][ $hook ]( $value );
+		}
 		return $value;
 	}
 	function do_action() {}
@@ -252,6 +255,10 @@ namespace FazCookie\Admin\Modules\Cookies\Includes {
 		public static function get_instance() { return new self(); }
 		public function get_items() { return self::$items; }
 	}
+	class Cookie_Controller {
+		public static function get_instance() { return new self(); }
+		public function get_declared_service_map() { return array( 'services' => array( 'booking' => array( 'category' => 'marketing' ) ), 'by_cookie' => array() ); }
+	}
 	class Cookie_Categories {
 		private $item;
 		public function __construct( $item ) { $this->item = (object) $item; }
@@ -282,6 +289,8 @@ namespace {
 	// one predicate that decides whether Cache Compatibility Mode applies. The
 	// real file, not a double — a copy per suite is the thing it replaced.
 	require_once dirname( __DIR__, 2 ) . '/includes/class-cache-compatibility.php';
+	// Which category a service belongs to: the shipped database.
+	require_once dirname( __DIR__, 2 ) . '/includes/class-known-providers.php';
 	// Asked by the jurisdiction overlay to know whether a verified withdrawal
 	// route other than the floating widget is in place.
 	require_once dirname( __DIR__, 2 ) . '/includes/class-withdrawal-path.php';
@@ -1291,6 +1300,143 @@ namespace {
 	$faz_gpcx_rej = end( Log_Controller::$rows );
 	amp_ok( is_array( $faz_gpcx_rej ) && ! isset( $faz_gpcx_rej['categories']['meta.gpc_exception.maps'] ), 'a reject, which withdraws the exception, logs none' );
 	unset( $_COOKIE['fazcookie-consent'] );
+	$_SERVER = array( 'HTTP_AMP_SAME_ORIGIN' => 'true' );
+
+	// ── A visitor who turned on what the signal closes ─────────────────────
+	// script.js records that consent as gpc_override:<slugs>, the ones it named. AMP reads the same
+	// cookie, so it must not close again what the visitor opened, nor let the
+	// consent outlive a refusal.
+	$faz_over_items = Category_Controller::$items;
+	Category_Controller::$items[2]['sell_personal_data'] = 1;
+	$_SERVER                      = array( 'HTTP_AMP_SAME_ORIGIN' => 'true' );
+	$bridge->handle_update( new Faz_AMP_Test_Request(
+		$base + array( 'consentStateValue' => 'accepted', 'purposeConsents' => array( 'analytics' => 1, 'marketing' => 1 ) ),
+		'/faz/v1/amp-consent/update'
+	) );
+	$faz_over = $GLOBALS['faz_test_cookie'] . ',gpc_override:marketing';
+	$faz_amp_accept = function ( $cookie, $state, $purposes, $extra = array(), $server = array( 'HTTP_SEC_GPC' => '1' ) ) use ( $bridge, $base ) {
+		$_SERVER = array( 'HTTP_AMP_SAME_ORIGIN' => 'true' ) + $server;
+		$_COOKIE = array( 'fazcookie-consent' => $cookie ) + $extra;
+		$GLOBALS['faz_test_cookie'] = $cookie;
+		Log_Controller::$rows       = array();
+		$bridge->handle_update( new Faz_AMP_Test_Request(
+			$base + array( 'consentStateValue' => $state, 'purposeConsents' => $purposes ),
+			'/faz/v1/amp-consent/update'
+		) );
+		$row = end( Log_Controller::$rows );
+		return array( faz_parse_consent_cookie( $GLOBALS['faz_test_cookie'] ), is_array( $row ) ? $row['categories'] : array() );
+	};
+	$_SERVER = array( 'HTTP_AMP_SAME_ORIGIN' => 'true', 'HTTP_SEC_GPC' => '1' );
+	$_COOKIE = array( 'fazcookie-consent' => $faz_over );
+	$GLOBALS['faz_test_cookie'] = $faz_over;
+	$faz_over_check = $bridge->handle_check( new Faz_AMP_Test_Request( $base + array( 'consentStateValue' => 'accepted' ) ) );
+	amp_same( $faz_over_check->get_data()['purposeConsents'], array( 'analytics' => true, 'marketing' => true ), 'AMP keeps on what the visitor turned on despite GPC' );
+	$_COOKIE = array( 'fazcookie-consent' => $faz_over, 'fazcookie-dnsmpi' => '1' );
+	$faz_over_check = $bridge->handle_check( new Faz_AMP_Test_Request( $base + array( 'consentStateValue' => 'accepted' ) ) );
+	amp_same( $faz_over_check->get_data()['purposeConsents'], array( 'analytics' => true, 'marketing' => false ), 'but not over a Do Not Sell request' );
+	$faz_all = array( 'analytics' => 1, 'marketing' => 1 );
+	list( $faz_o_cookie, $faz_o_log ) = $faz_amp_accept( $faz_over, 'accepted', $faz_all );
+	amp_ok( 'yes' === $faz_o_cookie['marketing'] && isset( $faz_o_cookie['gpc_override'] ) && 'marketing' === $faz_o_cookie['gpc_override'] && ! isset( $faz_o_cookie['gpc'] ), 'an AMP accept keeps the category and the consent' );
+	amp_same( isset( $faz_o_log['meta.gpc_override'] ) ? $faz_o_log['meta.gpc_override'] : '', 'yes', 'and its log row says so' );
+	list( $faz_o_cookie, $faz_o_log ) = $faz_amp_accept( $faz_over, 'rejected', array() );
+	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ) && '1' === $faz_o_cookie['gpc'], 'an AMP reject ends it: the signal binds again' );
+	amp_ok( ! isset( $faz_o_log['meta.gpc_override'] ), 'and logs none' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over, 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ) && '1' === $faz_o_cookie['gpc'], 'so does an AMP choice that leaves every sale or sharing category out' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over, 'accepted', $faz_all, array( 'fazcookie-dnsmpi' => '1' ) );
+	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'and a Do Not Sell request' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over, 'accepted', $faz_all, array(), array() );
+	amp_ok( 'yes' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'without the signal it is not carried on' );
+	list( $faz_o_cookie ) = $faz_amp_accept( str_replace( '__scope.fp:', '__scope.fp:x', $faz_over ), 'accepted', $faz_all );
+	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'a consent given to another banner does not count' );
+	list( $faz_o_cookie ) = $faz_amp_accept( str_replace( 'gpc_override:marketing', 'gpc_override:1', $faz_over ), 'accepted', $faz_all );
+	amp_ok( 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'nor one that names no category' );
+	// With per-service consent the browser keeps the override while one service
+	// of a named category is on, whatever the category itself says.
+	$faz_off = str_replace( 'marketing:yes', 'marketing:no', $faz_over );
+	foreach ( array( 'facebook' => 'a service of a named category', 'booking' => 'so does a cookie the administrator declared' ) as $faz_svc => $faz_what ) {
+		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ",svc.{$faz_svc}:yes", 'accepted', array( 'analytics' => 1 ) );
+		amp_ok( 'no' === $faz_o_cookie['marketing'] && isset( $faz_o_cookie['gpc_override'], $faz_o_cookie[ 'svc.' . $faz_svc ] ) && ! isset( $faz_o_cookie['gpc'] ), "{$faz_what} keeps it, and stays on" );
+	}
+	foreach ( array( 'google-analytics:yes' => 'one of another category does not', 'facebook:no' => 'nor one refused', 'unknown-thing:yes' => 'nor one nobody knows' ) as $faz_svc => $faz_what ) {
+		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ",svc.{$faz_svc}", 'accepted', array( 'analytics' => 1 ) );
+		amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && '1' === $faz_o_cookie['gpc'], $faz_what );
+	}
+	// A site can move a service to another category with the two filters the
+	// browser's list goes through: the category it has there is the one that counts.
+	$faz_move = function ( $id, $category ) {
+		return function ( $services ) use ( $id, $category ) {
+			foreach ( $services as $i => $service ) {
+				if ( $id === $service['id'] ) { $services[ $i ]['category'] = $category; }
+			}
+			return $services;
+		};
+	};
+	foreach ( array(
+		array( 'faz_enforceable_services', 'facebook', 'analytics', false, 'a service moved out of the named category no longer keeps it' ),
+		array( 'faz_per_service_services', 'facebook', 'analytics', false, 'also when only the list with the toggles is filtered' ),
+		array( 'faz_enforceable_services', 'google-analytics', 'marketing', true, 'one moved into it does' ),
+		array( 'faz_per_service_services', 'google-analytics', 'marketing', true, 'by either filter' ),
+		array( 'faz_enforceable_services', 'booking', 'analytics', false, 'a declared cookie follows the same rule' ),
+		array( 'faz_enforceable_services', 'youtube', 'analytics', true, 'moving another service changes nothing for this one', 'facebook' ),
+	) as $faz_case ) {
+		list( $faz_hook, $faz_svc, $faz_cat, $faz_kept, $faz_what ) = $faz_case;
+		$GLOBALS['faz_test_service_filters'] = array( $faz_hook => $faz_move( $faz_svc, $faz_cat ) );
+		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.' . ( $faz_case[5] ?? $faz_svc ) . ':yes', 'accepted', array( 'analytics' => 1 ) );
+		amp_same( isset( $faz_o_cookie['gpc_override'] ), $faz_kept, $faz_what );
+	}
+	$GLOBALS['faz_test_service_filters'] = array(
+		'faz_enforceable_services' => function ( $services ) {
+			$services[] = array( 'id' => 'house-widget', 'label' => 'Widget', 'category' => 'marketing', 'patterns' => array(), 'cookies' => array() );
+			return $services;
+		},
+	);
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.house-widget:yes', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ), 'and a service the site adds counts too' );
+	$GLOBALS['faz_test_service_filters'] = array( 'faz_per_service_services' => function () { return array(); } );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ), 'one without a toggle is read from the enforceable list' );
+	$GLOBALS['faz_test_service_filters'] = array();
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'rejected', array() );
+	amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && ! isset( $faz_o_cookie['svc.facebook'] ), 'and a reject ends it with a service on too' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ), array( 'fazcookie-dnsmpi' => '1' ) );
+	amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && ! isset( $faz_o_cookie['svc.facebook'] ), 'as does a Do Not Sell request' );
+	// Issued under a longer lifetime than the banner now allows: the check asks
+	// again, so the answer to it is a new one.
+	$faz_long = preg_replace( '/(^|,)exp:\d+/', '${1}exp:' . ( time() + 400 * DAY_IN_SECONDS ), $faz_over, 1, $faz_long_n );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_long, 'accepted', $faz_all );
+	amp_ok( 1 === $faz_long_n && 'no' === $faz_o_cookie['marketing'] && ! isset( $faz_o_cookie['gpc_override'] ), 'nor one in a record that outlives the allowed lifetime' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . ',secret:no,svc.clip:yes,gpcx.clip:1', 'accepted', $faz_all );
+	amp_ok( isset( $faz_o_cookie['gpcx.clip'], $faz_o_cookie['svc.clip'] ), 'an embed opened on its own stays open next to it' );
+	Category_Controller::$items[1]['sell_personal_data'] = 1;
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over, 'accepted', $faz_all );
+	amp_ok( 'yes' === $faz_o_cookie['marketing'] && 'no' === $faz_o_cookie['analytics'], 'a category flagged later was not named: the signal still closes it' );
+	$faz_granular = ',svc.google-analytics:yes,ck.google-analytics._ga:yes,svc.facebook:yes,ck.facebook._fbp:no,svc.nobody-knows:yes';
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular, 'accepted', $faz_all );
+	amp_ok( ! isset( $faz_o_cookie['svc.google-analytics'] ) && ! isset( $faz_o_cookie['ck.google-analytics._ga'] ), 'with the service and cookie grants inside it' );
+	amp_ok( ! isset( $faz_o_cookie['svc.nobody-knows'] ), 'and those of a service nobody can place' );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ) && 'yes' === ( $faz_o_cookie['svc.facebook'] ?? '' ) && 'no' === ( $faz_o_cookie['ck.facebook._fbp'] ?? '' ), 'while the choices inside the named category stay' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular . ',gpcx.google-analytics:1', 'accepted', $faz_all );
+	amp_ok( 'yes' === ( $faz_o_cookie['svc.google-analytics'] ?? '' ) && 'yes' === ( $faz_o_cookie['ck.google-analytics._ga'] ?? '' ), 'and so does an embed opened on its own in the closed one' );
+	$GLOBALS['faz_test_service_filters'] = array( 'faz_enforceable_services' => $faz_move( 'google-analytics', 'marketing' ) );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular, 'accepted', $faz_all );
+	amp_ok( 'yes' === ( $faz_o_cookie['svc.google-analytics'] ?? '' ), 'and a service the site moved into the named one' );
+	$GLOBALS['faz_test_service_filters'] = array();
+	$faz_shown = Category_Controller::$items[1];
+	Category_Controller::$items[1]['visibility'] = false;
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular, 'accepted', array( 'marketing' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ) && ! isset( $faz_o_cookie['svc.google-analytics'] ), 'a closed category the banner does not show is cleared too' );
+	Category_Controller::$items[1] = $faz_shown;
+	Category_Controller::$items[1]['sell_personal_data'] = 0;
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular, 'accepted', $faz_all );
+	amp_ok( 'yes' === ( $faz_o_cookie['svc.google-analytics'] ?? '' ) && 'yes' === ( $faz_o_cookie['svc.facebook'] ?? '' ), 'with every Sale or Sharing category named, no choice is lost' );
+	Category_Controller::$items[1] = $faz_shown;
+	$_COOKIE = array( 'fazcookie-consent' => $faz_over );
+	$GLOBALS['faz_test_cookie'] = $faz_over;
+	$faz_over_check = $bridge->handle_check( new Faz_AMP_Test_Request( $base + array( 'consentStateValue' => 'accepted' ) ) );
+	amp_same( $faz_over_check->get_data()['purposeConsents'], array( 'analytics' => false, 'marketing' => true ), 'on a check too' );
+	Category_Controller::$items = $faz_over_items;
+	$_COOKIE = array();
 	$_SERVER = array( 'HTTP_AMP_SAME_ORIGIN' => 'true' );
 
 	// ── A banner that never stored a lifetime ──────────────────────────────

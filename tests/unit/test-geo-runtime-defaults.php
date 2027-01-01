@@ -118,6 +118,22 @@ assert_eq( $ui_out['config']['preferenceCenter']['elements']['buttons']['element
 assert_eq( Geo_Runtime::requires_separate_optin( $ui_ruleset, 'profiling' ), true, 'profiling is marked for separate opt-in' );
 assert_eq( Geo_Runtime::requires_separate_optin( $ui_ruleset, 'analytics' ), false, 'ordinary categories are not marked sensitive' );
 
+// ---------- allows_gpc_reconsent() ----------
+
+echo "\n\033[1mGeo_Runtime::allows_gpc_reconsent() — may the GPC notice ask again\033[0m\n";
+
+assert_eq( Geo_Runtime::allows_gpc_reconsent( null ), true, 'jurisdiction unknown → the button stays' );
+assert_eq( Geo_Runtime::allows_gpc_reconsent( $ui_ruleset ), true, 'a ruleset that does not say → the button stays' );
+assert_eq( Geo_Runtime::allows_gpc_reconsent( array( 'ui' => array( 'gpc_reconsent_prompt' => true ) ) ), true, 'true → the button stays' );
+assert_eq( Geo_Runtime::allows_gpc_reconsent( array( 'ui' => array( 'gpc_reconsent_prompt' => false ) ) ), false, 'false → no button' );
+$no_prompt = array();
+foreach ( glob( dirname( __DIR__, 2 ) . '/admin/modules/geo-routing/rulesets/*.json' ) as $file ) {
+	if ( '_index.json' !== basename( $file ) && ! Geo_Runtime::allows_gpc_reconsent( json_decode( file_get_contents( $file ), true ) ) ) {
+		$no_prompt[] = basename( $file, '.json' );
+	}
+}
+assert_eq( $no_prompt, array( 'cpa-colorado' ), 'of the shipped rulesets only Colorado leaves the button out' );
+
 // ---------- category_default() state mapping ----------
 
 echo "\n\033[1mGeo_Runtime::category_default() — state → bool|null\033[0m\n";

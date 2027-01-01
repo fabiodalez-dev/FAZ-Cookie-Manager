@@ -303,6 +303,7 @@ class Banner_Rest {
 			'scopeFingerprint' => faz_scope_fingerprint( $banner->get_slug(), $active_law ),
 			'consentExpiry'    => Frontend::normalize_consent_expiry( $active_law, $configured_expiry ),
 			'runtimeGeo'       => ( null !== $runtime_ruleset ),
+			'gpcNoticeOnly'    => ! Geo_Runtime::allows_gpc_reconsent( $runtime_ruleset ),
 			// The WP Consent API regime for the banner actually returned; the
 			// client replaces the shell's `_wpConsentType` with it.
 			'wpConsentType'    => Frontend::resolve_wp_consent_type( $runtime_ruleset, $cache_compatibility, $active_law ),
@@ -641,6 +642,7 @@ class Banner_Rest {
 			'optout_autoclose_countdown'          => sprintf( __( 'Banner closes automatically in %d s...', 'faz-cookie-manager' ), 0 ),
 			// translators: %s is a comma-separated list of cookie category names, filled in by script.js.
 			'gpc_notice'                          => __( 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.', 'faz-cookie-manager' ),
+			'gpc_notice_accept'                   => __( 'Turn them on anyway', 'faz-cookie-manager' ),
 			'gpc_notice_close'                    => __( 'Close', 'faz-cookie-manager' ),
 			// IAB TCF section of the preference centre, including the Right-to-Object
 			// controls: a legal notice to the visitor, so translated like the rest.

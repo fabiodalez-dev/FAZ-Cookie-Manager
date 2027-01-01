@@ -84,7 +84,7 @@ console.log('GPC notice after Accept All (jsdom)');
   check('the rule itself is untouched', get(w, 'marketing') === 'no' && get(w, 'analytics') === 'no' && get(w, 'functional') === 'yes');
   await press(w, 'all');
   check('a second Accept All does not add another', w.document.querySelectorAll('#faz-gpc-notice').length === 1);
-  const close = notice(w)?.querySelector('button');
+  const close = notice(w)?.querySelector('.faz-gpc-notice-close');
   check('it has a labelled close button', close?.type === 'button' && close?.getAttribute('aria-label') === 'Close');
   close?.click();
   check('which removes it', !!close && !notice(w));
@@ -118,7 +118,7 @@ for (const [label, option] of [['Reject', 'reject'], ['a saved selection', '']])
 {
   const w = load({ i18n: { gpc_notice: 'Segnale attivo. Restano chiusi: %s.', gpc_notice_close: 'Chiudi' } });
   await press(w, 'all');
-  check('the text and the label are the translated ones', notice(w)?.textContent.includes('Segnale attivo. Restano chiusi: Analytics, Marketing.') && notice(w)?.querySelector('button').getAttribute('aria-label') === 'Chiudi');
+  check('the text and the label are the translated ones', notice(w)?.textContent.includes('Segnale attivo. Restano chiusi: Analytics, Marketing.') && notice(w)?.querySelector('.faz-gpc-notice-close').getAttribute('aria-label') === 'Chiudi');
   const w2 = load({ marketing: '<img id="injected"> $& Marketing' });
   await press(w2, 'all');
   check('a category name is printed as text', notice(w2)?.textContent.includes('<img id="injected"> $& Marketing') && !w2.document.getElementById('injected'));

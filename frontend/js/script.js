@@ -1037,6 +1037,7 @@ function _fazInvalidateStoredConsent() {
     _fazClearStoredServiceConsent();
     _fazClearGpcExceptions();
     _fazRef._fazConsentStore.delete("undecided");
+    _fazRef._fazConsentStore.delete("gpc_override");
 }
 const _fazStoredRevision = parseInt(fazcookieConsentMap.rev, 10);
 const _fazConsentRevisionInvalidated =
@@ -1071,13 +1072,24 @@ if (_fazConsentInvalidated) {
         if (!value && item === _FAZ_SCOPE_LAW_KEY) value = fazcookieConsentMap.law || "";
         _fazRef._fazConsentStore.set(item, value);
     });
+// The visitor turned on categories Global Privacy Control closes (see
+// _fazOverrideGpc). Restored first: the checks below ask whether the signal
+// closes a category. Only while the signal is asserted and no Do Not Sell
+// request stands, and only for slugs that are sale/share categories here.
+if (!_fazConsentInvalidated && fazcookieConsentMap.gpc_override &&
+    _fazGpcSignalled() && !_fazDnsmpiCookieActive()) {
+    const named = fazcookieConsentMap.gpc_override.split(".").filter(function (slug) {
+        return _fazSaleShareSlugs().indexOf(slug) !== -1;
+    });
+    if (named.length) _fazRef._fazConsentStore.set("gpc_override", named.join("."));
+}
 // A category may have been hidden since this choice. Only restore grants
 // for real categories supplied by the server, never arbitrary cookie keys.
 // A binding opt-out overrides the cookie just as it does on the server.
 if (!_fazConsentInvalidated) {
     (_fazStore._hiddenCategories || []).forEach(function (cat) {
         if (!cat || !cat.slug) return;
-        if (cat.ccpaDoNotSell && (_fazGpcActive() || _fazDnsmpiCookieActive())) return;
+        if (cat.ccpaDoNotSell && (_fazGpcCloses(cat.slug) || _fazDnsmpiCookieActive())) return;
         var storedValue = fazcookieConsentMap[cat.slug];
         // A cookie written before `advertisement` was renamed grants Marketing
         // under the old key. The server reads that key when `marketing` is
@@ -1109,8 +1121,10 @@ if (!_fazConsentInvalidated) {
 _fazRef._fazConsentStore.set("rev", String(_fazServerRevision));
 // Remember discarded markers even when no consent UI is used on this visit.
 // Dropping them only from memory resurrected an exception on GPC off → on.
-const _fazDiscardedGpcMarkers = !_fazConsentInvalidated && !_fazGpcActive() &&
-    Object.keys(fazcookieConsentMap).some(function (key) { return key.indexOf('gpcx.') === 0; });
+const _fazDiscardedGpcMarkers = !_fazConsentInvalidated && (
+    (!!fazcookieConsentMap.gpc_override && !_fazRef._fazConsentStore.has("gpc_override")) ||
+    (!_fazGpcSignalled() && Object.keys(fazcookieConsentMap).some(function (key) { return key.indexOf('gpcx.') === 0; }))
+);
 // Restore per-service consent keys (svc.service-id) from existing cookie.
 if (!_fazConsentInvalidated && _fazStore._perServiceConsent && _fazStore._services) {
     _fazStore._services.forEach(function(svc) {
@@ -1147,7 +1161,7 @@ if (!_fazConsentInvalidated && _fazStore._perServiceConsent && _fazStore._servic
         // its signal would pre-excuse the service from a GPC opt-out asserted
         // later, with no new act from the visitor. The bootstrap below persists
         // this omission even when the visitor does not save another choice.
-        if (k.indexOf('gpcx.') === 0 && !_fazGpcActive()) return;
+        if (k.indexOf('gpcx.') === 0 && !_fazGpcSignalled()) return;
         if ((k.indexOf('svc.') === 0 || k.indexOf('gpcx.') === 0) && !_fazRef._fazConsentStore.has(k)) {
             _fazRef._fazConsentStore.set(k, fazcookieConsentMap[k]);
         }
@@ -1158,7 +1172,7 @@ if (!_fazConsentInvalidated && _fazStore._perServiceConsent && _fazStore._servic
 // from its own placeholder while GPC closed the category: that pair is the only
 // record of the choice. Read as the server reads it (get_gpc_exceptions()):
 // both tokens, the signal still asserted, no Do Not Sell request.
-if (!_fazConsentInvalidated && !_fazStore._perServiceConsent && _fazGpcActive() && !_fazDnsmpiCookieActive()) {
+if (!_fazConsentInvalidated && !_fazStore._perServiceConsent && _fazGpcSignalled() && !_fazDnsmpiCookieActive()) {
     Object.keys(fazcookieConsentMap).forEach(function (k) {
         const id = k.indexOf('gpcx.') === 0 ? k.substring(5) : "";
         if (!id || fazcookieConsentMap[k] !== "1" || fazcookieConsentMap["svc." + id] !== "yes") return;
@@ -1644,6 +1658,8 @@ function _fazInitOperations() {
     // page would be nagging someone who has already answered. GPC alone is
     // different: the browser sent it, the visitor answered nothing.
     var _fazUndecided = _fazIsUndecidedRecord(_fazStoredAction);
+    // Read before any branch: the mark is for this load only.
+    var _fazGpcNoticeDue = _fazTakeKeptGpcNotice();
     // Honour a standing [faz_do_not_sell] opt-out before anything unblocks.
     // Runs regardless of a stored action — the form opt-out postdates the
     // stored consent — and no-ops once the store already reflects it.
@@ -1665,6 +1681,7 @@ function _fazInitOperations() {
             return;
         }
     }
+    _fazCloseUnnamedUnderGpc();
     // GPC is a binding browser signal and therefore overrides conflicting
     // sale/share grants even when the visitor consented previously. On a first
     // visit seed the jurisdiction defaults in memory before applying the
@@ -1683,7 +1700,7 @@ function _fazInitOperations() {
         if (_fazStoredAction) _fazScheduleRestoreUnblock();
         if (_fazStoredAction && !_fazUndecided) {
             _fazRemoveBanner();
-            _fazResumeGpcNotice();
+            if (_fazGpcNoticeDue) _fazShowGpcNotice();
         } else {
             // GPC is not blanket consent. Keep the notice/preferences visible
             // so separate sensitive or ordinary opt-in choices remain possible.
@@ -1711,8 +1728,13 @@ function _fazInitOperations() {
         // An undecided record whose signal is gone (GPC switched off, the Do
         // Not Sell cookie expired) still has not been answered: offer the
         // banner, but keep the stored state rather than re-seeding defaults.
-        if (_fazUndecided) _fazOfferBanner();
-        else _fazRemoveBanner();
+        if (_fazUndecided) {
+            _fazOfferBanner();
+        } else {
+            _fazRemoveBanner();
+            // Next to an override the signal can still close other categories.
+            if (_fazGpcNoticeDue) _fazShowGpcNotice();
+        }
         _fazFireConsentReadyEvent('restore');
         _fazScheduleRestoreUnblock();
         _fazRunPersistentOptInScripts();
@@ -1847,7 +1869,7 @@ function _fazFireConsentReadyEvent(action) {
 }
 
 /**
- * Whether to honour a Global Privacy Control (GPC) signal right now.
+ * Whether the browser sends a Global Privacy Control (GPC) signal.
  *
  * GPC is a browser-level opt-out preference exposed as
  * navigator.globalPrivacyControl === true (the client mirror of the
@@ -1857,9 +1879,11 @@ function _fazFireConsentReadyEvent(action) {
  * practice under the GDPR/ePrivacy. A binding user-agent preference is not
  * conditional on a publisher-side toggle.
  *
+ * What decides if something is closed asks _fazGpcActive() or _fazGpcCloses().
+ *
  * @returns {boolean}
  */
-function _fazGpcActive() {
+function _fazGpcSignalled() {
     try {
         return !!(
             typeof navigator !== 'undefined' &&
@@ -1868,6 +1892,136 @@ function _fazGpcActive() {
     } catch (e) {
         return false;
     }
+}
+
+/** Categories the visitor turned on despite the signal (_fazOverrideGpc). */
+function _fazGpcOverriddenSlugs() {
+    const stored = _fazRef._fazConsentStore.get("gpc_override");
+    return stored ? stored.split(".") : [];
+}
+
+/**
+ * Whether the signal binds as a whole: sent, and nothing overridden here.
+ *
+ * @returns {boolean}
+ */
+function _fazGpcActive() {
+    return _fazGpcSignalled() && !_fazGpcOverriddenSlugs().length;
+}
+
+/**
+ * Whether the signal closes this sale/share category.
+ *
+ * @param {string} slug
+ * @returns {boolean}
+ */
+function _fazGpcCloses(slug) {
+    return _fazGpcSignalled() && _fazGpcOverriddenSlugs().indexOf(slug) === -1;
+}
+
+/** Slugs of the sale/share categories, the hidden ones included. */
+function _fazSaleShareSlugs() {
+    return (_fazStore._categories || []).concat(_fazStore._hiddenCategories || []).filter(function (cat) {
+        return cat && cat.slug && !cat.isNecessary && cat.ccpaDoNotSell;
+    }).map(function (cat) { return cat.slug; });
+}
+
+/**
+ * Sale/share categories that stay closed next to an override, because the
+ * notice did not name them: hidden, with an opt-in of their own, or marked
+ * Sale or Sharing since. Empty while the signal binds as a whole.
+ *
+ * @returns {string[]}
+ */
+function _fazGpcUnnamedSlugs() {
+    if (_fazPreviewEnabled() || !_fazGpcOverriddenSlugs().length) return [];
+    return _fazSaleShareSlugs().filter(_fazGpcCloses);
+}
+
+/**
+ * On a page load, close a category an override does not cover but the stored
+ * choice still has on. While the signal binds as a whole _fazApplyGpcOptOut()
+ * does it.
+ *
+ * @returns {void}
+ */
+function _fazCloseUnnamedUnderGpc() {
+    const unnamed = _fazGpcUnnamedSlugs();
+    if (!unnamed.length) return;
+    const outcome = { accepted: [], rejected: [], action: "custom" };
+    let changed = _fazClearStoredServiceConsent(unnamed, true) > 0;
+    (_fazStore._categories || []).forEach(function (category) {
+        const on = _fazRef._fazGetFromStore(category.slug) === "yes";
+        const close = on && unnamed.indexOf(category.slug) !== -1;
+        if (close) {
+            changed = true;
+            _fazRef._fazConsentStore.set(category.slug, "no");
+            _fazRemoveDeadCookies(category);
+        }
+        outcome[on && !close ? "accepted" : "rejected"].push(category.slug);
+    });
+    if (!changed) return;
+    _fazRef._fazPersistConsentCookie();
+    _fazFireEvent(outcome);
+}
+
+/**
+ * Record that the visitor turned on categories the signal closes.
+ *
+ * 11 CCR 7025(c)(3) lets a site ignore the signal for a visitor it has told
+ * about the conflict and who then consents. The notice after Accept All says
+ * it and names the categories; only its button gets here. An Accept All on its
+ * own never does. Laws differ by state: where asking again is limited the
+ * notice has no button (_fazStore._gpcNoticeOnly).
+ *
+ * The consent covers what the notice named and nothing else, so the slugs are
+ * stored: gpc_override:<slug>.<slug>, read by the server and by AMP too. It
+ * ends with a Reject, a save that leaves none of those categories on, a Do Not
+ * Sell request, a consent that has to be asked again, or the signal itself.
+ *
+ * @param {string[]} slugs Categories the notice named.
+ * @returns {void}
+ */
+function _fazOverrideGpc(slugs) {
+    const named = _fazGpcOverriddenSlugs();
+    slugs.forEach(function (slug) { if (named.indexOf(slug) === -1) named.push(slug); });
+    if (!named.length) return;
+    _fazRef._fazConsentStore.set("gpc_override", named.join("."));
+    _fazRef._fazConsentStore.delete("gpc");
+    // The signal had ticked and locked the opt-out box. Under an opt-out law
+    // the box is read as the answer, or the stored one where there is no box.
+    _fazRef._fazConsentStore.set("consent", "no");
+    const optOut = document.getElementById("fazCCPAOptOut");
+    if (!optOut) return;
+    optOut.checked = false;
+    optOut.disabled = false;
+    _fazClassRemove("=optout-option", "faz-disabled", false);
+    document.querySelectorAll('[data-faz-tag="optout-gpc-option"]').forEach(function (note) { note.remove(); });
+}
+
+/**
+ * Let the signal bind again once an answer leaves nothing on that it closes.
+ *
+ * @param {string[]} saleShareSlugs Sale/share categories, hidden ones included.
+ * @returns {boolean} Whether the override ended with this answer.
+ */
+function _fazEndUnusedGpcOverride(saleShareSlugs) {
+    const store = _fazRef._fazConsentStore;
+    const named = _fazGpcOverriddenSlugs();
+    if (!named.length) return false;
+    let used = named.some(function (slug) { return store.get(slug) === "yes"; });
+    store.forEach(function (value, key) {
+        if (used || value !== "yes" || key.indexOf("svc.") !== 0) return;
+        const id = key.substring(4);
+        used = named.indexOf(_fazServiceCategory(id)) !== -1;
+    });
+    if (used) return false;
+    store.delete("gpc_override");
+    // What the signal does on a page load (_fazApplyGpcOptOut), done here so
+    // the next page finds nothing left to correct and to record.
+    _fazClearStoredServiceConsent(saleShareSlugs, true);
+    _fazRef._fazSetInStore("gpc", "1");
+    return true;
 }
 
 /**
@@ -1905,6 +2059,7 @@ function _fazApplyDnsmpiOptOut() {
     var responseCategories = { accepted: [], rejected: [], action: "custom", dnsmpi: true };
     var saleShareSlugs = _fazHiddenSaleShareSlugs();
     var changed = _fazRef._fazGetFromStore("dnsmpi") !== "1";
+    if (_fazRef._fazConsentStore.delete("gpc_override")) changed = true;
     for (var i = 0; i < categories.length; i++) {
         var category = categories[i];
         var sellShare = !category.isNecessary && !!category.ccpaDoNotSell;
@@ -2489,6 +2644,7 @@ function _fazApplyBannerConsentConfiguration(payload) {
     if (typeof payload.runtimeGeo !== 'undefined') {
         _fazStore._runtimeGeo = !!payload.runtimeGeo;
     }
+    if (typeof payload.gpcNoticeOnly === 'boolean') _fazStore._gpcNoticeOnly = payload.gpcNoticeOnly;
     // The WP Consent API verdict travels with the banner it belongs to:
     // wca.js reads _wpConsentType from this store, and a strict cached shell
     // shipped 'optin' even when the live payload resolves a CCPA banner.
@@ -4996,21 +5152,23 @@ function _fazAnnounceConsent() {
 }
 
 /**
- * Names of the categories a Global Privacy Control signal keeps closed for a
- * visitor who has accepted everything. Empty when the signal is not the
+ * The categories a Global Privacy Control signal keeps closed for a visitor
+ * who has accepted everything. Empty when the signal is not the
  * reason: not asserted, not applied (admin preview), or next to a Do Not Sell
- * request, which the visitor made themselves.
+ * request, which the visitor made themselves. A category that needs an opt-in of
+ * its own is left out: Accept All never grants it, signal or not.
  *
- * @returns {string[]}
+ * @returns {Object[]}
  */
-function _fazGpcHeldCategoryNames() {
-    if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return [];
+function _fazGpcHeldCategories() {
+    if (_fazPreviewEnabled() || _fazDnsmpiCookieActive()) return [];
     // The visitor's own Do Not Sell holds them too, and then no embed opens
     // with its button: the notice would be wrong on both counts.
     if (_fazRef._fazGetFromStore("__scope.saleOptOut") === "yes") return [];
     return (_fazStore._categories || []).filter(function (category) {
-        return !category.isNecessary && category.ccpaDoNotSell && _fazRef._fazGetFromStore(category.slug) !== "yes";
-    }).map(function (category) { return category.name || category.slug; });
+        return !category.isNecessary && category.ccpaDoNotSell && !category.requiresSeparateOptIn &&
+            _fazGpcCloses(category.slug) && _fazRef._fazGetFromStore(category.slug) !== "yes";
+    });
 }
 
 /**
@@ -5022,25 +5180,33 @@ var _FAZ_GPC_NOTICE_KEY = 'faz_gpc_notice';
 /** Whether the last answer calls for the notice, in the page yet or not. */
 var _fazGpcNoticeWanted = false;
 
+/** Slugs of the categories the notice on the page names: what its button turns on. */
+var _fazGpcNoticeSlugs = [];
+
 /**
  * Tell a visitor who has accepted everything why some categories stay off.
  *
  * The signal wins over Accept All (see _fazApplyGpcOptOut) and the banner goes
  * away all the same, so without this the site looks as if it had ignored the
- * answer. The notice explains and changes nothing. It stays until it is closed
- * or the page is left, and does not take the focus.
+ * answer. The notice changes nothing by itself: its button turns those
+ * categories on (_fazOverrideGpc), closing it leaves them off. It stays until it
+ * is closed or the page is left, and does not take the focus. Where the law
+ * limits asking again after an opt-out (Colorado) it has no such button:
+ * Geo_Runtime::allows_gpc_reconsent().
  *
  * @returns {void}
  */
 function _fazShowGpcNotice() {
     _fazCloseGpcNotice();
-    const names = _fazGpcHeldCategoryNames();
-    if (!names.length) return;
+    const categories = _fazGpcHeldCategories();
+    if (!categories.length) return;
+    const names = categories.map(function (category) { return category.name || category.slug; });
     _fazGpcNoticeWanted = true;
     _fazWhenBannerCssReady(function () {
         // While a slow stylesheet loads, the visitor can answer again: a Reject
         // calls the notice off, a second Accept All must not add another.
         if (!_fazGpcNoticeWanted || document.getElementById('faz-gpc-notice')) return;
+        _fazGpcNoticeSlugs = categories.map(function (category) { return category.slug; });
         const notice = document.createElement('div');
         notice.id = 'faz-gpc-notice';
         // The banner's colours are custom properties of its own container.
@@ -5056,6 +5222,7 @@ function _fazShowGpcNotice() {
         text.setAttribute('role', 'status');
         const close = document.createElement('button');
         close.type = 'button';
+        close.className = 'faz-gpc-notice-close';
         close.textContent = '\u00d7';
         close.setAttribute('aria-label', _fazTranslate('gpc_notice_close', 'Close'));
         close.addEventListener('click', function () {
@@ -5063,6 +5230,7 @@ function _fazShowGpcNotice() {
             _fazFocusRevisitIfFocusLost(true);
         });
         notice.appendChild(text);
+        if (!_fazStore._gpcNoticeOnly) notice.appendChild(_fazGpcNoticeButton());
         notice.appendChild(close);
         document.body.appendChild(notice);
         const message = _fazTranslate('gpc_notice', 'Your browser sends the Global Privacy Control signal, which asks websites not to sell or share your data. For this reason the cookies in these categories stay off even though you accepted: %s. You can still open most blocked content one item at a time, with its own button.')
@@ -5073,6 +5241,23 @@ function _fazShowGpcNotice() {
             text.textContent = message;
         });
     });
+}
+
+/** The notice's own button: turn on the categories it names. */
+function _fazGpcNoticeButton() {
+    const accept = document.createElement('button');
+    accept.type = 'button';
+    accept.className = 'faz-gpc-notice-accept';
+    accept.textContent = _fazTranslate('gpc_notice_accept', 'Turn them on anyway');
+    accept.addEventListener('click', function () {
+        if (_fazAcceptCookies("all", false, "gpc-notice") === false) return;
+        _fazCloseGpcNotice();
+        _fazRemoveBanner();
+        _fazHidePreferenceCenter();
+        _fazAfterConsent();
+        _fazFocusRevisitIfFocusLost(true);
+    });
+    return accept;
 }
 
 function _fazCloseGpcNotice() {
@@ -5090,12 +5275,18 @@ function _fazKeepGpcNoticeForReload() {
     try { sessionStorage.setItem(_FAZ_GPC_NOTICE_KEY, '1'); } catch (e) { /* storage blocked */ }
 }
 
-function _fazResumeGpcNotice() {
+/**
+ * Whether the page before this one left the notice to be shown here. Clears
+ * the mark, so that no later page shows it.
+ *
+ * @returns {boolean}
+ */
+function _fazTakeKeptGpcNotice() {
     try {
-        if (sessionStorage.getItem(_FAZ_GPC_NOTICE_KEY) !== '1') return;
+        const kept = sessionStorage.getItem(_FAZ_GPC_NOTICE_KEY) === '1';
         sessionStorage.removeItem(_FAZ_GPC_NOTICE_KEY);
-    } catch (e) { return; /* storage blocked */ }
-    _fazShowGpcNotice();
+        return kept;
+    } catch (e) { return false; /* storage blocked */ }
 }
 
 function _fazAcceptReject(option = "custom") {
@@ -5158,6 +5349,11 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         // to grant them, so none may later replay when a checkbox is ticked.
         _fazPendingAgeGatedGrants.length = 0;
     }
+    // Past the age gate, so a refused answer records no override either.
+    // The notice's button answers for the categories it names. What the visitor
+    // chose elsewhere since then stays as it is.
+    const noticeSlugs = source === "gpc-notice" ? _fazGpcNoticeSlugs.slice() : null;
+    if (noticeSlugs) _fazOverrideGpc(noticeSlugs);
 
     // Past the age gate the choice WILL be recorded below, so announce the
     // saved outcome here — this is the single point every consent path passes
@@ -5188,6 +5384,9 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // In particular, an Accept All click on the same page must not transiently
     // re-grant sale/share before the next request/boot reconciles the store.
     const gpcActive = !_fazPreviewEnabled() && _fazGpcActive();
+    // With an override in force, the categories it does not cover stay closed.
+    const gpcUnnamed = _fazGpcUnnamedSlugs();
+    const gpcClosesService = function (id) { return _fazGpcCloses(_fazServiceCategory(id)); };
     const dnsmpiActive = !_fazPreviewEnabled() && _fazDnsmpiCookieActive();
     // Embed grants are explicit granular saves, even with a stale popup origin.
     const embedGrant = source === "embed";
@@ -5208,7 +5407,7 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // The GPC exception applies only when GPC is the SOLE binding source. A
     // standing Do Not Sell request or a Do Not Sell box the visitor ticked are
     // themselves explicit visitor acts, so they keep winning over an embed click.
-    const gpcOnlyBinding = gpcActive && !dnsmpiActive && !popupOptOut && !(embedGrant && ownSaleOptOut);
+    const gpcOnlyBinding = (gpcActive || gpcUnnamed.length > 0) && !dnsmpiActive && !popupOptOut && !(embedGrant && ownSaleOptOut);
     // An Accept click on one service's own blocked embed. The service id is
     // set by _fazAcceptService for the duration of this call only, and the
     // exception is minted only for a click on that service's own placeholder.
@@ -5218,13 +5417,14 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // the visitor's own act. Called directly, the grant still happens and is
     // still cleared by the binding sale/share pass, exactly as before.
     const gpcEmbedException = gpcOnlyBinding && embedGrant &&
-        !!_fazEmbedGrantServiceId && _fazEmbedGrantFromPlaceholder;
+        !!_fazEmbedGrantServiceId && _fazEmbedGrantFromPlaceholder && gpcClosesService(_fazEmbedGrantServiceId);
     // Exceptions already granted on earlier pages, read before any clearing.
-    const gpcExceptionIds = gpcOnlyBinding ? _fazGpcExceptionIds() : [];
+    const gpcExceptionIds = gpcOnlyBinding ? _fazGpcExceptionIds().filter(gpcClosesService) : [];
     const bindingSaleShareSlugs = _fazHiddenSaleShareSlugs();
     // The opt-out popup expresses no change to unrelated service/cookie
     // choices, even if stale controls remain in the hidden preference panel.
-    if (!popupOptOut) _fazClearStoredServiceConsent();
+    if (noticeSlugs) _fazClearStoredServiceConsent(noticeSlugs);
+    else if (!popupOptOut) _fazClearStoredServiceConsent();
 
     // A hidden category has no toggle. A click never grants it beyond its
     // pre-consent default.
@@ -5245,7 +5445,7 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
             _fazCategoriesBeforeConsent.indexOf(cat.slug) === -1) {
             _fazCategoriesBeforeConsent.push(cat.slug);
         }
-        if (choice !== "reject" && !(saleShareOptOut && cat.ccpaDoNotSell)) return;
+        if (choice !== "reject" && !(saleShareOptOut && cat.ccpaDoNotSell) && gpcUnnamed.indexOf(cat.slug) === -1) return;
         if (_fazRef._fazGetFromStore(cat.slug) === "yes") _fazRef._fazConsentStore.delete(cat.slug);
     });
     // The first record keeps the default the hidden categories had before
@@ -5256,7 +5456,7 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
     // Not Sell popup) must not undo an earlier Reject for a category it
     // never showed.
     if (choice === "all" || (choice !== "reject" && !hadConsentRecord)) {
-        _fazCarryHiddenCategoryDefaults(saleShareOptOut ? bindingSaleShareSlugs : []);
+        _fazCarryHiddenCategoryDefaults(saleShareOptOut ? bindingSaleShareSlugs : gpcUnnamed);
     }
 
     // Generate a consentid now (first user action) — deferred from init so no
@@ -5317,14 +5517,17 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         }
         // Separate sensitive consent is a jurisdiction requirement in BOTH
         // banner modes. Accept All must never bundle it into an ordinary grant.
-        if (choice === "all" && category.requiresSeparateOptIn && !category.isNecessary) {
+        if (noticeSlugs && !category.isNecessary && noticeSlugs.indexOf(category.slug) === -1) {
+            valueToSet = _fazRef._fazGetFromStore(category.slug) === "yes" ? "yes" : "no";
+            if (valueToSet === "no") separateOptInWithheld = true;
+        } else if (choice === "all" && category.requiresSeparateOptIn && !category.isNecessary) {
             valueToSet = "no";
             separateOptInWithheld = true;
         }
         if (!category.isNecessary && (category.ccpaDoNotSell ||
             (popupOptOut && typeof category.ccpaDoNotSell === "undefined" && !category.defaultConsent.ccpa))) {
             bindingSaleShareSlugs.push(category.slug);
-            if (bindingSaleShareOptOut) {
+            if (bindingSaleShareOptOut || gpcUnnamed.indexOf(category.slug) !== -1) {
                 if (valueToSet !== "no") saleShareWithheld = true;
                 valueToSet = "no";
             }
@@ -5404,10 +5607,12 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         // the category the visitor just opted out of.
         droppedGrants = _fazClearStoredServiceConsent(_fazHiddenSaleShareSlugs(), false);
     }
+    if (gpcUnnamed.length && !bindingSaleShareOptOut) droppedGrants += _fazClearStoredServiceConsent(gpcUnnamed, true);
     // The clear works on the store alone. When no later write rebuilt the
     // cookie, the grant dropped here stayed in it for the server to read.
     if (droppedGrants) _fazRef._fazPersistConsentCookie();
-    _fazPruneGpcExceptions(gpcActive);
+    _fazPruneGpcExceptions(gpcActive || gpcUnnamed.length > 0);
+    if (_fazEndUnusedGpcOverride(bindingSaleShareSlugs)) responseCategories.gpc = true;
 
     // Clean up only after granular choices have been persisted, so an
     // explicitly allowed service inside a denied category keeps its cookies.
@@ -5490,7 +5695,7 @@ function _fazClearStoredServiceConsent(categorySlugs, honourGpcExceptions) {
         // blocked embed while GPC was asserted is the one targeted override the
         // binding sale/share clear leaves alone. See _fazIsGpcException().
         if (honourGpcExceptions && _fazIsGpcException(serviceId)) return;
-        var category = _fazKnownServiceCategory(serviceId) || _fazUndetectedProviderCategory(serviceId);
+        var category = _fazServiceCategory(serviceId);
         if (!category || categorySlugs.indexOf(category) !== -1) keys.push(key);
     });
     keys.forEach(function(key) {
@@ -5536,6 +5741,11 @@ function _fazIsGpcException(serviceId) {
         _fazRef._fazGetFromStore("svc." + serviceId) === "yes";
 }
 
+/** Category a service belongs to on this site, "" when it cannot be told. */
+function _fazServiceCategory(serviceId) {
+    return _fazKnownServiceCategory(serviceId) || _fazUndetectedProviderCategory(serviceId) || "";
+}
+
 /** Service ids currently holding a GPC exception. */
 function _fazGpcExceptionIds() {
     var ids = [];
@@ -5578,7 +5788,7 @@ function _fazServiceChoicesApply() {
 function _fazClickOpensServiceOnly(serviceId, categorySlug) {
     if (!serviceId) return false;
     if (_fazStore._perServiceConsent) return true;
-    if (_fazPreviewEnabled() || !_fazGpcActive() || _fazDnsmpiCookieActive()) return false;
+    if (_fazPreviewEnabled() || !_fazGpcCloses(categorySlug) || _fazDnsmpiCookieActive()) return false;
     // Instagram Feed's script and images are patterns of `instagram`, a service
     // of its own: a grant for the feed alone would show it empty.
     if (serviceId === 'smash-balloon-instagram') return false;
@@ -5591,9 +5801,10 @@ function _fazClickOpensServiceOnly(serviceId, categorySlug) {
 /**
  * Drop GPC exception markers that no longer describe a live exception.
  *
- * A marker survives only while GPC is asserted and its service is still
- * granted. Once the signal is gone the grant is an ordinary override and needs
- * no marker; once the visitor denies or rejects, there is nothing to excuse.
+ * A marker survives only while GPC closes the category of its service and the
+ * service is still granted. Once the signal is gone, or the visitor turned the
+ * whole category on, the grant needs no marker; once the visitor denies or
+ * rejects, there is nothing to excuse.
  *
  * @param {boolean} gpcActive
  * @returns {number} Markers removed.
@@ -5603,7 +5814,8 @@ function _fazPruneGpcExceptions(gpcActive) {
     var stale = [];
     _fazRef._fazConsentStore.forEach(function(value, key) {
         if (typeof key !== 'string' || key.indexOf('gpcx.') !== 0) return;
-        if (!gpcActive || _fazRef._fazGetFromStore("svc." + key.substring(5)) !== "yes") stale.push(key);
+        const id = key.substring(5);
+        if (!gpcActive || _fazRef._fazGetFromStore("svc." + id) !== "yes" || !_fazGpcCloses(_fazServiceCategory(id))) stale.push(key);
     });
     stale.forEach(function(key) { _fazRef._fazConsentStore.delete(key); });
     // Persist the removal. Deleting from the store alone left the marker in
@@ -10063,8 +10275,9 @@ function _fazWithdrawnHiddenCategories() {
     var withdrawn = (_fazCategoriesBeforeConsent || []).filter(function (slug) {
         return !_fazCategoryIsConfigured(slug) && _fazIsResourceCategoryBlocked(slug);
     });
-    if (!_fazPreviewEnabled() && (_fazGpcActive() || _fazDnsmpiCookieActive())) {
+    if (!_fazPreviewEnabled()) {
         _fazHiddenSaleShareSlugs().forEach(function (slug) {
+            if (!_fazGpcCloses(slug) && !_fazDnsmpiCookieActive()) return;
             if (withdrawn.indexOf(slug) === -1 && !_fazCategoryIsConfigured(slug) &&
                 _fazIsResourceCategoryBlocked(slug)) withdrawn.push(slug);
         });
@@ -10153,7 +10366,7 @@ function _fazIsResourceCategoryBlocked(category) {
     var hiddenCategory = hidden.find(function (cat) { return cat && cat.slug === category; });
     if (!hiddenCategory) return false;
     if (hiddenCategory.ccpaDoNotSell && !_fazPreviewEnabled() &&
-        (_fazGpcActive() || _fazDnsmpiCookieActive())) return true;
+        (_fazGpcCloses(category) || _fazDnsmpiCookieActive())) return true;
     if (stored === "yes") return false;
     // Once there is a record, a missing grant means denied. On a first visit
     // use the resolved jurisdiction default without persisting it as consent.

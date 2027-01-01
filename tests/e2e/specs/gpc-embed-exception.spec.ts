@@ -19,16 +19,18 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/wp-fixture';
 import { wpEval } from '../utils/wp-env';
 
+const STATE_MU = 'faz-e2e-gpc-state.php';
+
 const MAPS_SRC = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2800!2d11.9!3d45.4';
 
 function lastLine(out: string): string {
   return out.trim().split('\n').pop() || '';
 }
 
-async function gpcContext(browser: import('@playwright/test').Browser): Promise<BrowserContext> {
+async function gpcContext(browser: import('@playwright/test').Browser, headers: Record<string, string> = {}): Promise<BrowserContext> {
   // Sec-GPC reaches the server-side blocker; navigator.globalPrivacyControl
   // reaches script.js. Real GPC browsers send both.
-  const ctx = await browser.newContext({ extraHTTPHeaders: { 'Sec-GPC': '1' } });
+  const ctx = await browser.newContext({ extraHTTPHeaders: { 'Sec-GPC': '1', ...headers } });
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true, configurable: true });
   });
@@ -245,12 +247,116 @@ test.describe('GPC: Accept on a blocked embed grants that service only', () => {
       const why = page.locator('#faz-gpc-notice');
       await expect(why.locator('[role="status"]')).toContainText('Global Privacy Control');
       await expect(why.locator('[role="status"]'), 'naming what the signal closed').toContainText(/Functional/);
-      await why.locator('button').click();
+      await why.locator('.faz-gpc-notice-close').click();
       await expect(why).toHaveCount(0);
 
       await openPage(page, url);
       await expect(placeholder(page), 'and after a reload').toHaveCount(1);
       await expect(why, 'the explanation belongs to the click, not to every page').toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('"Turn them on anyway" opens the map on every page until the visitor rejects', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    const logged: string[] = [];
+    page.on('request', (r) => { if (/faz(\/|%2F)v1(\/|%2F)consent/.test(r.url()) && r.method() === 'POST') logged.push(r.postData() || ''); });
+    const cookie = async () => parseConsentCookie((await getConsentCookie(ctx))!.value);
+    try {
+      await openPage(page, url);
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      const on = page.locator('#faz-gpc-notice .faz-gpc-notice-accept');
+      await expect(on).toBeVisible({ timeout: 10_000 });
+      await expect(liveMap(page), 'Accept All alone opens nothing').toHaveCount(0);
+
+      await on.click();
+      await expect(liveMap(page), 'the button opens the map').toHaveCount(1, { timeout: 10_000 });
+      await expect(page.locator('#faz-gpc-notice')).toHaveCount(0);
+      const parsed = await cookie();
+      expect([parsed.functional, parsed.gpc]).toEqual(['yes', undefined]);
+      expect(parsed.gpc_override.split('.'), 'the categories the notice named').toContain('functional');
+      await expect.poll(() => logged.some((body) => body.includes('meta.gpc_override')), { message: 'the log row says why' }).toBe(true);
+
+      // The server decides on the next page: it must not park the map again.
+      const response = await ctx.request.get(`${url}${url.includes('?') ? '&' : '?'}n=${Date.now()}`);
+      expect(await response.text()).not.toContain('class="faz-placeholder"');
+      await openPage(page, url);
+      await expect(liveMap(page)).toHaveCount(1);
+      await expect(placeholder(page)).toHaveCount(0);
+      await expect(page.locator('[data-faz-tag="notice"]')).toBeHidden();
+
+      await page.locator('[data-faz-tag="revisit-consent"]').first().click();
+      const reloaded = page.waitForEvent('load');
+      await page.locator('[data-faz-tag="reject-button"]:visible, [data-faz-tag="detail-reject-button"]:visible').first().click();
+      await reloaded;
+      await expect(placeholder(page), 'a Reject closes it').toHaveCount(1, { timeout: 10_000 });
+      const after = await cookie();
+      expect([after.functional, after.gpc_override, after.gpc]).toEqual(['no', undefined, '1']);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('in Colorado the explanation has no button, in California it does', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    // The visitor's state, for the requests of this test only.
+    wpEval(`
+      $code = <<<'FAZPHP'
+<?php
+$faz_e2e_state = isset( $_SERVER['HTTP_X_FAZ_E2E_STATE'] ) ? preg_replace( '/[^A-Z]/', '', $_SERVER['HTTP_X_FAZ_E2E_STATE'] ) : '';
+if ( $faz_e2e_state ) {
+	add_filter( 'faz_geo_ruleset_runtime', '__return_true', PHP_INT_MAX );
+	add_filter( 'faz_visitor_country', function () { return 'US'; }, PHP_INT_MAX );
+	add_filter( 'faz_visitor_region', function () use ( $faz_e2e_state ) { return 'US-' . $faz_e2e_state; }, PHP_INT_MAX );
+}
+FAZPHP;
+      wp_mkdir_p( WP_CONTENT_DIR . '/mu-plugins' );
+      file_put_contents( WP_CONTENT_DIR . '/mu-plugins/${STATE_MU}', $code );
+    `);
+    try {
+      for (const [state, buttons] of [['CO', 0], ['CA', 1]] as const) {
+        const ctx = await gpcContext(browser, { 'X-FAZ-E2E-State': state });
+        const page = await ctx.newPage();
+        try {
+          await openPage(page, url);
+          await page.locator('[data-faz-tag="accept-button"]').first().click();
+          const why = page.locator('#faz-gpc-notice');
+          await expect(why.locator('[role="status"]'), state).toContainText(/Functional/, { timeout: 10_000 });
+          await expect(why.locator('.faz-gpc-notice-accept'), state).toHaveCount(buttons);
+          await expect(why.locator('.faz-gpc-notice-close'), state).toBeVisible();
+          await expect(liveMap(page), state).toHaveCount(0);
+          expect(parseConsentCookie((await getConsentCookie(ctx))!.value).functional, state).toBe('no');
+
+          // What a cached page asks for says the same.
+          // @ts-expect-error runtime global of script.js
+          const endpoint = await page.evaluate(() => `${_fazStore._bannerEndpoint}${_fazStore._language || 'en'}`);
+          const live = await (await ctx.request.get(endpoint)).json();
+          expect(live.gpcNoticeOnly, state).toBe(!buttons);
+        } finally {
+          await ctx.close();
+        }
+      }
+    } finally {
+      wpEval(`@unlink( WP_CONTENT_DIR . '/mu-plugins/${STATE_MU}' );`);
+    }
+  });
+
+  test('a Do Not Sell request still wins over "Turn them on anyway"', async ({ browser, getConsentCookie, parseConsentCookie }) => {
+    const ctx = await gpcContext(browser);
+    const page = await ctx.newPage();
+    try {
+      await openPage(page, url);
+      await page.locator('[data-faz-tag="accept-button"]').first().click();
+      await page.locator('#faz-gpc-notice .faz-gpc-notice-accept').click();
+      await expect(liveMap(page)).toHaveCount(1, { timeout: 10_000 });
+      const { hostname } = new URL(url);
+      await ctx.addCookies([{ name: 'fazcookie-dnsmpi', value: '1', domain: hostname, path: '/' }]);
+      await openPage(page, url);
+      await expect(placeholder(page)).toHaveCount(1);
+      await expect(liveMap(page)).toHaveCount(0);
+      const parsed = parseConsentCookie((await getConsentCookie(ctx))!.value);
+      expect([parsed.functional, parsed.gpc_override]).toEqual(['no', undefined]);
     } finally {
       await ctx.close();
     }
