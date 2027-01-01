@@ -152,6 +152,12 @@ namespace {
 	gpcx_check( ! $is_new( 'abc', $ended, $row( $ended ) ), 'whose replay is not' );
 	gpcx_check( ! $is_new( 'abc', array( 'analytics' => 'yes' ), $row( array( 'analytics' => 'no' ) ) ), 'nor a category turned on without an override' );
 
+	// The comparison runs before the throttle refuses, so its work is bounded.
+	$strip = new \ReflectionMethod( Consent_Logger::class, 'strip_server_only_keys' );
+	$strip->setAccessible( true );
+	$kept = $strip->invoke( null, array( 'meta.pmp_privacy' => 'yes' ) + array_fill_keys( range( 1, 5000 ), 'yes' ) + array( 'META.pmp_privacy' => 'yes' ) );
+	gpcx_check( array_fill_keys( range( 1, 999 ), 'yes' ) === $kept, 'of an oversized map only the first 1000 entries are read, reserved keys dropped' );
+
 	// One newest-row lookup per request, shared by both comparisons. The
 	// second, identical SELECT ran before the throttle verdict, so it was paid
 	// by exactly the replay traffic the early return exists to stop paying for.

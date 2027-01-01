@@ -976,6 +976,9 @@ class Consent_Logger {
 	 * 190 characters) and without regard to case, so no spelling of a
 	 * reserved key survives to the row.
 	 *
+	 * Only the first 1000 entries are kept, the ones stored_decisions() reads:
+	 * this runs before the throttle has refused anything.
+	 *
 	 * @param mixed $categories The posted map.
 	 * @return mixed The map without the server-only keys.
 	 */
@@ -983,7 +986,7 @@ class Consent_Logger {
 		if ( ! is_array( $categories ) && ! is_object( $categories ) ) {
 			return $categories;
 		}
-		$categories = (array) $categories;
+		$categories = array_slice( (array) $categories, 0, 1000, true );
 		foreach ( array_keys( $categories ) as $key ) {
 			$stored = strtolower( substr( sanitize_text_field( (string) $key ), 0, 190 ) );
 			if ( in_array( $stored, self::SERVER_ONLY_KEYS, true ) ) {
