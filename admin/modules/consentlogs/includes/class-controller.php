@@ -1620,7 +1620,7 @@ class Controller {
 	 * @param string $key Decision key starting with `ck.`.
 	 * @return string Key in printable ASCII, at most 190 bytes.
 	 */
-	private function encode_cookie_decision_key( $key ) {
+	public function encode_cookie_decision_key( $key ) {
 		$key = preg_replace_callback(
 			'/[^\x21\x23-\x3B\x3D\x3F-\x5B\x5D-\x7E]+/',
 			static function ( $run ) {

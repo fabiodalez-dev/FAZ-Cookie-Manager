@@ -405,6 +405,10 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   closed('a Sale or Sharing category with its own opt-in left off', await turnOn({ vendors: li, separate: ['marketing'] }));
   closed('a category of another kind with its own opt-in left off', await turnOn({ vendors: li, separate: ['functional'] }));
   closed('a hidden Sale or Sharing category', await turnOn({ vendors: li, hidden: [{ slug: 'secret', ccpaDoNotSell: true, isNecessary: false, defaultConsent: { gdpr: false, ccpa: true } }] }));
+  const other = (rulesetDefault) => [{ slug: 'secret', ccpaDoNotSell: false, isNecessary: false, rulesetDefault, defaultConsent: { gdpr: false, ccpa: true } }];
+  closed('a hidden category of another kind left off', await turnOn({ vendors: li, hidden: other(false) }));
+  const w5 = await turnOn({ vendors: li, hidden: other(true) });
+  check('one the law lets run does not count', granted(w5) && liCookie(w5).includes('p2:yes'));
   const w4 = load({ vendors: li, separate: ['marketing'], gpc: false });
   await press(w4, 'all');
   check('Accept All without the signal is as before', granted(w4) && liCookie(w4).includes('p2:yes'));

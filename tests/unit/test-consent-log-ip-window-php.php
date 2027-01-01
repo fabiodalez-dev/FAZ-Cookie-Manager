@@ -54,14 +54,22 @@ namespace FazCookie\Admin\Modules\Consentlogs\Includes {
 		public function current_ip_hash() {
 			return md5( 'ip|' . $GLOBALS['faz_client_ip'] );
 		}
+		/** Stands for the real encoder, pinned in test-consentlog-ck-key-encoding-php.php. */
+		public function encode_cookie_decision_key( $key ) {
+			return preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, (string) $key );
+		}
 		public function log_consent( $data ) {
+			$stored = array();
+			foreach ( is_array( $data['categories'] ) ? $data['categories'] : array() as $key => $value ) {
+				$stored[ $this->encode_cookie_decision_key( $key ) ] = $value;
+			}
 			$row = array(
 				'ip_hash'    => $this->current_ip_hash(),
 				'created_at' => gmdate( 'Y-m-d H:i:s', FAZ_TEST_EPOCH + $GLOBALS['faz_fake_now'] ),
 				'log_id'     => count( self::$rows ) + 1,
 				'consent_id' => (string) $data['consent_id'],
 				'status'     => (string) $data['status'],
-				'categories' => is_array( $data['categories'] ) ? $data['categories'] : array(),
+				'categories' => $stored,
 				'at'         => $GLOBALS['faz_fake_now'],
 				// Kept as handed over (or absent): the jurisdiction-bootstrap
 				// verdict the controller reads to tell shell from live payload.
@@ -255,7 +263,23 @@ namespace {
 	for ( $i = 0; $i < 20; $i++ ) {
 		$flips += 'logged' === $post( $id, 'partial', $i % 2 ? $held : $override ) ? 1 : 0;
 	}
-	ipw_check( $flips <= 2, 'switching it on and off in a row stays within the change caps' );
+	ipw_check( 0 === $flips, 'switching it on and off in the next ten seconds records nothing more' );
+	faz_advance( 11 );
+	ipw_check( 'logged' === $post( $id, 'partial', $override ), 'after them a change is recorded again' );
+	faz_advance( 4 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $held ), 'and the next one waits' );
+
+	// 2d. One of two services the visitor turned on is turned off. Status and
+	//     categories stay the same, and its key is no longer sent.
+	$maps = array( 'svc.maps' => 'yes', 'ck.maps.caffè' => 'no', 'meta.gpc_override' => 'yes' ) + $held;
+	faz_reset();
+	$post( $id, 'partial', array( 'svc.facebook' => 'yes' ) + $maps );
+	faz_advance( 15 );
+	ipw_check( 'logged' === $post( $id, 'partial', $maps ), 'a service turned off while another keeps the override is logged' );
+	$row = Controller::get_instance()->get_log_by_consent_id( $id );
+	ipw_check( ! isset( $row['categories']['svc.facebook'] ) && 'yes' === $row['categories']['svc.maps'], 'and the register says so' );
+	faz_advance( 15 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $maps ), 'its replay is throttled, a cookie name stored encoded included' );
 
 	// 3. What the IP gate is for is untouched: a DIFFERENT consent_id from the
 	//    same address inside the window is still refused (the ipBucketOnly E2E

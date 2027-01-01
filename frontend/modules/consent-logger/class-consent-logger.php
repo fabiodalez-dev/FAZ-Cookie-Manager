@@ -1132,8 +1132,8 @@ class Consent_Logger {
 	 * Whether this post and the last row differ on what GPC closes and the
 	 * visitor turned on: the consent given, extended, reduced or withdrawn.
 	 *
-	 * The marker alone does not tell: a visitor can turn one more category on,
-	 * or one off, with an override on record before and after.
+	 * The marker alone does not tell: a visitor can turn one more category on or
+	 * off, or a single service in it, with an override on record before and after.
 	 *
 	 * @param mixed      $categories The request's categories map.
 	 * @param array|null $previous   The newest row for this consent id, or null.
@@ -1161,7 +1161,31 @@ class Consent_Logger {
 				return true;
 			}
 		}
-		return false;
+		// A choice equal to its category's is not sent, so a service turned off
+		// can also show as its key missing.
+		return self::granular_choices( $categories ) != self::granular_choices( $stored ); // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- the order of the keys does not matter.
+	}
+
+	/**
+	 * The svc.* and ck.* choices of a categories map, keyed as the log stores them.
+	 *
+	 * @param array $categories Categories map, posted or stored.
+	 * @return array<string,string> Key => yes|no.
+	 */
+	private static function granular_choices( $categories ) {
+		$choices = array();
+		foreach ( $categories as $key => $value ) {
+			$key = (string) $key;
+			if ( ! in_array( $value, array( 'yes', 'no' ), true ) ) {
+				continue;
+			}
+			if ( 0 === strpos( $key, 'ck.' ) ) {
+				$choices[ Controller::get_instance()->encode_cookie_decision_key( $key ) ] = $value;
+			} elseif ( 0 === strpos( $key, 'svc.' ) ) {
+				$choices[ substr( sanitize_text_field( $key ), 0, 190 ) ] = $value;
+			}
+		}
+		return $choices;
 	}
 
 	/**

@@ -772,10 +772,23 @@ class AMP_Consent_Rest {
 		if ( $overridden && ! $used ) {
 			$in_named = array_intersect( self::service_categories(), $overridden );
 			foreach ( array_keys( $in_named ) as $service ) {
-				$used = $used || 'yes' === ( $pairs[ 'svc.' . $service ] ?? '' );
+				// With per-service consent off a svc.* grant is a leftover the
+				// browser ignores, but for an embed opened on its own under GPC.
+				$used = $used || ( 'yes' === ( $pairs[ 'svc.' . $service ] ?? '' ) &&
+					( self::is_per_service_enabled() || '1' === ( $pairs[ 'gpcx.' . $service ] ?? '' ) ) );
 			}
 		}
 		return $used ? $overridden : array();
+	}
+
+	/**
+	 * Whether the visitor can answer for single services.
+	 *
+	 * @return bool
+	 */
+	private static function is_per_service_enabled() {
+		$settings = get_option( 'faz_settings', array() );
+		return is_array( $settings ) && ! empty( $settings['banner_control']['per_service_consent'] );
 	}
 
 	/**
@@ -802,7 +815,8 @@ class AMP_Consent_Rest {
 	 * service moved to another category counts there as it does in the browser
 	 * (_fazServiceCategory()): the list with the toggles first, then the
 	 * enforceable one. A provider the scanner found enters the first list as the
-	 * database has it, so faz_enforceable_services alone does not move it.
+	 * database has it, so faz_enforceable_services alone does not move it. With
+	 * per-service consent off there are no toggles, hence no first list.
 	 *
 	 * @return array<string,string> Service id => category slug.
 	 */
@@ -838,6 +852,9 @@ class AMP_Consent_Rest {
 		}
 		/** This filter is documented in frontend/class-frontend.php */
 		$enforceable = (array) apply_filters( 'faz_enforceable_services', $services, $valid );
+		if ( ! self::is_per_service_enabled() ) {
+			return array_column( $enforceable, 'category', 'id' );
+		}
 		/** This filter is documented in frontend/class-frontend.php */
 		$shown = (array) apply_filters( 'faz_per_service_services', array_values( $detected + array_column( $enforceable, null, 'id' ) ), $valid );
 		return array_column( $shown, 'category', 'id' ) + array_column( $enforceable, 'category', 'id' );

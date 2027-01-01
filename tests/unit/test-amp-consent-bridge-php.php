@@ -1361,6 +1361,15 @@ namespace {
 	// With per-service consent the browser keeps the override while one service
 	// of a named category is on, whatever the category itself says.
 	$faz_off = str_replace( 'marketing:yes', 'marketing:no', $faz_over );
+	// With the option off a svc.* grant is a leftover: it must not keep the
+	// override, or the next Accept All would turn marketing on without the notice.
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && '1' === $faz_o_cookie['gpc'], 'a service grant left from before the option was turned off does not keep it' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $GLOBALS['faz_test_cookie'], 'accepted', $faz_all );
+	amp_ok( 'no' === $faz_o_cookie['marketing'], 'and the next AMP accept leaves the category closed' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes,gpcx.facebook:1', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ) && 'yes' === ( $faz_o_cookie['svc.facebook'] ?? '' ), 'an embed opened on its own does' );
+	$GLOBALS['faz_test_options']['faz_settings']['banner_control']['per_service_consent'] = true;
 	foreach ( array( 'facebook' => 'a service of a named category', 'booking' => 'so does a cookie the administrator declared' ) as $faz_svc => $faz_what ) {
 		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ",svc.{$faz_svc}:yes", 'accepted', array( 'analytics' => 1 ) );
 		amp_ok( 'no' === $faz_o_cookie['marketing'] && isset( $faz_o_cookie['gpc_override'], $faz_o_cookie[ 'svc.' . $faz_svc ] ) && ! isset( $faz_o_cookie['gpc'] ), "{$faz_what} keeps it, and stays on" );
@@ -1405,6 +1414,11 @@ namespace {
 		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.' . $faz_svc . ':yes', 'accepted', array( 'analytics' => 1 ) );
 		amp_ok( $faz_kept === isset( $faz_o_cookie['gpc_override'] ) && $faz_kept === isset( $faz_o_cookie[ 'svc.' . $faz_svc ] ), $faz_what );
 	}
+	$GLOBALS['faz_test_options']['faz_settings']['banner_control']['per_service_consent'] = false;
+	$GLOBALS['faz_test_service_filters'] = array( 'faz_per_service_services' => $faz_move( 'facebook', 'analytics' ) );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes,gpcx.facebook:1', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ), 'with the option off there is no list with toggles to move it in' );
+	$GLOBALS['faz_test_options']['faz_settings']['banner_control']['per_service_consent'] = true;
 	unset( $GLOBALS['faz_test_transients']['faz_detected_cookie_names'] );
 	$GLOBALS['faz_test_service_filters'] = array(
 		'faz_enforceable_services' => function ( $services ) {
@@ -1472,6 +1486,7 @@ namespace {
 	$faz_over_check = $bridge->handle_check( new Faz_AMP_Test_Request( $base + array( 'consentStateValue' => 'accepted' ) ) );
 	amp_same( $faz_over_check->get_data()['purposeConsents'], array( 'analytics' => false, 'marketing' => true ), 'on a check too' );
 	Category_Controller::$items = $faz_over_items;
+	unset( $GLOBALS['faz_test_options']['faz_settings']['banner_control']['per_service_consent'] );
 	$_COOKIE = array();
 	$_SERVER = array( 'HTTP_AMP_SAME_ORIGIN' => 'true' );
 
