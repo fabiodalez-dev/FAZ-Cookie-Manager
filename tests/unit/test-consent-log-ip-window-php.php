@@ -54,14 +54,29 @@ namespace FazCookie\Admin\Modules\Consentlogs\Includes {
 		public function current_ip_hash() {
 			return md5( 'ip|' . $GLOBALS['faz_client_ip'] );
 		}
+		/** Stands for the real one, pinned in test-consentlog-ck-key-encoding-php.php. */
+		public function stored_decisions( $categories ) {
+			$clean = array();
+			foreach ( $categories as $key => $value ) {
+				$key = (string) $key;
+				if ( 0 === strpos( $key, 'ck.' ) ) {
+					$key = preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, $key );
+				}
+				if ( count( $clean ) < 200 && in_array( $value, array( 'yes', 'no' ), true ) && preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+					$clean[ $key ] = $value;
+				}
+			}
+			return $clean;
+		}
 		public function log_consent( $data ) {
+			$stored = $this->stored_decisions( is_array( $data['categories'] ) ? $data['categories'] : array() );
 			$row = array(
 				'ip_hash'    => $this->current_ip_hash(),
 				'created_at' => gmdate( 'Y-m-d H:i:s', FAZ_TEST_EPOCH + $GLOBALS['faz_fake_now'] ),
 				'log_id'     => count( self::$rows ) + 1,
 				'consent_id' => (string) $data['consent_id'],
 				'status'     => (string) $data['status'],
-				'categories' => is_array( $data['categories'] ) ? $data['categories'] : array(),
+				'categories' => $stored,
 				'at'         => $GLOBALS['faz_fake_now'],
 				// Kept as handed over (or absent): the jurisdiction-bootstrap
 				// verdict the controller reads to tell shell from live payload.
@@ -238,6 +253,66 @@ namespace {
 	faz_advance( 20 );
 	ipw_check( 'throttled' === $post( $id, 'partial', $override ), 'the replay is throttled past the IP window too' );
 	ipw_check( 'logged' === $post( $id, 'partial', array( 'analytics' => 'yes' ) + $override ), 'one more category turned on in the same 300 s is logged' );
+
+	// 2c. The same visitor turns it off again: still "partial", because another
+	//     category stays on, and the register must not keep saying "yes".
+	foreach ( array( 4 => 'seconds', 15 => '15 s' ) as $wait => $when ) {
+		faz_reset();
+		$post( $id, 'partial', $override );
+		faz_advance( $wait );
+		ipw_check( 'logged' === $post( $id, 'partial', $held ), "turning it off again {$when} later is logged" );
+		$row = Controller::get_instance()->get_log_by_consent_id( $id );
+		ipw_check( ! isset( $row['categories']['meta.gpc_override'] ) && 'no' === $row['categories']['marketing'], 'and the register says so' );
+		faz_advance( 4 );
+		ipw_check( 'throttled' === $post( $id, 'partial', $held ), 'its replay is throttled' );
+	}
+	$flips = 0;
+	for ( $i = 0; $i < 20; $i++ ) {
+		$flips += 'logged' === $post( $id, 'partial', $i % 2 ? $held : $override ) ? 1 : 0;
+	}
+	ipw_check( 0 === $flips, 'switching it on and off in the next ten seconds records nothing more' );
+	faz_advance( 11 );
+	ipw_check( 'logged' === $post( $id, 'partial', $override ), 'after them a change is recorded again' );
+	faz_advance( 4 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $held ), 'and the next one waits' );
+
+	// 2d. One of two services the visitor turned on is turned off. Status and
+	//     categories stay the same, and its key is no longer sent.
+	$maps = array( 'svc.maps' => 'yes', 'ck.maps.caffè' => 'no', 'meta.gpc_override' => 'yes' ) + $held;
+	faz_reset();
+	$post( $id, 'partial', array( 'svc.facebook' => 'yes' ) + $maps );
+	faz_advance( 15 );
+	ipw_check( 'logged' === $post( $id, 'partial', $maps ), 'a service turned off while another keeps the override is logged' );
+	$row = Controller::get_instance()->get_log_by_consent_id( $id );
+	ipw_check( ! isset( $row['categories']['svc.facebook'] ) && 'yes' === $row['categories']['svc.maps'], 'and the register says so' );
+	faz_advance( 15 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $maps ), 'its replay is throttled, a cookie name stored encoded included' );
+
+	// 2e. The same for one cookie of a service.
+	foreach ( array(
+		'turned on'             => array( 'ck.maps.caffè' => 'yes' ) + $maps,
+		'turned off'            => $maps,
+		'left to its service'   => array_diff_key( $maps, array( 'ck.maps.caffè' => 1 ) ),
+	) as $what => $choices ) {
+		faz_advance( 15 );
+		ipw_check( 'logged' === $post( $id, 'partial', $choices ), "a single cookie {$what} is logged" );
+		$row = Controller::get_instance()->get_log_by_consent_id( $id );
+		ipw_check( ( $choices['ck.maps.caffè'] ?? null ) === ( $row['categories']['ck.maps.caff%C3%A8'] ?? null ), 'and the register says so' );
+		faz_advance( 15 );
+		ipw_check( 'throttled' === $post( $id, 'partial', $choices ), 'its replay is throttled' );
+	}
+	$odd = array( 'svc.bad key' => 'yes' ) + $maps;
+	faz_advance( 15 );
+	$post( $id, 'partial', $odd );
+	faz_advance( 15 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $odd ), 'a key the log drops does not make a replay look new' );
+	$junk = array( 'meta.gpc_override' => 'yes' );
+	for ( $i = 0; $i < 199; $i++ ) { $junk[ "svc.bad key{$i}" ] = 'yes'; }
+	$junk += $maps + array( 'svc.last' => 'yes' );
+	faz_advance( 15 );
+	ipw_check( 'logged' === $post( $id, 'partial', $junk ), 'a service posted after many dropped keys is still seen' );
+	faz_advance( 15 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $junk ), 'nor do many of them' );
 
 	// 3. What the IP gate is for is untouched: a DIFFERENT consent_id from the
 	//    same address inside the window is still refused (the ipBucketOnly E2E

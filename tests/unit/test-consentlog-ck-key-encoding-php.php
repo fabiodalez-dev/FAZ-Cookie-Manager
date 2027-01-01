@@ -378,6 +378,22 @@ namespace {
 
 	$fits = 'ck.acme.' . str_repeat( 'a', 182 );
 	eq( call_priv( $ctrl, 'encode_cookie_decision_key', array( $fits ) ), $fits, 'a key of exactly 190 bytes is stored unchanged' );
+	// The consent logger compares a post with the last row through this method.
+	foreach ( array( 'marketing' => 'marketing', 'svc.maps' => 'svc.maps', 'svc.bad key' => '', 'svc.a"b' => '', '' => '', 'ck.maps.caffè' => 'ck.maps.caff%C3%A8' ) as $posted => $stored ) {
+		eq( $ctrl->stored_decisions( array( $posted => 'yes' ) ), '' === $stored ? array() : array( $stored => 'yes' ), "stored_decisions(): '{$posted}'" );
+	}
+	eq( $ctrl->stored_decisions( array( 'a' => 'maybe', 'b' => array( 'yes' ), 'c' => ' no ', 'd' => true ) ), array( 'c' => 'no' ), 'only yes and no are decisions' );
+	$junk = array();
+	for ( $i = 0; $i < 199; $i++ ) { $junk[ "svc.bad key{$i}" ] = 'yes'; }
+	$junk += array( 'meta.gpc_override' => 'yes', 'svc.maps' => 'yes' );
+	eq( $ctrl->stored_decisions( $junk ), array( 'meta.gpc_override' => 'yes', 'svc.maps' => 'yes' ), 'what is not stored does not use up the limit' );
+	eq( logged_map( $ctrl, 'cid-junk', $junk ), $ctrl->stored_decisions( $junk ), 'and the row holds exactly that' );
+	$many = array();
+	for ( $i = 0; $i < 300; $i++ ) { $many[ "svc.s{$i}" ] = 'yes'; }
+	eq( count( $ctrl->stored_decisions( $many ) ), 200, 'the limit itself is 200 decisions' );
+	$flood = array();
+	for ( $i = 0; $i < 1000; $i++ ) { $flood[ "svc.bad key{$i}" ] = 'yes'; }
+	eq( $ctrl->stored_decisions( $flood + array( 'svc.maps' => 'yes' ) ), array(), 'and no more than 1000 entries are read' );
 	$over = call_priv( $ctrl, 'encode_cookie_decision_key', array( $fits . 'b' ) );
 	ok( 190 === strlen( $over ) && 0 === strpos( $over, 'ck.acme.aaaa' ) && $over !== $fits, 'one byte more is shortened to 190, keeps its readable start and does not land on the 190-byte name' );
 

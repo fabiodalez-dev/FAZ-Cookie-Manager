@@ -817,7 +817,7 @@ class Consent_Logger {
 			// very path this gate exists to make cheap.
 			if ( $is_ip_throttled ) {
 				$is_candidate = is_array( $previous_row ) && '' !== $status
-					&& ( $status !== $previous || $this->has_new_gpc_override( $request->get_param( 'categories' ), $previous_row ) );
+					&& ( $status !== $previous || $this->gpc_override_changed( $request->get_param( 'categories' ), $previous_row ) );
 				if ( ! $is_candidate ) {
 					self::record_refusal( self::CAUSE_THROTTLED );
 					return rest_ensure_response( array( 'throttled' => true ) );
@@ -910,8 +910,9 @@ class Consent_Logger {
 			//
 			// The IP gate yields only to the SAME consent_id the log already holds
 			// a row for, posting an allowlisted status that differs from that
-			// row's, or a new GPC override: Accept All and the button of the
-			// notice it shows are seconds apart and can both be "partial". That is
+			// row's, or a GPC override given, changed or withdrawn: Accept All and
+			// the button of the notice it shows are seconds apart and can both be
+			// "partial", and so can the save that turns them off again. That is
 			// a later decision by a visitor
 			// the register knows, already bounded by the chg1/chgn caps and,
 			// past each id's first, by the per-address budget above. It does
@@ -921,7 +922,7 @@ class Consent_Logger {
 			// different consent_id from the same address inside the window stays
 			// refused, as the ipBucketOnly E2E case pins.
 			$same_visitor_change = $status_changed && is_array( $previous_row ) && '' !== $status
-				&& ( $status !== $previous || $this->has_new_gpc_override( $request->get_param( 'categories' ), $previous_row ) );
+				&& ( $status !== $previous || $this->gpc_override_changed( $request->get_param( 'categories' ), $previous_row ) );
 		}
 		if ( $is_consent_throttled || ( $is_ip_throttled && ! $same_visitor_change ) ) {
 			self::record_refusal( self::CAUSE_THROTTLED );
@@ -975,6 +976,9 @@ class Consent_Logger {
 	 * 190 characters) and without regard to case, so no spelling of a
 	 * reserved key survives to the row.
 	 *
+	 * Only the first 1000 entries are kept, the ones stored_decisions() reads:
+	 * this runs before the throttle has refused anything.
+	 *
 	 * @param mixed $categories The posted map.
 	 * @return mixed The map without the server-only keys.
 	 */
@@ -982,7 +986,7 @@ class Consent_Logger {
 		if ( ! is_array( $categories ) && ! is_object( $categories ) ) {
 			return $categories;
 		}
-		$categories = (array) $categories;
+		$categories = array_slice( (array) $categories, 0, 1000, true );
 		foreach ( array_keys( $categories ) as $key ) {
 			$stored = strtolower( substr( sanitize_text_field( (string) $key ), 0, 190 ) );
 			if ( in_array( $stored, self::SERVER_ONLY_KEYS, true ) ) {
@@ -1091,19 +1095,14 @@ class Consent_Logger {
 		if ( '' === $consent_id || ! is_array( $categories ) ) {
 			return false;
 		}
-		$cap      = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
-		$seen     = 0;
 		$incoming = array();
-		foreach ( array_keys( $categories ) as $key ) {
-			if ( ++$seen > $cap ) {
-				break;
-			}
+		foreach ( array_keys( self::decisions_to_store( $categories ) ) as $key ) {
 			$key = (string) $key;
 			if ( 0 === strpos( $key, 'meta.gpc_exception.' ) ) {
 				$incoming[ $key ] = true;
 			}
 		}
-		if ( $this->has_new_gpc_override( $categories, $previous ) ) {
+		if ( $this->gpc_override_changed( $categories, $previous ) ) {
 			return true;
 		}
 		if ( empty( $incoming ) ) {
@@ -1128,38 +1127,65 @@ class Consent_Logger {
 	}
 
 	/**
-	 * Whether this post turns on a category that GPC closes, and the last row
-	 * does not say so.
+	 * Whether this post and the last row differ on what GPC closes and the
+	 * visitor turned on: the consent given, extended, reduced or withdrawn.
 	 *
-	 * The marker alone does not tell: a visitor can turn on one more category
-	 * with an override already on record. That category is "no" there.
+	 * The marker alone does not tell: a visitor can turn one more category on or
+	 * off, or a single service in it, with an override on record before and after.
 	 *
 	 * @param mixed      $categories The request's categories map.
 	 * @param array|null $previous   The newest row for this consent id, or null.
 	 * @return bool
 	 */
-	private function has_new_gpc_override( $categories, $previous ) {
+	private function gpc_override_changed( $categories, $previous ) {
 		if ( ! is_array( $categories ) ) {
 			return false;
 		}
-		// The same cap as has_new_gpc_exception(): keys past it are not stored.
-		$cap        = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
-		$categories = array_slice( $categories, 0, $cap, true );
-		if ( ! isset( $categories['meta.gpc_override'] ) ) {
-			return false;
+		$categories = self::decisions_to_store( $categories );
+		$stored     = is_array( $previous ) && isset( $previous['categories'] ) ? $previous['categories'] : array();
+		$stored     = is_string( $stored ) ? json_decode( $stored, true ) : $stored;
+		$given      = isset( $categories['meta.gpc_override'] );
+		if ( ! is_array( $stored ) || $given !== isset( $stored['meta.gpc_override'] ) ) {
+			return $given || is_array( $stored );
 		}
-		$stored = is_array( $previous ) && isset( $previous['categories'] ) ? $previous['categories'] : array();
-		$stored = is_string( $stored ) ? json_decode( $stored, true ) : $stored;
-		if ( ! is_array( $stored ) || ! isset( $stored['meta.gpc_override'] ) ) {
-			return true;
+		if ( ! $given ) {
+			return false;
 		}
 		foreach ( $categories as $key => $value ) {
 			// A dot marks meta.*, svc.* and ck.*: not a category.
-			if ( 'yes' === $value && false === strpos( (string) $key, '.' ) && isset( $stored[ $key ] ) && 'no' === $stored[ $key ] ) {
+			if ( false === strpos( (string) $key, '.' ) && isset( $stored[ $key ] ) && $stored[ $key ] !== $value ) {
 				return true;
 			}
 		}
-		return false;
+		// A choice equal to its category's is not sent, so a service turned off
+		// can also show as its key missing.
+		return self::granular_choices( $categories ) != self::granular_choices( $stored ); // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- the order of the keys does not matter.
+	}
+
+	/**
+	 * What the log would store of a posted categories map.
+	 *
+	 * @param array $categories Posted map.
+	 * @return array<string,string> Key => yes|no.
+	 */
+	private static function decisions_to_store( $categories ) {
+		return Controller::get_instance()->stored_decisions( self::strip_server_only_keys( $categories ) );
+	}
+
+	/**
+	 * The svc.* and ck.* choices of a stored categories map.
+	 *
+	 * @param array $categories Map as the log stores it.
+	 * @return array<string,string> Key => yes|no.
+	 */
+	private static function granular_choices( $categories ) {
+		return array_filter(
+			$categories,
+			static function ( $key ) {
+				return 0 === strpos( (string) $key, 'svc.' ) || 0 === strpos( (string) $key, 'ck.' );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
 	}
 
 	/**

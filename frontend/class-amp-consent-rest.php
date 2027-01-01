@@ -18,6 +18,7 @@ use FazCookie\Admin\Modules\Cookies\Includes\Cookie_Controller;
 use FazCookie\Frontend\Includes\Geo_Runtime;
 use FazCookie\Includes\Geolocation;
 use FazCookie\Includes\Known_Providers;
+use FazCookie\Includes\Per_Service_Hint;
 
 /**
  * Remote consent state used by AMP's checkConsentHref/onUpdateHref flow.
@@ -568,7 +569,7 @@ class AMP_Consent_Rest {
 		// every check. The response is enough to keep AMP components blocked;
 		// the canonical cookie is reconciled by the standard runtime (or by the
 		// next AMP update) without turning this read endpoint into a write.
-		self::apply_gpc_to_purposes( $server_state['purposes'], $context['purposes'], self::gpc_overridden_purposes( $cookie, $server_state['purposes'], $context['purposes'] ) );
+		self::apply_gpc_to_purposes( $server_state['purposes'], $context['purposes'], self::gpc_overridden_purposes( $cookie, $server_state['purposes'] ) );
 
 		$amp_purposes = self::purpose_values_for_amp( $server_state['purposes'], $context['purposes'] );
 		$data         = array(
@@ -646,7 +647,7 @@ class AMP_Consent_Rest {
 		$stored        = function_exists( 'faz_get_valid_consent_cookie' ) ? faz_get_valid_consent_cookie( '', self::cookie_scope( $context ) ) : '';
 		// A record the check no longer honours, its lifetime included, renews no override.
 		$renewable     = false !== self::state_from_cookie( $stored, $context ) ? $stored : '';
-		$overridden    = 'accepted' === $state ? self::gpc_overridden_purposes( $renewable, $purposes, $context['purposes'] ) : array();
+		$overridden    = 'accepted' === $state ? self::gpc_overridden_purposes( $renewable, $purposes ) : array();
 		$gpc_active    = self::is_gpc_active() && ! $overridden;
 		self::apply_gpc_to_purposes( $purposes, $context['purposes'], $overridden );
 		$expires       = time() + ( $context['expiry_days'] * DAY_IN_SECONDS );
@@ -750,31 +751,40 @@ class AMP_Consent_Rest {
 	 *
 	 * @param string $cookie   Consent cookie valid for this banner, or ''.
 	 * @param array  $values   Purpose slug => bool map of the decision.
-	 * @param array  $purposes Purpose descriptors.
-	 * @return string[] Empty when the signal is not sent or binds as a whole.
+	 * @return string[] Categories the override names, those the banner does not
+	 *                  show included. Empty when the signal is not sent or binds as a whole.
 	 */
-	private static function gpc_overridden_purposes( $cookie, $values, $purposes ) {
+	private static function gpc_overridden_purposes( $cookie, $values ) {
 		$pairs = self::parse_cookie_pairs( $cookie );
 		if ( empty( $pairs['gpc_override'] ) || ! self::is_gpc_active() || self::is_dnsmpi_active() ) {
 			return array();
 		}
-		$named      = explode( '.', $pairs['gpc_override'] );
-		$overridden = array();
+		$overridden = array_values( array_intersect( self::sale_share_slugs(), explode( '.', $pairs['gpc_override'] ) ) );
 		$used       = false;
-		foreach ( (array) $purposes as $purpose ) {
-			$id = isset( $purpose['id'] ) ? sanitize_key( $purpose['id'] ) : '';
-			if ( '' !== $id && ! empty( $purpose['do_not_sell'] ) && in_array( $id, $named, true ) ) {
-				$overridden[] = $id;
-				$used         = $used || ! empty( $values[ $id ] );
-			}
+		foreach ( $overridden as $id ) {
+			// A category hidden since is not in the decision: its stored choice stands.
+			$used = $used || ( isset( $values[ $id ] ) ? (bool) $values[ $id ] : 'yes' === ( $pairs[ $id ] ?? '' ) );
 		}
 		if ( $overridden && ! $used ) {
 			$in_named = array_intersect( self::service_categories(), $overridden );
 			foreach ( array_keys( $in_named ) as $service ) {
-				$used = $used || 'yes' === ( $pairs[ 'svc.' . $service ] ?? '' );
+				// With per-service consent off a svc.* grant is a leftover the
+				// browser ignores, but for an embed opened on its own under GPC.
+				$used = $used || ( 'yes' === ( $pairs[ 'svc.' . $service ] ?? '' ) &&
+					( self::is_per_service_enabled() || '1' === ( $pairs[ 'gpcx.' . $service ] ?? '' ) ) );
 			}
 		}
 		return $used ? $overridden : array();
+	}
+
+	/**
+	 * Whether the visitor can answer for single services.
+	 *
+	 * @return bool
+	 */
+	private static function is_per_service_enabled() {
+		$settings = get_option( 'faz_settings', array() );
+		return is_array( $settings ) && ! empty( $settings['banner_control']['per_service_consent'] );
 	}
 
 	/**
@@ -786,8 +796,9 @@ class AMP_Consent_Rest {
 		$slugs = array();
 		foreach ( Category_Controller::get_instance()->get_items() as $item ) {
 			$category = new Cookie_Categories( $item );
-			if ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) {
-				$slugs[] = sanitize_key( (string) $category->get_slug() );
+			$slug     = sanitize_key( (string) $category->get_slug() );
+			if ( '' !== $slug && 'necessary' !== $slug && ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) ) {
+				$slugs[] = $slug;
 			}
 		}
 		return $slugs;
@@ -800,7 +811,9 @@ class AMP_Consent_Rest {
 	 * and the cookies the administrator declared, and the same two filters, so a
 	 * service moved to another category counts there as it does in the browser
 	 * (_fazServiceCategory()): the list with the toggles first, then the
-	 * enforceable one.
+	 * enforceable one. A provider the scanner found enters the first list as the
+	 * database has it, so faz_enforceable_services alone does not move it. With
+	 * per-service consent off there are no toggles, hence no first list.
 	 *
 	 * @return array<string,string> Service id => category slug.
 	 */
@@ -810,11 +823,14 @@ class AMP_Consent_Rest {
 			$category = new Cookie_Categories( $item );
 			$valid[]  = $category->get_slug();
 		}
-		$sources = class_exists( Known_Providers::class ) ? Known_Providers::get_all() : array();
+		$known   = class_exists( Known_Providers::class ) ? Known_Providers::get_all() : array();
+		$sources = $known;
 		if ( class_exists( Cookie_Controller::class ) ) {
 			$sources += Cookie_Controller::get_instance()->get_declared_service_map()['services']; // A known provider wins.
 		}
+		$found    = class_exists( Per_Service_Hint::class ) ? Per_Service_Hint::detected_cookie_names() : array();
 		$services = array();
+		$detected = array();
 		foreach ( $sources as $id => $service ) {
 			$category = sanitize_key( $service['category'] ?? '' );
 			if ( 'necessary' === $category || ! in_array( $category, $valid, true ) ) {
@@ -827,11 +843,17 @@ class AMP_Consent_Rest {
 				'patterns' => array_values( array_filter( array_map( 'sanitize_text_field', (array) ( $service['patterns'] ?? array() ) ) ) ),
 				'cookies'  => array_map( 'sanitize_text_field', (array) ( $service['cookies'] ?? array() ) ),
 			);
+			if ( $found && isset( $known[ $id ] ) && Per_Service_Hint::declares_any( (array) ( $service['cookies'] ?? array() ), $found ) ) {
+				$detected[ sanitize_key( $id ) ] = end( $services );
+			}
 		}
 		/** This filter is documented in frontend/class-frontend.php */
 		$enforceable = (array) apply_filters( 'faz_enforceable_services', $services, $valid );
+		if ( ! self::is_per_service_enabled() ) {
+			return array_column( $enforceable, 'category', 'id' );
+		}
 		/** This filter is documented in frontend/class-frontend.php */
-		$shown = (array) apply_filters( 'faz_per_service_services', $enforceable, $valid );
+		$shown = (array) apply_filters( 'faz_per_service_services', array_values( $detected + array_column( $enforceable, null, 'id' ) ), $valid );
 		return array_column( $shown, 'category', 'id' ) + array_column( $enforceable, 'category', 'id' );
 	}
 

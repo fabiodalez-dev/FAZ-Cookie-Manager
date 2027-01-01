@@ -21,6 +21,20 @@
 namespace FazCookie\Admin\Modules\Consentlogs\Includes {
 	/** Stub of the real controller: only the row lookup the rule consults. */
 	class Controller {
+		/** Stands for the real one, pinned in test-consentlog-ck-key-encoding-php.php. */
+		public function stored_decisions( $categories ) {
+			$clean = array();
+			foreach ( $categories as $key => $value ) {
+				$key = (string) $key;
+				if ( 0 === strpos( $key, 'ck.' ) ) {
+					$key = preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, $key );
+				}
+				if ( count( $clean ) < 200 && in_array( $value, array( 'yes', 'no' ), true ) && preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+					$clean[ $key ] = $value;
+				}
+			}
+			return $clean;
+		}
 		public static $row = null;
 		private static $instance = null;
 		public static function get_instance() {
@@ -40,6 +54,7 @@ namespace {
 		define( 'ABSPATH', __DIR__ . '/' );
 	}
 	if ( ! function_exists( 'sanitize_key' ) ) {
+		function sanitize_text_field( $value ) { return trim( (string) $value ); }
 		function sanitize_key( $key ) { return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $key ) ); }
 	}
 	if ( ! function_exists( 'wp_unslash' ) ) {
@@ -125,9 +140,23 @@ namespace {
 	$one = array( 'analytics' => 'no', 'marketing' => 'yes', 'svc.ads' => 'no', 'meta.gpc_override' => 'yes' );
 	gpcx_check( $is_new( 'abc', array( 'analytics' => 'yes' ) + $one, $row( $one ) ), 'one more category turned on, with an override on record, is a change' );
 	gpcx_check( ! $is_new( 'abc', $one, $row( $one ) ), 'the same categories again are not' );
-	gpcx_check( ! $is_new( 'abc', array( 'svc.ads' => 'yes' ) + $one, $row( $one ) ), 'nor is a service switched on inside them' );
-	gpcx_check( ! $is_new( 'abc', array( 'marketing' => 'no' ) + $one, $row( $one ) ), 'nor a category turned off' );
+	gpcx_check( ! $is_new( 'abc', array_reverse( $one, true ), $row( $one ) ), 'in whatever order' );
+	gpcx_check( $is_new( 'abc', array( 'svc.ads' => 'yes' ) + $one, $row( $one ) ), 'a service switched on inside them is' );
+	$two = array( 'svc.ads' => 'yes', 'svc.maps' => 'yes', 'analytics' => 'no', 'marketing' => 'no', 'meta.gpc_override' => 'yes' );
+	gpcx_check( $is_new( 'abc', array_diff_key( $two, array( 'svc.ads' => 1 ) ), $row( $two ) ), 'and so is one switched off, whose key is then not sent' );
+	gpcx_check( ! $is_new( 'abc', array( 'svc.ads' => 'maybe' ) + array_diff_key( $two, array( 'svc.ads' => 1 ) ), $row( array_diff_key( $two, array( 'svc.ads' => 1 ) ) ) ), 'a value the log would not store is not a choice' );
+	gpcx_check( ! $is_new( 'abc', array( 'svc.ads' => 'yes', 'marketing' => 'no' ), $row( array( 'marketing' => 'no' ) ) ), 'without an override a service is not' );
+	gpcx_check( $is_new( 'abc', array( 'marketing' => 'no' ) + $one, $row( $one ) ), 'one turned off is a change' );
+	$ended = array( 'analytics' => 'no', 'marketing' => 'no' );
+	gpcx_check( $is_new( 'abc', $ended, $row( $one ) ), 'and so is the override withdrawn' );
+	gpcx_check( ! $is_new( 'abc', $ended, $row( $ended ) ), 'whose replay is not' );
 	gpcx_check( ! $is_new( 'abc', array( 'analytics' => 'yes' ), $row( array( 'analytics' => 'no' ) ) ), 'nor a category turned on without an override' );
+
+	// The comparison runs before the throttle refuses, so its work is bounded.
+	$strip = new \ReflectionMethod( Consent_Logger::class, 'strip_server_only_keys' );
+	$strip->setAccessible( true );
+	$kept = $strip->invoke( null, array( 'meta.pmp_privacy' => 'yes' ) + array_fill_keys( range( 1, 5000 ), 'yes' ) + array( 'META.pmp_privacy' => 'yes' ) );
+	gpcx_check( array_fill_keys( range( 1, 999 ), 'yes' ) === $kept, 'of an oversized map only the first 1000 entries are read, reserved keys dropped' );
 
 	// One newest-row lookup per request, shared by both comparisons. The
 	// second, identical SELECT ran before the throttle verdict, so it was paid

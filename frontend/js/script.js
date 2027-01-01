@@ -20,7 +20,7 @@ if ( !_fazIsPlainObject( window._fazConfig ) ) {
 // Declared up here, ahead of everything that can stand the runtime down,
 // because the version-skew check below must run on exactly the page views
 // where the runtime never starts. See the longer note above `_fazRef._diag`.
-const _FAZ_BUILD = '1.43.0+static-config-recovery-and-proxy-hosts';
+const _FAZ_BUILD = '1.44.0+static-config-recovery-and-proxy-hosts';
 // Version skew between this bundle and the PHP side that printed _fazConfig.
 // `_version` is FAZ_VERSION from the main plugin file (it is also the `?ver=`
 // of this script's own URL), and the numeric prefix of _FAZ_BUILD is the
@@ -5630,8 +5630,12 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         rejectedCategoryObjects.forEach(_fazRemoveDeadCookies);
     }
 
-    // Handle IAB vendor consent.
-    _fazSaveVendorConsent(choice);
+    // Handle IAB vendor consent. A vendor is not tied to a category, so while a
+    // category stays off, hidden ones included, the notice's button grants none,
+    // as the signal itself does on a page load (_fazApplyGpcOptOut()).
+    const noticeLeavesOneOff = !!noticeSlugs && (_fazStore._categories || []).concat(_fazStore._hiddenCategories || [])
+        .some(function (cat) { return cat && cat.slug && !cat.isNecessary && _fazIsResourceCategoryBlocked(cat.slug); });
+    _fazSaveVendorConsent(noticeLeavesOneOff ? "reject" : choice);
 
     // Accountability (GDPR Art. 5(2)/7(1)): when the age gate is active and the
     // visitor has affirmed, persist a same-session flag (so a returning-within-

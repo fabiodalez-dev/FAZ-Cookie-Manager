@@ -410,46 +410,7 @@ class Controller {
 		// appends below. Capping the client's map at 250 and appending after it
 		// let a row reach 250 + the number of exceptions.
 		if ( is_array( $categories ) || is_object( $categories ) ) {
-			$clean      = array();
-			$count      = 0;
-			$client_cap = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
-			foreach ( (array) $categories as $key => $value ) {
-				if ( $count >= $client_cap ) {
-					break;
-				}
-				$key = (string) $key;
-				if ( 0 === strpos( $key, 'ck.' ) ) {
-					// A per-cookie key carries a cookie NAME, and that is whatever
-					// the administrator declared for the service. It is encoded
-					// rather than cleaned or dropped — see the method.
-					$key = $this->encode_cookie_decision_key( $key );
-				} else {
-					$key = substr( sanitize_text_field( $key ), 0, 190 );
-				}
-				// Keys are category slugs, svc.<id>, ck.<cookie name> and meta.*:
-				// printable ASCII. Anything outside it (a quote, a backslash,
-				// non-ASCII that wp_json_encode() turns into six-byte \u escapes)
-				// only lets an anonymous row grow several-fold or break out of
-				// its CSV field, so such a key is dropped. A ck.* key has just
-				// been encoded into this alphabet and always passes; the slugs
-				// and ids of the other three are sanitize_key()'d where they
-				// are defined, so nothing legitimate is lost by the drop.
-				if ( ! preg_match( '/^[\x21\x23-\x5B\x5D-\x7E]+$/', $key ) ) {
-					continue;
-				}
-				// Only yes/no scalars are valid. Skip nested arrays/objects before
-				// the string cast so a crafted payload can't trigger an
-				// array-to-string warning (or an object __toString fatal).
-				if ( ! is_scalar( $value ) ) {
-					continue;
-				}
-				$value = sanitize_text_field( (string) $value );
-				if ( '' === $key || ! in_array( $value, array( 'yes', 'no' ), true ) ) {
-					continue;
-				}
-				$clean[ $key ] = $value;
-				++$count;
-			}
+			$clean = $this->stored_decisions( $categories );
 
 			// A GPC exception in this map is the client's claim that the visitor
 			// clicked Accept on a blocked embed. The cookie cannot prove it —
@@ -1578,6 +1539,69 @@ class Controller {
 		}
 
 		return \FazCookie\Includes\Ab_Test::compute_stats( $rows, $slugs );
+	}
+
+	/**
+	 * The decisions of a posted categories map, as a log row stores them.
+	 *
+	 * The consent logger compares a post with the last row through this method
+	 * too, so what one keeps the other sees.
+	 *
+	 * @param array|object $categories Posted map.
+	 * @return array<string,string> Stored key => yes|no.
+	 */
+	public function stored_decisions( $categories ) {
+		$clean = array();
+		$count = 0;
+		$read  = 0;
+		$cap   = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
+		foreach ( (array) $categories as $key => $value ) {
+			// The second limit is on the work an anonymous post can ask for:
+			// entries that are not stored do not count towards the first.
+			if ( $count >= $cap || ++$read > 1000 ) {
+				break;
+			}
+			// Only yes/no scalars are valid. Skip nested arrays/objects before
+			// the string cast so a crafted payload can't trigger an
+			// array-to-string warning (or an object __toString fatal).
+			if ( ! is_scalar( $value ) ) {
+				continue;
+			}
+			$value = sanitize_text_field( (string) $value );
+			$key   = $this->stored_decision_key( $key );
+			if ( '' === $key || ! in_array( $value, array( 'yes', 'no' ), true ) ) {
+				continue;
+			}
+			$clean[ $key ] = $value;
+			++$count;
+		}
+		return $clean;
+	}
+
+	/**
+	 * The key a decision is stored under in the categories map of a log row.
+	 *
+	 * @param string $key Key as posted: a category slug, svc.<id>, ck.<id>.<cookie> or meta.*.
+	 * @return string Stored key, or '' when the log drops it.
+	 */
+	private function stored_decision_key( $key ) {
+		$key = (string) $key;
+		if ( 0 === strpos( $key, 'ck.' ) ) {
+			// A per-cookie key carries a cookie NAME, and that is whatever
+			// the administrator declared for the service. It is encoded
+			// rather than cleaned or dropped — see the method.
+			$key = $this->encode_cookie_decision_key( $key );
+		} else {
+			$key = substr( sanitize_text_field( $key ), 0, 190 );
+		}
+		// Printable ASCII only. Anything outside it (a quote, a backslash,
+		// non-ASCII that wp_json_encode() turns into six-byte \u escapes)
+		// only lets an anonymous row grow several-fold or break out of
+		// its CSV field, so such a key is dropped. A ck.* key has just
+		// been encoded into this alphabet and always passes; the slugs
+		// and ids of the others are sanitize_key()'d where they
+		// are defined, so nothing legitimate is lost by the drop.
+		return preg_match( '/^[\x21\x23-\x5B\x5D-\x7E]+$/', $key ) ? $key : '';
 	}
 
 	/**
