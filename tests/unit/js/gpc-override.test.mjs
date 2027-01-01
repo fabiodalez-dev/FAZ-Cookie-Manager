@@ -394,6 +394,20 @@ for (const [label, option] of [['Reject', 'reject'], ['a selection without them'
   check('and still are on the next page', granted(w2) && w2.__updates.length === 0);
   await press(w2, 'reject');
   check('until a Reject', !granted(w2));
+
+  // A vendor record knows no categories: with one left closed it must not say yes to all.
+  const li = [{ id: 7, name: 'Vendor', purposes: [1], legIntPurposes: [2] }];
+  const liCookie = (win) => win.document.cookie.split('; ').find((c) => c.startsWith('fazVendorLI=')) || '';
+  const w3 = await turnOn({ vendors: li });
+  check('with every closed category named, legitimate interest stays too', liCookie(w3).includes('p2:yes'));
+  const closed = (label, win) => check(`${label}: no vendor is accepted`,
+    !!pairs(win).gpc_override && !granted(win) && vendorCookie(win).startsWith('d:') && liCookie(win).includes('p2:no') && !liCookie(win).includes('p2:yes'));
+  closed('a Sale or Sharing category with its own opt-in left off', await turnOn({ vendors: li, separate: ['marketing'] }));
+  closed('a category of another kind with its own opt-in left off', await turnOn({ vendors: li, separate: ['functional'] }));
+  closed('a hidden Sale or Sharing category', await turnOn({ vendors: li, hidden: [{ slug: 'secret', ccpaDoNotSell: true, isNecessary: false, defaultConsent: { gdpr: false, ccpa: true } }] }));
+  const w4 = load({ vendors: li, separate: ['marketing'], gpc: false });
+  await press(w4, 'all');
+  check('Accept All without the signal is as before', granted(w4) && liCookie(w4).includes('p2:yes'));
 }
 
 {

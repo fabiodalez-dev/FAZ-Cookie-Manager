@@ -127,6 +127,7 @@ namespace {
 		return $value;
 	}
 	function do_action() {}
+	function get_transient( $key ) { return $GLOBALS['faz_test_transients'][ $key ] ?? array(); }
 	function register_rest_route( $namespace, $route, $args ) { $GLOBALS['faz_test_routes'][] = compact( 'namespace', 'route', 'args' ); return true; }
 	function rest_ensure_response( $data ) { return new WP_REST_Response( $data ); }
 	function is_wp_error( $value ) { return $value instanceof WP_Error; }
@@ -291,6 +292,7 @@ namespace {
 	require_once dirname( __DIR__, 2 ) . '/includes/class-cache-compatibility.php';
 	// Which category a service belongs to: the shipped database.
 	require_once dirname( __DIR__, 2 ) . '/includes/class-known-providers.php';
+	require_once dirname( __DIR__, 2 ) . '/includes/class-per-service-hint.php';
 	// Asked by the jurisdiction overlay to know whether a verified withdrawal
 	// route other than the floating widget is in place.
 	require_once dirname( __DIR__, 2 ) . '/includes/class-withdrawal-path.php';
@@ -1319,10 +1321,15 @@ namespace {
 		$_COOKIE = array( 'fazcookie-consent' => $cookie ) + $extra;
 		$GLOBALS['faz_test_cookie'] = $cookie;
 		Log_Controller::$rows       = array();
-		$bridge->handle_update( new Faz_AMP_Test_Request(
+		$response = $bridge->handle_update( new Faz_AMP_Test_Request(
 			$base + array( 'consentStateValue' => $state, 'purposeConsents' => $purposes ),
 			'/faz/v1/amp-consent/update'
 		) );
+		if ( is_wp_error( $response ) || true !== $response->get_data()['updated'] ) {
+			// The cookie read below would be the one sent: no check may pass on it.
+			amp_ok( false, 'AMP saved the choice' . ( is_wp_error( $response ) ? ': ' . $response->get_error_code() : '' ) );
+			return array( array( 'marketing' => '', 'gpc' => '' ), array() );
+		}
 		$row = end( Log_Controller::$rows );
 		return array( faz_parse_consent_cookie( $GLOBALS['faz_test_cookie'] ), is_array( $row ) ? $row['categories'] : array() );
 	};
@@ -1385,6 +1392,20 @@ namespace {
 		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.' . ( $faz_case[5] ?? $faz_svc ) . ':yes', 'accepted', array( 'analytics' => 1 ) );
 		amp_same( isset( $faz_o_cookie['gpc_override'] ), $faz_kept, $faz_what );
 	}
+	// A provider the scanner found is in the list with the toggles as the
+	// database has it: there only faz_per_service_services moves it.
+	$GLOBALS['faz_test_transients']['faz_detected_cookie_names'] = array( '_FBP' );
+	foreach ( array(
+		array( 'faz_enforceable_services', 'facebook', 'analytics', true, 'the category of a service the scanner found is not the enforceable list\'s' ),
+		array( 'faz_per_service_services', 'facebook', 'analytics', false, 'but that of the list with the toggles' ),
+		array( 'faz_enforceable_services', 'google-analytics', 'marketing', true, 'one it did not find follows the enforceable list' ),
+	) as $faz_case ) {
+		list( $faz_hook, $faz_svc, $faz_cat, $faz_kept, $faz_what ) = $faz_case;
+		$GLOBALS['faz_test_service_filters'] = array( $faz_hook => $faz_move( $faz_svc, $faz_cat ) );
+		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.' . $faz_svc . ':yes', 'accepted', array( 'analytics' => 1 ) );
+		amp_ok( $faz_kept === isset( $faz_o_cookie['gpc_override'] ) && $faz_kept === isset( $faz_o_cookie[ 'svc.' . $faz_svc ] ), $faz_what );
+	}
+	unset( $GLOBALS['faz_test_transients']['faz_detected_cookie_names'] );
 	$GLOBALS['faz_test_service_filters'] = array(
 		'faz_enforceable_services' => function ( $services ) {
 			$services[] = array( 'id' => 'house-widget', 'label' => 'Widget', 'category' => 'marketing', 'patterns' => array(), 'cookies' => array() );

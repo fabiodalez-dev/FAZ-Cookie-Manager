@@ -126,7 +126,10 @@ namespace {
 	gpcx_check( $is_new( 'abc', array( 'analytics' => 'yes' ) + $one, $row( $one ) ), 'one more category turned on, with an override on record, is a change' );
 	gpcx_check( ! $is_new( 'abc', $one, $row( $one ) ), 'the same categories again are not' );
 	gpcx_check( ! $is_new( 'abc', array( 'svc.ads' => 'yes' ) + $one, $row( $one ) ), 'nor is a service switched on inside them' );
-	gpcx_check( ! $is_new( 'abc', array( 'marketing' => 'no' ) + $one, $row( $one ) ), 'nor a category turned off' );
+	gpcx_check( $is_new( 'abc', array( 'marketing' => 'no' ) + $one, $row( $one ) ), 'one turned off is a change' );
+	$ended = array( 'analytics' => 'no', 'marketing' => 'no' );
+	gpcx_check( $is_new( 'abc', $ended, $row( $one ) ), 'and so is the override withdrawn' );
+	gpcx_check( ! $is_new( 'abc', $ended, $row( $ended ) ), 'whose replay is not' );
 	gpcx_check( ! $is_new( 'abc', array( 'analytics' => 'yes' ), $row( array( 'analytics' => 'no' ) ) ), 'nor a category turned on without an override' );
 
 	// One newest-row lookup per request, shared by both comparisons. The

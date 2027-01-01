@@ -7,8 +7,9 @@
  * service separately. This class answers one question for that page: is the
  * option off while the site has services the catalogue recognises?
  *
- * It is read-only and admin-side. The frontend builds its own service list in
- * Frontend::get_per_service_services(); this class only counts, and it counts
+ * It is read-only. The AMP bridge (AMP_Consent_Rest) asks it which cookies were
+ * found. The frontend builds its own service list in
+ * Frontend::get_per_service_services(); the hint only counts, and it counts
  * a subset: the catalogue services whose cookies the scanner found. Services
  * the frontend adds for cookies an administrator declared by hand are not
  * counted, so a site whose only services are those sees no hint.
@@ -79,7 +80,7 @@ class Per_Service_Hint {
 	 * @param string[] $detected Cookie names found on the site.
 	 * @return bool
 	 */
-	private static function declares_any( $declared, $detected ) {
+	public static function declares_any( $declared, $detected ) {
 		foreach ( $declared as $name ) {
 			if ( ! is_string( $name ) || '' === $name ) {
 				continue;
@@ -102,7 +103,7 @@ class Per_Service_Hint {
 	 *
 	 * @return string[]
 	 */
-	private static function detected_cookie_names() {
+	public static function detected_cookie_names() {
 		$cached = get_transient( 'faz_detected_cookie_names' );
 		if ( is_array( $cached ) ) {
 			return $cached;

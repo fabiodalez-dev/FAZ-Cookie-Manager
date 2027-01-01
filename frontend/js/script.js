@@ -5630,8 +5630,10 @@ function _fazAcceptCookies(choice = "all", ungated = false, source = "preference
         rejectedCategoryObjects.forEach(_fazRemoveDeadCookies);
     }
 
-    // Handle IAB vendor consent.
-    _fazSaveVendorConsent(choice);
+    // Handle IAB vendor consent. A vendor is not tied to a category, so while a
+    // category the notice did not name stays off its button grants none, as the
+    // signal itself does on a page load (_fazApplyGpcOptOut()).
+    _fazSaveVendorConsent(noticeSlugs && (separateOptInWithheld || gpcUnnamed.length) ? "reject" : choice);
 
     // Accountability (GDPR Art. 5(2)/7(1)): when the age gate is active and the
     // visitor has affirmed, persist a same-session flag (so a returning-within-

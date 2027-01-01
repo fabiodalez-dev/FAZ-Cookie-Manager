@@ -719,7 +719,7 @@ Only the most recent release is listed here. The complete history is in [CHANGEL
 
 ### 1.44.0 — 2027-01-01
 
-- **Global Privacy Control is explained to the visitor**: after *Accept All* a small notice names the Sale or Sharing categories the signal keeps off, with a separate *Turn them on anyway* button. The consent log records that choice. In Colorado the notice has no button.
+- **Global Privacy Control is explained to the visitor**: after *Accept All* a small notice names the Sale or Sharing categories the signal keeps off, with a separate *Turn them on anyway* button. The consent log records that choice. In Colorado the notice has no button, where Geo-Targeting is on and the location source recognises US states.
 - **Avada Live works with the plugin active**: the banner, the blocking and the held Google Maps API no longer reach Avada's front-end editor. Visitors who open the same addresses still get both.
 - **Avada's Google maps** show the consent notice in their place and appear on Accept without a reload, also with the map code of older Avada versions.
 - **Custom Facebook Feed (Smash Balloon)** no longer breaks the page before consent: the feed is hidden behind one placeholder with an Accept button.

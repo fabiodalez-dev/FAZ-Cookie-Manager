@@ -817,7 +817,7 @@ class Consent_Logger {
 			// very path this gate exists to make cheap.
 			if ( $is_ip_throttled ) {
 				$is_candidate = is_array( $previous_row ) && '' !== $status
-					&& ( $status !== $previous || $this->has_new_gpc_override( $request->get_param( 'categories' ), $previous_row ) );
+					&& ( $status !== $previous || $this->gpc_override_changed( $request->get_param( 'categories' ), $previous_row ) );
 				if ( ! $is_candidate ) {
 					self::record_refusal( self::CAUSE_THROTTLED );
 					return rest_ensure_response( array( 'throttled' => true ) );
@@ -910,8 +910,9 @@ class Consent_Logger {
 			//
 			// The IP gate yields only to the SAME consent_id the log already holds
 			// a row for, posting an allowlisted status that differs from that
-			// row's, or a new GPC override: Accept All and the button of the
-			// notice it shows are seconds apart and can both be "partial". That is
+			// row's, or a GPC override given, changed or withdrawn: Accept All and
+			// the button of the notice it shows are seconds apart and can both be
+			// "partial", and so can the save that turns them off again. That is
 			// a later decision by a visitor
 			// the register knows, already bounded by the chg1/chgn caps and,
 			// past each id's first, by the per-address budget above. It does
@@ -921,7 +922,7 @@ class Consent_Logger {
 			// different consent_id from the same address inside the window stays
 			// refused, as the ipBucketOnly E2E case pins.
 			$same_visitor_change = $status_changed && is_array( $previous_row ) && '' !== $status
-				&& ( $status !== $previous || $this->has_new_gpc_override( $request->get_param( 'categories' ), $previous_row ) );
+				&& ( $status !== $previous || $this->gpc_override_changed( $request->get_param( 'categories' ), $previous_row ) );
 		}
 		if ( $is_consent_throttled || ( $is_ip_throttled && ! $same_visitor_change ) ) {
 			self::record_refusal( self::CAUSE_THROTTLED );
@@ -1103,7 +1104,7 @@ class Consent_Logger {
 				$incoming[ $key ] = true;
 			}
 		}
-		if ( $this->has_new_gpc_override( $categories, $previous ) ) {
+		if ( $this->gpc_override_changed( $categories, $previous ) ) {
 			return true;
 		}
 		if ( empty( $incoming ) ) {
@@ -1128,34 +1129,35 @@ class Consent_Logger {
 	}
 
 	/**
-	 * Whether this post turns on a category that GPC closes, and the last row
-	 * does not say so.
+	 * Whether this post and the last row differ on what GPC closes and the
+	 * visitor turned on: the consent given, extended, reduced or withdrawn.
 	 *
-	 * The marker alone does not tell: a visitor can turn on one more category
-	 * with an override already on record. That category is "no" there.
+	 * The marker alone does not tell: a visitor can turn one more category on,
+	 * or one off, with an override on record before and after.
 	 *
 	 * @param mixed      $categories The request's categories map.
 	 * @param array|null $previous   The newest row for this consent id, or null.
 	 * @return bool
 	 */
-	private function has_new_gpc_override( $categories, $previous ) {
+	private function gpc_override_changed( $categories, $previous ) {
 		if ( ! is_array( $categories ) ) {
 			return false;
 		}
 		// The same cap as has_new_gpc_exception(): keys past it are not stored.
 		$cap        = 250 - ( class_exists( '\\FazCookie\\Includes\\Gpc_Exception_Audit' ) ? \FazCookie\Includes\Gpc_Exception_Audit::MAX_IDS : 50 );
 		$categories = array_slice( $categories, 0, $cap, true );
-		if ( ! isset( $categories['meta.gpc_override'] ) ) {
-			return false;
-		}
 		$stored = is_array( $previous ) && isset( $previous['categories'] ) ? $previous['categories'] : array();
 		$stored = is_string( $stored ) ? json_decode( $stored, true ) : $stored;
-		if ( ! is_array( $stored ) || ! isset( $stored['meta.gpc_override'] ) ) {
-			return true;
+		$given  = isset( $categories['meta.gpc_override'] );
+		if ( ! is_array( $stored ) || $given !== isset( $stored['meta.gpc_override'] ) ) {
+			return $given || is_array( $stored );
+		}
+		if ( ! $given ) {
+			return false;
 		}
 		foreach ( $categories as $key => $value ) {
 			// A dot marks meta.*, svc.* and ck.*: not a category.
-			if ( 'yes' === $value && false === strpos( (string) $key, '.' ) && isset( $stored[ $key ] ) && 'no' === $stored[ $key ] ) {
+			if ( in_array( $value, array( 'yes', 'no' ), true ) && false === strpos( (string) $key, '.' ) && isset( $stored[ $key ] ) && $stored[ $key ] !== $value ) {
 				return true;
 			}
 		}

@@ -325,6 +325,12 @@ namespace {
 	vs_check( array( 'marketing' ) === vs_blocked( $fe ), 'a Do Not Sell request still wins' );
 	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( 'rev:1', 'rev:0', $override ) . ',__scope.law:ccpa,__scope.banner:other' ), $gpc );
 	vs_check( $optional === vs_blocked( $fe ), 'a record made for another banner does not count' );
+	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => $override . ',__scope.law:gdpr,__scope.banner:b-gdpr' ), $gpc );
+	vs_check( array() === vs_blocked( $fe ), 'one made for this banner does' );
+	$GLOBALS['vs_settings']['general']['consent_revision'] = 2;
+	$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => $override . ',__scope.law:gdpr,__scope.banner:b-gdpr' ), $gpc );
+	vs_check( $optional === vs_blocked( $fe ), 'until consent has to be asked again' );
+	$GLOBALS['vs_settings']['general']['consent_revision'] = 1;
 	foreach ( array( 'gpc_override:1', 'gpc_override:yes', 'gpc_override:analytics', 'gpc_override:marketing2', 'x_gpc_override:marketing', 'gpc_override:' ) as $forged ) {
 		$fe = vs_request( 'gdpr', array( 'fazcookie-consent' => str_replace( 'gpc_override:marketing', $forged, $override ) ), $gpc );
 		vs_check( array( 'marketing' ) === vs_blocked( $fe ), "{$forged} is not that consent" );

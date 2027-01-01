@@ -537,7 +537,7 @@ and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 
 = 1.44.0 =
-* Added: after Accept All, a visitor whose browser sends Global Privacy Control sees which categories stay off and why, and can turn them on with a separate button. In Colorado the notice has no button.
+* Added: after Accept All, a visitor whose browser sends Global Privacy Control sees which categories stay off and why, and can turn them on with a separate button. In Colorado the notice has no button, where Geo-Targeting is on and the location source recognises US states.
 * Fixed: the plugin steps aside inside Avada Live. The banner covered the canvas and the held Google Maps API stopped the editor with "google is not defined".
 * Fixed: Avada's Google maps show the consent notice in their place and appear on Accept without a reload, also in older Avada versions.
 * Fixed: a blocking rule written on a script's handle alone did not hold the script when another plugin had attached inline code before it.

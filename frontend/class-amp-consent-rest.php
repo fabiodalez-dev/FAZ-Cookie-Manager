@@ -18,6 +18,7 @@ use FazCookie\Admin\Modules\Cookies\Includes\Cookie_Controller;
 use FazCookie\Frontend\Includes\Geo_Runtime;
 use FazCookie\Includes\Geolocation;
 use FazCookie\Includes\Known_Providers;
+use FazCookie\Includes\Per_Service_Hint;
 
 /**
  * Remote consent state used by AMP's checkConsentHref/onUpdateHref flow.
@@ -800,7 +801,8 @@ class AMP_Consent_Rest {
 	 * and the cookies the administrator declared, and the same two filters, so a
 	 * service moved to another category counts there as it does in the browser
 	 * (_fazServiceCategory()): the list with the toggles first, then the
-	 * enforceable one.
+	 * enforceable one. A provider the scanner found enters the first list as the
+	 * database has it, so faz_enforceable_services alone does not move it.
 	 *
 	 * @return array<string,string> Service id => category slug.
 	 */
@@ -810,11 +812,14 @@ class AMP_Consent_Rest {
 			$category = new Cookie_Categories( $item );
 			$valid[]  = $category->get_slug();
 		}
-		$sources = class_exists( Known_Providers::class ) ? Known_Providers::get_all() : array();
+		$known   = class_exists( Known_Providers::class ) ? Known_Providers::get_all() : array();
+		$sources = $known;
 		if ( class_exists( Cookie_Controller::class ) ) {
 			$sources += Cookie_Controller::get_instance()->get_declared_service_map()['services']; // A known provider wins.
 		}
+		$found    = class_exists( Per_Service_Hint::class ) ? Per_Service_Hint::detected_cookie_names() : array();
 		$services = array();
+		$detected = array();
 		foreach ( $sources as $id => $service ) {
 			$category = sanitize_key( $service['category'] ?? '' );
 			if ( 'necessary' === $category || ! in_array( $category, $valid, true ) ) {
@@ -827,11 +832,14 @@ class AMP_Consent_Rest {
 				'patterns' => array_values( array_filter( array_map( 'sanitize_text_field', (array) ( $service['patterns'] ?? array() ) ) ) ),
 				'cookies'  => array_map( 'sanitize_text_field', (array) ( $service['cookies'] ?? array() ) ),
 			);
+			if ( $found && isset( $known[ $id ] ) && Per_Service_Hint::declares_any( (array) ( $service['cookies'] ?? array() ), $found ) ) {
+				$detected[ sanitize_key( $id ) ] = end( $services );
+			}
 		}
 		/** This filter is documented in frontend/class-frontend.php */
 		$enforceable = (array) apply_filters( 'faz_enforceable_services', $services, $valid );
 		/** This filter is documented in frontend/class-frontend.php */
-		$shown = (array) apply_filters( 'faz_per_service_services', $enforceable, $valid );
+		$shown = (array) apply_filters( 'faz_per_service_services', array_values( $detected + array_column( $enforceable, null, 'id' ) ), $valid );
 		return array_column( $shown, 'category', 'id' ) + array_column( $enforceable, 'category', 'id' );
 	}
 

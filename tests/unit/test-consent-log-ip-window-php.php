@@ -239,6 +239,24 @@ namespace {
 	ipw_check( 'throttled' === $post( $id, 'partial', $override ), 'the replay is throttled past the IP window too' );
 	ipw_check( 'logged' === $post( $id, 'partial', array( 'analytics' => 'yes' ) + $override ), 'one more category turned on in the same 300 s is logged' );
 
+	// 2c. The same visitor turns it off again: still "partial", because another
+	//     category stays on, and the register must not keep saying "yes".
+	foreach ( array( 4 => 'seconds', 15 => '15 s' ) as $wait => $when ) {
+		faz_reset();
+		$post( $id, 'partial', $override );
+		faz_advance( $wait );
+		ipw_check( 'logged' === $post( $id, 'partial', $held ), "turning it off again {$when} later is logged" );
+		$row = Controller::get_instance()->get_log_by_consent_id( $id );
+		ipw_check( ! isset( $row['categories']['meta.gpc_override'] ) && 'no' === $row['categories']['marketing'], 'and the register says so' );
+		faz_advance( 4 );
+		ipw_check( 'throttled' === $post( $id, 'partial', $held ), 'its replay is throttled' );
+	}
+	$flips = 0;
+	for ( $i = 0; $i < 20; $i++ ) {
+		$flips += 'logged' === $post( $id, 'partial', $i % 2 ? $held : $override ) ? 1 : 0;
+	}
+	ipw_check( $flips <= 2, 'switching it on and off in a row stays within the change caps' );
+
 	// 3. What the IP gate is for is untouched: a DIFFERENT consent_id from the
 	//    same address inside the window is still refused (the ipBucketOnly E2E
 	//    decision, 6b4fa219).
