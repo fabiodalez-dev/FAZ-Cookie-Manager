@@ -717,6 +717,17 @@ add_filter( 'faz_load_shortcode_assets_everywhere', function ( $everywhere, $ass
 
 Only the most recent release is listed here. The complete history is in [CHANGELOG.md](CHANGELOG.md) (Keep-a-Changelog format) and on the [GitHub Releases page](https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases).
 
+### 1.44.0 — 2027-01-01
+
+- **Global Privacy Control is explained to the visitor**: after *Accept All* a small notice names the Sale or Sharing categories the signal keeps off, with a separate *Turn them on anyway* button. The consent log records that choice. In Colorado the notice has no button.
+- **Avada Live works with the plugin active**: the banner, the blocking and the held Google Maps API no longer reach Avada's front-end editor. Visitors who open the same addresses still get both.
+- **Avada's Google maps** show the consent notice in their place and appear on Accept without a reload, also with the map code of older Avada versions.
+- **Custom Facebook Feed (Smash Balloon)** no longer breaks the page before consent: the feed is hidden behind one placeholder with an Accept button.
+- Images on Meta's CDN (`fbcdn.net`) are held until consent; they used to load before any choice.
+- A blocking rule written on a script's handle alone now holds the script even when another plugin attached inline code before it.
+- The Accept button on a blocked embed works for visitors with Global Privacy Control also when per-service consent is off, and under a CCPA banner.
+- With per-service consent on, an image whose addresses belong to two services waits until both are allowed.
+
 ### 1.43.0 — 2026-12-21
 
 - **Hide the banner for chosen user roles**: Settings → Banner Control lists the site's roles, empty by default. Only the first notice is withheld; blocking stays on and the preference center stays reachable (on AMP pages only once a choice is stored) (#240).

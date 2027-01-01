@@ -2,7 +2,7 @@
 
 All notable changes to FAZ Cookie Manager are documented in this file.
 
-## [Unreleased]
+## [1.44.0] - 2027-01-01
 
 ### Added
 - **A visitor whose browser sends Global Privacy Control is told why some cookies stay off after Accept All.** The signal keeps the Sale or Sharing categories closed whatever is clicked, and until now the banner simply went away, as if the answer had been ignored. A small notice in the banner's colours now names the signal and those categories, and says that most blocked content can still be opened with its own button. It appears only after that click, not when the visitor has asked for Do Not Sell, stays until it is closed or the page is left, and changes nothing by itself. Translated into the seven languages shipped with the plugin.

@@ -1,0 +1,35 @@
+<p>FAZ Cookie Manager 1.44.0 parte da una segnalazione sul forum di wordpress.org: con il plugin attivo, l'editor visuale di Avada non funzionava. Cercando la causa ho trovato altri due difetti nelle mappe dello stesso tema e uno, più generale, nelle regole di blocco. Il resto del rilascio riguarda i feed di Facebook e i visitatori che usano Global Privacy Control.</p>
+
+<h2>Avada Live</h2>
+
+<p>Avada Live è l'editor che permette di modificare la pagina guardandola. Per il plugin era una pagina come le altre: il banner copriva l'area di lavoro, video e font restavano bloccati in attesa del consenso, e lo stesso valeva per le API di Google Maps, che Avada carica nell'editor anche quando la pagina non contiene mappe. La libreria caricata subito dopo si fermava con <code>google is not defined</code>.</p>
+
+<p>Ora il plugin si fa da parte dentro l'editor, come faceva già con Divi, Elementor e Bricks. Succede solo se Avada è installato e se chi apre la pagina può modificare i contenuti. Un visitatore che apre lo stesso indirizzo trova il banner e il blocco.</p>
+
+<h2>Le mappe di Avada</h2>
+
+<p>Prima del consenso, al posto di una mappa di Avada c'era un riquadro vuoto, senza spiegazioni. Dopo il consenso la mappa restava vuota finché non si ricaricava la pagina. Ora il visitatore vede l'avviso con il pulsante per accettare, lo stesso che c'era già per Bricks e WP Maps, e la mappa compare appena accetta.</p>
+
+<p>Le versioni di Avada più vecchie usano un codice diverso, che chiama Google appena la pagina viene letta. Ho coperto anche quello, provandolo con il codice delle mappe di Avada 5.7 e 7.11. Il tema completo l'ho provato solo nella versione 7.17.3.</p>
+
+<h2>Una regola che non bloccava</h2>
+
+<p>Lavorando sulle mappe è emerso un difetto che non riguarda Avada. WordPress permette di agganciare a uno script esterno un pezzo di codice da eseguire prima, e li stampa insieme. Il plugin bloccava solo il primo dei due. Quasi sempre un secondo controllo, fatto sull'indirizzo, fermava comunque lo script. Una regola scritta soltanto sul nome interno dello script, però, quel secondo controllo non lo aveva, e lo script partiva prima del consenso. Ora vengono bloccati entrambi, e dopo il consenso partono nell'ordine giusto.</p>
+
+<h2>I feed di Facebook</h2>
+
+<p>Custom Facebook Feed di Smash Balloon stampa il feed direttamente nella pagina. Il plugin bloccava il foglio di stile e lo script, ma lasciava il contenuto: senza stile ogni icona si allargava quanto la colonna, e la pagina diventava alta diverse volte tanto. Ora tutto il feed resta nascosto dietro un solo riquadro con il pulsante per accettare.</p>
+
+<p>C'era anche un problema meno visibile e più serio. Le immagini servite dalla rete di Meta, <code>fbcdn.net</code>, si caricavano prima di qualunque scelta. Ora aspettano il consenso in tutta la pagina, non solo nel feed. Se avete escluso dal blocco un altro plugin che mostra immagini di Facebook, aggiungete <code>fbcdn.net</code> alla whitelist.</p>
+
+<h2>Global Privacy Control</h2>
+
+<p>Alcuni browser inviano un segnale che chiede ai siti di non vendere né condividere i dati di chi naviga. Il plugin lo rispetta: le categorie che comportano vendita o condivisione restano chiuse anche dopo un clic su <em>Accetta tutto</em>. Finora però il banner spariva e basta, e chi aveva accettato non capiva perché il video restasse bloccato.</p>
+
+<p>Ora compare un piccolo avviso che nomina il segnale e le categorie rimaste chiuse, con un pulsante separato per attivarle comunque. Vale solo per le categorie nominate, resta scritto nel registro dei consensi e finisce con un rifiuto o con una richiesta Do Not Sell. In Colorado le regole limitano la possibilità di chiedere di nuovo il consenso dopo un'opposizione, quindi lì l'avviso spiega ma non ha il pulsante. Per riconoscere lo stato serve il geo-targeting attivo, con una fonte che distingua gli stati americani.</p>
+
+<p>Ho corretto anche il pulsante sui singoli contenuti bloccati. Per chi inviava il segnale non faceva niente, a meno che il sito avesse attivato il consenso per singolo servizio. Ora apre quel contenuto e nient'altro.</p>
+
+<h2>Cosa resta aperto</h2>
+
+<p>Con Global Privacy Control attivo e il consenso per singolo servizio spento, il pulsante del feed Instagram di Smash Balloon si comporta ancora come prima. Lo script e le immagini di quel feed appartengono al servizio Instagram, che è separato, e aprendo solo il feed il visitatore lo troverebbe vuoto.</p>

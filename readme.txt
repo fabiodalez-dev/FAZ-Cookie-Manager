@@ -4,7 +4,7 @@ Donate link: https://buymeacoffee.com/fabiodalez
 Tags: cookie, gdpr, ccpa, consent, privacy
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 1.43.0
+Stable tag: 1.44.0
 Requires PHP: 7.4
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -536,6 +536,16 @@ https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/blob/main/CHANGELOG.md
 and on the GitHub Releases page:
 https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 
+= 1.44.0 =
+* Added: after Accept All, a visitor whose browser sends Global Privacy Control sees which categories stay off and why, and can turn them on with a separate button. In Colorado the notice has no button.
+* Fixed: the plugin steps aside inside Avada Live. The banner covered the canvas and the held Google Maps API stopped the editor with "google is not defined".
+* Fixed: Avada's Google maps show the consent notice in their place and appear on Accept without a reload, also in older Avada versions.
+* Fixed: a blocking rule written on a script's handle alone did not hold the script when another plugin had attached inline code before it.
+* Fixed: Custom Facebook Feed (Smash Balloon) no longer breaks the page before consent. The feed is hidden behind one placeholder with an Accept button.
+* Fixed: images on Meta's CDN (fbcdn.net) loaded before consent. They now wait for it. If you exempted another plugin that shows Facebook images, add fbcdn.net to the whitelist too.
+* Fixed: the Accept button on a blocked embed works for visitors with Global Privacy Control also when per-service consent is off, and under a CCPA banner.
+* Fixed: with per-service consent on, an image whose addresses belong to two services waits until both are allowed.
+
 = 1.43.0 =
 * Added: Settings → Banner Control can hide the first notice from chosen user roles. Blocking stays on, no consent is recorded for them, and the preference center stays reachable from the revisit button or a cookie-settings link; on AMP pages only once a choice is stored (#240).
 * Added: the plugin's name in the cookie policy disclaimer can link to its page; off by default (#434).
@@ -631,11 +641,6 @@ https://github.com/fabiodalez-dev/FAZ-Cookie-Manager/releases
 * Fixed: Published cookie policies with incomplete required details are listed in wp-admin, with the missing fields and the visitor-visible outcome for each jurisdiction. The check includes older pages and ignores escaped shortcode examples.
 * Changed: The anti-spam setting help now explains the category fallback, custom exceptions and the Necessary-only banner case.
 
-= 1.34.3 =
-* Added: A new switch under Settings → Script Blocking, "Allow anti-spam services before consent", decides whether Google reCAPTCHA, hCaptcha and Cloudflare Turnstile load before consent (#343). It is on by default, so nothing changes for existing sites. Switched off, those services are held under the Functional category until the visitor accepts it, with no custom rule needed, and the CAPTCHA entries the plugin adds to Script Blocking Exceptions by default are ignored; exceptions written by the administrator still apply. Forms protected by a CAPTCHA cannot be submitted before consent while it is off.
-* Added: Slovak banner, preference centre, cookie category and cookie descriptions, contributed by Tomáš Jenej (#332). Cookie durations in Slovak now use the correct plural forms (2 dni, 5 rokov, 1,5 roka).
-* Fixed: The CAPTCHA endpoints were added to the script-blocking whitelist in code, ahead of every rule, so neither removing them from the exceptions nor a custom blocking rule could hold reCAPTCHA until consent (#343).
-
 
 = Older versions =
-Older releases (1.34.2 and earlier) are listed in the full changelog on GitHub, linked at the top of this section.
+Older releases (1.34.3 and earlier) are listed in the full changelog on GitHub, linked at the top of this section.
