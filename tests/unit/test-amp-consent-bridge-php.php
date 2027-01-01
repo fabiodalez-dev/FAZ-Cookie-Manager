@@ -1370,6 +1370,17 @@ namespace {
 	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes,gpcx.facebook:1', 'accepted', array( 'analytics' => 1 ) );
 	amp_ok( isset( $faz_o_cookie['gpc_override'] ) && 'yes' === ( $faz_o_cookie['svc.facebook'] ?? '' ), 'an embed opened on its own does' );
 	$GLOBALS['faz_test_options']['faz_settings']['banner_control']['per_service_consent'] = true;
+	// Hiding a category the visitor was told about takes nothing back.
+	Category_Controller::$items[2]['visibility'] = 0;
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( 'marketing' === ( $faz_o_cookie['gpc_override'] ?? '' ) && 'yes' === ( $faz_o_cookie['svc.facebook'] ?? '' ) && 'no' === $faz_o_cookie['marketing'], 'a service keeps it also in a category hidden since' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over, 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( isset( $faz_o_cookie['gpc_override'] ) && 'yes' === $faz_o_cookie['marketing'], 'so does that category itself, if it was on' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_off, 'accepted', array( 'analytics' => 1 ) );
+	amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && '1' === $faz_o_cookie['gpc'], 'with nothing on in it the signal binds again' );
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . ',svc.facebook:yes', 'accepted', array( 'analytics' => 1 ), array( 'fazcookie-dnsmpi' => '1' ) );
+	amp_ok( ! isset( $faz_o_cookie['gpc_override'] ) && ! isset( $faz_o_cookie['svc.facebook'] ), 'and a Do Not Sell request still ends it' );
+	Category_Controller::$items[2]['visibility'] = 1;
 	foreach ( array( 'facebook' => 'a service of a named category', 'booking' => 'so does a cookie the administrator declared' ) as $faz_svc => $faz_what ) {
 		list( $faz_o_cookie ) = $faz_amp_accept( $faz_off . ",svc.{$faz_svc}:yes", 'accepted', array( 'analytics' => 1 ) );
 		amp_ok( 'no' === $faz_o_cookie['marketing'] && isset( $faz_o_cookie['gpc_override'], $faz_o_cookie[ 'svc.' . $faz_svc ] ) && ! isset( $faz_o_cookie['gpc'] ), "{$faz_what} keeps it, and stays on" );

@@ -569,7 +569,7 @@ class AMP_Consent_Rest {
 		// every check. The response is enough to keep AMP components blocked;
 		// the canonical cookie is reconciled by the standard runtime (or by the
 		// next AMP update) without turning this read endpoint into a write.
-		self::apply_gpc_to_purposes( $server_state['purposes'], $context['purposes'], self::gpc_overridden_purposes( $cookie, $server_state['purposes'], $context['purposes'] ) );
+		self::apply_gpc_to_purposes( $server_state['purposes'], $context['purposes'], self::gpc_overridden_purposes( $cookie, $server_state['purposes'] ) );
 
 		$amp_purposes = self::purpose_values_for_amp( $server_state['purposes'], $context['purposes'] );
 		$data         = array(
@@ -647,7 +647,7 @@ class AMP_Consent_Rest {
 		$stored        = function_exists( 'faz_get_valid_consent_cookie' ) ? faz_get_valid_consent_cookie( '', self::cookie_scope( $context ) ) : '';
 		// A record the check no longer honours, its lifetime included, renews no override.
 		$renewable     = false !== self::state_from_cookie( $stored, $context ) ? $stored : '';
-		$overridden    = 'accepted' === $state ? self::gpc_overridden_purposes( $renewable, $purposes, $context['purposes'] ) : array();
+		$overridden    = 'accepted' === $state ? self::gpc_overridden_purposes( $renewable, $purposes ) : array();
 		$gpc_active    = self::is_gpc_active() && ! $overridden;
 		self::apply_gpc_to_purposes( $purposes, $context['purposes'], $overridden );
 		$expires       = time() + ( $context['expiry_days'] * DAY_IN_SECONDS );
@@ -751,23 +751,19 @@ class AMP_Consent_Rest {
 	 *
 	 * @param string $cookie   Consent cookie valid for this banner, or ''.
 	 * @param array  $values   Purpose slug => bool map of the decision.
-	 * @param array  $purposes Purpose descriptors.
-	 * @return string[] Empty when the signal is not sent or binds as a whole.
+	 * @return string[] Categories the override names, those the banner does not
+	 *                  show included. Empty when the signal is not sent or binds as a whole.
 	 */
-	private static function gpc_overridden_purposes( $cookie, $values, $purposes ) {
+	private static function gpc_overridden_purposes( $cookie, $values ) {
 		$pairs = self::parse_cookie_pairs( $cookie );
 		if ( empty( $pairs['gpc_override'] ) || ! self::is_gpc_active() || self::is_dnsmpi_active() ) {
 			return array();
 		}
-		$named      = explode( '.', $pairs['gpc_override'] );
-		$overridden = array();
+		$overridden = array_values( array_intersect( self::sale_share_slugs(), explode( '.', $pairs['gpc_override'] ) ) );
 		$used       = false;
-		foreach ( (array) $purposes as $purpose ) {
-			$id = isset( $purpose['id'] ) ? sanitize_key( $purpose['id'] ) : '';
-			if ( '' !== $id && ! empty( $purpose['do_not_sell'] ) && in_array( $id, $named, true ) ) {
-				$overridden[] = $id;
-				$used         = $used || ! empty( $values[ $id ] );
-			}
+		foreach ( $overridden as $id ) {
+			// A category hidden since is not in the decision: its stored choice stands.
+			$used = $used || ( isset( $values[ $id ] ) ? (bool) $values[ $id ] : 'yes' === ( $pairs[ $id ] ?? '' ) );
 		}
 		if ( $overridden && ! $used ) {
 			$in_named = array_intersect( self::service_categories(), $overridden );
@@ -800,8 +796,9 @@ class AMP_Consent_Rest {
 		$slugs = array();
 		foreach ( Category_Controller::get_instance()->get_items() as $item ) {
 			$category = new Cookie_Categories( $item );
-			if ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) {
-				$slugs[] = sanitize_key( (string) $category->get_slug() );
+			$slug     = sanitize_key( (string) $category->get_slug() );
+			if ( '' !== $slug && 'necessary' !== $slug && ( $category->get_sell_personal_data() || $category->get_share_personal_data() ) ) {
+				$slugs[] = $slug;
 			}
 		}
 		return $slugs;

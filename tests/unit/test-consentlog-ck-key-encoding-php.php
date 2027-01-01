@@ -378,6 +378,10 @@ namespace {
 
 	$fits = 'ck.acme.' . str_repeat( 'a', 182 );
 	eq( call_priv( $ctrl, 'encode_cookie_decision_key', array( $fits ) ), $fits, 'a key of exactly 190 bytes is stored unchanged' );
+	// The consent logger compares a post with the last row through this method.
+	foreach ( array( 'marketing' => 'marketing', 'svc.maps' => 'svc.maps', 'svc.bad key' => '', 'svc.a"b' => '', '' => '', 'ck.maps.caffè' => 'ck.maps.caff%C3%A8' ) as $posted => $stored ) {
+		eq( $ctrl->stored_decision_key( $posted ), $stored, "stored_decision_key( '{$posted}' )" );
+	}
 	$over = call_priv( $ctrl, 'encode_cookie_decision_key', array( $fits . 'b' ) );
 	ok( 190 === strlen( $over ) && 0 === strpos( $over, 'ck.acme.aaaa' ) && $over !== $fits, 'one byte more is shortened to 190, keeps its readable start and does not land on the 190-byte name' );
 

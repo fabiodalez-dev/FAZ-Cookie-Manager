@@ -1179,10 +1179,11 @@ class Consent_Logger {
 			if ( ! in_array( $value, array( 'yes', 'no' ), true ) ) {
 				continue;
 			}
-			if ( 0 === strpos( $key, 'ck.' ) ) {
-				$choices[ Controller::get_instance()->encode_cookie_decision_key( $key ) ] = $value;
-			} elseif ( 0 === strpos( $key, 'svc.' ) ) {
-				$choices[ substr( sanitize_text_field( $key ), 0, 190 ) ] = $value;
+			if ( 0 === strpos( $key, 'ck.' ) || 0 === strpos( $key, 'svc.' ) ) {
+				$key = Controller::get_instance()->stored_decision_key( $key );
+				if ( '' !== $key ) {
+					$choices[ $key ] = $value;
+				}
 			}
 		}
 		return $choices;

@@ -54,15 +54,19 @@ namespace FazCookie\Admin\Modules\Consentlogs\Includes {
 		public function current_ip_hash() {
 			return md5( 'ip|' . $GLOBALS['faz_client_ip'] );
 		}
-		/** Stands for the real encoder, pinned in test-consentlog-ck-key-encoding-php.php. */
-		public function encode_cookie_decision_key( $key ) {
-			return preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, (string) $key );
+		/** Stands for the real one, pinned in test-consentlog-ck-key-encoding-php.php. */
+		public function stored_decision_key( $key ) {
+			if ( 0 === strpos( (string) $key, 'ck.' ) ) {
+				return preg_replace_callback( '/[^\x21-\x7E]+/', static function ( $run ) { return rawurlencode( $run[0] ); }, (string) $key );
+			}
+			return preg_match( '/^[\x21-\x7E]+$/', (string) $key ) ? (string) $key : '';
 		}
 		public function log_consent( $data ) {
 			$stored = array();
 			foreach ( is_array( $data['categories'] ) ? $data['categories'] : array() as $key => $value ) {
-				$stored[ $this->encode_cookie_decision_key( $key ) ] = $value;
+				$stored[ $this->stored_decision_key( $key ) ] = $value;
 			}
+			unset( $stored[''] );
 			$row = array(
 				'ip_hash'    => $this->current_ip_hash(),
 				'created_at' => gmdate( 'Y-m-d H:i:s', FAZ_TEST_EPOCH + $GLOBALS['faz_fake_now'] ),
@@ -280,6 +284,25 @@ namespace {
 	ipw_check( ! isset( $row['categories']['svc.facebook'] ) && 'yes' === $row['categories']['svc.maps'], 'and the register says so' );
 	faz_advance( 15 );
 	ipw_check( 'throttled' === $post( $id, 'partial', $maps ), 'its replay is throttled, a cookie name stored encoded included' );
+
+	// 2e. The same for one cookie of a service.
+	foreach ( array(
+		'turned on'             => array( 'ck.maps.caffè' => 'yes' ) + $maps,
+		'turned off'            => $maps,
+		'left to its service'   => array_diff_key( $maps, array( 'ck.maps.caffè' => 1 ) ),
+	) as $what => $choices ) {
+		faz_advance( 15 );
+		ipw_check( 'logged' === $post( $id, 'partial', $choices ), "a single cookie {$what} is logged" );
+		$row = Controller::get_instance()->get_log_by_consent_id( $id );
+		ipw_check( ( $choices['ck.maps.caffè'] ?? null ) === ( $row['categories']['ck.maps.caff%C3%A8'] ?? null ), 'and the register says so' );
+		faz_advance( 15 );
+		ipw_check( 'throttled' === $post( $id, 'partial', $choices ), 'its replay is throttled' );
+	}
+	$odd = array( 'svc.bad key' => 'yes' ) + $maps;
+	faz_advance( 15 );
+	$post( $id, 'partial', $odd );
+	faz_advance( 15 );
+	ipw_check( 'throttled' === $post( $id, 'partial', $odd ), 'a key the log drops does not make a replay look new' );
 
 	// 3. What the IP gate is for is untouched: a DIFFERENT consent_id from the
 	//    same address inside the window is still refused (the ipBucketOnly E2E

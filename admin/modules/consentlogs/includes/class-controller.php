@@ -417,24 +417,8 @@ class Controller {
 				if ( $count >= $client_cap ) {
 					break;
 				}
-				$key = (string) $key;
-				if ( 0 === strpos( $key, 'ck.' ) ) {
-					// A per-cookie key carries a cookie NAME, and that is whatever
-					// the administrator declared for the service. It is encoded
-					// rather than cleaned or dropped — see the method.
-					$key = $this->encode_cookie_decision_key( $key );
-				} else {
-					$key = substr( sanitize_text_field( $key ), 0, 190 );
-				}
-				// Keys are category slugs, svc.<id>, ck.<cookie name> and meta.*:
-				// printable ASCII. Anything outside it (a quote, a backslash,
-				// non-ASCII that wp_json_encode() turns into six-byte \u escapes)
-				// only lets an anonymous row grow several-fold or break out of
-				// its CSV field, so such a key is dropped. A ck.* key has just
-				// been encoded into this alphabet and always passes; the slugs
-				// and ids of the other three are sanitize_key()'d where they
-				// are defined, so nothing legitimate is lost by the drop.
-				if ( ! preg_match( '/^[\x21\x23-\x5B\x5D-\x7E]+$/', $key ) ) {
+				$key = $this->stored_decision_key( $key );
+				if ( '' === $key ) {
 					continue;
 				}
 				// Only yes/no scalars are valid. Skip nested arrays/objects before
@@ -444,7 +428,7 @@ class Controller {
 					continue;
 				}
 				$value = sanitize_text_field( (string) $value );
-				if ( '' === $key || ! in_array( $value, array( 'yes', 'no' ), true ) ) {
+				if ( ! in_array( $value, array( 'yes', 'no' ), true ) ) {
 					continue;
 				}
 				$clean[ $key ] = $value;
@@ -1581,6 +1565,32 @@ class Controller {
 	}
 
 	/**
+	 * The key a decision is stored under in the categories map of a log row.
+	 *
+	 * @param string $key Key as posted: a category slug, svc.<id>, ck.<id>.<cookie> or meta.*.
+	 * @return string Stored key, or '' when the log drops it.
+	 */
+	public function stored_decision_key( $key ) {
+		$key = (string) $key;
+		if ( 0 === strpos( $key, 'ck.' ) ) {
+			// A per-cookie key carries a cookie NAME, and that is whatever
+			// the administrator declared for the service. It is encoded
+			// rather than cleaned or dropped — see the method.
+			$key = $this->encode_cookie_decision_key( $key );
+		} else {
+			$key = substr( sanitize_text_field( $key ), 0, 190 );
+		}
+		// Printable ASCII only. Anything outside it (a quote, a backslash,
+		// non-ASCII that wp_json_encode() turns into six-byte \u escapes)
+		// only lets an anonymous row grow several-fold or break out of
+		// its CSV field, so such a key is dropped. A ck.* key has just
+		// been encoded into this alphabet and always passes; the slugs
+		// and ids of the others are sanitize_key()'d where they
+		// are defined, so nothing legitimate is lost by the drop.
+		return preg_match( '/^[\x21\x23-\x5B\x5D-\x7E]+$/', $key ) ? $key : '';
+	}
+
+	/**
 	 * Encode a per-cookie decision key (ck.<service>.<cookie name>) for storage.
 	 *
 	 * The browser builds the key with _fazCkKey() in script.js, which escapes
@@ -1620,7 +1630,7 @@ class Controller {
 	 * @param string $key Decision key starting with `ck.`.
 	 * @return string Key in printable ASCII, at most 190 bytes.
 	 */
-	public function encode_cookie_decision_key( $key ) {
+	private function encode_cookie_decision_key( $key ) {
 		$key = preg_replace_callback(
 			'/[^\x21\x23-\x3B\x3D\x3F-\x5B\x5D-\x7E]+/',
 			static function ( $run ) {
