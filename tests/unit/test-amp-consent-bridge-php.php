@@ -1422,6 +1422,21 @@ namespace {
 	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular, 'accepted', $faz_all );
 	amp_ok( 'yes' === ( $faz_o_cookie['svc.google-analytics'] ?? '' ), 'and a service the site moved into the named one' );
 	$GLOBALS['faz_test_service_filters'] = array();
+	// A category that is neither Sale nor Sharing is not the signal's business,
+	// refusals included, while analytics next to it stays closed.
+	Category_Controller::$items[] = array( 'slug' => 'functional', 'name' => 'Functional', 'visibility' => 1 );
+	$GLOBALS['faz_test_service_filters'] = array(
+		'faz_enforceable_services' => function ( $services ) {
+			$services[] = array( 'id' => 'house-chat', 'label' => 'Chat', 'category' => 'functional', 'patterns' => array(), 'cookies' => array() );
+			$services[] = array( 'id' => 'house-map', 'label' => 'Map', 'category' => 'functional', 'patterns' => array(), 'cookies' => array() );
+			return $services;
+		},
+	);
+	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular . ',svc.house-chat:no,ck.house-chat._sid:no,svc.house-map:yes', 'accepted', $faz_all + array( 'functional' => 1 ) );
+	amp_ok( 'yes' === ( $faz_o_cookie['functional'] ?? '' ) && 'no' === ( $faz_o_cookie['svc.house-chat'] ?? '' ) && 'no' === ( $faz_o_cookie['ck.house-chat._sid'] ?? '' ), 'a refusal in a category that is neither Sale nor Sharing survives' );
+	amp_ok( 'yes' === ( $faz_o_cookie['svc.house-map'] ?? '' ) && ! isset( $faz_o_cookie['svc.google-analytics'] ), 'and so does a yes in it, while the closed category is cleared' );
+	$GLOBALS['faz_test_service_filters'] = array();
+	array_pop( Category_Controller::$items );
 	$faz_shown = Category_Controller::$items[1];
 	Category_Controller::$items[1]['visibility'] = false;
 	list( $faz_o_cookie ) = $faz_amp_accept( $faz_over . $faz_granular, 'accepted', array( 'marketing' => 1 ) );
